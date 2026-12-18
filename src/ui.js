@@ -7,6 +7,7 @@ import {
   TV_TIPS, ANIMAL_PRICES, SHOP_HOURS,
 } from './data.js';
 import { blitToCanvas, blitFrame } from './sprites.js';
+import { getNextHeartEvent, HEART_EVENT_THRESHOLDS } from './romance.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -146,6 +147,7 @@ export class UIController {
 
   showToast(msg) {
     const c = $('toast-container');
+    if (c.lastElementChild && c.lastElementChild.textContent === msg) return;
     const el = document.createElement('div');
     el.className = 'toast';
     el.textContent = msg;
@@ -282,10 +284,23 @@ export class UIController {
       nameEl.textContent = def.name;
       nameEl.classList.remove('hidden');
       if (def.marriageable) {
-        const hi = getHeartInfo(this.game.state.npcs[page.npc].lp);
+        const st = this.game.state.npcs[page.npc];
+        const hi = getHeartInfo(st.lp);
+        const rel = this.game.getRelation(page.npc);
         heartEl.classList.remove('hidden');
-        heartEl.style.color = hi.color;
-        heartEl.title = `${hi.name}`;
+        if (rel === 'married') {
+          heartEl.textContent = '💍';
+          heartEl.style.color = '#e03449';
+          heartEl.title = `伴侶（${hi.name}）`;
+        } else if (rel === 'dating') {
+          heartEl.textContent = '💕';
+          heartEl.style.color = '#e03449';
+          heartEl.title = `戀人（${hi.name}）`;
+        } else {
+          heartEl.textContent = '♥';
+          heartEl.style.color = hi.color;
+          heartEl.title = `${hi.name} (${st.lp}/700)`;
+        }
       } else {
         heartEl.classList.add('hidden');
       }
@@ -504,29 +519,57 @@ export class UIController {
 
   _renderVillagersTab(body) {
     const s = this.game.state;
-    const grid = document.createElement('div');
-    grid.className = 'villager-grid';
-    for (const def of Object.values(NPCS)) {
-      if (def.id === 'goddess') continue;
-      const st = s.npcs[def.id];
-      const card = document.createElement('div');
-      card.className = 'villager-card';
-      card.appendChild(this._makeIconEl(this.sprites.portraits[def.id], 56, true));
-      const hi = getHeartInfo(st.lp);
-      const bdayStr = def.bday ? `${SEASON_NAMES[def.bday.season]} ${def.bday.day}日` : '—';
-      const loveHint = def.love.slice(0, 3).map((id) => ITEMS[id]?.name).filter(Boolean).join('、');
-      const heartHtml = def.marriageable
-        ? `<span style="color:${hi.color};font-weight:900">♥ ${hi.name}</span>${s.spouse === def.id ? ' 💍伴侶' : ''}`
-        : `<span style="color:#d98f16">★ 友好 ${Math.floor(st.lp / 100)}/7</span>`;
-      const info = document.createElement('div');
-      info.className = 'list-row-info';
-      info.innerHTML = `<div class="list-row-title">${def.name} <small style="font-weight:500;color:#7a5230">(${def.role})</small> ${heartHtml}</div>
-        <div class="list-row-sub">生日：${bdayStr} ｜ 最愛：${loveHint}</div>
-        <div class="list-row-sub">今日：${st.talkedToday ? '已對話✓' : '未對話'} · ${st.giftedToday ? '已送禮✓' : '可送禮'}</div>`;
-      card.appendChild(info);
-      grid.appendChild(card);
-    }
-    body.appendChild(grid);
+    const renderGroup = (title, list) => {
+      const h = document.createElement('h4');
+      h.style.cssText = 'margin: 4px 0 8px; color: #5c3018; font-size: 14px;';
+      h.textContent = title;
+      body.appendChild(h);
+      const grid = document.createElement('div');
+      grid.className = 'villager-grid';
+      grid.style.marginBottom = '12px';
+      for (const def of list) {
+        const st = s.npcs[def.id];
+        const card = document.createElement('div');
+        card.className = 'villager-card';
+        card.appendChild(this._makeIconEl(this.sprites.portraits[def.id], 56, true));
+        const hi = getHeartInfo(st.lp);
+        const rel = this.game.getRelation(def.id);
+        const bdayStr = def.bday ? `${SEASON_NAMES[def.bday.season]} ${def.bday.day}日` : '—';
+        const loveHint = def.love.slice(0, 3).map((id) => ITEMS[id]?.name).filter(Boolean).join('、');
+        const info = document.createElement('div');
+        info.className = 'list-row-info';
+        if (def.marriageable) {
+          const evDone = (st.events || []).length;
+          const nextEv = getNextHeartEvent(def.id, st);
+          const pct = Math.min(100, Math.round((st.lp / 600) * 100));
+          const relTag = rel === 'married' ? '<span class="rel-badge married">伴侶 💍</span>'
+            : rel === 'dating' ? '<span class="rel-badge dating">戀人 💕</span>'
+            : '';
+          let goal = '';
+          if (nextEv) goal = `<span class="ev-ready">✨ 可觸發【${nextEv.event.title}】</span>`;
+          else if (rel === 'friend' && st.lp >= 200) goal = '<span class="ev-ready">💐 可送「永恆之花」告白！</span>';
+          else if (rel === 'dating' && st.lp >= 500 && !s.spouse) goal = '<span class="ev-ready">🪶 可送「青色羽毛」求婚！</span>';
+          else if (evDone < HEART_EVENT_THRESHOLDS.length) goal = `下一事件需 ${HEART_EVENT_THRESHOLDS[evDone]} 好感`;
+          else goal = '已完成全部 4 個愛情事件 ♡';
+
+          info.innerHTML = `<div class="list-row-title">${def.name} <span style="color:${hi.color};font-weight:900">♥${hi.name}</span> ${relTag}</div>
+            <div class="love-bar-wrap"><div class="love-bar-fill" style="width:${pct}%;background:${hi.color}"></div></div>
+            <div class="list-row-sub">事件 ${evDone}/4 ｜ ${goal}</div>
+            <div class="list-row-sub">生日：${bdayStr} ｜ 最愛：${loveHint}</div>
+            <div class="list-row-sub">今日：${st.talkedToday ? '對話✓' : '未聊'} · ${st.giftedToday ? '送禮✓' : '可送'} · ${st.datedToday ? '約會✓' : '可約'}</div>`;
+        } else {
+          info.innerHTML = `<div class="list-row-title">${def.name} <small style="font-weight:500;color:#7a5230">(${def.role})</small> <span style="color:#d98f16">★ ${Math.floor(st.lp / 100)}/7</span></div>
+            <div class="list-row-sub">生日：${bdayStr} ｜ 最愛：${loveHint}</div>
+            <div class="list-row-sub">今日：${st.talkedToday ? '已對話✓' : '未對話'} · ${st.giftedToday ? '已送禮✓' : '可送禮'}</div>`;
+        }
+        card.appendChild(info);
+        grid.appendChild(card);
+      }
+      body.appendChild(grid);
+    };
+    const all = Object.values(NPCS).filter((n) => n.id !== 'goddess');
+    renderGroup('💖 心儀對象（可聊天、約會、觸發愛情事件、告白與結婚）', all.filter((n) => n.marriageable));
+    renderGroup('🏡 翠石鎮夥伴', all.filter((n) => !n.marriageable));
   }
 
   _renderAnimalsTab(body) {
@@ -627,7 +670,7 @@ export class UIController {
       ['供奉女神次數', `${s.goddessOfferings} 次`],
       ['礦場最深紀錄', `B${s.maxMineFloor}F`],
       ['釣魚總數', `${s.fishCaught} 尾`],
-      ['伴侶', s.spouse ? NPCS[s.spouse].name : '未婚'],
+      ['伴侶', s.spouse ? NPCS[s.spouse].name : s.partner ? `${NPCS[s.partner].name}（戀人）` : '單身'],
     ];
     const heroBar = document.createElement('div');
     heroBar.className = 'list-row';
@@ -681,6 +724,7 @@ export class UIController {
       ranch: '巴爺動物牧場',
       clinic: '翠石診療所',
       inn: '達叔宿屋酒館',
+      beach: '阿海的海之家',
     };
     const body = this._openSub(titles[shopId]);
     const stack = document.createElement('div');
@@ -737,8 +781,11 @@ export class UIController {
         row.querySelector('.list-row-right').appendChild(b);
         stack.appendChild(row);
       }
-      // Blue feather if any girl >= 400 LP!
-      const anyHigh = ['vivi', 'elise', 'anzu', 'karena'].some((id) => s.npcs[id].lp >= 400);
+      // Romance gifts: Eternal Flower (confession at Blue Heart!) & Blue Feather (proposal!)
+      if (!s.spouse && this.game.countItem('preserved_flower') === 0) {
+        addBuyRow('preserved_flower');
+      }
+      const anyHigh = ['vivi', 'elise', 'anzu', 'karena', 'kai'].some((id) => s.npcs[id].lp >= 400 || s.partner === id);
       if (anyHigh && !s.spouse && this.game.countItem('blue_feather') === 0) {
         addBuyRow('blue_feather');
       }
@@ -812,6 +859,8 @@ export class UIController {
       ['bodigizer', 'turbojolt'].forEach(addBuyRow);
     } else if (shopId === 'inn') {
       ['stew', 'apple_pie', 'grape_juice', 'riceball', 'bread'].forEach(addBuyRow);
+    } else if (shopId === 'beach') {
+      ['shaved_ice', 'pineapple_juice', 'grilled_corn', 'yakisoba', 'riceball'].forEach(addBuyRow);
     }
 
     const hrs = document.createElement('p');
@@ -926,24 +975,31 @@ export class UIController {
       ctx.textAlign = 'center';
       ctx.fillText(label, x + w / 2, y + h / 2 + 5);
     };
-    // Roads
+    // Roads connecting all 4 regions
     ctx.fillStyle = '#e6c98e';
-    ctx.fillRect(160, 72, 70, 18);
-    ctx.fillRect(88, 120, 20, 50);
+    ctx.fillRect(160, 62, 70, 18); // farm <-> town
+    ctx.fillRect(88, 112, 20, 48); // farm <-> hill
+    ctx.fillRect(295, 112, 20, 48); // town <-> beach
 
     const inFarm = ['farm', 'house', 'coop', 'barn'].includes(s.map);
-    const inTown = s.map === 'town' || s.map.startsWith('shop_');
+    const inTown = s.map === 'town' || ['shop_general','shop_smith','shop_ranch','shop_clinic','shop_inn'].includes(s.map);
     const inHill = s.map === 'hill' || s.map === 'mine';
+    const inBeach = s.map === 'beach' || s.map === 'shop_beach';
 
-    area(30, 34, 140, 92, '#d4a668', `${s.farmName}牧場`, inFarm);
-    area(220, 34, 170, 110, '#e3d6c1', '翠石鎮・商店街', inTown);
-    area(30, 154, 170, 68, '#54b878', '後山・溫泉・礦場', inHill);
+    // Ocean bottom-right strip behind beach
+    ctx.fillStyle = '#2694d4';
+    ctx.fillRect(200, 198, 220, 42);
+
+    area(30, 26, 140, 88, '#d4a668', `${s.farmName}牧場`, inFarm);
+    area(220, 26, 170, 88, '#e3d6c1', '翠石鎮・商店街', inTown);
+    area(30, 152, 140, 68, '#54b878', '後山・溫泉・礦場', inHill);
+    area(220, 152, 170, 68, '#f0d284', '翠石海灘・海之家', inBeach);
 
     // Blinking player marker
-    const mx = inFarm ? 100 : inTown ? 305 : 115;
-    const my = inFarm ? 62 : inTown ? 64 : 172;
+    const mx = inFarm ? 100 : inTown ? 305 : inHill ? 100 : 305;
+    const my = inFarm ? 52 : inTown ? 52 : inHill ? 170 : 170;
     ctx.fillStyle = '#e0342b';
-    ctx.beginPath(); ctx.arc(mx, my, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(mx, my, 8, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#fff';
     ctx.font = 'bold 9px sans-serif';
     ctx.fillText('你', mx, my + 3);
@@ -951,7 +1007,7 @@ export class UIController {
     wrap.appendChild(c);
     const leg = document.createElement('div');
     leg.className = 'map-legend';
-    leg.textContent = '牧場往東 → 翠石鎮（雜貨店／鍛造屋／牧場／診療所／宿屋） ｜ 牧場往南 → 後山（女神之泉／溫泉／礦場／釣魚河畔）';
+    leg.textContent = '牧場 → 東：翠石鎮 ｜ 牧場 → 南：後山（溫泉／礦場／女神之泉） ｜ 翠石鎮 → 南：翠石海灘（海之家／釣魚碼頭／煙火大會）';
     wrap.appendChild(leg);
     body.appendChild(wrap);
   }

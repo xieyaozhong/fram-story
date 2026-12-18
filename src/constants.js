@@ -51,6 +51,7 @@ export const MAP_NAMES = {
   coop: '雞舍',
   barn: '動物小屋',
   town: '翠石鎮',
+  beach: '翠石海灘',
   hill: '後山・女神之泉',
   mine: '泉之礦場',
   shop_general: '傑夫雜貨店',
@@ -58,12 +59,19 @@ export const MAP_NAMES = {
   shop_ranch: '巴爺動物牧場',
   shop_clinic: '翠石診療所',
   shop_inn: '達叔宿屋酒館',
+  shop_beach: '海之家',
 };
 
 export const INDOOR_MAPS = new Set([
   'house', 'coop', 'barn', 'mine',
-  'shop_general', 'shop_smith', 'shop_ranch', 'shop_clinic', 'shop_inn',
+  'shop_general', 'shop_smith', 'shop_ranch', 'shop_clinic', 'shop_inn', 'shop_beach',
 ]);
+
+export const RELATION_NAMES = {
+  friend: '朋友',
+  dating: '戀人 💕',
+  married: '伴侶 💍',
+};
 
 export const SAVE_KEY = 'hm_emerald_town_save_v1';
 

@@ -8,6 +8,10 @@ import {
   SHOP_HOURS, ANIMAL_PRICES,
 } from './data.js';
 import { buildStaticMaps, isWaterTile } from './maps.js';
+import {
+  ROMANCE_IDS, getNextHeartEvent, getRomanceLine, getAffectionLine,
+  DATE_SPOTS, buildDateScene, getConfessionPages,
+} from './romance.js';
 
 function createInitialFarmTiles() {
   const tiles = {};
@@ -72,6 +76,15 @@ export class Game {
     this.floats = [];
     this.emotes = []; // { x, y, text, color, t }
     this.goddessShowTimer = 0;
+
+    // Romance & Beach cutscene FX
+    this.sceneTint = null; // null | 'sunset' | 'warm' | 'night'
+    this.heartRainTimer = 0;
+    this.heartRain = [];
+    this.fireworksTimer = 0;
+    this.fireworkSparks = [];
+    this.fireworkCooldown = 0;
+    this.cutscenePartner = null;
 
     // Hot spring heal accumulator
     this.soakAccum = 0;
@@ -143,7 +156,7 @@ export class Game {
   startNewGame({ playerName, farmName, dogName, bdaySeason, bdayDay }) {
     const npcState = {};
     for (const id of Object.keys(NPCS)) {
-      npcState[id] = { lp: 0, talkedToday: false, giftedToday: false };
+      npcState[id] = { lp: 0, talkedToday: false, giftedToday: false, datedToday: false, huggedToday: false, events: [] };
     }
 
     this.state = {
@@ -207,6 +220,7 @@ export class Game {
 
       farmTiles: createInitialFarmTiles(),
       forage: [], // { x, y, id } on hill
+      beachForage: [], // { x, y, id } on beach
       coopEggs: [{ x: 4, y: 5, id: 'egg_s' }],
       coopTroughs: [false, false, false, false],
       barnTroughs: [false, false, false, false],
@@ -223,7 +237,10 @@ export class Game {
       ],
 
       npcs: npcState,
+      partner: null,
       spouse: null,
+      spouseBentoToday: false,
+      beachRestedToday: false,
       mail: [
         {
           id: 'welcome',
@@ -239,6 +256,7 @@ export class Game {
     };
 
     this._spawnDailyForage();
+    this._spawnBeachForage();
     this._afterStateReady();
     this.mode = 'playing';
     this.audio.unlock();
@@ -267,7 +285,31 @@ export class Game {
     this.floats = [];
     this.emotes = [];
     this.goddessShowTimer = 0;
+    this.sceneTint = null;
+    this.heartRainTimer = 0;
+    this.heartRain = [];
+    this.fireworksTimer = 0;
+    this.fireworkSparks = [];
+    this.cutscenePartner = null;
     this.fishing = null;
+    // Migrate older saves seamlessly
+    if (this.state) {
+      if (!this.state.npcs) this.state.npcs = {};
+      for (const id of Object.keys(NPCS)) {
+        if (!this.state.npcs[id]) this.state.npcs[id] = { lp: 0, talkedToday: false, giftedToday: false, datedToday: false, huggedToday: false, events: [] };
+        const st = this.state.npcs[id];
+        if (!Array.isArray(st.events)) st.events = [];
+        if (st.datedToday === undefined) st.datedToday = false;
+        if (st.huggedToday === undefined) st.huggedToday = false;
+      }
+      if (this.state.partner === undefined) this.state.partner = this.state.spouse || null;
+      if (this.state.spouseBentoToday === undefined) this.state.spouseBentoToday = false;
+      if (this.state.beachRestedToday === undefined) this.state.beachRestedToday = false;
+      if (!Array.isArray(this.state.beachForage)) {
+        this.state.beachForage = [];
+        this._spawnBeachForage();
+      }
+    }
     this._syncActiveNpcs();
     this._updateBGM();
   }
@@ -980,11 +1022,29 @@ export class Game {
       }
     }
 
-    // 4. Festival Trigger in Town Plaza
+    // 3B. Pick up beach shells / starfish
+    if (this.state.map === 'beach') {
+      const bi = this.state.beachForage.findIndex((f) => Math.hypot(f.x * TILE + 8 - this.state.px, f.y * TILE + 8 - this.state.py) < 24);
+      if (bi >= 0) {
+        const item = this.state.beachForage[bi];
+        if (this.addItem(item.id, 1)) {
+          this.state.beachForage.splice(bi, 1);
+          this.audio.sfx('pickup');
+          this.toast(`在沙灘撿到了 ${ITEMS[item.id].name}！`);
+          this.ui.syncHUD();
+        }
+        return;
+      }
+    }
+
+    // 4. Festival Trigger in Town Plaza or Beach Pier (Fireworks!)
     const activeFest = this.getActiveFestival();
-    if (this.state.map === 'town' && activeFest && !this.state.festivalAttended[`${this.state.year}_${activeFest.id}`]) {
-      const distPlaza = Math.hypot(this.state.px - 14.5 * TILE, this.state.py - 12.5 * TILE);
-      if (distPlaza < 42) {
+    if (activeFest && !this.state.festivalAttended[`${this.state.year}_${activeFest.id}`]) {
+      if (activeFest.id === 'fireworks' && this.state.map === 'beach' && Math.hypot(this.state.px - 13.5 * TILE, this.state.py - 13.5 * TILE) < 48) {
+        this._triggerFestival(activeFest);
+        return;
+      }
+      if (activeFest.id !== 'fireworks' && this.state.map === 'town' && Math.hypot(this.state.px - 14.5 * TILE, this.state.py - 12.5 * TILE) < 42) {
         this._triggerFestival(activeFest);
         return;
       }
@@ -1267,6 +1327,19 @@ export class Game {
         this.ui.syncHUD();
         break;
       }
+      case 'beach_view': {
+        if (!this.state.beachRestedToday) {
+          this.state.beachRestedToday = true;
+          this.state.stamina = clamp(this.state.stamina + 10, 0, this.state.maxStamina);
+          this.state.fatigue = clamp(this.state.fatigue - 10, 0, 100);
+          this.audio.sfx('water');
+          this.startDialogue([{ text: '微鹹的海風輕輕拂過臉龐，聽著一波波浪花聲感覺神清氣爽！\n（體力 +10，疲勞 -10）' }]);
+        } else {
+          const fav = this.state.spouse || this.state.partner;
+          this.startDialogue([{ text: fav ? `閃耀的大海真美…下次也再和 ${NPCS[fav].name} 一起來這裡看夕陽吧♡` : '蔚藍的大海一望無際，真是個適合談戀愛與約會的好地方♪' }]);
+        }
+        break;
+      }
       case 'sign': {
         this.startDialogue([{ text: hit.text }]);
         break;
@@ -1320,57 +1393,49 @@ export class Game {
     return best;
   }
 
+  getRelation(npcId) {
+    if (!this.state) return 'friend';
+    if (this.state.spouse === npcId) return 'married';
+    if (this.state.partner === npcId) return 'dating';
+    return 'friend';
+  }
+
   _interactNpc(npcId) {
     const def = NPCS[npcId];
     const st = this.state.npcs[npcId];
     const held = this.getHeldItem();
     const isBday = def.bday && def.bday.season === this.state.season && def.bday.day === this.state.day;
+    const isInOwnShop = def.shop && this.state.map === `shop_${def.shop}`;
 
-    // Shopkeepers behind counter: open shop directly when empty-handed, or confirm if holding an item to avoid accidental gifting
-    if (def.shop) {
-      if (!held) {
+    // Shopkeepers behind counter
+    if (isInOwnShop) {
+      if (!held && !def.marriageable) {
         this.mode = 'sub';
         this.ui.openShop(def.shop);
         return;
       }
-      const heldDef = ITEMS[held.id];
-      this.startDialogue([{
-        npc: npcId,
-        text: `歡迎光臨！請問今天需要什麼幫忙？`,
-        choices: [
-          { label: '打開商店', onSelect: () => { this.mode = 'sub'; this.ui.openShop(def.shop); } },
-          { label: `送給他「${heldDef.name}」`, onSelect: () => this._giveGiftToNpc(npcId, isBday) },
-          { label: '沒事', onSelect: () => {} },
-        ],
-      }]);
+      const choices = [
+        { label: '打開商店', onSelect: () => { this.mode = 'sub'; this.ui.openShop(def.shop); } },
+      ];
+      if (def.marriageable && !held) {
+        choices.push({ label: `💬 和${def.name}聊天／約會`, onSelect: () => this._talkToRomanceNpc(npcId) });
+      }
+      if (held) {
+        const heldDef = ITEMS[held.id];
+        if (held.id === 'preserved_flower' || held.id === 'blue_feather') {
+          choices.unshift({ label: `💐 遞出「${heldDef.name}」`, onSelect: () => this._handleSpecialRomanceItem(npcId) });
+        } else {
+          choices.push({ label: `送出「${heldDef.name}」`, onSelect: () => this._giveGiftToNpc(npcId, isBday) });
+        }
+      }
+      choices.push({ label: '沒事', onSelect: () => {} });
+      this.startDialogue([{ npc: npcId, text: '歡迎光臨！請問今天需要什麼幫忙？', choices }]);
       return;
     }
 
-    // Blue Feather Proposal!
-    if (held && held.id === 'blue_feather') {
-      if (!def.marriageable) {
-        this.startDialogue([{ npc: npcId, text: '喔呵，青色羽毛要送給真正心儀的對象才行喔！' }]);
-        return;
-      }
-      if (this.state.spouse) {
-        this.startDialogue([{ npc: npcId, text: '你已經有幸福的伴侶了，要好好珍惜喔！' }]);
-        return;
-      }
-      if (st.lp < 500) {
-        this.startDialogue([{ npc: npcId, text: '咦…青色羽毛！？謝謝你的心意，但我們還需要再多認識彼此一點呢…（需達橙心／紅心）' }]);
-        return;
-      }
-      this.removeItem('blue_feather', 1);
-      this.state.spouse = npcId;
-      this.audio.sfx('goddess');
-      this.startDialogue([
-        { npc: npcId, text: `這是…青色羽毛！？\n${this.state.playerName}，我願意！！能和你一起在「${this.state.farmName}牧場」生活，是我最大的夢想♡` },
-        { npc: 'thomas', text: `【鐘聲響起♪ 婚禮祝福】\n恭喜 ${this.state.playerName} 與 ${def.name} 結為連理！全翠石鎮的居民都為你們獻上最誠摯的祝福！` },
-        { npc: npcId, text: '從今天起我會住在牧場的家裡陪你喔♡ 每天都要健健康康的！' },
-      ], () => {
-        this._syncActiveNpcs();
-        this.saveGame(true);
-      });
+    // Preserved Flower (Confession) & Blue Feather (Proposal)
+    if (held && (held.id === 'preserved_flower' || held.id === 'blue_feather')) {
+      this._handleSpecialRomanceItem(npcId);
       return;
     }
 
@@ -1380,23 +1445,313 @@ export class Game {
       return;
     }
 
-    // Normal conversation
+    // Romanceable NPC menu / Heart Events / Chat
+    if (def.marriageable) {
+      this._talkToRomanceNpc(npcId);
+      return;
+    }
+
+    // Normal townspeople conversation
     if (!st.talkedToday) {
       st.talkedToday = true;
-      st.lp = clamp(st.lp + 8, 0, 700);
+      st.lp = clamp(st.lp + 12, 0, 700);
     }
     let text;
-    if (this.state.spouse === npcId && def.lines.married) {
-      text = def.lines.married;
-    } else if ((this.state.weather === WEATHER.RAIN || this.state.weather === WEATHER.STORM) && def.lines.rain) {
+    if ((this.state.weather === WEATHER.RAIN || this.state.weather === WEATHER.STORM) && def.lines.rain) {
       text = def.lines.rain;
-    } else if (def.lines.high && st.lp >= 300 && Math.random() < 0.65) {
-      text = def.lines.high[Math.floor(Math.random() * def.lines.high.length)];
     } else {
       const arr = def.lines.hi;
       text = arr[(this.state.day + Math.floor(Math.random() * arr.length)) % arr.length];
     }
     this.startDialogue([{ npc: npcId, text }]);
+  }
+
+  _handleSpecialRomanceItem(npcId) {
+    const def = NPCS[npcId];
+    const st = this.state.npcs[npcId];
+    const held = this.getHeldItem();
+    if (!held) return;
+
+    if (held.id === 'preserved_flower') {
+      if (!def.marriageable) {
+        this.startDialogue([{ npc: npcId, text: '喔呵，永恆之花要送給真正心儀的告白對象喔！' }]);
+        return;
+      }
+      if (this.state.spouse === npcId || this.state.partner === npcId) {
+        this.startDialogue([{ npc: npcId, text: '我們已經是在一起的戀人了喔♡ 你的心意我每天都感受得到♪' }]);
+        return;
+      }
+      if (st.lp < 200) {
+        this.startDialogue([{ npc: npcId, text: `咦…是「永恆之花」！？謝謝你的心意，但我們再多認識彼此一點（需達藍心 200+，目前 ${st.lp}）再送給我吧♪` }]);
+        return;
+      }
+      this.removeItem('preserved_flower', 1);
+      this.state.partner = npcId;
+      st.lp = clamp(st.lp + 50, 0, 700);
+      this.heartRainTimer = 7;
+      this.fireworksTimer = 4;
+      this.audio.sfx('goddess');
+      this.startDialogue(getConfessionPages(npcId, this.state.playerName), () => {
+        this.saveGame(true);
+      });
+      return;
+    }
+
+    if (held.id === 'blue_feather') {
+      if (!def.marriageable) {
+        this.startDialogue([{ npc: npcId, text: '喔呵，青色羽毛要送給真正心儀的對象才行喔！' }]);
+        return;
+      }
+      if (this.state.spouse) {
+        this.startDialogue([{ npc: npcId, text: '你已經有幸福的伴侶了，要好好珍惜喔！' }]);
+        return;
+      }
+      if (this.state.partner !== npcId) {
+        this.startDialogue([{ npc: npcId, text: '青色羽毛！？在求婚之前，先送我雜貨店的「永恆之花」告白成為戀人吧♡' }]);
+        return;
+      }
+      if (st.lp < 500) {
+        this.startDialogue([{ npc: npcId, text: `謝謝你！等我們的感情再加深一點（需達橙心／紅心 500+，目前 ${st.lp}），我就答應你的求婚♡` }]);
+        return;
+      }
+      this.removeItem('blue_feather', 1);
+      this.state.spouse = npcId;
+      const ret = { map: this.state.map, px: this.state.px, py: this.state.py, dir: this.state.dir };
+      this.state.map = 'beach';
+      this.state.px = 13 * TILE + 8;
+      this.state.py = 14 * TILE + 8;
+      this.state.dir = 'right';
+      this.cutscenePartner = { id: npcId, x: 14 * TILE + 4, y: 14 * TILE + 8, dir: 'left' };
+      this.sceneTint = 'sunset';
+      this.heartRainTimer = 10;
+      this.fireworksTimer = 8;
+      this.particles = [];
+      this._syncActiveNpcs();
+      this.audio.sfx('goddess');
+      this.startDialogue([
+        { text: '（海風輕拂、夕陽染紅翠石海灘，你們在全鎮住民的見證下舉辦了海邊婚禮！）' },
+        { npc: npcId, text: `這是…青色羽毛！？\n${this.state.playerName}，我願意！！能和你一起在「${this.state.farmName}牧場」共度一生，是我最大的夢想♡` },
+        { npc: 'thomas', text: `【鐘聲響起♪ 婚禮祝福】\n恭喜 ${this.state.playerName} 與 ${def.name} 結為連理！祝你們永遠幸福美滿！` },
+        { npc: npcId, text: '從今天起我會搬進牧場的家裡陪你，每天早上還會幫你準備愛心便當喔♡' },
+      ], () => {
+        this.state.map = ret.map;
+        this.state.px = ret.px;
+        this.state.py = ret.py;
+        this.state.dir = ret.dir;
+        this.cutscenePartner = null;
+        this.sceneTint = null;
+        this._syncActiveNpcs();
+        this.saveGame(true);
+      });
+    }
+  }
+
+  _talkToRomanceNpc(npcId) {
+    const def = NPCS[npcId];
+    const st = this.state.npcs[npcId];
+    const rel = this.getRelation(npcId);
+
+    // 1. Auto-trigger pending Heart Event!
+    const nextEv = getNextHeartEvent(npcId, st);
+    if (nextEv) {
+      this._playHeartEvent(npcId, nextEv.index, nextEv.event);
+      return;
+    }
+
+    // 2. Spouse morning Love Bento (once/day)
+    if (rel === 'married' && !this.state.spouseBentoToday) {
+      this.state.spouseBentoToday = true;
+      const got = this.addItem('love_bento', 1);
+      if (got) {
+        this.audio.sfx('heart');
+        this.heartRainTimer = 2.2;
+        this.startDialogue([
+          { npc: npcId, text: `早安，${this.state.playerName}♡ 這是我早起為你做的「愛心便當」，記得帶在身上補充體力喔！` },
+          { text: '獲得了「愛心便當」！（體力 +65，疲勞 -35）' },
+        ]);
+        return;
+      }
+    }
+
+    // 3. Romance action menu!
+    const choices = [
+      { label: '💬 聊天', onSelect: () => this._doRomanceChat(npcId) },
+      { label: `💐 邀約約會${st.datedToday ? '（今日已約）' : st.lp < 100 ? '（需紫心）' : ''}`, onSelect: () => this._openDateMenu(npcId) },
+    ];
+    if (rel === 'dating' || rel === 'married') {
+      choices.push({ label: `💕 牽手／擁抱${st.huggedToday ? '（今日已互動）' : ''}`, onSelect: () => this._doAffection(npcId) });
+    }
+    choices.push({ label: '先走了', onSelect: () => {} });
+
+    const hi = getHeartInfo(st.lp);
+    const greet = rel === 'married' ? `親愛的，怎麼啦♡` : rel === 'dating' ? `${this.state.playerName}♡ 要一起做什麼呢？` : `嗨，${this.state.playerName}！`;
+    this.startDialogue([{ npc: npcId, text: `${greet}（${hi.name}）`, choices }]);
+  }
+
+  _doRomanceChat(npcId) {
+    const def = NPCS[npcId];
+    const st = this.state.npcs[npcId];
+    if (!st.talkedToday) {
+      st.talkedToday = true;
+      st.lp = clamp(st.lp + 12, 0, 700);
+      const ent = this.activeNpcs.find((n) => n.id === npcId);
+      if (ent) this.addEmote(ent.x, ent.y - 20, '♪', '#ffe066');
+    }
+    const isRain = this.state.weather === WEATHER.RAIN || this.state.weather === WEATHER.STORM;
+    const text = getRomanceLine(npcId, def, st, { isRain, map: this.state.map, relation: this.getRelation(npcId), day: this.state.day });
+    this.startDialogue([{ npc: npcId, text }]);
+  }
+
+  _doAffection(npcId) {
+    const st = this.state.npcs[npcId];
+    if (st.huggedToday) {
+      this.startDialogue([{ npc: npcId, text: '嘿嘿，今天已經抱過囉〜明天再繼續黏在一起吧♡' }]);
+      return;
+    }
+    st.huggedToday = true;
+    st.lp = clamp(st.lp + 20, 0, 700);
+    this.state.stamina = clamp(this.state.stamina + 15, 0, this.state.maxStamina);
+    this.state.fatigue = clamp(this.state.fatigue - 10, 0, 100);
+    this.audio.sfx('heart');
+    this.heartRainTimer = 3.2;
+    this.startDialogue([
+      { npc: npcId, text: getAffectionLine(npcId, this.state.playerName, this.state.spouse === npcId) },
+      { text: '（好感度 +20 ｜ 幸福感讓你回復了體力 +15、疲勞 -10！）' },
+    ]);
+  }
+
+  _openDateMenu(npcId) {
+    const def = NPCS[npcId];
+    const st = this.state.npcs[npcId];
+    if (st.datedToday) {
+      this.startDialogue([{ npc: npcId, text: '今天的約會超開心！明天再約我出去玩吧♡' }]);
+      return;
+    }
+    if (st.lp < 100) {
+      this.startDialogue([{ npc: npcId, text: `好期待呀！等我們再熟一點（紫心 100+，目前 ${st.lp}）就一起去海邊約會吧♪` }]);
+      return;
+    }
+    const choices = DATE_SPOTS.map((spot) => ({
+      label: spot.label,
+      onSelect: () => {
+        if (spot.cost > 0 && this.state.gold < spot.cost) {
+          this.toast(`金幣不足！（需要 ${spot.cost} G）`);
+          this.audio.sfx('error');
+          return;
+        }
+        if (spot.cost > 0) this.state.gold -= spot.cost;
+        this._playDate(npcId, spot);
+      },
+    }));
+    choices.push({ label: '下次再約', onSelect: () => {} });
+    this.startDialogue([{ npc: npcId, text: `真的嗎！？好耶〜${this.state.playerName} 想帶我去哪裡約會呢？`, choices }]);
+  }
+
+  _playDate(npcId, spot) {
+    const def = NPCS[npcId];
+    const st = this.state.npcs[npcId];
+    st.datedToday = true;
+    const ret = { map: this.state.map, px: this.state.px, py: this.state.py, dir: this.state.dir };
+    const scene = buildDateScene(npcId, spot.id, this.state.playerName);
+
+    this.state.map = spot.map;
+    this.state.px = spot.x * TILE + 8;
+    this.state.py = spot.y * TILE + 8;
+    this.state.dir = 'right';
+    this.cutscenePartner = { id: npcId, x: (spot.x + 1) * TILE + 4, y: spot.y * TILE + 8, dir: 'left' };
+    this.sceneTint = spot.tint;
+    this.particles = [];
+    this._syncActiveNpcs();
+    this.audio.sfx('heart');
+
+    const finishDate = (reply, extraLp) => {
+      const oldH = getHeartInfo(st.lp).name;
+      const gain = spot.bonus + extraLp;
+      st.lp = clamp(st.lp + gain, 0, 700);
+      const newH = getHeartInfo(st.lp).name;
+      this.heartRainTimer = 3.8;
+      this.audio.sfx('heart');
+      const pages = [
+        { npc: npcId, text: reply },
+        { text: `（和 ${def.name} 的約會圓滿結束！好感度 +${gain}）` },
+      ];
+      if (oldH !== newH) pages.push({ text: `${def.name} 的好感度上升到了「${newH}」♥！` });
+      this.startDialogue(pages, () => {
+        this.state.map = ret.map;
+        this.state.px = ret.px;
+        this.state.py = ret.py;
+        this.state.dir = ret.dir;
+        this.state.minutes = Math.min(1320, this.state.minutes + 60);
+        this.cutscenePartner = null;
+        this.sceneTint = null;
+        this.particles = [];
+        this._syncActiveNpcs();
+        this.ui.syncHUD();
+      });
+    };
+
+    this.startDialogue([
+      { npc: npcId, text: scene.intro[0] },
+      {
+        npc: npcId,
+        text: scene.intro[1],
+        choices: scene.choices.map((ch) => ({ label: ch.label, onSelect: () => finishDate(ch.reply, ch.bonus) })),
+      },
+    ]);
+  }
+
+  _playHeartEvent(npcId, evIdx, ev) {
+    const def = NPCS[npcId];
+    const st = this.state.npcs[npcId];
+    st.events.push(evIdx);
+    const ret = { map: this.state.map, px: this.state.px, py: this.state.py, dir: this.state.dir };
+    const isSunsetBeach = ev.scene === 'beach_sunset';
+
+    if (isSunsetBeach) {
+      this.state.map = 'beach';
+      this.state.px = 13 * TILE + 8;
+      this.state.py = 14 * TILE + 8;
+      this.state.dir = 'right';
+      this.cutscenePartner = { id: npcId, x: 14 * TILE + 4, y: 14 * TILE + 8, dir: 'left' };
+      this.sceneTint = 'sunset';
+      this.particles = [];
+      this._syncActiveNpcs();
+    }
+    this.audio.sfx('goddess');
+    this.heartRainTimer = 3.5;
+
+    const finishEv = (reply, lp) => {
+      st.lp = clamp(st.lp + lp, 0, 700);
+      this.heartRainTimer = 4.2;
+      this.audio.sfx('heart');
+      this.startDialogue([
+        { npc: npcId, text: reply },
+        { text: `✨ 【${ev.title}】完成！（好感度 +${lp}）` },
+      ], () => {
+        if (isSunsetBeach) {
+          this.state.map = ret.map;
+          this.state.px = ret.px;
+          this.state.py = ret.py;
+          this.state.dir = ret.dir;
+          this.cutscenePartner = null;
+          this.sceneTint = null;
+          this.particles = [];
+          this._syncActiveNpcs();
+        }
+        this.saveGame(true);
+      });
+    };
+
+    const pages = [{ text: `💖 觸發特別劇情：【${ev.title}】` }];
+    for (let i = 0; i < ev.intro.length - 1; i++) {
+      pages.push({ npc: npcId, text: ev.intro[i] });
+    }
+    pages.push({
+      npc: npcId,
+      text: ev.intro[ev.intro.length - 1],
+      choices: ev.choices.map((ch) => ({ label: ch.label, onSelect: () => finishEv(ch.reply, ch.lp) })),
+    });
+    this.startDialogue(pages);
   }
 
   _giveGiftToNpc(npcId, isBday) {
@@ -1413,12 +1768,12 @@ export class Game {
     this.removeItem(itemId, 1);
     st.giftedToday = true;
 
-    let delta = 12;
+    let delta = 18;
     let line = def.lines.neutral || '謝謝你！';
     let emote = '♪';
-    if (def.love.includes(itemId)) { delta = 45; line = def.lines.love; emote = '♥'; this.audio.sfx('heart'); }
-    else if (def.like.includes(itemId)) { delta = 25; line = def.lines.like; emote = '♪'; this.audio.sfx('heart'); }
-    else if (def.dislike.includes(itemId)) { delta = -20; line = def.lines.dislike; emote = '💦'; this.audio.sfx('error'); }
+    if (def.love.includes(itemId)) { delta = 60; line = def.lines.love; emote = '♥'; this.audio.sfx('heart'); }
+    else if (def.like.includes(itemId)) { delta = 35; line = def.lines.like; emote = '♪'; this.audio.sfx('heart'); }
+    else if (def.dislike.includes(itemId)) { delta = -15; line = def.lines.dislike; emote = '💦'; this.audio.sfx('error'); }
     else this.audio.sfx('pickup');
 
     if (isBday && delta > 0) {
@@ -1459,11 +1814,20 @@ export class Game {
     if (this.fishing.phase === 'bite') {
       const r = Math.random();
       let loot = 'fish_s';
-      if (this.state.season === 1 && r < 0.06) loot = 'pirate_treasure';
-      else if (r < 0.16) loot = 'fish_l';
-      else if (r < 0.44) loot = 'fish_m';
-      else if (r < 0.85) loot = 'fish_s';
-      else loot = 'boot';
+      if (this.state.map === 'beach') {
+        if (this.state.season === 2 && r < 0.06) loot = 'fish_fossil';
+        else if (this.state.season === 1 && r < 0.08) loot = 'pirate_treasure';
+        else if (r < 0.20) loot = 'tuna';
+        else if (r < 0.48) loot = 'sea_bream';
+        else if (r < 0.84) loot = 'squid';
+        else loot = 'boot';
+      } else {
+        if (this.state.season === 1 && r < 0.06) loot = 'pirate_treasure';
+        else if (r < 0.16) loot = 'fish_l';
+        else if (r < 0.44) loot = 'fish_m';
+        else if (r < 0.85) loot = 'fish_s';
+        else loot = 'boot';
+      }
       this.audio.sfx(loot === 'boot' ? 'error' : 'heart');
       this.spawnBurst(this.fishing.bx, this.fishing.by, '#ffffff', 12);
       if (this.addItem(loot, 1)) {
@@ -1484,7 +1848,7 @@ export class Game {
     if (!this.state) return null;
     const f = FESTIVALS.find((x) => x.season === this.state.season && x.day === this.state.day);
     if (!f) return null;
-    if (f.id === 'starry_night') {
+    if (f.id === 'starry_night' || f.id === 'fireworks') {
       return this.state.minutes >= 1080 && this.state.minutes <= 1320 ? f : null;
     }
     return this.state.minutes >= 600 && this.state.minutes <= 1080 ? f : null;
@@ -1557,10 +1921,36 @@ export class Game {
           { label: '換一個', onSelect: () => {} },
         ],
       }]);
+    } else if (fest.id === 'fireworks') {
+      const candidates = [...ROMANCE_IDS].sort((a, b) => this.state.npcs[b].lp - this.state.npcs[a].lp);
+      const choices = candidates.map((cid) => ({
+        label: `${NPCS[cid].name}${this.state.spouse === cid ? ' 💍' : this.state.partner === cid ? ' 💕' : ''}`,
+        onSelect: () => {
+          this.state.festivalAttended[key] = true;
+          this.state.npcs[cid].lp = clamp(this.state.npcs[cid].lp + 80, 0, 700);
+          this.state.px = 13 * TILE + 8;
+          this.state.py = 14 * TILE + 8;
+          this.state.dir = 'down';
+          this.cutscenePartner = { id: cid, x: 14 * TILE + 4, y: 14 * TILE + 8, dir: 'down' };
+          this.sceneTint = 'night';
+          this.fireworksTimer = 11;
+          this.heartRainTimer = 5;
+          this.audio.sfx('goddess');
+          this.startDialogue([
+            { text: '（蹦——！蹦——！五彩繽紛的大煙火在翠石海灘的夜空與海面上綻放！）' },
+            { npc: cid, text: `哇啊…倒映在海面上的煙火好美！能和 ${this.state.playerName} 並肩一起看，我永遠不會忘記這個夏夜♡` },
+            { text: `🎆（和 ${NPCS[cid].name} 共度了浪漫的海邊煙火大會！好感度 +80！）` },
+          ], () => {
+            this.cutscenePartner = null;
+            this.sceneTint = null;
+            this.state.minutes = Math.max(this.state.minutes, 1320);
+          });
+        },
+      }));
+      this.startDialogue([{ text: '「海邊煙火大會」即將開始！要邀請哪一位夥伴一起在碼頭上看煙火呢？', choices }]);
     } else if (fest.id === 'starry_night') {
       this.state.festivalAttended[key] = true;
-      const girls = ['vivi', 'elise', 'anzu', 'karena'];
-      const partner = this.state.spouse || girls.sort((a, b) => this.state.npcs[b].lp - this.state.npcs[a].lp)[0];
+      const partner = this.state.spouse || this.state.partner || [...ROMANCE_IDS].sort((a, b) => this.state.npcs[b].lp - this.state.npcs[a].lp)[0];
       this.state.npcs[partner].lp = clamp(this.state.npcs[partner].lp + 55, 0, 700);
       this.audio.sfx('goddess');
       this.startDialogue([
@@ -1741,6 +2131,19 @@ export class Game {
     }
   }
 
+  _spawnBeachForage() {
+    const pool = this.state.season === 0
+      ? ['shell_pink', 'shell_blue', 'seaweed', 'seaweed']
+      : ['shell_pink', 'shell_blue', 'starfish', 'shell_pink'];
+    const spots = this.maps.beach.forageSpots;
+    this.state.beachForage = [];
+    for (const [x, y] of spots) {
+      if (Math.random() < 0.52) {
+        this.state.beachForage.push({ x, y, id: pool[Math.floor(Math.random() * pool.length)] });
+      }
+    }
+  }
+
   _collectShipment(silent = false) {
     if (this.state.shippedToday > 0) {
       const amt = this.state.shippedToday;
@@ -1867,19 +2270,24 @@ export class Game {
 
     // Dog & NPC daily reset
     s.dog.petToday = false;
+    s.spouseBentoToday = false;
+    s.beachRestedToday = false;
     for (const st of Object.values(s.npcs)) {
       st.talkedToday = false;
       st.giftedToday = false;
+      st.datedToday = false;
+      st.huggedToday = false;
     }
 
     // Check upcoming festival letter
     const todayFest = FESTIVALS.find((f) => f.season === s.season && f.day === s.day);
     if (todayFest) {
-      summary.push(`🎉 今天是「${todayFest.name}」！別忘了去翠石鎮廣場參加！`);
+      summary.push(`🎉 今天是「${todayFest.name}」！別忘了去${todayFest.id === 'fireworks' ? '翠石海灘碼頭' : '翠石鎮廣場'}參加！`);
     }
 
     // Refresh forage
     this._spawnDailyForage();
+    this._spawnBeachForage();
 
     // Wake up in farmhouse
     s.map = 'house';
@@ -1909,7 +2317,7 @@ export class Game {
     const map = this.getCurrentMap();
     if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return true;
     const g = map.ground[ty][tx];
-    if (g === 'wall' || g === 'mine_wall' || g === 'water' || g === 'goddess_water' || g === 'cliff') return true;
+    if (g === 'wall' || g === 'mine_wall' || g === 'water' || g === 'goddess_water' || g === 'ocean' || g === 'cliff') return true;
     for (const r of map.solid) {
       if (tx >= r.x && tx < r.x + r.w && ty >= r.y && ty < r.y + r.h) return true;
     }
@@ -1971,10 +2379,12 @@ export class Game {
     if (npc) {
       const held = this.getHeldItem();
       const def = NPCS[npc.id];
+      if (held && held.id === 'preserved_flower' && def.marriageable) return `X 送永恆之花向${def.name}告白`;
       if (held && held.id === 'blue_feather' && def.marriageable) return `X 向${def.name}求婚`;
-      if (def.shop) return `X 與${def.name}交易`;
+      if (def.shop && this.state.map === `shop_${def.shop}`) return `X 與${def.name}交易`;
       if (held) return `X 送 ${ITEMS[held.id].name} 給${def.name}`;
-      return `X 與${def.name}對話`;
+      if (def.marriageable && getNextHeartEvent(npc.id, this.state.npcs[npc.id])) return `X ✨ ${def.name}（愛情事件！）`;
+      return def.marriageable ? `X 與${def.name}聊天／約會` : `X 與${def.name}對話`;
     }
     if (this.state.map === 'farm' && Math.hypot(this.state.px - this.state.dog.x, this.state.py - this.state.dog.y) < 22) {
       return `X 摸摸${this.state.dogName}`;
@@ -1987,9 +2397,17 @@ export class Game {
     if (this.state.map === 'hill' && this.state.forage.some((f) => Math.hypot(f.x * TILE + 8 - this.state.px, f.y * TILE + 8 - this.state.py) < 24)) {
       return 'X 採集山菜／花朵';
     }
+    if (this.state.map === 'beach' && this.state.beachForage.some((f) => Math.hypot(f.x * TILE + 8 - this.state.px, f.y * TILE + 8 - this.state.py) < 24)) {
+      return 'X 撿起海邊貝殼／海星';
+    }
     const fest = this.getActiveFestival();
-    if (this.state.map === 'town' && fest && !this.state.festivalAttended[`${this.state.year}_${fest.id}`] && Math.hypot(this.state.px - 14.5 * TILE, this.state.py - 12.5 * TILE) < 42) {
-      return `X 參加「${fest.name}」！`;
+    if (fest && !this.state.festivalAttended[`${this.state.year}_${fest.id}`]) {
+      if (fest.id === 'fireworks' && this.state.map === 'beach' && Math.hypot(this.state.px - 13.5 * TILE, this.state.py - 13.5 * TILE) < 48) {
+        return `X 參加「${fest.name}」🎆`;
+      }
+      if (fest.id !== 'fireworks' && this.state.map === 'town' && Math.hypot(this.state.px - 14.5 * TILE, this.state.py - 12.5 * TILE) < 42) {
+        return `X 參加「${fest.name}」！`;
+      }
     }
     const hit = this._findInteractable(map, tx, ty) || this._findInteractable(map, Math.floor(this.state.px / TILE), Math.floor(this.state.py / TILE));
     if (hit && hit.label) return `X ${hit.label}`;
@@ -2055,6 +2473,52 @@ export class Game {
     }
     if (this.goddessShowTimer > 0) this.goddessShowTimer -= step;
     if (this.swingTimer > 0) this.swingTimer -= step;
+
+    // Heart rain FX (confession, dates, heart events, wedding)
+    if (this.heartRainTimer > 0) {
+      this.heartRainTimer -= step;
+      if (Math.random() < 0.45) {
+        this.heartRain.push({
+          x: Math.random() * 768,
+          y: 440,
+          vx: (Math.random() - 0.5) * 28,
+          vy: -(55 + Math.random() * 55),
+          size: 12 + Math.random() * 10,
+          color: ['#ff4d79', '#ff85a2', '#ff2e63', '#ffb3c6'][Math.floor(Math.random() * 4)],
+          t: 2.6 + Math.random() * 1.4,
+        });
+      }
+    }
+    for (let i = this.heartRain.length - 1; i >= 0; i--) {
+      const h = this.heartRain[i];
+      h.x += h.vx * step; h.y += h.vy * step; h.t -= step;
+      if (h.t <= 0 || h.y < -24) this.heartRain.splice(i, 1);
+    }
+
+    // Fireworks FX (Summer 24 Fireworks Festival, Confession, Wedding)
+    if (this.fireworksTimer > 0) {
+      this.fireworksTimer -= step;
+      this.fireworkCooldown -= step;
+      if (this.fireworkCooldown <= 0) {
+        this.fireworkCooldown = 0.55 + Math.random() * 0.45;
+        const cx = 110 + Math.random() * 548;
+        const cy = 60 + Math.random() * 150;
+        const palette = [['#ff5978','#ffd166','#ffffff'],['#5ce1e6','#7b68ee','#ffffff'],['#ffe066','#ff8c42','#fff4b8'],['#80ed99','#38b000','#ffffff']][Math.floor(Math.random() * 4)];
+        for (let i = 0; i < 24; i++) {
+          const a = (Math.PI * 2 * i) / 24 + (Math.random() - 0.5) * 0.15;
+          const sp = 55 + Math.random() * 95;
+          this.fireworkSparks.push({
+            x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+            color: palette[i % palette.length], t: 0.9 + Math.random() * 0.45,
+          });
+        }
+      }
+    }
+    for (let i = this.fireworkSparks.length - 1; i >= 0; i--) {
+      const sp = this.fireworkSparks[i];
+      sp.x += sp.vx * step; sp.y += sp.vy * step; sp.vy += 42 * step; sp.t -= step;
+      if (sp.t <= 0) this.fireworkSparks.splice(i, 1);
+    }
 
     // Fishing update
     if (this.mode === 'fishing' && this.fishing) {

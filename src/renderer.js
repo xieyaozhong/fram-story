@@ -109,6 +109,8 @@ export class Renderer {
 
     const tileAt = (tx, ty) => map.ground[ty]?.[tx];
     const isWaterLike = (t) => t === 'water' || t === 'bridge';
+    const isOceanLike = (t) => t === 'ocean' || t === 'pier';
+    const isSandLike = (t) => t === 'beach_sand' || t === 'path' || t === 'pier';
 
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1; x++) {
@@ -148,7 +150,7 @@ export class Renderer {
           } else if (g === 'path') {
             drawAutoTile3x6(ctx, sand, x, y, (dx, dy) => {
               const t = tileAt(x + dx, y + dy);
-              return t === 'path' || t === 'cobble' || t === 'plaza';
+              return t === 'path' || t === 'cobble' || t === 'plaza' || t === 'beach_sand';
             }, hash, [1, 3]);
           } else if (g === 'cobble' && W.cobble) {
             ctx.drawImage(W.cobble, x * RT, y * RT, RT, RT);
@@ -165,6 +167,37 @@ export class Renderer {
             }
             if (g === 'bridge' && W.bridge) {
               ctx.drawImage(W.bridge, x * RT, y * RT, RT, RT);
+            }
+          } else if (g === 'ocean' || g === 'pier') {
+            if (W.ocean) {
+              const oc = (wf + hash) % 3;
+              ctx.drawImage(W.ocean, oc * 32, 0, 32, 32, x * RT, y * RT, RT, RT);
+            } else {
+              ctx.fillStyle = '#1f8ac7'; ctx.fillRect(x * RT, y * RT, RT, RT);
+            }
+            if (g === 'ocean' && tileAt(x, y - 1) === 'beach_sand') {
+              const waveY = y * RT + Math.round(Math.sin(time * 2.6 + x * 0.6) * 2.5) + 3;
+              ctx.fillStyle = 'rgba(235, 252, 255, 0.72)';
+              ctx.fillRect(x * RT + 2, waveY, RT - 4, 3);
+              ctx.fillStyle = 'rgba(180, 240, 255, 0.45)';
+              ctx.fillRect(x * RT + 6, waveY + 6, RT - 12, 2);
+            }
+            if (g === 'pier' && W.pier) {
+              ctx.drawImage(W.pier, x * RT, y * RT, RT, RT);
+              if (tileAt(x, y + 1) !== 'pier') {
+                ctx.fillStyle = '#5c3416';
+                ctx.fillRect(x * RT + 4, (y + 1) * RT - 2, 6, 10);
+                ctx.fillRect(x * RT + RT - 10, (y + 1) * RT - 2, 6, 10);
+                ctx.fillStyle = 'rgba(255,255,255,0.5)';
+                ctx.fillRect(x * RT + 2, (y + 1) * RT + 7, 10, 2);
+                ctx.fillRect(x * RT + RT - 12, (y + 1) * RT + 7, 10, 2);
+              }
+            }
+          } else if (g === 'beach_sand') {
+            if (W.sandwater && isOceanLike(tileAt(x, y + 1))) {
+              ctx.drawImage(W.sandwater, 32, 4 * 32, 32, 32, x * RT, y * RT, RT, RT);
+            } else if (sand) {
+              drawAutoTile3x6(ctx, sand, x, y, (dx, dy) => isSandLike(tileAt(x + dx, y + dy)), hash, [1, 3]);
             }
           } else if (g === 'hotspring') {
             drawAutoTile3x6(ctx, hsSheet || waterSheet, x, y, (dx, dy) => tileAt(x + dx, y + dy) === 'hotspring', wf + x, [0, 1]);
@@ -347,15 +380,14 @@ export class Renderer {
       }
     }
 
-    // Hill forage
-    if (s.map === 'hill') {
-      for (const f of s.forage) {
-        const ic = this.sprites.getItemIcon(f.id);
-        pushSort(f.y * RT + 24, () => {
-          this._drawShadow(ctx, f.x * RT + 16, f.y * RT + 26, 10, 4, 0.25);
-          if (ic) ctx.drawImage(ic, f.x * RT + 2, f.y * RT + 2, 28, 28);
-        });
-      }
+    // Hill & Beach forage
+    const forageList = s.map === 'hill' ? s.forage : s.map === 'beach' ? (s.beachForage || []) : [];
+    for (const f of forageList) {
+      const ic = this.sprites.getItemIcon(f.id);
+      pushSort(f.y * RT + 24, () => {
+        this._drawShadow(ctx, f.x * RT + 16, f.y * RT + 26, 10, 4, 0.25);
+        if (ic) ctx.drawImage(ic, f.x * RT + 2, f.y * RT + 2, 28, 28);
+      });
     }
 
     // Buildings
@@ -378,6 +410,21 @@ export class Renderer {
         pushSort(p.y * RT + 26, () => {
           drawFenceTile(ctx, W.fence, p.x, p.y, (dx, dy) => fenceSet.has(`${p.x + dx},${p.y + dy}`));
         });
+        continue;
+      }
+      if (p.type === 'palm_tree') {
+        const spr = this.sprites.objects[(game.state?.season === 3) ? 'palm_tree_winter' : 'palm_tree'];
+        if (!spr) continue;
+        pushSort(p.y * RT + 26, () => {
+          ctx.drawImage(spr, Math.round(p.x * RT + 16 - spr.width / 2), Math.round((p.y + 1) * RT - spr.height + 6));
+        });
+        continue;
+      }
+      if (p.type === 'boat') {
+        const spr = this.sprites.objects.boat;
+        if (!spr) continue;
+        const bob = Math.round(Math.sin(game.time * 2.2 + p.x) * 3);
+        pushSort(p.y * RT + 26, () => ctx.drawImage(spr, p.x * RT, p.y * RT + bob));
         continue;
       }
       if (p.type === 'tree' || p.type === 'honey_tree') {
@@ -423,7 +470,7 @@ export class Renderer {
       if (!spr) continue;
       const dx = p.x * RT + (p.ox || 0) * SCALE;
       const dy = p.y * RT + (p.oy || 0) * SCALE;
-      const sy = p.type === 'calendar' ? 0 : p.y * RT + 26;
+      const sy = (p.type === 'calendar' || p.type === 'beach_blanket') ? 0 : p.y * RT + 26;
       pushSort(sy, () => ctx.drawImage(spr, dx, dy));
     }
 
@@ -504,8 +551,9 @@ export class Renderer {
       });
     }
 
-    // Active NPCs
+    // Active NPCs (skip cutscenePartner to avoid duplicates)
     for (const n of game.activeNpcs) {
+      if (game.cutscenePartner && game.cutscenePartner.id === n.id) continue;
       const nx = n.x * SCALE, ny = n.y * SCALE;
       const def = NPCS[n.id];
       const near = Math.hypot(n.x - s.px, n.y - s.py) < 30;
@@ -520,6 +568,16 @@ export class Renderer {
           ctx.fillStyle = '#fff8dc';
           ctx.fillText(def.name, Math.round(nx - tw / 2), Math.round(ny - 49));
         }
+      });
+    }
+
+    // Cutscene date/wedding/fireworks partner standing beside player!
+    if (game.cutscenePartner) {
+      const cp = game.cutscenePartner;
+      const cx = cp.x * SCALE, cy = cp.y * SCALE;
+      pushSort(cy + 8, () => {
+        this._drawShadow(ctx, cx, cy + 6, 12, 5, 0.28);
+        drawChar(cp.id, cx, cy, cp.dir || 'left', 0);
       });
     }
 
@@ -609,6 +667,11 @@ export class Renderer {
       drawBadge(12.5, 20.5, '↓ 後山');
     } else if (s.map === 'town') {
       drawBadge(1.3, 10.4, '← 牧場');
+      drawBadge(13.5, 19.3, '↓ 海邊');
+    } else if (s.map === 'beach') {
+      drawBadge(13.5, 0.9, '↑ 翠石鎮');
+      drawBadge(21, 1.5, '海之家');
+      drawBadge(13, 15.1, '🎣 釣魚碼頭');
     } else if (s.map === 'hill') {
       drawBadge(13, 0.8, '↑ 牧場');
       drawBadge(19.5, 3.8, '礦場');
@@ -648,10 +711,38 @@ export class Renderer {
 
     ctx.restore();
 
-    // 5. Screen-space ambient weather & day-night lighting
+    // 5. Screen-space ambient weather, day-night lighting, fireworks & heart rain!
     if (!INDOOR_MAPS.has(s.map)) {
       this._renderAmbient(game, s.weather, s.season);
       this._renderDayNight(game, map);
+    } else if (game.sceneTint === 'warm') {
+      ctx.fillStyle = 'rgba(255, 145, 55, 0.16)';
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    }
+
+    if (game.fireworkSparks && game.fireworkSparks.length) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const sp of game.fireworkSparks) {
+        ctx.globalAlpha = clamp(sp.t * 1.4, 0, 1);
+        ctx.fillStyle = sp.color;
+        ctx.fillRect(Math.round(sp.x), Math.round(sp.y), 4, 4);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(sp.x + 1), Math.round(sp.y + 1), 2, 2);
+      }
+      ctx.restore();
+    }
+
+    if (game.heartRain && game.heartRain.length) {
+      for (const h of game.heartRain) {
+        ctx.globalAlpha = clamp(h.t * 0.65, 0, 0.92);
+        ctx.font = `${Math.round(h.size)}px sans-serif`;
+        ctx.fillStyle = '#5c1428';
+        ctx.fillText('♥', Math.round(h.x + 1), Math.round(h.y + 1));
+        ctx.fillStyle = h.color;
+        ctx.fillText('♥', Math.round(h.x), Math.round(h.y));
+      }
+      ctx.globalAlpha = 1;
     }
 
     // 6. Fade overlay
@@ -696,7 +787,13 @@ export class Renderer {
     let tint = null;
     let lanternAlpha = 0;
 
-    if (m >= 1020 && m < 1140) {
+    if (game.sceneTint === 'sunset') {
+      tint = 'rgba(232, 92, 58, 0.30)';
+      lanternAlpha = 0.65;
+    } else if (game.sceneTint === 'night') {
+      tint = 'rgba(14, 22, 66, 0.56)';
+      lanternAlpha = 0.95;
+    } else if (m >= 1020 && m < 1140) {
       const t = (m - 1020) / 120;
       tint = `rgba(215, 95, 35, ${(t * 0.28).toFixed(3)})`;
       lanternAlpha = t * 0.55;
@@ -757,6 +854,21 @@ export class Renderer {
       if (spr) ctx.drawImage(spr, b.x * RT, b.y * RT, b.w * RT, b.h * RT);
     }
     for (const p of map.props) {
+      if (p.type === 'palm_tree') {
+        const spr = this.sprites.objects[(game.state?.season === 3) ? 'palm_tree_winter' : 'palm_tree'];
+        if (!spr) continue;
+        pushSort(p.y * RT + 26, () => {
+          ctx.drawImage(spr, Math.round(p.x * RT + 16 - spr.width / 2), Math.round((p.y + 1) * RT - spr.height + 6));
+        });
+        continue;
+      }
+      if (p.type === 'boat') {
+        const spr = this.sprites.objects.boat;
+        if (!spr) continue;
+        const bob = Math.round(Math.sin(game.time * 2.2 + p.x) * 3);
+        pushSort(p.y * RT + 26, () => ctx.drawImage(spr, p.x * RT, p.y * RT + bob));
+        continue;
+      }
       if (p.type === 'tree' || p.type === 'honey_tree') {
         const spr = this.sprites.trees[`${p.type}_0`];
         if (spr) ctx.drawImage(spr, Math.round(p.x * RT + 16 - spr.width / 2), Math.round((p.y + 1) * RT - spr.height + 6));

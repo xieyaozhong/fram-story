@@ -218,7 +218,7 @@ function buildProceduralProps() {
     obj.soup_pot = c;
   }
   // Fallback placeholders (for headless verification if images unavailable)
-  for (const k of ['weed','stone','boulder','branch','stump','mine_rock','rock_rim','sign','shipping_bin','counter','dispenser','bed','kitchen','mine_entrance','scarecrow']) {
+  for (const k of ['weed','stone','boulder','branch','stump','mine_rock','rock_rim','sign','shipping_bin','counter','dispenser','bed','kitchen','mine_entrance','scarecrow','boat','palm_tree','palm_tree_winter','umbrella_red','umbrella_blue','beach_blanket','bench']) {
     const { c, ctx } = makeCanvas(32, 32);
     outlineRect(ctx, 4, 4, 24, 24, '#888', '#333');
     obj[k] = c;
@@ -254,7 +254,7 @@ export function createSpriteBank() {
     const { c } = makeCanvas(128, 128);
     bank.animals[a] = c;
   }
-  for (const b of ['farmhouse','coop','barn','shop_general','shop_smith','shop_ranch','shop_clinic','shop_inn']) {
+  for (const b of ['farmhouse','coop','barn','shop_general','shop_smith','shop_ranch','shop_clinic','shop_inn','beach_shack']) {
     const { c } = makeCanvas(160, 128);
     bank.buildings[b] = c;
   }
@@ -399,6 +399,10 @@ export function createSpriteBank() {
       if (itemId === 'fish_s') out = slice32(ff, 18, 1);
       else if (itemId === 'fish_m') out = slice32(ff, 18, 3);
       else if (itemId === 'fish_l') out = slice32(ff, 18, 5);
+      else if (itemId === 'sea_bream') out = tintNonGreen(slice32(ff, 18, 1), '#ff7896');
+      else if (itemId === 'tuna') out = tintNonGreen(slice32(ff, 18, 5), '#3b6fc4');
+      else if (itemId === 'squid') out = tintNonGreen(slice32(ff, 18, 3), '#fff0dc');
+      else if (itemId === 'fish_fossil') out = tintNonGreen(slice32(ff, 18, 3), '#c9b38c');
     }
     if (!out) {
       const { c, ctx } = makeCanvas(16, 16);
@@ -438,6 +442,46 @@ export function createSpriteBank() {
         const col = itemId === 'moondrop' ? '#ffe047' : '#ff85b3';
         px(ctx, 7, 8, 2, 6, '#3ea832');
         circle(ctx, 8, 6, 4, col); circle(ctx, 8, 6, 1.5, '#ffffff');
+      } else if (itemId === 'preserved_flower') {
+        outlineRect(ctx, 5, 9, 6, 6, '#fff0c9', ol);
+        px(ctx, 6, 11, 4, 2, '#e84878');
+        circle(ctx, 5, 6, 3, '#ff6b9d');
+        circle(ctx, 11, 6, 3, '#ff9ec4');
+        circle(ctx, 8, 4, 3, '#ff3b77');
+        circle(ctx, 8, 5, 1, '#fff6a6');
+      } else if (itemId === 'love_bento') {
+        outlineRect(ctx, 2, 4, 12, 10, '#ff8fab', ol, '#ffc2d1');
+        px(ctx, 7, 4, 2, 10, '#ffe066');
+        px(ctx, 2, 8, 12, 2, '#ffe066');
+        px(ctx, 7, 7, 2, 2, '#e0245e');
+      } else if (itemId === 'shell_pink' || itemId === 'shell_blue') {
+        const col = itemId === 'shell_pink' ? '#ff9ec4' : '#63c5f2';
+        circle(ctx, 8, 9, 5, ol);
+        circle(ctx, 8, 8, 4, col);
+        px(ctx, 6, 6, 1, 5, '#ffffff');
+        px(ctx, 9, 6, 1, 5, '#ffffff');
+        px(ctx, 7, 12, 2, 2, '#fff0d1');
+      } else if (itemId === 'starfish') {
+        px(ctx, 7, 2, 2, 12, '#ffcf86');
+        px(ctx, 2, 7, 12, 2, '#ffcf86');
+        px(ctx, 4, 4, 8, 8, '#ffe6b8');
+        px(ctx, 7, 7, 2, 2, '#ff8fa3');
+      } else if (itemId === 'seaweed') {
+        // Wavy green coastal kelp ribbon
+        px(ctx, 3, 10, 10, 3, '#1a4d2b');
+        px(ctx, 4, 10, 8, 2, '#349c54');
+        px(ctx, 5, 7, 7, 3, '#1a4d2b');
+        px(ctx, 6, 7, 5, 2, '#4bc46d');
+        px(ctx, 7, 4, 5, 3, '#349c54');
+        px(ctx, 8, 5, 2, 1, '#8ef0a4');
+      } else if (itemId === 'shaved_ice') {
+        outlineRect(ctx, 4, 9, 8, 5, '#ffffff', '#3b75b8');
+        circle(ctx, 8, 7, 4, '#70e0ff');
+        px(ctx, 5, 4, 6, 2, '#ff6b9d');
+        px(ctx, 6, 6, 4, 1, '#ffe066');
+      } else if (itemId === 'pineapple_juice') {
+        outlineRect(ctx, 5, 5, 6, 9, '#ffd23f', ol, '#fff3b0');
+        px(ctx, 10, 2, 1, 5, '#ff4d6d');
       } else if (itemId === 'blue_feather') {
         for (let i = 0; i < 10; i++) {
           px(ctx, 3 + i, 12 - i, 4, 3, '#3b9eff');
@@ -451,7 +495,8 @@ export function createSpriteBank() {
           bamboo: '#b89448', wild_grape: '#7a3eb8', mushroom: '#c9884c', matsutake: '#8c5327',
           poison_mushroom: '#a832d9', chestnut: '#7d3a1d', riceball: '#ffffff',
           chocolate: '#633519', grape_juice: '#8c2d9e', apple_pie: '#d99041',
-          baked_yam: '#b8326a', veggie_soup: '#f08c2e',
+          baked_yam: '#b8326a', veggie_soup: '#f08c2e', seaweed: '#2f8a4c',
+          grilled_corn: '#f5b822', yakisoba: '#b86228',
         };
         circle(ctx, 8, 9, 5, ol);
         circle(ctx, 8, 9, 4, cmap[itemId] || '#e0b060');
@@ -482,13 +527,13 @@ export async function loadSpriteBank() {
     queue(bank.trees, `tree_${s}`, `trees/tree_${s}.png`);
     queue(bank.trees, `honey_tree_${s}`, `trees/honey_tree_${s}.png`);
   }
-  for (const k of ['dirt','sand','fence','waterfall','hotspring','goddess_water','plowed_dry','plowed_wet','cobble','plaza','bridge','mine_floor','mine_wall','mine_dug','stairs_up','stairs_down','cliff','wood_floor','straw_floor','wall','rug','mat']) {
+  for (const k of ['dirt','sand','sandwater','ocean','pier','fence','waterfall','hotspring','goddess_water','plowed_dry','plowed_wet','cobble','plaza','bridge','mine_floor','mine_wall','mine_dug','stairs_up','stairs_down','cliff','wood_floor','straw_floor','wall','rug','mat']) {
     queue(bank.world, k, `world/${k}.png`);
   }
-  for (const b of ['farmhouse','coop','barn','shop_general','shop_smith','shop_ranch','shop_clinic','shop_inn']) {
+  for (const b of ['farmhouse','coop','barn','shop_general','shop_smith','shop_ranch','shop_clinic','shop_inn','beach_shack']) {
     queue(bank.buildings, b, `buildings/${b}.png`);
   }
-  for (const p of ['shipping_bin','sign','scarecrow','stone','boulder','mine_rock','rock_rim','weed','branch','stump','mine_entrance','bed','kitchen','counter','dispenser']) {
+  for (const p of ['shipping_bin','sign','scarecrow','stone','boulder','mine_rock','rock_rim','weed','branch','stump','mine_entrance','bed','kitchen','counter','dispenser','boat','palm_tree','palm_tree_winter','umbrella_red','umbrella_blue','beach_blanket','bench']) {
     queue(bank.objects, p, `props/${p}.png`);
   }
   for (const a of ['chicken','chicken_gold','chick','cow','sheep','sheep_sheared','dog']) {

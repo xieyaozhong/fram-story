@@ -31,13 +31,14 @@ function makeShopInterior(id, shopId, shopName) {
   const interactables = [
     { x: 4, y: 3, w: 3, h: 1, action: 'shop', shopId, label: `向${shopName}交易` },
   ];
-  const returnMap = 'town';
+  const returnMap = shopId === 'beach' ? 'beach' : 'town';
   const exits = {
     general: { tx: 6, ty: 8 },
     smith: { tx: 14, ty: 8 },
     ranch: { tx: 22, ty: 8 },
     clinic: { tx: 6, ty: 17 },
     inn: { tx: 22, ty: 17 },
+    beach: { tx: 21, ty: 7 },
   }[shopId];
 
   return {
@@ -265,7 +266,7 @@ export function buildStaticMaps() {
     fillRect(g, 5, 7, 19, 2, 'cobble');
     fillRect(g, 5, 7, 2, 11, 'cobble');
     fillRect(g, 21, 7, 2, 11, 'cobble');
-    fillRect(g, 13, 7, 2, 11, 'cobble');
+    fillRect(g, 13, 7, 2, 14, 'cobble'); // extends south to Emerald Beach!
     // Central Rose Plaza!
     fillRect(g, 10, 9, 9, 7, 'plaza');
 
@@ -302,7 +303,7 @@ export function buildStaticMaps() {
     // Trees framing town
     const trees = [
       [1,2],[1,5],[10,2],[18,2],[27,2],[27,6],[27,10],[27,14],[27,18],
-      [1,15],[1,18],[4,19],[10,19],[14,19],[18,19],[23,19],
+      [1,15],[1,18],[4,19],[10,19],[18,19],[23,19],
     ];
     for (const [tx, ty] of trees) {
       props.push({ type: 'tree', x: tx, y: ty, ox: -8, oy: -28 });
@@ -322,9 +323,12 @@ export function buildStaticMaps() {
       { x: 22, y: 6, to: 'shop_ranch', tx: 5, ty: 7, dir: 'up', shopGate: 'ranch' },
       { x: 6, y: 16, to: 'shop_clinic', tx: 5, ty: 7, dir: 'up', shopGate: 'clinic' },
       { x: 22, y: 16, to: 'shop_inn', tx: 5, ty: 7, dir: 'up', shopGate: 'inn' },
+      // South exit -> Emerald Beach
+      { x: 13, y: 20, to: 'beach', tx: 13, ty: 1, dir: 'down' },
+      { x: 14, y: 20, to: 'beach', tx: 14, ty: 1, dir: 'down' },
     ];
     const interactables = [
-      { x: 2, y: 10, w: 1, h: 1, action: 'sign', text: '← 返回牧場｜歡迎來到「翠石鎮」！\n中央為玫瑰廣場，各季節祭典皆在此舉行。' },
+      { x: 2, y: 10, w: 1, h: 1, action: 'sign', text: '← 返回牧場 ｜ ↓ 南方：翠石海灘（海之家／碼頭釣魚／約會勝地）\n中央為玫瑰廣場，各季節祭典皆在此舉行。' },
       { x: 9, y: 6, w: 1, h: 1, action: 'sign', text: '【傑夫雜貨店】販售當季種子、食材、大背包與青色羽毛。\n營業：AM 9:00〜PM 6:00（週日公休）' },
       { x: 17, y: 6, w: 1, h: 1, action: 'sign', text: '【賽巴鍛造屋】工具升級（銅/銀/金/秘銀）、刷子、擠奶器、剪毛器。\n營業：AM 10:00〜PM 5:00（週四公休）' },
       { x: 25, y: 6, w: 1, h: 1, action: 'sign', text: '【巴爺動物牧場】購買雞、乳牛、綿羊、飼料與動物藥。\n營業：AM 9:00〜PM 5:00（週一公休）' },
@@ -425,16 +429,85 @@ export function buildStaticMaps() {
     };
   }
 
-  // ===== 8–12. SHOP INTERIORS =====
+  // ===== 6B. EMERALD BEACH (28 x 20) =====
+  {
+    const w = 28, h = 20;
+    const g = makeGrid(w, h, 'grass');
+    // Entry sandy road from town (north)
+    fillRect(g, 12, 0, 4, 4, 'path');
+    // Golden coastal beach sand
+    fillRect(g, 0, 4, w, 7, 'beach_sand');
+    // Sparkling ocean
+    fillRect(g, 0, 11, w, 9, 'ocean');
+    // Long wooden pier stretching into the ocean!
+    fillRect(g, 12, 11, 3, 5, 'pier');
+
+    const buildings = [
+      { id: 'beach_shack', sprite: 'beach_shack', x: 19, y: 2, w: 5, h: 4, door: { x: 21, y: 5 } },
+    ];
+    const solid = [
+      { x: 19, y: 3, w: 5, h: 2 }, // beach shack
+      { x: 17, y: 5, w: 2, h: 1 }, // shipping bin
+      { x: 4, y: 9, w: 2, h: 1 },  // west bench
+      { x: 16, y: 9, w: 2, h: 1 }, // east bench
+      { x: 6, y: 7, w: 1, h: 1 },  // red umbrella pole
+      { x: 22, y: 8, w: 1, h: 1 }, // blue umbrella pole
+      { x: 11, y: 3, w: 1, h: 1 }, // welcome sign
+      { x: 15, y: 10, w: 1, h: 1 }, // pier lantern/sign
+    ];
+    const props = [
+      { type: 'shipping_bin', x: 17, y: 5, ox: 0, oy: -6 },
+      { type: 'umbrella_red', x: 6, y: 7, ox: -8, oy: -18 },
+      { type: 'umbrella_blue', x: 22, y: 8, ox: -8, oy: -18 },
+      { type: 'beach_blanket', x: 8, y: 8, ox: 0, oy: 0 },
+      { type: 'bench', x: 4, y: 9, ox: 0, oy: -4 },
+      { type: 'bench', x: 16, y: 9, ox: 0, oy: -4 },
+      { type: 'boat', x: 4, y: 13, ox: 0, oy: -4 },
+      { type: 'boat', x: 20, y: 14, ox: 0, oy: -4 },
+      { type: 'lantern', x: 11, y: 10, ox: 0, oy: -12 },
+      { type: 'lantern', x: 15, y: 10, ox: 0, oy: -12 },
+      { type: 'sign', x: 11, y: 3, ox: 0, oy: -4 },
+    ];
+    // Tropical palm trees along the sunny coast
+    const palms = [[2, 3], [6, 3], [9, 2], [17, 2], [25, 4], [26, 8], [1, 7], [2, 10]];
+    for (const [tx, ty] of palms) {
+      props.push({ type: 'palm_tree', x: tx, y: ty, ox: -16, oy: -48 });
+      solid.push({ x: tx, y: ty, w: 1, h: 1 });
+    }
+    const warps = [
+      { x: 12, y: 0, to: 'town', tx: 13, ty: 19, dir: 'up' },
+      { x: 13, y: 0, to: 'town', tx: 13, ty: 19, dir: 'up' },
+      { x: 14, y: 0, to: 'town', tx: 14, ty: 19, dir: 'up' },
+      { x: 15, y: 0, to: 'town', tx: 14, ty: 19, dir: 'up' },
+      { x: 21, y: 5, to: 'shop_beach', tx: 5, ty: 7, dir: 'up', shopGate: 'beach' },
+    ];
+    const interactables = [
+      { x: 17, y: 5, w: 2, h: 1, action: 'ship', label: '出貨箱（投入出貨）' },
+      { x: 11, y: 3, w: 1, h: 1, action: 'sign', text: '↑ 返回翠石鎮 ｜ 歡迎來到「翠石海灘」！\n沙灘上每天會沖上貝殼與海星；走上南邊木棧道碼頭可釣海魚、看夕陽，也是夏 24 日「煙火大會」的會場！' },
+      { x: 4, y: 9, w: 2, h: 1, action: 'beach_view', label: '坐在長椅上看海' },
+      { x: 16, y: 9, w: 2, h: 1, action: 'beach_view', label: '坐在長椅上看海' },
+      { x: 8, y: 8, w: 2, h: 1, action: 'beach_view', label: '在野餐墊上吹海風' },
+    ];
+    maps.beach = {
+      id: 'beach', w, h, ground: g, buildings, props, solid, warps, interactables,
+      forageSpots: [
+        [3, 6], [5, 6], [10, 6], [11, 8], [16, 7], [18, 9], [20, 7], [24, 7], [23, 10], [7, 10],
+      ],
+      indoor: false,
+    };
+  }
+
+  // ===== 8–13. SHOP INTERIORS =====
   maps.shop_general = makeShopInterior('shop_general', 'general', '傑夫雜貨店');
   maps.shop_smith   = makeShopInterior('shop_smith', 'smith', '賽巴鍛造屋');
   maps.shop_ranch   = makeShopInterior('shop_ranch', 'ranch', '巴爺動物牧場');
   maps.shop_clinic  = makeShopInterior('shop_clinic', 'clinic', '翠石診療所');
   maps.shop_inn     = makeShopInterior('shop_inn', 'inn', '達叔宿屋酒館');
+  maps.shop_beach   = makeShopInterior('shop_beach', 'beach', '阿海的海之家');
 
   return maps;
 }
 
 export function isWaterTile(tile) {
-  return tile === 'water' || tile === 'goddess_water';
+  return tile === 'water' || tile === 'goddess_water' || tile === 'ocean';
 }

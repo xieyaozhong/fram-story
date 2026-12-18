@@ -143,8 +143,25 @@ export const ITEMS = {
   fish_s: { id: 'fish_s', name: '小魚', cat: 'fish', sell: 50, eat: { sta: 6, fat: -1 }, desc: '河裡活蹦亂跳的小魚。' },
   fish_m: { id: 'fish_m', name: '中魚', cat: 'fish', sell: 110, eat: { sta: 12, fat: -3 }, desc: '肉質鮮美的中型魚。' },
   fish_l: { id: 'fish_l', name: '大魚', cat: 'fish', sell: 200, eat: { sta: 20, fat: -6 }, desc: '很有份量的河魚！' },
+  sea_bream: { id: 'sea_bream', name: '真鯛', cat: 'fish', sell: 180, eat: { sta: 18, fat: -5 }, desc: '翠石海灘碼頭釣到的鮮美粉紅海鯛。' },
+  tuna: { id: 'tuna', name: '黑鮪魚', cat: 'fish', sell: 380, eat: { sta: 30, fat: -10 }, desc: '大海中的稀有巨魚！賣價相當驚人。' },
+  squid: { id: 'squid', name: '透抽', cat: 'fish', sell: 120, eat: { sta: 12, fat: -3 }, desc: '彈牙新鮮的海岸透抽，烤來吃很香。' },
+  fish_fossil: { id: 'fish_fossil', name: '古代魚化石', cat: 'ore', sell: 900, desc: '深海沖上來的傳說級珍貴化石！' },
   boot: { id: 'boot', name: '舊長靴', cat: 'junk', sell: 1, desc: '不知是誰掉進河裡的破靴子。' },
   pirate_treasure: { id: 'pirate_treasure', name: '海盜寶藏', cat: 'ore', sell: 700, desc: '居然釣到了傳說中的閃亮寶箱！' },
+
+  // Beach shells & forage
+  shell_pink: { id: 'shell_pink', name: '粉紅貝殼', cat: 'forage', sell: 55, desc: '海邊撿到的夢幻粉紅貝殼，送禮很受歡迎！' },
+  shell_blue: { id: 'shell_blue', name: '藍色貝殼', cat: 'forage', sell: 65, desc: '閃耀海洋光澤的美麗藍貝殼。' },
+  starfish: { id: 'starfish', name: '白色海星', cat: 'forage', sell: 90, desc: '沙灘上少見的純白海星，帶點浪漫氣息。' },
+  seaweed: { id: 'seaweed', name: '海帶', cat: 'forage', sell: 45, eat: { sta: 8, fat: -6 }, desc: '浪花打上岸的鮮嫩海帶。' },
+
+  // Beach shack treats & romance gifts
+  shaved_ice: { id: 'shaved_ice', name: '夏威夷刨冰', cat: 'food', buy: 120, sell: 60, eat: { sta: 20, fat: -22 }, desc: '海之家招牌七彩刨冰，消暑又消除疲勞！' },
+  pineapple_juice: { id: 'pineapple_juice', name: '鳳梨汁', cat: 'food', buy: 180, sell: 95, eat: { sta: 32, fat: -22 }, desc: '酸甜冰涼的現榨鳳梨汁，阿海與女孩們都愛！' },
+  grilled_corn: { id: 'grilled_corn', name: '醬燒烤玉米', cat: 'food', buy: 160, sell: 85, eat: { sta: 38, fat: -14 }, desc: '海風配炭火焦香烤玉米，絕配！' },
+  yakisoba: { id: 'yakisoba', name: '海之家炒麵', cat: 'food', buy: 220, sell: 120, eat: { sta: 52, fat: -20 }, desc: '份量十足的鐵板炒麵，小杏與阿海的最愛！' },
+  love_bento: { id: 'love_bento', name: '愛心便當', cat: 'food', sell: 150, eat: { sta: 65, fat: -35 }, desc: '親愛的伴侶早起為你做的特製便當，滿載幸福滋味♡' },
 
   // Shop food & drinks
   riceball: { id: 'riceball', name: '飯糰', cat: 'food', buy: 60, sell: 30, eat: { sta: 22, fat: -5 }, desc: '樸實美味的三角飯糰。' },
@@ -168,7 +185,8 @@ export const ITEMS = {
   chicken_feed: { id: 'chicken_feed', name: '雞飼料', cat: 'care', buy: 10, sell: 0, desc: '放在雞舍的飼料槽裡，每天一隻雞吃一份。' },
   fodder: { id: 'fodder', name: '牧草飼料', cat: 'care', buy: 20, sell: 0, desc: '放在動物小屋的飼料槽裡，供乳牛與綿羊食用。' },
   animal_medicine: { id: 'animal_medicine', name: '動物藥', cat: 'care', buy: 150, sell: 0, desc: '治療生病（頭上出現骷髏）的動物。' },
-  blue_feather: { id: 'blue_feather', name: '青色羽毛', cat: 'special', buy: 1000, sell: 0, desc: '翠石鎮的求婚信物！送給橙心／紅心的對象就能求婚。' },
+  preserved_flower: { id: 'preserved_flower', name: '永恆之花', cat: 'special', buy: 300, sell: 0, desc: '不會凋謝的告白花束！送給藍心以上（200+）的心儀對象即可告白成為「戀人」💕' },
+  blue_feather: { id: 'blue_feather', name: '青色羽毛', cat: 'special', buy: 1000, sell: 0, desc: '翠石鎮的求婚信物！送給已成為戀人且達橙心／紅心的對象就能求婚💍' },
 };
 
 // Auto-generate crop & seed items
@@ -198,6 +216,7 @@ export const RECIPES = [
 export const FESTIVALS = [
   { season: 0, day: 14, id: 'spring_fest', name: '春之花見祭', desc: 'AM 10:00〜PM 6:00 在翠石鎮廣場賞櫻聊天，大家都會非常開心！' },
   { season: 1, day: 7,  id: 'chicken_fest', name: '鬥雞祭', desc: 'AM 10:00〜PM 6:00 在翠石鎮廣場舉辦！讓你的愛雞出戰贏取黃金蛋！' },
+  { season: 1, day: 24, id: 'fireworks', name: '海邊煙火大會', desc: 'PM 6:00〜PM 10:00 在「翠石海灘」碼頭舉辦！邀請心儀對象一起在夜空下看煙火♡' },
   { season: 2, day: 9,  id: 'harvest_fest', name: '收穫祭', desc: 'AM 10:00〜PM 6:00 帶著一項食材前往廣場，投入大家的大湯鍋吧！' },
   { season: 3, day: 24, id: 'starry_night', name: '星夜祭', desc: 'PM 6:00〜PM 10:00 在廣場或自宅與最親密的夥伴共度浪漫冬夜！' },
 ];
@@ -207,13 +226,14 @@ export const NPCS = {
     id: 'vivi', name: '小薇', role: '活潑女孩', marriageable: true,
     bday: { season: 1, day: 3 },
     palette: { hair: '#ff7fb0', hairD: '#c9497a', skin: '#ffe0c4', outfit: '#ff96b8', outfit2: '#ffffff', eye: '#c43b6e' },
-    love: ['spa_egg', 'strawberry', 'strawberry_milk', 'apple_pie', 'honey', 'pink_cat', 'egg_l', 'egg_g', 'pink_diamond'],
-    like: ['egg_s', 'egg_m', 'chocolate', 'moondrop', 'corn', 'fried_egg'],
+    love: ['spa_egg', 'strawberry', 'strawberry_milk', 'apple_pie', 'honey', 'pink_cat', 'egg_l', 'egg_g', 'pink_diamond', 'shell_pink', 'shaved_ice'],
+    like: ['egg_s', 'egg_m', 'chocolate', 'moondrop', 'corn', 'fried_egg', 'pineapple_juice', 'starfish'],
     dislike: ['boot', 'junk_ore', 'poison_mushroom', 'green_pepper', 'blue_grass'],
     schedule: [
       { until: 600,  map: 'town', x: 6, y: 12, rain: { map: 'shop_ranch', x: 7, y: 5 } },
-      { until: 900,  map: 'hill', x: 10, y: 11, rain: { map: 'shop_ranch', x: 7, y: 5 } },
-      { until: 1110, map: 'town', x: 13, y: 11, rain: { map: 'shop_ranch', x: 7, y: 5 } },
+      { until: 840,  map: 'hill', x: 10, y: 11, rain: { map: 'shop_ranch', x: 7, y: 5 } },
+      { until: 1050, map: 'beach', x: 10, y: 9, rain: { map: 'shop_ranch', x: 7, y: 5 } },
+      { until: 1170, map: 'town', x: 13, y: 11, rain: { map: 'shop_ranch', x: 7, y: 5 } },
       { until: 1440, map: 'shop_inn', x: 4, y: 6 },
     ],
     lines: {
@@ -239,13 +259,13 @@ export const NPCS = {
     id: 'elise', name: '艾莉絲', role: '診療所護士', marriageable: true,
     bday: { season: 0, day: 16 },
     palette: { hair: '#8c5230', hairD: '#593018', skin: '#ffe2c8', outfit: '#f7f7fb', outfit2: '#75b8f0', eye: '#4a7a42' },
-    love: ['moondrop', 'strawberry_milk', 'hot_milk', 'milk_l', 'milk_m', 'spa_egg', 'turnip_salad', 'pink_diamond', 'apple_pie'],
-    like: ['milk_s', 'strawberry', 'chocolate', 'pink_cat', 'honey', 'red_grass', 'blue_grass'],
+    love: ['moondrop', 'strawberry_milk', 'hot_milk', 'milk_l', 'milk_m', 'spa_egg', 'turnip_salad', 'pink_diamond', 'apple_pie', 'shell_pink', 'pineapple_juice'],
+    like: ['milk_s', 'strawberry', 'chocolate', 'pink_cat', 'honey', 'red_grass', 'blue_grass', 'shaved_ice', 'starfish'],
     dislike: ['boot', 'junk_ore', 'poison_mushroom', 'grape_juice'],
     schedule: [
       { until: 540,  map: 'town', x: 17, y: 12, rain: { map: 'shop_clinic', x: 7, y: 5 } },
       { until: 960,  map: 'shop_clinic', x: 7, y: 5 },
-      { until: 1140, map: 'town', x: 15, y: 13, rain: { map: 'shop_clinic', x: 7, y: 5 } },
+      { until: 1140, map: 'beach', x: 6, y: 9, rain: { map: 'shop_clinic', x: 7, y: 5 } },
       { until: 1440, map: 'shop_clinic', x: 6, y: 6 },
     ],
     lines: {
@@ -271,8 +291,8 @@ export const NPCS = {
     id: 'anzu', name: '小杏', role: '宿屋招牌娘', marriageable: true,
     bday: { season: 1, day: 17 },
     palette: { hair: '#e85d24', hairD: '#a1340c', skin: '#ffe0c2', outfit: '#4aa642', outfit2: '#ffe270', eye: '#3b8252' },
-    love: ['stew', 'spa_egg', 'fried_egg', 'baked_yam', 'matsutake', 'egg_g', 'veggie_soup', 'pink_diamond', 'apple_pie'],
-    like: ['egg_s', 'egg_m', 'egg_l', 'chocolate', 'riceball', 'bread', 'honey', 'milk_m', 'sweet_potato'],
+    love: ['stew', 'spa_egg', 'fried_egg', 'baked_yam', 'matsutake', 'egg_g', 'veggie_soup', 'pink_diamond', 'apple_pie', 'yakisoba', 'grilled_corn'],
+    like: ['egg_s', 'egg_m', 'egg_l', 'chocolate', 'riceball', 'bread', 'honey', 'milk_m', 'sweet_potato', 'shaved_ice', 'sea_bream'],
     dislike: ['boot', 'junk_ore', 'poison_mushroom', 'white_grass'],
     schedule: [
       { until: 600,  map: 'hill', x: 16, y: 10, rain: { map: 'shop_inn', x: 7, y: 5 } },
@@ -303,14 +323,14 @@ export const NPCS = {
     id: 'karena', name: '凱倫娜', role: '雜貨店千金', marriageable: true,
     bday: { season: 2, day: 15 },
     palette: { hair: '#f5d256', hairD: '#b88c1e', skin: '#ffe4cc', outfit: '#6348b5', outfit2: '#f2e8ff', eye: '#3b9c8c' },
-    love: ['grape_juice', 'matsutake', 'baked_yam', 'bamboo', 'corn', 'spa_egg', 'pink_diamond', 'pirate_treasure'],
-    like: ['fish_l', 'fish_m', 'potato', 'sweet_potato', 'egg_m', 'egg_l', 'stew', 'moondrop', 'pink_cat'],
+    love: ['grape_juice', 'matsutake', 'baked_yam', 'bamboo', 'corn', 'spa_egg', 'pink_diamond', 'pirate_treasure', 'shell_blue', 'grilled_corn', 'tuna'],
+    like: ['fish_l', 'fish_m', 'potato', 'sweet_potato', 'egg_m', 'egg_l', 'stew', 'moondrop', 'pink_cat', 'sea_bream', 'squid', 'pineapple_juice'],
     dislike: ['boot', 'junk_ore', 'poison_mushroom', 'chocolate', 'apple_pie'],
     schedule: [
       { until: 600,  map: 'town', x: 7, y: 8, rain: { map: 'shop_general', x: 7, y: 5 } },
-      { until: 1020, map: 'town', x: 16, y: 10, rain: { map: 'shop_general', x: 7, y: 5 } },
-      { until: 1320, map: 'shop_inn', x: 8, y: 7 },
-      { until: 1440, map: 'town', x: 7, y: 8 },
+      { until: 960,  map: 'town', x: 16, y: 10, rain: { map: 'shop_general', x: 7, y: 5 } },
+      { until: 1170, map: 'beach', x: 13, y: 14, rain: { map: 'shop_inn', x: 8, y: 7 } },
+      { until: 1440, map: 'shop_inn', x: 8, y: 7 },
     ],
     lines: {
       hi: [
@@ -329,6 +349,39 @@ export const NPCS = {
       like: '哼哼，這個我挺喜歡的，收下囉。',
       neutral: '喔，謝謝啦。',
       dislike: '抱歉，我不太喜歡這類東西呢。',
+    },
+  },
+  kai: {
+    id: 'kai', name: '阿海', role: '海之家店長', marriageable: true,
+    shop: 'beach',
+    bday: { season: 1, day: 22 },
+    palette: { hair: '#4a2e1a', hairD: '#29170b', skin: '#e6ae7a', outfit: '#ffffff', outfit2: '#9b4ce0', eye: '#3b2414' },
+    love: ['pineapple', 'pineapple_juice', 'corn', 'grilled_corn', 'yakisoba', 'tuna', 'sea_bream', 'shell_blue', 'pirate_treasure', 'pink_diamond'],
+    like: ['egg_s', 'egg_m', 'egg_l', 'bread', 'fish_m', 'fish_l', 'squid', 'tomato', 'onion', 'starfish', 'shaved_ice'],
+    dislike: ['boot', 'junk_ore', 'poison_mushroom', 'turnip', 'potato'],
+    schedule: [
+      { until: 600,  map: 'beach', x: 14, y: 12, rain: { map: 'shop_beach', x: 5, y: 2 } },
+      { until: 1080, map: 'shop_beach', x: 5, y: 2 },
+      { until: 1260, map: 'beach', x: 18, y: 8, rain: { map: 'shop_inn', x: 6, y: 7 } },
+      { until: 1440, map: 'shop_inn', x: 6, y: 7 },
+    ],
+    lines: {
+      hi: [
+        '喲！今天的海風超舒服的吧！歡迎隨時來我的海之家喝杯鳳梨汁！',
+        '站在木棧道盡頭聽海浪聲，什麼煩惱都會被吹走喔。',
+        '聽說夏 24 日的煙火大會超美，你有想約的人了嗎？',
+        '如果挖到或種出鳳梨，一定要第一個讓我看看，那可是大海的味道！',
+      ],
+      rain: '下雨天的海邊別有一番風味，進海之家躲躲雨吃盤炒麵吧！',
+      high: [
+        '哈哈，看到你走上沙灘，我整天都在等這一刻呢♡',
+        '以前我總想四處流浪，現在卻覺得留在翠石海灘陪你也不錯喔！',
+      ],
+      married: '早安，我的陽光♡ 今天也一起元氣滿滿出發吧，晚上去海邊吹風！',
+      love: '哇哈哈！這正是我最想要的！你太懂我的心了吧♡',
+      like: '哦，謝謝你！這很棒耶，我超開心♪',
+      neutral: '謝啦，收下囉！',
+      dislike: '呃…這個我有點招架不住哈哈。',
     },
   },
   thomas: {
@@ -468,6 +521,7 @@ export const SHOP_HOURS = {
   ranch:   { open: 540, close: 1020, closedDay: 1, label: 'AM 9:00〜PM 5:00（週一公休）' },
   clinic:  { open: 540, close: 1020, closedDay: 3, label: 'AM 9:00〜PM 5:00（週三公休）' },
   inn:     { open: 600, close: 1320, closedDay: -1, label: 'AM 10:00〜PM 10:00（全年無休）' },
+  beach:   { open: 540, close: 1140, closedDay: -1, label: 'AM 9:00〜PM 7:00（全年無休）' },
 };
 
 export const ANIMAL_PRICES = {
