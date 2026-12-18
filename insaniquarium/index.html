@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>怪怪水族館：深海大作戰</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="tank-frame">
+      <!-- Top Glossy PopCap-Style Metallic Aqua Shop Bar -->
+      <header id="shop-bar" class="hidden">
+        <div id="shop-slots" class="shop-slots"></div>
+        <div class="hud-right">
+          <div class="money-box">
+            <div class="money-top">
+              <span id="stage-badge" class="stage-badge">Tank 1-1</span>
+              <span id="timer-badge" class="timer-badge hidden">03:00</span>
+            </div>
+            <div id="money-val" class="money-val">$200</div>
+          </div>
+          <div class="sys-btns">
+            <button id="btn-mute" class="sys-btn" title="開關音效 (M)">🔊</button>
+            <button id="btn-pause" class="sys-btn" title="暫停 (P)">⏸</button>
+            <button id="btn-menu" class="sys-btn" title="回主選單">🏠</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Alien Invasion Warning Strip -->
+      <div id="alien-banner" class="alien-banner hidden">
+        <span id="alien-banner-text">⚠ 警告！外星人即將來襲！</span>
+      </div>
+
+      <!-- Main Underwater Canvas -->
+      <div id="canvas-wrap">
+        <canvas id="game-canvas" width="960" height="540"></canvas>
+        <!-- Quick Floating Tip -->
+        <div id="toast-box" class="toast-box"></div>
+        <!-- Active Pet Strip (bottom-left subtle badge) -->
+        <div id="active-pets-hud" class="active-pets-hud hidden"></div>
+        <!-- Tank Bottom Controls Hint -->
+        <div id="bottom-hint" class="bottom-hint hidden">
+          左鍵點擊水面餵食（$5）｜點金幣撿取｜點外星人發射雷射擊退｜右鍵強制餵食｜快捷鍵 <kbd>1</kbd>–<kbd>7</kbd> 購買
+        </div>
+      </div>
+
+      <!-- Title Screen Overlay -->
+      <div id="title-overlay" class="overlay">
+        <div class="title-panel glass-panel">
+          <div class="title-tag">DELUXE EDITION · 水族箱經典復刻</div>
+          <h1 class="game-title">怪怪水族館</h1>
+          <div class="game-subtitle">養魚 · 孵蛋 · 收服寵物 · 擊退外星人！</div>
+          <div id="title-pet-parade" class="pet-parade"></div>
+          <div class="title-btns">
+            <button id="btn-adventure" class="aqua-btn aqua-gold">🐟 冒險模式</button>
+            <button id="btn-continue" class="aqua-btn aqua-green hidden">▶ 繼續冒險</button>
+            <button id="btn-timetrial" class="aqua-btn aqua-cyan">⏱ 計時挑戰 (3分鐘)</button>
+            <button id="btn-zen" class="aqua-btn aqua-purple">✨ 自由養成 ($5,000)</button>
+          </div>
+          <div class="title-stats" id="title-stats"></div>
+          <a id="btn-go-farm" class="switch-game-link" href="../" target="_blank" rel="noopener noreferrer">🌱 另開分頁玩《牧場物語》 ↗</a>
+        </div>
+      </div>
+
+      <!-- Pet Selection / Stage Select Modal -->
+      <div id="pet-modal" class="overlay hidden">
+        <div class="modal-panel glass-panel">
+          <h2 id="pet-modal-title">選擇出戰寵物（最多 3 隻）</h2>
+          <p id="pet-modal-sub" class="modal-sub">已解鎖寵物會陪你一起進水族箱幫忙撿錢、生魚或打外星人！</p>
+          <div id="stage-picker" class="stage-picker hidden"></div>
+          <div id="pet-grid" class="pet-grid"></div>
+          <div id="pet-desc-box" class="pet-desc-box">點選上方寵物查看能力並切換出戰（最多 3 隻）。</div>
+          <div class="modal-actions">
+            <button id="btn-pet-go" class="aqua-btn aqua-gold">開始關卡！</button>
+            <button id="btn-pet-back" class="aqua-btn">返回</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stage Clear / Egg Hatch Modal -->
+      <div id="hatch-modal" class="overlay hidden">
+        <div class="modal-panel glass-panel hatch-panel">
+          <div class="hatch-rays"></div>
+          <div class="title-tag" id="hatch-tag">STAGE CLEAR!</div>
+          <h2 id="hatch-title">神秘蛋孵化了！</h2>
+          <canvas id="hatch-canvas" width="160" height="160" class="hatch-canvas"></canvas>
+          <h3 id="hatch-pet-name" class="hatch-pet-name">史丁奇（蝸牛）</h3>
+          <p id="hatch-pet-desc" class="hatch-pet-desc"></p>
+          <div id="hatch-summary" class="hatch-summary"></div>
+          <div class="modal-actions">
+            <button id="btn-hatch-next" class="aqua-btn aqua-gold">前往下一關 ▶</button>
+            <button id="btn-hatch-menu" class="aqua-btn">回主選單</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pause / Game Over / Time Trial Result Modal -->
+      <div id="state-modal" class="overlay hidden">
+        <div class="modal-panel glass-panel state-panel">
+          <h2 id="state-title">遊戲暫停</h2>
+          <p id="state-desc" class="modal-sub"></p>
+          <div id="state-stats" class="hatch-summary"></div>
+          <div class="modal-actions" id="state-actions"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
