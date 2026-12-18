@@ -1,12 +1,12 @@
 import { AudioEngine } from './audio.js';
-import { createSpriteBank } from './sprites.js';
+import { loadSpriteBank } from './sprites.js';
 import { Game } from './game.js';
 import { Renderer } from './renderer.js';
 import { UIController } from './ui.js';
 
 const canvas = document.getElementById('game-canvas');
 const audio = new AudioEngine();
-const sprites = createSpriteBank();
+const sprites = await loadSpriteBank();
 const game = new Game(audio);
 const renderer = new Renderer(canvas, sprites);
 const ui = new UIController(game, sprites);

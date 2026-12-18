@@ -92,6 +92,7 @@ export function buildStaticMaps() {
       { type: 'sign', x: 10, y: 19, ox: 0, oy: -4 },
       { type: 'lantern', x: 17, y: 6, ox: 0, oy: -12 },
       { type: 'lantern', x: 13, y: 20, ox: 0, oy: -12 },
+      { type: 'scarecrow', x: 17, y: 9, ox: 0, oy: -16 },
     ];
     // Border trees framing the cozy farm
     const treeCoords = [

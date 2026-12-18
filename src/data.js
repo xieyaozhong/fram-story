@@ -339,9 +339,9 @@ export const NPCS = {
     like: ['turnip', 'potato', 'honey', 'egg_m', 'milk_m'],
     dislike: ['boot', 'junk_ore', 'poison_mushroom'],
     schedule: [
-      { until: 660,  map: 'town', x: 14, y: 12 },
+      { until: 660,  map: 'town', x: 14, y: 13 },
       { until: 1020, map: 'town', x: 20, y: 11, rain: { map: 'shop_inn', x: 3, y: 7 } },
-      { until: 1440, map: 'town', x: 14, y: 12, rain: { map: 'shop_inn', x: 3, y: 7 } },
+      { until: 1440, map: 'town', x: 14, y: 13, rain: { map: 'shop_inn', x: 3, y: 7 } },
     ],
     lines: {
       hi: [

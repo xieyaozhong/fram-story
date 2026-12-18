@@ -2253,6 +2253,7 @@ export class Game {
           const a = Math.random() * Math.PI * 2;
           ent.vx = Math.cos(a) * spd;
           ent.vy = Math.sin(a) * spd;
+          ent.dir = Math.abs(ent.vx) > Math.abs(ent.vy) ? (ent.vx < 0 ? 'left' : 'right') : (ent.vy < 0 ? 'up' : 'down');
         }
       }
       ent.x = clamp(ent.x + ent.vx * step, minX, maxX);

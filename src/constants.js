@@ -1,6 +1,8 @@
-export const TILE = 16;
-export const VIEW_W = 400;
-export const VIEW_H = 240;
+export const TILE = 16; // logical simulation tile size (preserves collision & save coords)
+export const SCALE = 2; // 32x32 native LPC pixel-art tile rendering scale
+export const RT = TILE * SCALE; // 32px rendered tile
+export const VIEW_W = 768; // 24 x 13.5 tiles (exact 16:9 widescreen)
+export const VIEW_H = 432;
 
 export const DAYS_PER_SEASON = 30;
 export const SEASONS = ['spring', 'summer', 'autumn', 'winter'];

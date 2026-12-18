@@ -6,7 +6,7 @@ import {
   TOOLS, UPGRADE_REQS, CROPS, ITEMS, RECIPES, FESTIVALS, NPCS,
   TV_TIPS, ANIMAL_PRICES, SHOP_HOURS,
 } from './data.js';
-import { blitToCanvas } from './sprites.js';
+import { blitToCanvas, blitFrame } from './sprites.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -278,7 +278,7 @@ export class UIController {
     if (page.npc && NPCS[page.npc]) {
       const def = NPCS[page.npc];
       pBox.classList.remove('hidden');
-      blitToCanvas($('dialogue-portrait'), this.sprites.portraits[page.npc]);
+      blitToCanvas($('dialogue-portrait'), this.sprites.portraits[page.npc], true);
       nameEl.textContent = def.name;
       nameEl.classList.remove('hidden');
       if (def.marriageable) {
@@ -398,10 +398,21 @@ export class UIController {
     else if (tab === 'status') this._renderStatusTab(body);
   }
 
-  _makeIconEl(src, size = 32) {
+  _makeIconEl(src, size = 32, smooth = false) {
     const c = document.createElement('canvas');
     c.width = size; c.height = size;
-    blitToCanvas(c, src);
+    if (smooth) c.className = 'portrait-canvas';
+    blitToCanvas(c, src, smooth);
+    return c;
+  }
+
+  _makeAnimalIconEl(type, size = 40, champion = false) {
+    const c = document.createElement('canvas');
+    c.width = size; c.height = size;
+    const key = type === 'chicken' && champion ? 'chicken_gold' : type;
+    const sheet = this.sprites.animals[key];
+    const fs = type === 'chick' ? 24 : type === 'chicken' ? 32 : type === 'dog' ? 48 : 96;
+    blitFrame(c, sheet, 0, fs * 2, fs, fs);
     return c;
   }
 
@@ -500,7 +511,7 @@ export class UIController {
       const st = s.npcs[def.id];
       const card = document.createElement('div');
       card.className = 'villager-card';
-      card.appendChild(this._makeIconEl(this.sprites.portraits[def.id], 44));
+      card.appendChild(this._makeIconEl(this.sprites.portraits[def.id], 56, true));
       const hi = getHeartInfo(st.lp);
       const bdayStr = def.bday ? `${SEASON_NAMES[def.bday.season]} ${def.bday.day}日` : '—';
       const loveHint = def.love.slice(0, 3).map((id) => ITEMS[id]?.name).filter(Boolean).join('、');
@@ -525,14 +536,14 @@ export class UIController {
     // Dog
     const dogRow = document.createElement('div');
     dogRow.className = 'list-row';
-    dogRow.appendChild(this._makeIconEl(this.sprites.animals.dog, 36));
+    dogRow.appendChild(this._makeAnimalIconEl('dog', 44));
     dogRow.insertAdjacentHTML('beforeend', `<div class="list-row-info"><div class="list-row-title">${s.dogName}（牧場犬）</div><div class="list-row-sub">好感：${'♥'.repeat(Math.floor(s.dog.hearts))}${'♡'.repeat(10 - Math.floor(s.dog.hearts))} ｜ 今日${s.dog.petToday ? '已摸摸✓' : '還沒摸摸'}</div></div>`);
     stack.appendChild(dogRow);
 
     for (const a of s.animals) {
       const row = document.createElement('div');
       row.className = 'list-row';
-      row.appendChild(this._makeIconEl(this.sprites.animals[a.type === 'chicken' && a.champion ? 'chicken_gold' : a.type], 36));
+      row.appendChild(this._makeAnimalIconEl(a.type, 44, a.champion));
       const kind = { chick: '小雞', chicken: '母雞', cow: '乳牛', sheep: '綿羊' }[a.type];
       const h = Math.floor(a.hearts);
       row.insertAdjacentHTML('beforeend', `<div class="list-row-info"><div class="list-row-title">${a.name}（${kind}）${a.champion ? ' 👑冠軍' : ''}${a.sick ? ' ⚠生病' : ''}</div>
@@ -618,6 +629,13 @@ export class UIController {
       ['釣魚總數', `${s.fishCaught} 尾`],
       ['伴侶', s.spouse ? NPCS[s.spouse].name : '未婚'],
     ];
+    const heroBar = document.createElement('div');
+    heroBar.className = 'list-row';
+    heroBar.style.marginBottom = '10px';
+    heroBar.appendChild(this._makeIconEl(this.sprites.portraits.player, 64, true));
+    heroBar.insertAdjacentHTML('beforeend', `<div class="list-row-info"><div class="list-row-title">${s.playerName} — ${s.farmName}牧場</div><div class="list-row-sub">第 ${s.year} 年 ${SEASON_NAMES[s.season]} ${s.day} 日 ｜ 伴侶：${s.spouse ? NPCS[s.spouse].name : '未婚'}</div></div>`);
+    body.appendChild(heroBar);
+
     const grid = document.createElement('div');
     grid.className = 'status-grid';
     for (const [k, v] of stats) {
@@ -775,7 +793,7 @@ export class UIController {
       for (const [type, info] of Object.entries(ANIMAL_PRICES)) {
         const row = document.createElement('div');
         row.className = 'list-row';
-        row.appendChild(this._makeIconEl(this.sprites.animals[type], 36));
+        row.appendChild(this._makeAnimalIconEl(type, 46));
         row.insertAdjacentHTML('beforeend', `<div class="list-row-info"><div class="list-row-title">${info.name}</div><div class="list-row-sub">${info.desc}</div></div>
           <div class="list-row-right"><span class="price-tag">${info.price} G</span></div>`);
         const b = document.createElement('button');
@@ -946,8 +964,8 @@ export class UIController {
 
   openChickenFestival(chicken) {
     $('fest-my-name').textContent = chicken.name;
-    blitToCanvas($('fest-my-canvas'), this.sprites.animals.chicken);
-    blitToCanvas($('fest-foe-canvas'), this.sprites.animals.chicken_gold);
+    blitFrame($('fest-my-canvas'), this.sprites.animals.chicken, 0, 32 * 3, 32, 32);
+    blitFrame($('fest-foe-canvas'), this.sprites.animals.chicken_gold, 0, 32 * 1, 32, 32);
     $('fest-meter-fill').style.width = '50%';
     $('festival-modal').classList.remove('hidden');
   }

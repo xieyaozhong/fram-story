@@ -11,12 +11,13 @@
 </head>
 <body>
   <div id="game-shell">
-    <canvas id="game-canvas" width="400" height="240"></canvas>
+    <canvas id="game-canvas" width="768" height="432"></canvas>
 
     <!-- Title Screen Overlay -->
     <div id="title-overlay" class="overlay">
       <div class="title-card">
         <div class="title-ribbon">HARVEST TALE · 16-BIT</div>
+        <img src="./assets/portraits/player.png" alt="主角" class="title-hero-avatar" />
         <h1 class="title-main">牧場物語</h1>
         <div class="title-sub">〜 翠石鎮的夥伴們 〜</div>
 
@@ -203,7 +204,7 @@
     <div id="dialogue-wrap" class="dialogue-wrap hidden">
       <div class="dialogue-inner">
         <div id="dialogue-portrait-box" class="portrait-box hidden">
-          <canvas id="dialogue-portrait" width="96" height="96"></canvas>
+          <canvas id="dialogue-portrait" class="portrait-canvas" width="128" height="128"></canvas>
           <div id="dialogue-heart" class="dialogue-heart hidden" title="好感度">♥</div>
         </div>
         <div class="dialogue-box">
