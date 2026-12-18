@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>牧場物語：翠石鎮的夥伴們</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="game-canvas" width="400" height="240"></canvas>
+
+    <!-- Title Screen Overlay -->
+    <div id="title-overlay" class="overlay">
+      <div class="title-card">
+        <div class="title-ribbon">HARVEST TALE · 16-BIT</div>
+        <h1 class="title-main">牧場物語</h1>
+        <div class="title-sub">〜 翠石鎮的夥伴們 〜</div>
+
+        <div id="title-menu" class="title-actions">
+          <button id="btn-new-game" class="hm-btn hm-btn-primary">開始新生活</button>
+          <button id="btn-continue" class="hm-btn hm-btn-green hidden">繼續日記</button>
+          <button id="btn-title-help" class="hm-btn">操作說明</button>
+        </div>
+
+        <div id="title-setup" class="title-setup hidden">
+          <div class="setup-row">
+            <label for="input-player-name">主角名字</label>
+            <input id="input-player-name" type="text" maxlength="6" value="小彼" />
+          </div>
+          <div class="setup-row">
+            <label for="input-farm-name">牧場名字</label>
+            <input id="input-farm-name" type="text" maxlength="6" value="陽光" />
+            <span class="setup-suffix">牧場</span>
+          </div>
+          <div class="setup-row">
+            <label for="input-dog-name">小狗名字</label>
+            <input id="input-dog-name" type="text" maxlength="6" value="波奇" />
+          </div>
+          <div class="setup-row">
+            <label for="input-bday">生日 (春)</label>
+            <select id="input-bday">
+              <option value="0-5">春 5日</option>
+              <option value="0-10" selected>春 10日</option>
+              <option value="0-20">春 20日</option>
+              <option value="1-15">夏 15日</option>
+              <option value="2-15">秋 15日</option>
+              <option value="3-12">冬 12日</option>
+            </select>
+          </div>
+          <div class="setup-btns">
+            <button id="btn-start-confirm" class="hm-btn hm-btn-primary">出發去牧場！</button>
+            <button id="btn-setup-back" class="hm-btn">返回</button>
+          </div>
+        </div>
+
+        <div id="title-help-box" class="title-help hidden">
+          <div class="help-grid">
+            <div><kbd>WASD</kbd> / <kbd>方向鍵</kbd></div><div>移動（按住 <kbd>Shift</kbd> 慢走）</div>
+            <div><kbd>Z</kbd> / <kbd>J</kbd> / <kbd>左鍵</kbd></div><div>使用工具（長按蓄力升級技）</div>
+            <div><kbd>X</kbd> / <kbd>K</kbd> / <kbd>空白</kbd></div><div>對話 / 調查 / 撿起 / 送禮 / 出貨 / 食用</div>
+            <div><kbd>Q</kbd> / <kbd>C</kbd> / <kbd>滾輪</kbd></div><div>切換裝備工具</div>
+            <div><kbd>E</kbd> / <kbd>V</kbd></div><div>切換手持物品（種子／禮物）</div>
+            <div><kbd>I</kbd> / <kbd>B</kbd> / <kbd>Tab</kbd></div><div>開啟背包與牧場選單</div>
+            <div><kbd>M</kbd></div><div>查看翠石鎮大地圖</div>
+          </div>
+          <p class="help-tip">小提示：一包種子會以你為中心播種 <strong>3×3 九宮格</strong>！下雨天免澆水，記得每天看電視天氣預報，並把收成丟進出貨箱（每日 PM 5:00 結算）。</p>
+          <button id="btn-help-close" class="hm-btn hm-btn-primary">知道了</button>
+        </div>
+
+        <div class="title-footer">方向鍵 / WASD 移動 · Z 工具 · X 互動 · I 背包 · M 地圖</div>
+      </div>
+    </div>
+
+    <!-- In-Game HUD -->
+    <div id="hud" class="hidden">
+      <!-- Top Left: Equipped Tool & Held Item (Classic FoMT dual slots) -->
+      <div class="hud-top-left">
+        <div class="equip-slots">
+          <button id="slot-tool" class="equip-slot" title="切換工具 (Q/C)">
+            <span class="slot-key">Z 工具</span>
+            <canvas id="hud-tool-icon" width="32" height="32"></canvas>
+            <span id="hud-tool-tier" class="slot-badge"></span>
+            <span id="hud-water-bar" class="water-bar hidden"><span id="hud-water-fill"></span></span>
+          </button>
+          <button id="slot-item" class="equip-slot" title="切換手持物品 (E/V)">
+            <span class="slot-key">X 持有</span>
+            <canvas id="hud-item-icon" width="32" height="32"></canvas>
+            <span id="hud-item-count" class="slot-count"></span>
+          </button>
+        </div>
+        <div id="hud-equip-label" class="equip-label"></div>
+      </div>
+
+      <!-- Top Center: Map Name & Quick Action Bar -->
+      <div class="hud-top-center">
+        <div id="hud-location" class="location-pill">陽光牧場</div>
+        <div id="hud-action-hint" class="action-hint hidden"></div>
+      </div>
+
+      <!-- Top Right: Classic FoMT Calendar, Clock & Gold -->
+      <div class="hud-top-right">
+        <div class="clock-plaque">
+          <div class="clock-top">
+            <canvas id="hud-weather-icon" width="24" height="24"></canvas>
+            <div class="clock-date">
+              <div id="hud-year-season" class="date-season">第1年 春 1日 (日)</div>
+              <div id="hud-time" class="date-time">AM 6:00</div>
+            </div>
+          </div>
+          <div class="clock-bottom">
+            <span class="gold-label">所持金</span>
+            <span id="hud-gold" class="gold-val">1,000 G</span>
+          </div>
+        </div>
+        <div class="hud-quick-btns">
+          <button id="btn-hud-bag" class="mini-hud-btn" title="背包 (I)">背包</button>
+          <button id="btn-hud-map" class="mini-hud-btn" title="地圖 (M)">地圖</button>
+          <button id="btn-hud-mute" class="mini-hud-btn" title="開關音樂">♪</button>
+        </div>
+      </div>
+
+      <!-- Bottom Left: Stamina (Power Berry) & Fatigue Face -->
+      <div class="hud-bottom-left">
+        <div class="vital-plaque">
+          <div class="vital-row" title="體力（使用工具消耗，吃東西或泡溫泉回復）">
+            <span class="vital-icon vital-berry">♥</span>
+            <div class="vital-bar-wrap">
+              <div id="hud-stamina-fill" class="vital-bar-fill stamina"></div>
+            </div>
+            <span id="hud-stamina-text" class="vital-num">100</span>
+          </div>
+          <div class="vital-row" title="疲勞度（體力歸零時增加，過高會昏倒）">
+            <span id="hud-fatigue-face" class="vital-face face-ok">☺</span>
+            <div class="vital-bar-wrap">
+              <div id="hud-fatigue-fill" class="vital-bar-fill fatigue"></div>
+            </div>
+            <span id="hud-fatigue-text" class="vital-num">0</span>
+          </div>
+        </div>
+        <div id="hud-charge-wrap" class="charge-wrap hidden">
+          <div class="charge-label">蓄力 <span id="hud-charge-lv">Lv.1</span></div>
+          <div class="charge-bar"><div id="hud-charge-fill"></div></div>
+        </div>
+      </div>
+
+      <!-- Toast Notifications -->
+      <div id="toast-container"></div>
+
+      <!-- Fishing Mini-game Banner -->
+      <div id="fishing-banner" class="fishing-banner hidden">
+        <span id="fishing-text">等待魚兒上鉤...（按 Z 收竿）</span>
+      </div>
+
+      <!-- Chicken Festival Banner -->
+      <div id="festival-modal" class="modal-backdrop hidden">
+        <div class="hm-panel festival-panel">
+          <h2 id="fest-title">鬥雞祭！</h2>
+          <p id="fest-desc">連按空白鍵 / X / 按鈕替你的愛雞加油，把對手推出圈外！</p>
+          <div class="fest-arena">
+            <div class="fest-chick-left">
+              <div id="fest-my-name">咕咕</div>
+              <canvas id="fest-my-canvas" width="48" height="48"></canvas>
+            </div>
+            <div class="fest-meter-wrap">
+              <div class="fest-meter-mid"></div>
+              <div id="fest-meter-fill" class="fest-meter-fill" style="width: 50%"></div>
+            </div>
+            <div class="fest-chick-right">
+              <div id="fest-foe-name">冠軍雞</div>
+              <canvas id="fest-foe-canvas" width="48" height="48"></canvas>
+            </div>
+          </div>
+          <button id="btn-fest-cheer" class="hm-btn hm-btn-primary fest-cheer-btn">加油！！ (X / 空白)</button>
+        </div>
+      </div>
+
+      <!-- Touch Controls (Mobile / Tablet) -->
+      <div id="touch-controls" class="touch-controls hidden">
+        <div class="dpad">
+          <button class="dpad-btn up" data-dir="up">▲</button>
+          <button class="dpad-btn left" data-dir="left">◀</button>
+          <button class="dpad-btn right" data-dir="right">▶</button>
+          <button class="dpad-btn down" data-dir="down">▼</button>
+        </div>
+        <div class="touch-actions">
+          <div class="touch-cycle-row">
+            <button id="touch-cycle-tool" class="touch-small">換工具</button>
+            <button id="touch-cycle-item" class="touch-small">換物品</button>
+          </div>
+          <div class="touch-ab-row">
+            <button id="touch-tool" class="touch-btn touch-z">工具<br/><small>長按蓄力</small></button>
+            <button id="touch-act" class="touch-btn touch-x">互動<br/><small>調查/拿</small></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Classic FoMT Dialogue Box -->
+    <div id="dialogue-wrap" class="dialogue-wrap hidden">
+      <div class="dialogue-inner">
+        <div id="dialogue-portrait-box" class="portrait-box hidden">
+          <canvas id="dialogue-portrait" width="96" height="96"></canvas>
+          <div id="dialogue-heart" class="dialogue-heart hidden" title="好感度">♥</div>
+        </div>
+        <div class="dialogue-box">
+          <div id="dialogue-name" class="dialogue-name hidden"></div>
+          <div id="dialogue-text" class="dialogue-text"></div>
+          <div id="dialogue-choices" class="dialogue-choices hidden"></div>
+          <div id="dialogue-arrow" class="dialogue-arrow">▼</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Rucksack / Menu Modal -->
+    <div id="menu-modal" class="modal-backdrop hidden">
+      <div class="hm-panel menu-panel">
+        <div class="menu-header">
+          <div class="menu-tabs">
+            <button class="menu-tab active" data-tab="bag">背包</button>
+            <button class="menu-tab" data-tab="tools">工具</button>
+            <button class="menu-tab" data-tab="villagers">住民</button>
+            <button class="menu-tab" data-tab="animals">動物</button>
+            <button class="menu-tab" data-tab="recipes">料理</button>
+            <button class="menu-tab" data-tab="calendar">月曆</button>
+            <button class="menu-tab" data-tab="status">紀錄</button>
+          </div>
+          <button id="btn-menu-close" class="close-x" title="關閉 (Esc)">✕</button>
+        </div>
+        <div id="menu-body" class="menu-body"></div>
+      </div>
+    </div>
+
+    <!-- Generic Sub-Modal (Shop, Blacksmith, TV, Map, Mailbox, Diary, Kitchen) -->
+    <div id="sub-modal" class="modal-backdrop hidden">
+      <div class="hm-panel sub-panel">
+        <div class="sub-header">
+          <div id="sub-title" class="sub-title">商店</div>
+          <div id="sub-gold" class="sub-gold">1,000 G</div>
+          <button id="btn-sub-close" class="close-x" title="關閉 (Esc)">✕</button>
+        </div>
+        <div id="sub-body" class="sub-body"></div>
+      </div>
+    </div>
+
+    <!-- Overnight Summary Screen -->
+    <div id="sleep-overlay" class="overlay sleep-overlay hidden">
+      <div class="hm-panel sleep-panel">
+        <h2 id="sleep-title">第 1 年 春 1 日 結束</h2>
+        <div id="sleep-lines" class="sleep-lines"></div>
+        <button id="btn-sleep-next" class="hm-btn hm-btn-primary">迎接早晨 ☀</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
