@@ -245,11 +245,12 @@ export function createSpriteBank() {
 
   // Fallback placeholders for headless Node verification
   for (const id of ['player', ...Object.keys(NPCS)]) {
-    const { c } = makeCanvas(576, 256);
+    const { c } = makeCanvas(512, 256);
     bank.chars[id] = c;
     const { c: pc } = makeCanvas(128, 128);
     bank.portraits[id] = pc;
   }
+  bank.chars.player_swing = makeCanvas(384, 256).c;
   for (const a of ['chicken', 'chicken_gold', 'chick', 'cow', 'sheep', 'sheep_sheared', 'dog']) {
     const { c } = makeCanvas(128, 128);
     bank.animals[a] = c;
@@ -543,6 +544,7 @@ export async function loadSpriteBank() {
     queue(bank.chars, id, `chars/${id}.png`);
     queue(bank.portraits, id, `portraits/${id}.png`);
   }
+  queue(bank.chars, 'player_swing', 'chars/player_swing.png');
   queue(bank.sheets, 'plants', 'sheets/plants.png');
   queue(bank.sheets, 'ff', 'sheets/farming_fishing.png');
   queue(bank.sheets, 'items1', 'sheets/items1.png');

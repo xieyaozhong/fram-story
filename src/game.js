@@ -68,7 +68,13 @@ export class Game {
 
     // Action swing animation
     this.swingTimer = 0;
+    this.swingDuration = 0.28;
     this.swingTool = null;
+    this.swingDir = 'down';
+    this.swingTargets = [];
+    this.swingChargeLv = 0;
+    this.swingRefill = false;
+    this.shakeTimer = 0;
 
     // Ambient particles & floating feedback
     this.particles = [];
@@ -601,6 +607,16 @@ export class Game {
     });
   }
 
+  _startSwing(toolId, duration, targets = [], chargeLv = 0, refill = false) {
+    this.swingTool = toolId;
+    this.swingDuration = duration;
+    this.swingTimer = duration;
+    this.swingDir = this.state.dir;
+    this.swingTargets = targets;
+    this.swingChargeLv = chargeLv;
+    this.swingRefill = refill;
+  }
+
   useTool(chargeLv = 0) {
     const tId = this.state.equippedTool;
     const tState = this.state.tools[tId];
@@ -614,13 +630,15 @@ export class Game {
       if (isWaterTile(ground) || ground === 'hotspring') {
         const cap = TOOLS.watering_can.maxWater[tState.level];
         tState.water = cap;
+        this._startSwing('watering_can', 0.34, [{ tx, ty }], 0, true);
         this.audio.sfx('water');
-        this.spawnBurst(tx * TILE + 8, ty * TILE + 8, '#7ad8ff', 10);
+        this.spawnBurst(tx * TILE + 8, ty * TILE + 8, '#7ad8ff', 14);
         this.toast(`灑水壺已補滿（${cap}）`);
         this.ui.syncHUD();
         return;
       }
       if (tState.water <= 0) {
+        this._startSwing('watering_can', 0.24, [], 0, false);
         this.audio.sfx('error');
         this.toast('灑水壺沒水了！請到牧場水池或河邊補水。');
         return;
@@ -633,6 +651,7 @@ export class Game {
       if (isWaterTile(ground)) {
         this._startFishing(tx, ty);
       } else {
+        this._startSwing('fishing_rod', 0.30, [{ tx, ty }], 0, false);
         this.toast('請面對水面按 Z 拋竿！');
       }
       return;
@@ -641,8 +660,7 @@ export class Game {
     // Bell
     if (tId === 'bell') {
       this.audio.sfx('bell');
-      this.swingTimer = 0.28;
-      this.swingTool = tId;
+      this._startSwing(tId, 0.38, [{ tx, ty }], 0, false);
       this.addEmote(this.state.px, this.state.py - 20, '♪', '#ffd94a');
       let called = 0;
       for (const a of this.state.animals) {
@@ -652,6 +670,7 @@ export class Game {
           const dist = Math.hypot(dx, dy) || 1;
           a.vx = (dx / dist) * 28;
           a.vy = (dy / dist) * 28;
+          a.dir = Math.abs(a.vx) > Math.abs(a.vy) ? (a.vx < 0 ? 'left' : 'right') : (a.vy < 0 ? 'up' : 'down');
           a.timer = 1.4;
           called++;
         }
@@ -662,8 +681,7 @@ export class Game {
 
     // Animal care tools: brush, milker, shears
     if (tId === 'brush' || tId === 'milker' || tId === 'shears') {
-      this.swingTimer = 0.26;
-      this.swingTool = tId;
+      this._startSwing(tId, tId === 'brush' ? 0.40 : 0.32, [{ tx, ty }], 0, false);
       const target = this._findNearbyAnimal(28);
       if (!target || target.type === 'chicken' || target.type === 'chick') {
         this.toast('請靠近乳牛或綿羊使用！');
@@ -716,8 +734,11 @@ export class Game {
 
     // Standard farming / mining tools
     const targets = this.getToolTargetTiles(tId, chargeLv);
-    this.swingTimer = 0.22;
-    this.swingTool = tId;
+    const dur = tId === 'watering_can' ? 0.36 : 0.30;
+    this._startSwing(tId, dur, targets, chargeLv, false);
+    if (tId === 'hammer' || tId === 'axe' || (tId === 'hoe' && chargeLv >= 1)) {
+      this.shakeTimer = chargeLv >= 2 ? 0.16 : 0.10;
+    }
 
     const staCost = 2 + chargeLv * 2;
     if (!this.spendStamina(staCost)) return;
@@ -1804,6 +1825,7 @@ export class Game {
       by: ty * TILE + 8,
       phase: 'wait', // wait, bite
       timer: 1.4 + Math.random() * 2.8,
+      castTimer: 0.28,
     };
     this.spawnBurst(this.fishing.bx, this.fishing.by, '#a8e6ff', 7);
     this.ui.syncFishing(this.fishing);
@@ -1837,8 +1859,10 @@ export class Game {
     } else {
       this.toast('太早拉竿了，魚還沒咬鉤！');
     }
+    const fbx = this.fishing.bx, fby = this.fishing.by;
     this.fishing = null;
     this.mode = 'playing';
+    this._startSwing('fishing_rod', 0.26, [{ tx: Math.floor(fbx / TILE), ty: Math.floor(fby / TILE) }], 0, false);
     this.ui.syncFishing(null);
     this.ui.syncHUD();
   }
@@ -2472,7 +2496,8 @@ export class Game {
       if (this.emotes[i].t <= 0) this.emotes.splice(i, 1);
     }
     if (this.goddessShowTimer > 0) this.goddessShowTimer -= step;
-    if (this.swingTimer > 0) this.swingTimer -= step;
+    if (this.swingTimer > 0) this.swingTimer = Math.max(0, this.swingTimer - step);
+    if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - step);
 
     // Heart rain FX (confession, dates, heart events, wedding)
     if (this.heartRainTimer > 0) {
@@ -2522,6 +2547,7 @@ export class Game {
 
     // Fishing update
     if (this.mode === 'fishing' && this.fishing) {
+      if (this.fishing.castTimer > 0) this.fishing.castTimer = Math.max(0, this.fishing.castTimer - step);
       this.fishing.timer -= step;
       if (this.fishing.phase === 'wait' && this.fishing.timer <= 0) {
         this.fishing.phase = 'bite';

@@ -1,4 +1,4 @@
-import { TILE, SCALE, RT, VIEW_W, VIEW_H, INDOOR_MAPS, WEATHER, DIR_VEC, clamp } from './constants.js';
+import { TILE, SCALE, RT, VIEW_W, VIEW_H, INDOOR_MAPS, WEATHER, DIR_VEC, TOOL_TIER_COLORS, clamp } from './constants.js';
 import { CROPS, NPCS } from './data.js';
 
 const DIR_ROW = { up: 0, left: 1, down: 2, right: 3 };
@@ -69,6 +69,210 @@ export class Renderer {
     this.sprites = sprites;
     this.camX = 0;
     this.camY = 0;
+  }
+
+  _drawArticulatedTool(ctx, toolId, icon, handX, handY, angleFromUp, size = 34, mirror = false) {
+    if (!icon) return;
+    // Normalized pivot (handle end in 0..1 coords) and intrinsic angle offset so angleFromUp=0 points straight UP
+    const cfg = {
+      hoe:         { px: 0.78, py: 0.78, off: Math.PI * 0.25 },
+      axe:         { px: 0.85, py: 0.50, off: Math.PI * 0.50 },
+      hammer:      { px: 0.85, py: 0.50, off: Math.PI * 0.50 },
+      sickle:      { px: 0.24, py: 0.82, off: -Math.PI * 0.25 },
+      fishing_rod: { px: 0.82, py: 0.82, off: Math.PI * 0.25 },
+    }[toolId] || { px: 0.5, py: 0.8, off: 0 };
+    ctx.save();
+    ctx.translate(Math.round(handX), Math.round(handY));
+    ctx.rotate(angleFromUp);
+    if (mirror) ctx.scale(-1, 1);
+    ctx.rotate(cfg.off);
+    ctx.drawImage(icon, Math.round(-cfg.px * size), Math.round(-cfg.py * size), size, size);
+    ctx.restore();
+  }
+
+  _renderToolAnimation(ctx, game, ppx, ppy, dir, p) {
+    const tId = game.swingTool;
+    const lv = game.state.tools[tId]?.level || 0;
+    const ic = this.sprites.getToolIcon(tId, lv);
+    const dv = DIR_VEC[dir] || { x: 0, y: 1 };
+    const tierCol = game.swingChargeLv > 0 ? (TOOL_TIER_COLORS[game.swingChargeLv] || '#ffe066') : '#fff8dc';
+    const targets = game.swingTargets || [];
+
+    // Hand anchor relative to farmer feet (ppx, ppy)
+    const handX = ppx + (dir === 'left' ? -10 : dir === 'right' ? 10 : dir === 'up' ? 8 : 6);
+    const handY = ppy - 18 + (dir === 'down' ? 4 : -2);
+
+    // 1. Overhead Chop: Hoe, Axe, Hammer
+    if (tId === 'hoe' || tId === 'axe' || tId === 'hammer') {
+      let swing; // 0 = raised high back, 1 = slammed down onto ground
+      if (p < 0.24) swing = -(p / 0.24) * 0.18; // quick wind-up
+      else if (p < 0.62) {
+        const u = (p - 0.24) / 0.38;
+        swing = -0.18 + (u * u * (3 - 2 * u)) * 1.18; // snappy slam
+      } else {
+        const u = (p - 0.62) / 0.38;
+        swing = 1.0 - Math.sin(u * Math.PI) * 0.14; // slight bounce recovery
+      }
+
+      const mirror = dir === 'right';
+      let angle;
+      if (dir === 'right') angle = -0.75 + swing * 2.75;       // raised back-left -> slammed right-down
+      else if (dir === 'left') angle = 0.75 - swing * 2.75;    // raised back-right -> slammed left-down
+      else if (dir === 'down') angle = -0.55 + swing * 3.55;   // raised overhead -> slammed straight down
+      else angle = 0.65 - swing * 0.95;                        // facing up: high overhead chop forward
+
+      // Curved motion-blur slash trail during downward slam
+      if (p > 0.26 && p < 0.70) {
+        const a = Math.sin(((p - 0.26) / 0.44) * Math.PI) * 0.72;
+        ctx.save();
+        ctx.strokeStyle = tierCol;
+        ctx.globalAlpha = a;
+        ctx.lineWidth = game.swingChargeLv > 0 ? 7 : 5;
+        ctx.lineCap = 'round';
+        const r = 24;
+        const arcCx = ppx + dv.x * 10;
+        const arcCy = ppy - 18 + dv.y * 8;
+        const startA = dir === 'right' ? -2.2 : dir === 'left' ? -0.9 : dir === 'down' ? -1.8 : -2.6;
+        const endA = dir === 'right' ? 0.55 : dir === 'left' ? -3.65 : dir === 'down' ? 1.55 : -0.5;
+        ctx.beginPath();
+        ctx.arc(arcCx, arcCy, r, startA, endA, dir === 'left');
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      this._drawArticulatedTool(ctx, tId, ic, handX + dv.x * swing * 8, handY + dv.y * swing * 6, angle, 34, mirror);
+
+      // Impact ring on every affected tile once slammed!
+      if (p >= 0.48 && p < 0.96) {
+        const u = (p - 0.48) / 0.48;
+        const ringCol = tId === 'hammer' ? '#ffe066' : tId === 'axe' ? '#f2c179' : (game.swingChargeLv > 0 ? tierCol : '#e8c48c');
+        ctx.save();
+        ctx.globalAlpha = (1 - u) * 0.85;
+        ctx.strokeStyle = ringCol;
+        ctx.lineWidth = 2.5;
+        for (const t of targets) {
+          const cx = t.tx * RT + 16, cy = t.ty * RT + 18;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, 4 + u * 13, 2 + u * 6.5, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      return;
+    }
+
+    // 2. Wide Horizontal Crescent Sweep: Sickle
+    if (tId === 'sickle') {
+      const u = clamp(p * 1.15, 0, 1);
+      const ease = 1 - Math.pow(1 - u, 3);
+      const baseDir = dir === 'right' ? Math.PI * 0.5 : dir === 'left' ? -Math.PI * 0.5 : dir === 'up' ? 0 : Math.PI;
+      const span = game.swingChargeLv >= 3 ? Math.PI * 2.1 : Math.PI * 1.25;
+      const angle = baseDir - span * 0.5 + ease * span;
+      if (p > 0.12 && p < 0.85) {
+        ctx.save();
+        ctx.globalAlpha = (1 - p) * 0.85;
+        ctx.strokeStyle = game.swingChargeLv > 0 ? tierCol : '#d9f5ff';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(ppx, ppy - 14, game.swingChargeLv >= 3 ? 34 : 26, baseDir - Math.PI * 0.5 - span * 0.5, baseDir - Math.PI * 0.5 - span * 0.5 + ease * span);
+        ctx.stroke();
+        ctx.restore();
+      }
+      this._drawArticulatedTool(ctx, 'sickle', ic, ppx + dv.x * 6, ppy - 14 + dv.y * 6, angle, 34, false);
+      return;
+    }
+
+    // 3. Watering Can Pour (or Refill Splash!)
+    if (tId === 'watering_can') {
+      const tilt = Math.sin(p * Math.PI) * 0.78;
+      const canX = ppx + dv.x * 18;
+      const canY = ppy - 18 + dv.y * 12 + (game.swingRefill ? Math.sin(p * Math.PI) * 10 : 0);
+      const facingLeft = dir === 'left';
+      if (ic) {
+        ctx.save();
+        ctx.translate(Math.round(canX), Math.round(canY));
+        if (facingLeft) ctx.scale(-1, 1);
+        ctx.rotate(game.swingRefill ? tilt * 0.4 : tilt);
+        ctx.drawImage(ic, -14, -14, 28, 28);
+        ctx.restore();
+      }
+      // Pouring shimmering water streams & landing ripples!
+      if (!game.swingRefill && (game.state.tools.watering_can?.water >= 0) && p > 0.12 && p < 0.92) {
+        const spoutX = canX + (facingLeft ? -11 : 11);
+        const spoutY = canY + 4;
+        ctx.save();
+        for (const t of targets) {
+          const tx = t.tx * RT + 16, ty = t.ty * RT + 18;
+          for (let i = 0; i < 6; i++) {
+            const u = ((p * 2.4) + i * 0.17) % 1;
+            const spread = (i - 2.5) * 3.2;
+            const dx = spoutX + (tx + spread - spoutX) * u;
+            const dy = spoutY + (ty - spoutY) * u - Math.sin(u * Math.PI) * 14;
+            ctx.fillStyle = i % 2 === 0 ? '#7ae0ff' : '#ffffff';
+            ctx.fillRect(Math.round(dx - 1), Math.round(dy - 1), 3, 4);
+          }
+          // Splash ripple on watered soil
+          const ru = (p * 2.2) % 1;
+          ctx.strokeStyle = `rgba(180, 240, 255, ${(1 - ru).toFixed(2)})`;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.ellipse(tx, ty, 3 + ru * 10, 1.5 + ru * 5, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (game.swingRefill && p < 0.9) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(190, 245, 255, ${(1 - p).toFixed(2)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(canX, canY + 14, 6 + p * 18, 3 + p * 8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      return;
+    }
+
+    // 4. Bell Jingle + Expanding Golden Soundwaves
+    if (tId === 'bell') {
+      const tilt = Math.sin(p * Math.PI * 8) * 0.55;
+      if (ic) {
+        ctx.save();
+        ctx.translate(Math.round(handX + dv.x * 12), Math.round(handY - 6));
+        ctx.rotate(tilt);
+        ctx.drawImage(ic, -12, -12, 24, 24);
+        ctx.restore();
+      }
+      ctx.save();
+      for (let i = 0; i < 2; i++) {
+        const u = (p + i * 0.4) % 1;
+        ctx.globalAlpha = (1 - u) * 0.7;
+        ctx.strokeStyle = '#ffe066';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(ppx, ppy - 18, 12 + u * 44, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+
+    // 5. Brush, Milker, Shears, dry Fishing Rod cast
+    const scrub = tId === 'brush' ? Math.sin(p * Math.PI * 6) * 8 : 0;
+    const tilt = tId === 'shears' ? Math.sin(p * Math.PI * 8) * 0.4 : (tId === 'fishing_rod' ? -1.1 + p * 2.2 : Math.sin(p * Math.PI * 4) * 0.25);
+    if (ic) {
+      ctx.save();
+      ctx.translate(Math.round(ppx + dv.x * 22 + scrub), Math.round(ppy - 16 + dv.y * 14));
+      ctx.rotate(tilt);
+      ctx.drawImage(ic, -14, -14, 28, 28);
+      ctx.restore();
+    }
+    if (tId === 'brush' && p > 0.15 && p < 0.9) {
+      ctx.fillStyle = '#fff59d';
+      const sx = ppx + dv.x * 22 + Math.cos(p * 18) * 12;
+      const sy = ppy - 18 + dv.y * 14 + Math.sin(p * 18) * 8;
+      ctx.fillRect(Math.round(sx), Math.round(sy), 4, 4);
+    }
   }
 
   _drawShadow(ctx, cx, cy, rx, ry, alpha = 0.28) {
@@ -252,7 +456,13 @@ export class Renderer {
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
     ctx.save();
-    ctx.translate(-this.camX, -this.camY);
+    let shakeX = 0, shakeY = 0;
+    if (game.shakeTimer > 0) {
+      const mag = game.shakeTimer * 18;
+      shakeX = Math.round((Math.random() - 0.5) * mag);
+      shakeY = Math.round((Math.random() - 0.5) * mag);
+    }
+    ctx.translate(-this.camX + shakeX, -this.camY + shakeY);
 
     const x0 = Math.max(0, Math.floor(this.camX / RT));
     const y0 = Math.max(0, Math.floor(this.camY / RT));
@@ -581,70 +791,144 @@ export class Renderer {
       });
     }
 
-    // Player character!
+    // Player character (with real 6-frame LPC swing pose + articulated tool animations!)
     pushSort(ppy + 8, () => {
-      const frame = game.isMoving ? (1 + (Math.floor(Math.max(0, game.time) * 11) % 8)) : 0;
+      const isSwinging = game.swingTimer > 0 && !!game.swingTool;
+      const isFishing = game.mode === 'fishing' && !!game.fishing;
+      const isCharging = game.charging && (s.tools[s.equippedTool]?.level || 0) > 0;
+      const actDir = isSwinging ? (game.swingDir || s.dir) : s.dir;
+      const p = isSwinging ? clamp(1 - game.swingTimer / (game.swingDuration || 0.28), 0, 1) : 0;
+
       const inSpring = s.map === 'hill' &&
         Math.floor(s.px / TILE) >= 18 && Math.floor(s.px / TILE) <= 21 &&
         Math.floor(s.py / TILE) >= 12 && Math.floor(s.py / TILE) <= 14;
 
       if (!inSpring) this._drawShadow(ctx, ppx, ppy + 6, 12, 5, 0.30);
 
+      // Charge aura & rising sparks
       if (game.charging && game.chargeLevel > 0) {
+        const tierCol = TOOL_TIER_COLORS[game.chargeLevel] || '#ffe047';
         ctx.fillStyle = game.chargeLevel >= 4 ? 'rgba(99,216,232,0.52)' : 'rgba(255,218,74,0.48)';
         ctx.beginPath();
         ctx.arc(ppx, ppy - 18, 20 + Math.sin(game.time * 24) * 4, 0, Math.PI * 2);
         ctx.fill();
+        ctx.strokeStyle = tierCol;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(ppx, ppy - 18, 24 + ((game.time * 40) % 10), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.lineWidth = 1;
       }
+
+      // When facing UP, draw overhead tool behind the farmer body for authentic depth
+      const toolBehind = isSwinging && actDir === 'up' && ['hoe', 'axe', 'hammer', 'sickle'].includes(game.swingTool) && p < 0.75;
+      if (toolBehind) this._renderToolAnimation(ctx, game, ppx, ppy, actDir, p);
+
+      const jitterX = isCharging ? Math.round(Math.sin(game.time * 55) * (0.8 + game.chargeLevel * 0.45)) : 0;
+      const swingSheet = this.sprites.chars.player_swing;
+      const row = DIR_ROW[actDir] ?? 2;
 
       if (inSpring) {
         const sheet = this.sprites.chars.player;
-        const row = DIR_ROW[s.dir] ?? 2;
         if (sheet) ctx.drawImage(sheet, 0, row * 64, 64, 38, Math.round(ppx - 32), Math.round(ppy - 30), 64, 38);
+      } else if (isSwinging && swingSheet) {
+        let sFrame = Math.min(5, Math.floor(p * 6));
+        if (game.swingTool === 'watering_can') sFrame = p < 0.18 ? 2 : (p < 0.85 ? 4 : 1);
+        else if (game.swingTool === 'bell' || game.swingTool === 'brush') sFrame = Math.floor(p * 8) % 2 === 0 ? 3 : 5;
+        ctx.drawImage(swingSheet, sFrame * 64, row * 64, 64, 64, Math.round(ppx - 32), Math.round(ppy - 54), 64, 64);
+      } else if (isCharging && swingSheet) {
+        // Hold tense wind-up pose while charging!
+        ctx.drawImage(swingSheet, 1 * 64, row * 64, 64, 64, Math.round(ppx - 32 + jitterX), Math.round(ppy - 54), 64, 64);
+      } else if (isFishing && swingSheet) {
+        const fFrame = game.fishing.castTimer > 0 ? Math.min(5, Math.floor((1 - game.fishing.castTimer / 0.28) * 6)) : 4;
+        ctx.drawImage(swingSheet, fFrame * 64, row * 64, 64, 64, Math.round(ppx - 32), Math.round(ppy - 54), 64, 64);
       } else {
+        const frame = game.isMoving ? (Math.floor(Math.max(0, game.time) * 11) % 8) : 0;
         drawChar('player', ppx, ppy, s.dir, frame);
       }
 
       // Held item floating cleanly above farmer's head (classic FoMT!)
       const held = game.getHeldItem();
-      if (held && !held.id.startsWith('seed_') && game.swingTimer <= 0 && !inSpring) {
+      if (held && !held.id.startsWith('seed_') && !isSwinging && !isCharging && !isFishing && !inSpring) {
         const ic = this.sprites.getItemIcon(held.id);
         if (ic) ctx.drawImage(ic, Math.round(ppx - 12), Math.round(ppy - 70), 24, 24);
       }
 
-      // Tool swing visual
-      if (game.swingTimer > 0 && game.swingTool) {
-        const dv = DIR_VEC[s.dir];
-        const lv = s.tools[game.swingTool]?.level || 0;
-        const ic = this.sprites.getToolIcon(game.swingTool, lv);
-        const ox = dv.x * 24 - 14;
-        const oy = dv.y * 24 - 24 + Math.sin(game.swingTimer * 28) * 6;
-        if (ic) ctx.drawImage(ic, Math.round(ppx + ox), Math.round(ppy + oy), 28, 28);
+      // Raised tool preview while charging
+      if (isCharging && !isSwinging) {
+        const lv = s.tools[s.equippedTool]?.level || 0;
+        const ic = this.sprites.getToolIcon(s.equippedTool, lv);
+        if (ic) {
+          this._drawArticulatedTool(ctx, game.state.equippedTool, ic, ppx + jitterX, ppy - 32, actDir === 'left' ? 0.5 : -0.5, 34, actDir === 'left');
+        }
+      }
+
+      // Full tool-use animation in front of farmer
+      if (isSwinging && !toolBehind) {
+        this._renderToolAnimation(ctx, game, ppx, ppy, actDir, p);
       }
     });
 
     drawList.sort((a, b) => a.y - b.y);
     for (const item of drawList) item.fn();
 
-    // Fishing line & bobber
+    // Fishing rod, arcing line, water ripple & bobber
     if (game.mode === 'fishing' && game.fishing) {
       const f = game.fishing;
       const bx = f.bx * SCALE, by = f.by * SCALE;
-      const bob = f.phase === 'bite' ? 6 : Math.sin(game.time * 5) * 2.5;
-      ctx.strokeStyle = '#e0f7ff';
-      ctx.lineWidth = 2;
+      const bite = f.phase === 'bite';
+      const castP = f.castTimer > 0 ? (1 - f.castTimer / 0.28) : 1;
+      const bob = bite ? (6 + Math.sin(game.time * 40) * 2) : Math.sin(game.time * 4.5) * 2.2;
+      const rodJitter = bite ? Math.sin(game.time * 50) * 0.14 : Math.sin(game.time * 2.5) * 0.03;
+
+      // Held fishing rod extending from farmer toward the water
+      const dv = DIR_VEC[s.dir];
+      const hx = ppx + (s.dir === 'up' ? 12 : dv.x * 10);
+      const hy = ppy - (s.dir === 'up' ? 24 : 18) + dv.y * 4;
+      const rodBaseAngle = s.dir === 'right' ? (0.85 - (1 - castP) * 1.9)
+        : s.dir === 'left' ? (-0.85 + (1 - castP) * 1.9)
+        : s.dir === 'up' ? (0.28 - (1 - castP) * 1.2)
+        : (2.35 - (1 - castP) * 2.1);
+      const rodAngle = rodBaseAngle + rodJitter;
+      const rodLen = s.dir === 'up' ? 38 : 32;
+      const tipX = hx + Math.sin(rodAngle) * rodLen;
+      const tipY = hy - Math.cos(rodAngle) * rodLen;
+      // Crisp bamboo fishing rod pole
+      ctx.strokeStyle = '#3b200c'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tipX, tipY); ctx.stroke();
+      ctx.strokeStyle = '#d49a4e'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tipX, tipY); ctx.stroke();
+
+      // Smooth parabolic fishing line (or flying out during cast)
+      const curBx = tipX + (bx - tipX) * castP;
+      const curBy = tipY + (by + bob - tipY) * castP - Math.sin(castP * Math.PI) * 28;
+      const midX = (tipX + curBx) * 0.5;
+      const midY = Math.max(tipY, curBy) * 0.55 + Math.min(tipY, curBy) * 0.45 + (bite ? 0 : 8);
+      ctx.strokeStyle = 'rgba(230, 248, 255, 0.9)';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(ppx, ppy - 22);
-      ctx.lineTo(bx, by + bob);
+      ctx.moveTo(tipX, tipY);
+      ctx.quadraticCurveTo(midX, midY, curBx, curBy);
       ctx.stroke();
+
+      // Concentric bobber water ripples
+      if (castP >= 0.95) {
+        const ripR = 6 + ((game.time * (bite ? 28 : 10)) % (bite ? 18 : 10));
+        ctx.strokeStyle = `rgba(255, 255, 255, ${(1 - (ripR - 6) / 18).toFixed(2)})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.ellipse(bx, by + 3, ripR, ripR * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+      }
       ctx.fillStyle = '#e03c3c';
-      ctx.fillRect(bx - 4, by - 4 + bob, 8, 6);
+      ctx.fillRect(Math.round(curBx - 4), Math.round(curBy - 4), 8, 5);
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(bx - 4, by + 2 + bob, 8, 4);
-      if (f.phase === 'bite') {
-        ctx.fillStyle = '#ffe047';
-        ctx.font = 'bold 22px sans-serif';
-        ctx.fillText('!!', bx - 8, by - 14);
+      ctx.fillRect(Math.round(curBx - 4), Math.round(curBy + 1), 8, 4);
+      if (bite) {
+        ctx.fillStyle = '#fff5d1';
+        ctx.strokeStyle = '#c42b2b'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(bx, by - 22, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#d92626';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText('!!', bx - 5, by - 16);
       }
       ctx.lineWidth = 1;
     }
@@ -878,7 +1162,7 @@ export class Renderer {
       }
     }
     // Animated farmer & Shiba dog & cute cow greeting!
-    const f = 1 + (Math.floor(Math.max(0, game.time) * 6) % 8);
+    const f = Math.floor(Math.max(0, game.time) * 6) % 8;
     if (this.sprites.chars.player) {
       this._drawShadow(ctx, 11.5 * RT, 7.6 * RT, 12, 5, 0.28);
       ctx.drawImage(this.sprites.chars.player, f * 64, 2 * 64, 64, 64, 11.5 * RT - 32, 7.6 * RT - 54, 64, 64);
