@@ -4,13 +4,14 @@
 import {
   DECKS, SUITS, SUIT_INFO, RANKS, RANK_LABEL, RANK_CHIPS, HAND_ORDER, HANDS,
   ENHANCEMENTS, EDITIONS, SEALS, SKIP_TAGS, RARITY_INFO, JOKERS, JOKER_MAP,
-  PLANET_MAP, TAROT_MAP, VOUCHER_MAP, PACK_MAP,
+  PLANET_MAP, TAROT_MAP, VOUCHER_MAP, PACK_MAP, BOSS_BLINDS, SPECTRAL_MAP,
 } from './data.js';
 import { SwirlBG } from './bg.js';
 import { AudioEngine, MUSIC_TRACKS } from './audio.js';
+import { PROLOGUE, CHAPTERS, ACT_NAMES, BOSS_LORE, ENDINGS, chapterFor, chapterLabel } from './story.js';
 import {
   paintPlayingCard, paintJokerCard, paintPlanetCard, paintTarotCard,
-  paintVoucherCard, paintPackCard,
+  paintVoucherCard, paintPackCard, paintCardBack, paintBossIcon, paintSpectralCard,
 } from './art.js';
 import { BalatroRun, loadMeta } from './engine.js';
 
@@ -27,6 +28,90 @@ let crtOn = true;
 let activeTrayUid = null; // selected joker/consumable/shop item uid for action drawer
 let dragJokerIdx = null;
 let bannerTimer = null;
+
+// Small persisted UI preference: story cut-ins on/off.
+const OPTS_KEY = 'jester_deck_opts_v1';
+let storyOn = true;
+try { const o = JSON.parse(localStorage.getItem(OPTS_KEY) || 'null'); if (o && typeof o.storyOn === 'boolean') storyOn = o.storyOn; } catch {}
+function saveOpts() { try { localStorage.setItem(OPTS_KEY, JSON.stringify({ storyOn })); } catch {} }
+
+// Which soundtrack piece fits the current scene.
+function sceneTrack() {
+  if (!run) return 'title';
+  if (run.phase === 'victory') return 'victory';
+  if (run.phase === 'gameover') return 'gameover';
+  const a = run.ante;
+  if (run.phase === 'pack') return 'pack';
+  if (run.phase === 'cashout') return 'cashout';
+  if (run.phase === 'shop') return a >= 5 ? 'bazaar' : 'shop';
+  if (run.phase === 'play' && run.currentBlind?.kind === 'boss') {
+    const b = run.currentBlind.boss;
+    if (b.finisher || b.special) return 'finisher';
+    return a % 2 === 0 ? 'undertow' : 'boss';
+  }
+  // Act I floors 1–2 / 3–4 / 5–8, Act II vault, then the endless corridor
+  return a >= 13 ? 'endless' : a >= 9 ? 'vault' : a >= 5 ? 'highroll' : a >= 3 ? 'velvet' : 'main';
+}
+
+// ===== Story cut-ins (prologue, chapter intros, Boss entrances) =====
+let storyOpen = false;
+function showStory(opts, onDone) {
+  const ov = $('story-overlay');
+  const card = $('story-card');
+  card.className = `story-card ${opts.kind || ''}`;
+  card.innerHTML = '';
+  if (opts.boss) {
+    const chip = document.createElement('div');
+    chip.className = 'blind-chip-icon story-chip';
+    setBlindChip(chip, { kind: 'boss', boss: opts.boss });
+    card.appendChild(chip);
+  }
+  const add = (cls, text) => { if (!text) return; const d = document.createElement('div'); d.className = cls; d.textContent = text; card.appendChild(d); };
+  add('story-kicker', opts.kicker);
+  add('story-title', opts.title);
+  add('story-sub', opts.sub);
+  for (const ln of opts.lines || []) add('story-line', ln);
+  add('story-quote', opts.quote);
+  add('story-rule', opts.rule);
+  const btn = document.createElement('button');
+  btn.className = 'b-btn b-orange b-md story-btn';
+  btn.textContent = opts.btn || '繼續';
+  card.appendChild(btn);
+  if (opts.boss) card.style.setProperty('--story-accent', opts.boss.color === '#111827' ? '#e5e7eb' : opts.boss.color); else card.style.removeProperty('--story-accent');
+  ov.classList.remove('hidden');
+  storyOpen = true;
+  const close = (e) => {
+    if (e) e.stopPropagation();
+    if (!storyOpen) return;
+    storyOpen = false;
+    ov.classList.add('hidden');
+    ov.onclick = null;
+    audio.play('btn');
+    if (onDone) onDone();
+  };
+  btn.onclick = close;
+  ov.onclick = (e) => { if (e.target === ov) close(e); };
+}
+
+// Shows the prologue (new run) and the chapter intro the first time a floor is reached.
+function maybeShowChapterStory() {
+  if (!run || run.phase !== 'blinds' || storyOpen || !$('modal-backdrop').classList.contains('hidden')) return;
+  if (run.storyAnteSeen === run.ante) return;
+  const fresh = run.ante === 1 && run.round === 0 && !run.storyAnteSeen;
+  run.storyAnteSeen = run.ante;
+  run.save();
+  if (!storyOn) return;
+  const ante = run.ante;
+  const ch = chapterFor(ante);
+  const showChapter = () => {
+    audio.play('story');
+    showStory({ kind: 'chapter', kicker: `${ACT_NAMES[ch.act]}　${chapterLabel(ante)}`, title: ch.name, sub: ch.en, lines: [ch.intro], btn: '入座' });
+  };
+  if (fresh) {
+    audio.play('story');
+    showStory({ kind: 'prologue', kicker: 'JESTER DECK', title: PROLOGUE.title, lines: PROLOGUE.lines, btn: '走進霓虹塔' }, showChapter);
+  } else showChapter();
+}
 
 $('app').classList.toggle('hc-suits', highContrast);
 $('app').classList.toggle('crt-on', crtOn);
@@ -162,8 +247,36 @@ function makeCardShell(uid, extraCls = '') {
   return { el, face, cv };
 }
 
+// Round blind chip: SB / BB text, or the Boss's own emblem.
+function setBlindChip(el, b) {
+  el.innerHTML = '';
+  if (b.kind === 'boss' && b.boss) {
+    const cv = document.createElement('canvas');
+    cv.className = 'boss-icon-canvas';
+    paintBossIcon(cv, b.boss);
+    el.appendChild(cv);
+    el.style.background = b.boss.color;
+    el.classList.toggle('finisher', !!b.boss.finisher);
+  } else {
+    el.textContent = b.short;
+    el.style.background = '';
+    el.classList.remove('finisher');
+  }
+}
+
 function buildPlayingCardEl(card, opts = {}) {
+  // Face-down cards (Mask / Curtain Boss): show only the back until played.
+  if (run && run.phase === 'play' && run.isFaceDown(card)) {
+    const fcls = ['face-down'];
+    if (run.forcedUid === card.uid) fcls.push('forced');
+    const { el, cv } = makeCardShell(card.uid, fcls.join(' '));
+    const dInfo = DECKS.find((d) => d.id === run.deckId) || DECKS[0];
+    paintCardBack(cv, dInfo.color);
+    el.addEventListener('mouseenter', (e) => showTip(e, '蓋牌', '被 Boss 盲注蓋住了，<span class="kw-o">打出後</span> 才會翻開。'));
+    return el;
+  }
   const cls = [];
+  if (run && run.phase === 'play' && run.forcedUid === card.uid) cls.push('forced');
   if (opts.mini) cls.push('mini');
   if (card.enh) cls.push(`enh-${card.enh}`);
   if (card.ed) cls.push(`ed-${card.ed}`);
@@ -177,12 +290,14 @@ function buildPlayingCardEl(card, opts = {}) {
     face.appendChild(s);
   }
   const si = SUIT_INFO[card.suit];
-  const lines = [`<span class="kw-c">+${(RANK_CHIPS[card.rank] || 0) + (card.extraChips || 0)} 籌碼</span>`];
+  const isStoneCard = card.enh === 'stone';
+  const lines = [`<span class="kw-c">+${(isStoneCard ? 50 : (RANK_CHIPS[card.rank] || 0)) + (card.extraChips || 0)} 籌碼</span>`];
   if (card.enh) lines.push(`<b>${ENHANCEMENTS[card.enh].name}</b>：${ENHANCEMENTS[card.enh].desc}`);
   if (card.ed) lines.push(`<b>${EDITIONS[card.ed].name}</b>：${EDITIONS[card.ed].desc}`);
   if (card.seal) lines.push(`<b>${SEALS[card.seal].name}</b>：${SEALS[card.seal].desc}`);
   if (run && run.isCardDebuffed(card)) lines.push('<span class="kw-m">已受 Boss 盲注削弱，不會計分！</span>');
-  el.addEventListener('mouseenter', (e) => showTip(e, `${si.name} ${RANK_LABEL[card.rank]}`, lines.join('<br/>')));
+  if (run && run.phase === 'play' && run.forcedUid === card.uid) lines.push('<span class="kw-c">蒼藍之鐘：此牌被強制選取</span>');
+  el.addEventListener('mouseenter', (e) => showTip(e, isStoneCard ? '石頭牌' : `${si.name} ${RANK_LABEL[card.rank]}`, lines.join('<br/>')));
   return el;
 }
 
@@ -190,13 +305,17 @@ function buildJokerEl(jk, opts = {}) {
   const def = JOKER_MAP[jk.id];
   const cls = [opts.mini ? 'mini' : ''];
   if (jk.ed) cls.push(`ed-${jk.ed}`);
-  if (run && run.disabledJokerUid === jk.uid) cls.push('debuffed');
+  const frozen = !!run && (run.frozenJokerUids || []).includes(jk.uid);
+  if (frozen) cls.push('frozen');
+  else if (run && run.disabledJokerUid === jk.uid) cls.push('debuffed');
   const { el, cv } = makeCardShell(jk.uid, cls.join(' '));
   paintJokerCard(cv, def);
   const rInfo = RARITY_INFO[def.rarity];
   let html = def.desc(jk, run);
   if (jk.ed) html += `<br/><b>${EDITIONS[jk.ed].name}</b>：${EDITIONS[jk.ed].desc}`;
-  if (run && run.disabledJokerUid === jk.uid) html += '<br/><span class="kw-m">本手被緋紅之心停用！</span>';
+  if (frozen) html += '<br/><span class="kw-c">被寒霜凍結，本回合無法觸發！</span>';
+  else if (run && run.disabledJokerUid === jk.uid) html += '<br/><span class="kw-m">本手被緋紅之心停用！</span>';
+  if (jk.id === 'egg' || jk.state?.sellBonus) html += `<br/>目前售價 <span class="kw-g">$${run ? run.sellValue(jk) : 2}</span>`;
   el.addEventListener('mouseenter', (e) => showTip(e, def.name, html, rInfo.name, rInfo.color));
   return el;
 }
@@ -213,6 +332,10 @@ function buildConsumableEl(it, opts = {}) {
       `升級 <span class="kw-o">${h.name}</span><br/><span class="kw-c">+${h.dChips} 籌碼</span> 與 <span class="kw-m">+${h.dMult} 倍率</span>`,
       '星球牌', '#0284c7'
     ));
+  } else if (it.kind === 'spectral') {
+    const def = SPECTRAL_MAP[it.id];
+    paintSpectralCard(cv, def);
+    el.addEventListener('mouseenter', (e) => showTip(e, def.name, def.desc, '幻靈牌', '#475569'));
   } else {
     const def = TAROT_MAP[it.id];
     paintTarotCard(cv, def);
@@ -221,10 +344,17 @@ function buildConsumableEl(it, opts = {}) {
   return el;
 }
 
+function consumableSfx(res) {
+  if (res.kind === 'planet') return 'planet';
+  if (res.kind === 'spectral') return /傳說/.test(res.msg || '') ? 'legend' : 'spectral';
+  if (res.kind === 'tarot') return 'tarot';
+  return 'buy';
+}
+
 // ===== TITLE SCREEN =====
 function renderTitle() {
   bg.setMode('menu');
-  audio.setMode('main');
+  audio.setMode('title');
   $('title-screen').classList.remove('hidden');
   $('game-screen').classList.add('hidden');
   hideTip();
@@ -254,13 +384,13 @@ function renderTitle() {
   const btnCont = $('btn-play-continue');
   if (saved && saved.phase !== 'gameover') {
     btnCont.classList.remove('hidden');
-    btnCont.textContent = `↻ 繼續對局（Ante ${saved.ante}）`;
+    btnCont.textContent = `↻ 繼續對局（${chapterLabel(saved.ante)}・${chapterFor(saved.ante).name}）`;
   } else {
     btnCont.classList.add('hidden');
   }
 
   const meta = loadMeta();
-  $('title-best').textContent = `通關次數：${meta.wins || 0} ｜ 最高底注：Ante ${meta.bestAnte || 1} ｜ 最高單手：${fmtNum(meta.bestHand || 0)}`;
+  $('title-best').textContent = `通關：${meta.wins || 0} ｜ 真結局：${meta.trueWins || 0} ｜ 最遠：${chapterLabel(meta.bestAnte || 1)}「${chapterFor(meta.bestAnte || 1).name}」｜ 最高單手：${fmtNum(meta.bestHand || 0)}`;
   syncMusicBar();
 }
 
@@ -284,12 +414,12 @@ function renderAll() {
   $('title-screen').classList.add('hidden');
   $('game-screen').classList.remove('hidden');
 
-  if (run.phase === 'blinds') { bg.setMode('blind'); audio.setMode(run.ante > 8 ? 'endless' : 'main'); }
-  else if (run.phase === 'pack') { bg.setMode('shop'); audio.setMode('pack'); }
-  else if (run.phase === 'cashout') { bg.setMode('shop'); audio.setMode('cashout'); }
-  else if (run.phase === 'shop') { bg.setMode('shop'); audio.setMode('shop'); }
-  else if (run.currentBlind?.kind === 'boss') { bg.setMode('boss'); audio.setMode('boss'); }
-  else { bg.setMode('play'); audio.setMode(run.ante > 8 ? 'endless' : 'main'); }
+  const chapter = chapterFor(run.ante);
+  if (run.phase === 'blinds') bg.setPalette(chapter.tint, 0.36);
+  else if (run.phase === 'shop' || run.phase === 'pack' || run.phase === 'cashout') bg.setMode('shop');
+  else if (run.phase === 'play' && run.currentBlind?.kind === 'boss') bg.setMode('boss');
+  else bg.setPalette(chapter.tint, 0.30);
+  audio.setMode(sceneTrack());
   syncMusicBar();
 
   renderSidebar();
@@ -309,23 +439,27 @@ function renderAll() {
   else if (run.phase === 'pack') renderPack();
   else if (run.phase === 'victory') openEndModal(true);
   else if (run.phase === 'gameover') openEndModal(false);
+  maybeShowChapterStory();
 }
 
 function renderSidebar() {
-  const b = run.currentBlind || run.anteBlinds[run.blindIdx] || run.anteBlinds[0];
+  const upcoming = run.anteBlinds[run.blindIdx] || run.anteBlinds[0];
+  const b = run.phase === 'blinds' ? upcoming : (run.currentBlind || upcoming);
   const box = $('blind-box');
-  box.className = `blind-box ${b.kind}`;
+  const tamed = b.kind === 'boss' && run.isBossTamed(b);
+  box.className = `blind-box ${b.kind}${tamed ? ' tamed' : ''}`;
   $('blind-name').textContent = b.kind === 'boss' ? `Boss：${b.name}` : b.name;
-  $('blind-chip-icon').textContent = b.short;
-  $('blind-target').textContent = fmtNum(b.target);
+  $('blind-name').style.background = b.kind === 'boss' ? b.boss.color : '';
+  setBlindChip($('blind-chip-icon'), b);
+  $('blind-target').textContent = fmtNum(run.phase === 'play' ? run.targetScore : run.blindTarget(b));
   $('blind-reward').textContent = `獎勵 ${'$'.repeat(b.reward)}`;
   const bd = $('blind-boss-desc');
-  if (b.kind === 'boss') { bd.textContent = b.boss.desc; bd.classList.remove('hidden'); }
+  if (b.kind === 'boss') { bd.textContent = run.bossDesc(b); bd.classList.remove('hidden'); }
   else bd.classList.add('hidden');
 
   $('round-score').textContent = fmtNum(run.roundScore);
   $('stat-hands').textContent = run.phase === 'play' ? run.handsLeft : run.baseHands;
-  $('stat-discards').textContent = run.phase === 'play' ? run.discardsLeft : run.baseDiscards;
+  $('stat-discards').textContent = run.phase === 'play' ? run.discardsLeft : run.getMaxDiscards();
   $('stat-money').textContent = `$${run.money}`;
   $('stat-ante').textContent = run.ante;
   $('stat-round').textContent = Math.max(1, run.round);
@@ -333,7 +467,13 @@ function renderSidebar() {
   if (!busy) {
     const pv = run.phase === 'play' ? run.previewSelected() : null;
     $('hp-total-pop').classList.add('hidden');
-    if (pv) {
+    if (pv && pv.hidden) {
+      $('hp-name').textContent = '？？？';
+      $('hp-lvl').textContent = '';
+      $('hp-chips').textContent = '?';
+      $('hp-mult').textContent = '?';
+      setFire(false);
+    } else if (pv) {
       $('hp-name').textContent = pv.name;
       $('hp-lvl').textContent = `Lv.${pv.level}`;
       $('hp-chips').textContent = fmtNum(pv.chips);
@@ -367,7 +507,7 @@ function renderSidebar() {
 function renderTopTrays() {
   const jt = $('joker-tray');
   jt.innerHTML = '';
-  $('joker-count').textContent = `${run.jokers.length} / ${run.maxJokers}`;
+  $('joker-count').textContent = `${run.jokers.length} / ${run.getMaxJokers()}`;
   if (run.jokers.length === 0) {
     jt.innerHTML = '<div class="tray-empty">小丑牌區（商店購買）</div>';
   } else {
@@ -380,8 +520,8 @@ function renderTopTrays() {
       el.addEventListener('drop', (e) => {
         e.preventDefault(); el.classList.remove('drag-over');
         if (dragJokerIdx !== null && dragJokerIdx !== idx) {
-          audio.play('card');
-          run.moveJoker(dragJokerIdx, idx);
+          if (run.moveJoker(dragJokerIdx, idx)) audio.play('card');
+          else if (run.jokerOrderLocked) { audio.play('debuff'); spawnPop(el, '琥珀橡實：順序鎖定！', 'pop-mult'); }
           activeTrayUid = null;
           renderTopTrays();
         }
@@ -397,7 +537,8 @@ function renderTopTrays() {
       if (activeTrayUid === jk.uid) {
         const bar = document.createElement('div');
         bar.className = 'card-act-bar';
-        if (idx > 0) {
+        const canMove = !(run.jokerOrderLocked && run.phase === 'play');
+        if (idx > 0 && canMove) {
           const ml = document.createElement('button'); ml.className = 'card-act-btn cab-move'; ml.textContent = '◀';
           ml.onclick = (e) => { e.stopPropagation(); audio.play('card'); run.moveJoker(idx, idx - 1); renderTopTrays(); };
           bar.appendChild(ml);
@@ -407,10 +548,12 @@ function renderTopTrays() {
           e.stopPropagation(); hideTip();
           const v = run.sellJoker(jk.uid);
           audio.play('coin'); spawnPop(el, `+$${v}`, 'pop-gold');
+          const note = run.takeNote();
           activeTrayUid = null; renderAll();
+          if (note) showBanner(note, 2600);
         };
         bar.appendChild(sell);
-        if (idx < run.jokers.length - 1) {
+        if (idx < run.jokers.length - 1 && canMove) {
           const mr = document.createElement('button'); mr.className = 'card-act-btn cab-move'; mr.textContent = '▶';
           mr.onclick = (e) => { e.stopPropagation(); audio.play('card'); run.moveJoker(idx, idx + 1); renderTopTrays(); };
           bar.appendChild(mr);
@@ -444,7 +587,7 @@ function renderTopTrays() {
           e.stopPropagation(); hideTip();
           const res = run.useConsumable(it.uid);
           if (!res.ok) { spawnPop(el, res.reason || '無法使用', 'pop-mult'); return; }
-          audio.play(res.kind === 'planet' ? 'planet' : 'tarot');
+          audio.play(res.outcome === 'gameover' ? 'lose' : consumableSfx(res));
           spawnPop(el, res.msg, 'pop-info');
           activeTrayUid = null; renderAll();
         };
@@ -474,6 +617,8 @@ function renderDeckStack() {
 function renderBlinds() {
   const wrap = $('blind-cards');
   wrap.innerHTML = '';
+  const ch = chapterFor(run.ante);
+  $('chapter-banner').innerHTML = `<span class="cb-act">${ACT_NAMES[ch.act]}</span><span class="cb-name">${chapterLabel(run.ante)}　${ch.name}</span><span class="cb-en">${ch.en}</span>`;
   run.anteBlinds.forEach((b) => {
     const col = document.createElement('div');
     col.className = `blind-col ${b.status}`;
@@ -481,20 +626,29 @@ function renderBlinds() {
     const btnText = b.status === 'current' ? '選擇' : b.status === 'done' ? '已通過' : '待解鎖';
     col.innerHTML = `
       <button class="b-btn ${b.status === 'current' ? 'b-orange' : 'b-grey'} blind-col-btn" ${b.status !== 'current' ? 'disabled' : ''}>${btnText}</button>
-      <div class="blind-col-hdr" style="background:${hdrCol}">${b.kind === 'boss' ? b.name : b.name}</div>
-      <div class="blind-chip-icon" style="background:${hdrCol};width:62px;height:62px;font-size:16px">${b.short}</div>
+      <div class="blind-col-hdr" style="background:${hdrCol}">${b.name}</div>
+      <div class="blind-chip-icon blind-chip-lg" style="background:${hdrCol}"></div>
       <div class="blind-col-desc">
-        ${b.kind === 'boss' ? `<div style="color:#ffd0cc;font-weight:900;margin-bottom:4px">${b.boss.desc}</div>` : ''}
+        ${b.kind === 'boss' ? `${b.boss.special ? '<div class="finisher-tag">最終 Boss</div>' : b.boss.finisher ? '<div class="finisher-tag">終局 Boss</div>' : ''}<div class="boss-role">${BOSS_LORE[b.boss.id]?.title || ''}</div><div style="color:#ffd0cc;font-weight:900;margin-bottom:4px">${run.bossDesc(b).replace(/^(終局|最終) Boss：/, '')}</div>` : ''}
         <div>至少獲得</div>
-        <div class="blind-col-score">${fmtNum(b.target)}</div>
+        <div class="blind-col-score">${fmtNum(run.blindTarget(b))}</div>
         <div class="blind-col-rew">獎勵：${'$'.repeat(b.reward)}</div>
       </div>
     `;
+    setBlindChip(col.querySelector('.blind-chip-icon'), b);
     col.querySelector('.blind-col-btn').onclick = () => {
-      audio.unlock(); audio.play('btn');
-      run.selectBlind();
-      activeTrayUid = null;
-      renderAll();
+      audio.unlock();
+      const go = () => { run.selectBlind(); activeTrayUid = null; renderAll(); };
+      const lore = b.kind === 'boss' ? BOSS_LORE[b.boss.id] : null;
+      if (lore && storyOn) {
+        audio.play('boss_in');
+        showStory({
+          kind: 'boss', boss: b.boss,
+          kicker: b.boss.special ? '最終 Boss' : b.boss.finisher ? '終局 Boss' : 'Boss 盲注',
+          title: b.name, sub: lore.title, quote: lore.intro.startsWith('（') ? lore.intro : `「${lore.intro}」`,
+          rule: run.bossDesc(b).replace(/^(終局|最終) Boss：/, ''), btn: '應戰',
+        }, go);
+      } else { audio.play('btn'); go(); }
     };
     if (b.kind !== 'boss') {
       const sk = document.createElement('div');
@@ -548,13 +702,16 @@ function renderPlay() {
   }
   renderHandInto($('hand-area'), run.hand, (c, el) => {
     const res = run.toggleSelect(c.uid);
-    if (res === null) return;
+    if (res === null) {
+      if (run.forcedUid === c.uid) { audio.play('debuff'); spawnPop(el, '強制選取！', 'pop-mult'); }
+      return;
+    }
     audio.play(res ? 'select' : 'deselect');
     activeTrayUid = null;
     renderPlay();
     renderSidebar();
   });
-  $('hand-count').textContent = `${run.hand.length} / ${run.handSize}`;
+  $('hand-count').textContent = `${run.hand.length} / ${run.getHandSize()}`;
   $('btn-play-hand').disabled = busy || !run.canPlay();
   $('btn-discard').disabled = busy || !run.canDiscard();
   $('btn-sort-rank').disabled = busy;
@@ -628,6 +785,7 @@ async function handlePlayHand() {
       else if (ev.kind === 'debuff') { audio.play('debuff'); spawnPop(el, ev.text, 'pop-mult'); }
       else if (ev.kind === 'joker_info') { audio.play('btn'); spawnPop(el, ev.text, 'pop-info'); }
     }
+    if (ev.kind === 'debuff' || ev.kind === 'banner') $('stat-money').textContent = `$${run.money}`;
     if (typeof ev.chips === 'number') $('hp-chips').textContent = fmtNum(ev.chips);
     if (typeof ev.mult === 'number') $('hp-mult').textContent = +ev.mult.toFixed(2);
     if (typeof ev.chips === 'number' && typeof ev.mult === 'number' && ev.chips * ev.mult >= run.targetScore) setFire(true);
@@ -649,6 +807,9 @@ async function handlePlayHand() {
     if (res.notes?.length) showBanner(res.notes.join(' ｜ '), 3000);
   } else if (res.outcome === 'gameover') {
     audio.play('lose');
+  } else if (res.notes?.length) {
+    audio.play('debuff');
+    showBanner(res.notes.join(' ｜ '), 2600);
   }
   renderAll();
 }
@@ -659,6 +820,14 @@ function renderCashout() {
   $('btn-cashout').textContent = `領取：$${co.total}`;
   const rows = $('cashout-rows');
   rows.innerHTML = '';
+  const beaten = run.currentBlind;
+  const lore = beaten?.kind === 'boss' ? BOSS_LORE[beaten.boss.id] : null;
+  if (lore) {
+    const q = document.createElement('div');
+    q.className = 'co-quote';
+    q.innerHTML = `<span class="co-quote-text">${lore.defeat.startsWith('（') ? lore.defeat : `「${lore.defeat}」`}</span><span class="co-quote-who">— ${beaten.name}・${lore.title}</span>`;
+    rows.appendChild(q);
+  }
   for (const r of co.rows) {
     const d = document.createElement('div');
     d.className = 'co-row';
@@ -708,14 +877,14 @@ function renderShop() {
       renderAll();
     };
     bar.appendChild(buy);
-    if (it.kind === 'planet' || (it.kind === 'tarot' && TAROT_MAP[it.id].minSel === 0)) {
+    if (run.canUseNow(it)) {
       const bu = document.createElement('button');
       bu.className = 'card-act-btn cab-use'; bu.textContent = '買並用'; bu.disabled = !can;
       bu.onclick = (e) => {
         e.stopPropagation(); hideTip();
         const res = run.buyShopMain(idx, true);
         if (!res.ok) { spawnPop(el, res.reason || '無法購買', 'pop-mult'); return; }
-        audio.play(it.kind === 'planet' ? 'planet' : 'tarot');
+        audio.play(consumableSfx(res));
         spawnPop(el, res.msg || '已使用！', 'pop-info');
         renderAll();
       };
@@ -768,7 +937,7 @@ function renderShop() {
     const buy = document.createElement('button'); buy.className = 'card-act-btn cab-buy'; buy.textContent = '開啟'; buy.disabled = !can;
     buy.onclick = (e) => {
       e.stopPropagation(); hideTip();
-      if (run.buyPack(idx)) { audio.play('tarot'); renderAll(); }
+      if (run.buyPack(idx)) { audio.play(def.kind === 'spectral' ? 'spectral' : 'tarot'); renderAll(); }
     };
     bar.appendChild(buy); el.appendChild(bar); ptWrap.appendChild(el);
   });
@@ -787,12 +956,12 @@ function renderPack() {
       : buildConsumableEl(it);
     const bar = document.createElement('div'); bar.className = 'card-act-bar';
     const btn = document.createElement('button'); btn.className = 'card-act-btn cab-use';
-    btn.textContent = it.kind === 'tarot' || it.kind === 'planet' ? '使用' : '選擇';
+    btn.textContent = it.kind === 'tarot' || it.kind === 'planet' || it.kind === 'spectral' ? '使用' : '選擇';
     btn.onclick = (e) => {
       e.stopPropagation(); hideTip();
       const res = run.pickFromPack(idx);
       if (!res.ok) { spawnPop(el, res.reason || '無法選擇', 'pop-mult'); return; }
-      audio.play(res.kind === 'planet' ? 'planet' : res.kind === 'tarot' ? 'tarot' : 'buy');
+      audio.play(consumableSfx(res));
       spawnPop(el, res.msg, 'pop-info');
       renderAll();
     };
@@ -800,7 +969,7 @@ function renderPack() {
   });
 
   const hw = $('pack-hand-wrap');
-  if (pk.def.kind === 'tarot') {
+  if (pk.def.kind === 'tarot' || pk.def.kind === 'spectral') {
     hw.classList.remove('hidden');
     renderHandInto($('pack-hand'), pk.hand, (c) => {
       const res = run.toggleSelect(c.uid);
@@ -863,7 +1032,7 @@ function openDeckModal() {
         const pip = document.createElement('span');
         pip.className = 'dm-pip' + (drawIds.has(c.uid) ? '' : ' used');
         pip.style.color = si.color;
-        pip.textContent = RANK_LABEL[c.rank] + (c.enh ? '★' : '');
+        pip.textContent = c.enh === 'stone' ? '石' : RANK_LABEL[c.rank] + (c.enh ? '★' : '');
         row.appendChild(pip);
       }
       mat.appendChild(row);
@@ -888,9 +1057,63 @@ function openCollectionModal() {
   });
 }
 
+function openBossModal() {
+  const regular = BOSS_BLINDS.filter((b) => !b.finisher && !b.special);
+  const finishers = BOSS_BLINDS.filter((b) => b.finisher);
+  const finals = BOSS_BLINDS.filter((b) => b.special);
+  openModal(`魔王圖鑑（共 ${BOSS_BLINDS.length} 種）`, (body) => {
+    const addSection = (title, list) => {
+      const h = document.createElement('div'); h.className = 'coll-section'; h.textContent = title;
+      body.appendChild(h);
+      const grid = document.createElement('div'); grid.className = 'coll-grid';
+      for (const boss of list) {
+        const item = document.createElement('div'); item.className = 'coll-item boss-item';
+        const chip = document.createElement('div'); chip.className = 'blind-chip-icon blind-chip-lg';
+        setBlindChip(chip, { kind: 'boss', boss });
+        item.appendChild(chip);
+        const tag = boss.special ? '第 12 關' : boss.finisher ? '每 8 關登場' : `第 ${boss.minAnte || 1} 關起`;
+        const target = boss.mult === 2 ? '' : ` · 目標 ${boss.mult}×`;
+        const lore = BOSS_LORE[boss.id] || { title: '', intro: '' };
+        const quote = lore.intro.startsWith('（') ? lore.intro : `「${lore.intro}」`;
+        item.insertAdjacentHTML('beforeend', `<b>${boss.name}</b><div class="boss-role">${lore.title}</div><span class="tt-badge" style="background:${boss.color};margin:0">${tag}${target}</span><div class="coll-desc">${boss.desc.replace(/^(終局|最終) Boss：/, '')}</div><div class="boss-quote">${quote}</div>`);
+        grid.appendChild(item);
+      }
+      body.appendChild(grid);
+    };
+    addSection(`一般 Boss（${regular.length} 種）— 依底注門檻隨機登場，全部出過才會重複`, regular);
+    addSection(`終局 Boss・五件聖物（${finishers.length} 種）— 第 8、16、24… 關`, finishers);
+    addSection('最終 Boss — 第二幕終點', finals);
+  });
+}
+
+function openChaptersModal() {
+  const best = loadMeta().bestAnte || 1;
+  openModal('關卡與劇情', (body) => {
+    const pro = document.createElement('div'); pro.className = 'chapter-row prologue';
+    pro.innerHTML = `<div class="ch-head"><span class="ch-no">序章</span><b>${PROLOGUE.title.replace(/^序章　/, '')}</b></div><div class="ch-text">${PROLOGUE.lines.join('<br/>')}</div>`;
+    body.appendChild(pro);
+    let act = 0;
+    for (const ch of CHAPTERS) {
+      if (ch.act !== act) {
+        act = ch.act;
+        const h = document.createElement('div'); h.className = 'coll-section'; h.textContent = ACT_NAMES[act];
+        body.appendChild(h);
+      }
+      const open = ch.ante <= best;
+      const row = document.createElement('div'); row.className = 'chapter-row' + (open ? '' : ' locked');
+      const sw = `linear-gradient(135deg, rgb(${ch.tint.c1.map((v) => Math.round(v * 255)).join(',')}), rgb(${ch.tint.c2.map((v) => Math.round(v * 255)).join(',')}))`;
+      row.innerHTML = `<div class="ch-head"><span class="ch-swatch" style="background:${open ? sw : '#2a333d'}"></span><span class="ch-no">${chapterLabel(ch.ante)}</span><b>${open ? ch.name : '？？？'}</b><span class="ch-en">${open ? ch.en : 'LOCKED'}</span></div><div class="ch-text">${open ? ch.intro : `抵達第 ${ch.ante} 關後解鎖。`}</div>`;
+      body.appendChild(row);
+    }
+    const tail = document.createElement('div'); tail.className = 'ch-foot';
+    tail.textContent = '第 12 關之後是沒有終點的「無盡迴廊」。';
+    body.appendChild(tail);
+  });
+}
+
 function openMusicModal() {
   audio.unlock();
-  openModal('🎵 小丑牌音樂盒（原創七拍霓虹爵士）', (body) => {
+  openModal(`🎵 小丑牌音樂盒（原創配樂 ${MUSIC_TRACKS.length} 首）`, (body) => {
     const list = document.createElement('div'); list.className = 'opt-list';
     const addRow = (label, getVal, onClick) => {
       const row = document.createElement('div'); row.className = 'opt-row';
@@ -912,7 +1135,7 @@ function openMusicModal() {
 
     const grid = document.createElement('div'); grid.className = 'track-grid';
     const items = [
-      { id: 'auto', name: '✨ 自動跟隨場景', sub: '隨標題／商店／補充包／Boss／結算／無盡自動切換' },
+      { id: 'auto', name: '✨ 自動跟隨場景', sub: '隨標題／關卡／Boss／商店／補充包／結算／結局自動切換' },
       ...MUSIC_TRACKS,
     ];
     const renderTracks = () => {
@@ -959,36 +1182,44 @@ function openOptionsModal() {
     addToggle('CRT 掃描線濾鏡', () => crtOn ? '開啟' : '關閉', () => { crtOn = !crtOn; $('app').classList.toggle('crt-on', crtOn); });
     addToggle('背景音樂音量', () => audio.muted ? '靜音' : audio.getBgmLabel(), () => { audio.cycleBgmLevel(); });
     addToggle('卡牌音效', () => (audio.muted || !audio.sfxEnabled) ? '靜音' : '開啟', () => { if (audio.muted) audio.toggleMute(); else audio.toggleSfx(); });
+    addToggle('劇情演出（章節與 Boss 登場）', () => storyOn ? '開啟' : '關閉', () => { storyOn = !storyOn; saveOpts(); });
     body.appendChild(list);
 
     const acts = document.createElement('div'); acts.className = 'end-btns';
-    const btnMusic = document.createElement('button'); btnMusic.className = 'b-btn b-blue b-md'; btnMusic.textContent = '🎵 音樂盒（6首）';
+    const btnMusic = document.createElement('button'); btnMusic.className = 'b-btn b-blue b-md'; btnMusic.textContent = `🎵 音樂盒（${MUSIC_TRACKS.length}首）`;
     btnMusic.onclick = () => openMusicModal();
     const btnColl = document.createElement('button'); btnColl.className = 'b-btn b-orange b-md'; btnColl.textContent = '🃏 小丑圖鑑';
     btnColl.onclick = () => openCollectionModal();
+    const btnBoss = document.createElement('button'); btnBoss.className = 'b-btn b-blue b-md'; btnBoss.textContent = '魔王圖鑑';
+    btnBoss.onclick = () => openBossModal();
+    const btnCh = document.createElement('button'); btnCh.className = 'b-btn b-green b-md'; btnCh.textContent = '關卡劇情';
+    btnCh.onclick = () => openChaptersModal();
     const btnNew = document.createElement('button'); btnNew.className = 'b-btn b-red b-md'; btnNew.textContent = '重新開局';
     btnNew.onclick = () => { closeModal(); startNewRun(); };
     const btnHome = document.createElement('button'); btnHome.className = 'b-btn b-dark b-md'; btnHome.textContent = '回主標題';
     btnHome.onclick = () => { closeModal(); renderTitle(); };
-    acts.append(btnMusic, btnColl, btnNew, btnHome);
+    acts.append(btnMusic, btnColl, btnBoss, btnCh, btnNew, btnHome);
     body.appendChild(acts);
   });
 }
 
 function openEndModal(isWin) {
-  openModal(isWin ? '🏆 恭喜通關！' : '💀 對局結束', (body) => {
+  const ending = isWin ? (ENDINGS[run.victoryKind] || ENDINGS.act1) : null;
+  const ch = chapterFor(run.ante);
+  openModal(isWin ? `🏆 ${ending.title}` : '💀 對局結束', (body) => {
     const mostId = Object.entries(run.handPlayed).sort((a, b) => b[1] - a[1])[0]?.[0] || 'high_card';
     body.innerHTML = `
       <div class="end-card">
-        <div class="end-big" style="color:${isWin ? 'var(--gold)' : 'var(--red)'}">${isWin ? '擊敗底注 8！' : '未達盲注目標'}</div>
+        <div class="end-big" style="color:${isWin ? 'var(--gold)' : 'var(--red)'}">${isWin ? ending.big : `倒在${chapterLabel(run.ante)}「${ch.name}」`}</div>
+        ${isWin ? `<div class="end-story">${ending.lines.map((l) => `<p>${l}</p>`).join('')}</div>` : '<div class="end-story"><p>霓虹塔的燈沒有為你多亮一秒。牌桌還在，下一個雨夜再來。</p></div>'}
         <div class="end-stats">
           <div>最高單手得分：<b>${fmtNum(run.stats.bestHand)}</b></div>
-          <div>到達底注：<b>Ante ${run.ante}</b></div>
+          <div>到達關卡：<b>${chapterLabel(run.ante)}・${ch.name}</b></div>
           <div>總出牌次數：<b>${run.stats.handsPlayed}</b></div>
           <div>最常用牌型：<b>${HANDS[mostId].name}</b></div>
         </div>
         <div class="end-btns">
-          ${isWin ? '<button id="btn-endless" class="b-btn b-orange b-lg">🔥 進入無盡模式</button>' : ''}
+          ${isWin ? `<button id="btn-endless" class="b-btn b-orange b-lg">🔥 ${ending.next}</button>` : ''}
           <button id="btn-end-new" class="b-btn b-blue b-lg">再來一局</button>
           <button id="btn-end-home" class="b-btn b-dark b-md">回主標題</button>
         </div>
@@ -1018,6 +1249,8 @@ $('btn-play-continue').onclick = () => {
   if (saved) { run = saved; activeTrayUid = null; busy = false; renderAll(); }
 };
 $('btn-title-collection').onclick = () => { audio.unlock(); audio.play('btn'); openCollectionModal(); };
+$('btn-title-bosses').onclick = () => { audio.unlock(); audio.play('btn'); openBossModal(); };
+$('btn-title-chapters').onclick = () => { audio.unlock(); audio.play('btn'); openChaptersModal(); };
 $('btn-title-audio').onclick = () => { audio.unlock(); audio.play('btn'); openMusicModal(); };
 $('btn-bgm-toggle').onclick = () => { audio.unlock(); audio.toggleMute(); syncMusicBar(); };
 $('btn-bgm-box').onclick = () => { audio.unlock(); audio.play('btn'); openMusicModal(); };
@@ -1032,8 +1265,9 @@ $('btn-play-hand').onclick = handlePlayHand;
 $('btn-discard').onclick = () => {
   if (busy || !run.canDiscard()) return;
   audio.unlock(); audio.play('card'); hideTip();
-  const { events } = run.discardSelected();
+  const { events, outcome } = run.discardSelected();
   for (const ev of events) spawnPop(findCardEl(ev.uid), ev.text, 'pop-info');
+  if (outcome === 'gameover') audio.play('lose');
   renderAll();
 };
 $('btn-sort-rank').onclick = () => { if (busy) return; audio.play('card'); run.sortHand('rank'); renderPlay(); };
@@ -1057,7 +1291,7 @@ window.addEventListener('keydown', (e) => {
     syncMusicBar();
     return;
   }
-  if (!run || busy || !$('modal-backdrop').classList.contains('hidden')) return;
+  if (!run || busy || storyOpen || !$('modal-backdrop').classList.contains('hidden')) return;
   if (run.phase === 'play') {
     if (e.code === 'Space') { e.preventDefault(); handlePlayHand(); }
     else if (e.code === 'KeyD') $('btn-discard').click();

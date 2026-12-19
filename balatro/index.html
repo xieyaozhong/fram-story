@@ -4,6 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>小丑牌：霓虹賭局（Jester Deck）</title>
+  <meta name="description" content="小丑牌：霓虹賭局 — 原創撲克肉鴿：湊牌型、疊倍率、破盲注、衝無盡。" />
+  <meta name="theme-color" content="#141b22" />
+  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
@@ -23,7 +29,7 @@
           <h1 class="title-logo">小丑牌</h1>
           <div id="title-hero-card" class="title-hero-card"></div>
         </div>
-        <div class="title-sub">JESTER DECK — 湊牌型 · 疊倍率 · 破盲注 · 衝無盡！</div>
+        <div class="title-sub">JESTER DECK — 一層一層贏上霓虹塔，把你的笑聲贏回來。</div>
 
         <div class="deck-picker-wrap">
           <div class="deck-picker-label">選擇起始牌組</div>
@@ -35,6 +41,8 @@
           <button id="btn-play-new" class="b-btn b-blue b-lg">▶ 開始新局</button>
           <button id="btn-play-continue" class="b-btn b-orange b-lg hidden">↻ 繼續對局</button>
           <button id="btn-title-collection" class="b-btn b-red b-md">🃏 小丑圖鑑</button>
+          <button id="btn-title-bosses" class="b-btn b-orange b-md">👹 魔王圖鑑</button>
+          <button id="btn-title-chapters" class="b-btn b-green b-md">📖 關卡劇情</button>
           <button id="btn-title-audio" class="b-btn b-dark b-md">🎵 音樂盒</button>
         </div>
 
@@ -128,7 +136,7 @@
         <!-- Compact Music Jukebox Strip -->
         <div id="bgm-bar" class="bgm-bar">
           <button id="btn-bgm-toggle" class="bgm-icon-btn" title="開關背景音樂 (M)">🎵</button>
-          <div id="bgm-now" class="bgm-now" title="點擊開啟音樂盒切換 6 首配樂">霓虹賭局</div>
+          <div id="bgm-now" class="bgm-now" title="點擊開啟音樂盒切換配樂">霓虹賭局</div>
           <button id="btn-bgm-box" class="bgm-open-btn" title="開啟音樂盒">選曲</button>
         </div>
       </aside>
@@ -154,6 +162,7 @@
         <div class="center-stage">
           <!-- Phase: BLIND SELECT -->
           <div id="phase-blinds" class="phase-panel hidden">
+            <div id="chapter-banner" class="chapter-banner"></div>
             <div id="blind-cards" class="blind-cards"></div>
           </div>
 
@@ -220,7 +229,7 @@
               <div id="pack-sub" class="pack-sub">選擇 1 張（剩餘 1）</div>
               <div id="pack-cards" class="pack-cards"></div>
               <div id="pack-hand-wrap" class="pack-hand-wrap hidden">
-                <div class="pack-hand-lbl">先選取下方手牌，再點擊上方塔羅牌套用效果：</div>
+                <div class="pack-hand-lbl">需要指定目標的牌：先選取下方手牌，再點擊上方的牌套用效果。</div>
                 <div id="pack-hand" class="hand-area pack-hand"></div>
               </div>
               <div class="pack-actions">
@@ -237,6 +246,9 @@
         </div>
       </main>
     </section>
+
+    <!-- Story cut-in (prologue / chapter intro / Boss entrance) -->
+    <div id="story-overlay" class="story-overlay hidden"><div id="story-card" class="story-card"></div></div>
 
     <!-- Floating Popups Layer -->
     <div id="fx-layer" class="fx-layer"></div>

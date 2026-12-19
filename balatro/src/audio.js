@@ -1,6 +1,7 @@
 // Original multi-track Web Audio retro 7/4 synth-jazz lounge soundtrack & juicy poker SFX.
 // Features lookahead scheduling, warm Rhodes electric piano, walking synth bass,
-// brushed jazz percussion, celesta bells, tape-echo delay bus, and 6 adaptive themes.
+// brushed jazz percussion, celesta bells, tape-echo delay bus, and 15 adaptive themes
+// (the 6 original 7/4 lounge themes + 9 story themes in 4-, 5-, 6- and 7-beat bars).
 
 const AUDIO_PREF_KEY = 'jester_deck_audio_v1';
 
@@ -17,6 +18,16 @@ export const MUSIC_TRACKS = [
   { id: 'boss',    name: '高壓決戰', sub: 'Boss 盲注深沉脈衝合成' },
   { id: 'cashout', name: '黃金結算', sub: '凱旋微醺電鋼琴節奏' },
   { id: 'endless', name: '無盡深淵', sub: '霓虹超頻宇宙爵士融合' },
+  // --- Story themes ---
+  { id: 'title',    name: '序幕・千燈城', sub: '標題畫面・緩慢鐘琴序曲' },
+  { id: 'velvet',   name: '絲絨賭桌', sub: '第 3–4 關・六拍搖擺小調' },
+  { id: 'highroll', name: '豪賭之夜', sub: '第 5–8 關・快板放克' },
+  { id: 'vault',    name: '地底金庫', sub: '第二幕・七拍利底亞微光' },
+  { id: 'undertow', name: '暗流', sub: 'Boss 盲注・F 小調低鳴' },
+  { id: 'finisher', name: '聖物・緋色終局', sub: '終局與最終 Boss・五拍急板' },
+  { id: 'bazaar',   name: '深夜特賣', sub: '後期商店・巴薩諾瓦' },
+  { id: 'victory',  name: '凱旋', sub: '通關結局・明亮大調' },
+  { id: 'gameover', name: '散場', sub: '對局結束・慢板小調' },
 ];
 
 // Each track runs on a 14-step eighth-note cycle (7/4 time signature: 4+3 feel),
@@ -185,6 +196,211 @@ const TRACK_DATA = {
     hat:   [1,1,1,0,1,1,1,0,1,1,1,0,1,1],
   },
 };
+
+// ===== Story themes =====
+// Written compactly (one chord per bar, two-bar melody sections played in `form` order, a bass
+// pattern relative to the chord: r = root, 5 = fifth, o = root an octave up) and expanded below
+// into the same flat step arrays the six original tracks use, so they play through the same
+// Rhodes / bass / lead / bell / drum voices. `bar` is the number of eighth-note steps per bar.
+const _ = null;
+const STORY_TRACKS = {
+  title: {
+    beat: 380, bar: 8, lead: 'sine', cutoff: 2600,
+    chords: [
+      ['F2','A3','C4','E4','G4'],
+      ['E2','G3','B3','D4','G4'],
+      ['D2','F3','A3','C4','E4'],
+      ['G2','F3','A3','C4','E4'],
+    ],
+    mel: [
+      ['C5',_,_,'E5',_,'G5',_,_,'B4',_,_,'D5',_,'G5',_,_],
+      ['A4',_,_,'C5',_,'F5',_,'E5','D5',_,_,'C5',_,'A4',_,_],
+      ['E5',_,'C5',_,'G4',_,_,_,'D5',_,'B4',_,'G4',_,_,_],
+      ['F5',_,'E5',_,'C5',_,'A4',_,'G4',_,_,_,_,_,_,_],
+    ],
+    form: [0,1,2,3], bass: ['r',_,_,_,'5',_,_,_], arp: [1,2,3,4,3,2,1,2],
+    drums: { kick: [], brush: [], hat: [] },
+  },
+  velvet: {
+    beat: 300, bar: 6, lead: 'triangle', cutoff: 1900,
+    chords: [
+      ['A2','G3','B3','C4','E4'],
+      ['F2','A3','C4','E4','G4'],
+      ['D2','F3','A3','C4','E4'],
+      ['E2','G#3','B3','D4','E4'],
+      ['A2','G3','B3','C4','E4'],
+      ['C3','E3','G3','B3','D4'],
+      ['F2','A3','C4','E4','G4'],
+      ['E2','G#3','B3','D4','E4'],
+    ],
+    mel: [
+      ['E5',_,'C5','B4',_,'A4','G4',_,'A4','C5',_,_],
+      ['F5',_,'E5','D5',_,'A4','G#4',_,'B4','D5',_,'E5'],
+      ['A5',_,'G5','E5',_,'C5','B4',_,'D5','E5',_,'G5'],
+      ['A5',_,'F5','E5',_,'C5','B4',_,'G#4','E4',_,_],
+    ],
+    form: [0,1,2,3], bass: ['r',_,_,'5',_,'o'], arp: _,
+    drums: { kick: [0], brush: [3], hat: [2,5] },
+  },
+  highroll: {
+    beat: 235, bar: 8, lead: 'square', cutoff: 1500,
+    chords: [
+      ['E2','G3','B3','D4','F#4'],
+      ['A2','G3','B3','C#4','F#4'],
+      ['C3','E3','G3','B3','D4'],
+      ['B2','A3','D#4','F#4','A4'],
+    ],
+    mel: [
+      ['B4',_,'D5','E5',_,'G5',_,'F#5',_,'E5',_,'C#5','B4',_,'A4',_],
+      ['G4',_,'B4','D5',_,'E5',_,'D5',_,'D#5',_,'F#5','A5',_,'F#5',_],
+      ['E5','G5',_,'B5',_,'A5','G5',_,'F#5',_,'E5',_,'C#5',_,'E5',_],
+      ['D5',_,'C5','B4',_,'G4',_,'B4','A4',_,'F#4',_,'D#4',_,'B4',_],
+    ],
+    form: [0,1,2,3], bass: ['r',_,'r','5',_,'o',_,'5'], arp: _,
+    drums: { kick: [0,3,4], brush: [2,6], hat: [0,1,2,3,4,5,6,7] },
+  },
+  vault: {
+    beat: 270, bar: 7, lead: 'sine', cutoff: 2800,
+    chords: [
+      ['D3','A3','C#4','F#4','G#4'],
+      ['D3','G#3','B3','E4','G#4'],
+      ['B2','A3','C#4','D4','F#4'],
+      ['G2','B3','D4','F#4','C#5'],
+    ],
+    mel: [
+      ['F#5',_,'G#5','A5',_,'F#5','E5','B4',_,'E5','G#5',_,'B5',_],
+      ['D5',_,'F#5','A5',_,'C#5',_,'B4',_,'D5','F#5',_,'C#5',_],
+      ['A5',_,'F#5',_,'E5','C#5',_,'G#5',_,'E5',_,'B4','E5',_],
+      ['F#5',_,'D5','C#5',_,'A4',_,'B4','D5',_,'F#5',_,'A5',_],
+    ],
+    form: [0,1,2,3], bass: ['r',_,_,'5',_,_,'o'], arp: [1,3,2,4,3,2,4],
+    drums: { kick: [], brush: [], hat: [2,4,6] },
+  },
+  undertow: {
+    beat: 300, bar: 7, lead: 'sawtooth', cutoff: 1100,
+    chords: [
+      ['F2','G#3','C4','D#4','G4'],
+      ['C#3','F3','G#3','C4','D#4'],
+      ['A#2','G#3','C#4','F4','G#4'],
+      ['C3','E3','A#3','D4','G4'],
+    ],
+    mel: [
+      ['C5',_,'G#4','G4',_,'F4',_,'F4',_,'G#4','C5',_,'D#5',_],
+      ['C#5',_,'F5','D#5',_,'C#5','A#4','G4',_,'A#4','E5',_,'C5',_],
+      ['G5',_,_,'F5','D#5',_,'C5','G#4',_,'C5',_,'F5',_,'D#5'],
+    ],
+    form: [0,1,2,1], bass: ['r',_,'r',_,'5','r',_], arp: _,
+    drums: { kick: [0,2,5], brush: [], hat: [1,3,4,6] },
+  },
+  finisher: {
+    beat: 245, bar: 5, lead: 'square', cutoff: 1700,
+    chords: [
+      ['C#3','E3','G#3','B3','D#4'],
+      ['C#3','E3','G#3','B3','D#4'],
+      ['A2','E3','G#3','C#4','E4'],
+      ['A2','E3','G#3','C#4','E4'],
+      ['F#2','E3','A3','C#4','E4'],
+      ['F#2','E3','A3','C#4','E4'],
+      ['G#2','F#3','C4','D#4','G#4'],
+      ['G#2','F#3','C4','D#4','G#4'],
+    ],
+    mel: [
+      ['G#4',_,'C#5','E5',_,'D#5',_,'C#5','B4',_],
+      ['C#5',_,'E5','G#5',_,'F#5','E5',_,'C#5',_],
+      ['A4',_,'C#5','F#5',_,'E5',_,'C#5','A4',_],
+      ['C5',_,'D#5','F#5',_,'G#5',_,'F#5','D#5','C5'],
+    ],
+    form: [0,1,2,3], bass: ['r','r',_,'5','r'], arp: [1,2,3,4,2],
+    drums: { kick: [0,3], brush: [3], hat: [1,2,4] },
+  },
+  bazaar: {
+    beat: 290, bar: 8, lead: 'triangle', cutoff: 2000,
+    chords: [
+      ['G2','F#3','A3','B3','D4'],
+      ['E2','G3','B3','D4','F#4'],
+      ['A2','G3','B3','C4','E4'],
+      ['D3','F#3','C4','E4','B4'],
+    ],
+    mel: [
+      ['D5',_,'B4','A4',_,'B4','D5',_,'E5',_,'D5','B4',_,'G4',_,_],
+      ['C5',_,'E5','G5',_,'E5','C5',_,'B4',_,'A4','F#4',_,'A4',_,'B4'],
+      ['B4','D5',_,'G5',_,'F#5','D5',_,'G5',_,'F#5',_,'D5','B4',_,_],
+      ['E5',_,'C5',_,'A4','C5','E5',_,'F#5',_,'E5','C5',_,'A4','F#4',_],
+    ],
+    form: [0,1,2,3], bass: ['r',_,_,'5','5',_,'r',_], arp: _,
+    drums: { kick: [], brush: [0,3,6], hat: [2,4,5,7] },
+  },
+  victory: {
+    beat: 240, bar: 8, lead: 'square', cutoff: 2200,
+    chords: [
+      ['C3','E3','G3','C4','E4'],
+      ['F2','A3','C4','F4','A4'],
+      ['G2','B3','D4','G4','B4'],
+      ['A2','G3','C4','E4','A4'],
+      ['F2','A3','C4','F4','A4'],
+      ['G2','B3','D4','G4','B4'],
+      ['C3','E3','G3','C4','E4'],
+      ['C3','E3','G3','C4','E4'],
+    ],
+    mel: [
+      ['G4','C5','E5',_,'G5',_,'E5',_,'A5',_,'F5',_,'C5',_,'A4',_],
+      ['B4','D5','G5',_,'B5',_,'G5',_,'A5',_,'E5',_,'C5',_,'E5',_],
+      ['F5',_,'A5','F5',_,'C5',_,'A4','G4','B4','D5',_,'G5',_,'B5',_],
+      ['C6',_,_,'G5',_,'E5',_,'C5','E5',_,'G5',_,'C6',_,_,_],
+    ],
+    form: [0,1,2,3], bass: ['r',_,'5',_,'r',_,'5','o'], arp: _,
+    drums: { kick: [0,4], brush: [2,6], hat: [0,1,2,3,4,5,6,7] },
+  },
+  gameover: {
+    beat: 430, bar: 6, lead: 'sine', cutoff: 2200,
+    chords: [
+      ['A2','E3','A3','C4','E4'],
+      ['F2','C3','A3','C4','E4'],
+      ['D2','A2','F3','A3','C4'],
+      ['E2','B2','G#3','B3','D4'],
+    ],
+    mel: [
+      ['E5',_,'C5',_,'A4',_,'C5',_,'A4',_,'F4',_],
+      ['F4',_,'A4',_,'D5',_,'B4',_,'G#4',_,'E4',_],
+    ],
+    form: [0,1], bass: ['r',_,_,_,_,_], arp: _,
+    drums: { kick: [], brush: [], hat: [] },
+  },
+};
+
+function shiftOct(note, d) {
+  const m = /^([A-G]#?)(\d)$/.exec(note);
+  return m ? m[1] + Math.max(1, Math.min(7, +m[2] + d)) : note;
+}
+function lowNote(note) {
+  let n = note;
+  while (FREQ[n] > 150) n = shiftOct(n, -1);
+  return n;
+}
+function expandStoryTrack(c) {
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  const formBars = c.form.length * 2;
+  const bars = (formBars * c.chords.length) / gcd(formBars, c.chords.length);
+  const loopLen = bars * c.bar;
+  const secLen = c.bar * 2;
+  const mel = [], bass = [], arp = [];
+  for (let s = 0; s < loopLen; s++) {
+    const inBar = s % c.bar;
+    const chord = c.chords[Math.floor(s / c.bar) % c.chords.length];
+    mel.push(c.mel[c.form[Math.floor(s / secLen) % c.form.length]][s % secLen]);
+    const b = c.bass[inBar];
+    bass.push(!b ? null : b === '5' ? lowNote(chord[2]) : b === 'o' ? shiftOct(lowNote(chord[0]), 1) : lowNote(chord[0]));
+    arp.push(c.arp && c.arp[inBar] != null ? shiftOct(chord[c.arp[inBar] % chord.length], 1) : null);
+  }
+  const pat = (list) => Array.from({ length: c.bar }, (x, i) => (list.includes(i) ? 1 : 0));
+  return {
+    stepSec: c.beat / 1000, leadWave: c.lead, leadCutoff: c.cutoff,
+    barLen: c.bar, loopLen, singleComp: true,
+    chords: c.chords, bass, mel, arp,
+    kick: pat(c.drums.kick), brush: pat(c.drums.brush), hat: pat(c.drums.hat),
+  };
+}
+for (const [id, c] of Object.entries(STORY_TRACKS)) TRACK_DATA[id] = expandStoryTrack(c);
 
 export const BGM_LEVELS = [
   { label: '高', val: 1.0 },
@@ -373,28 +589,37 @@ export class AudioEngine {
         this.nextTime = this.ctx.currentTime + 0.05;
       }
       while (this.nextTime < this.ctx.currentTime + 0.14) {
-        const tr = TRACK_DATA[this.getActiveTrackId()] || TRACK_DATA.main;
+        const trackId = this.getActiveTrackId();
+        const tr = TRACK_DATA[trackId] || TRACK_DATA.main;
+        // Tracks with a different bar/loop shape always start from their first bar.
+        if (trackId !== this._lastTrackId) {
+          const prev = TRACK_DATA[this._lastTrackId];
+          if (!prev || (prev.barLen || 14) !== (tr.barLen || 14) || (prev.loopLen || 56) !== (tr.loopLen || 56)) this.step = 0;
+          this._lastTrackId = trackId;
+        }
+        if (this.step >= (tr.loopLen || 56)) this.step = 0;
         if (this.isBgmPlaying()) {
           this._scheduleStep(tr, this.step, this.nextTime);
         }
         // Subtle jazz swing on odd 8th notes
         const swing = (this.step % 2 === 0) ? 1.07 : 0.93;
         this.nextTime += tr.stepSec * swing;
-        this.step = (this.step + 1) % 56;
+        this.step = (this.step + 1) % (tr.loopLen || 56);
       }
     };
     this.timer = setInterval(schedule, 30);
   }
 
   _scheduleStep(tr, step, time) {
-    const stepInBar = step % 14;
-    const bar = Math.floor(step / 14) % tr.chords.length;
+    const barLen = tr.barLen || 14;
+    const stepInBar = step % barLen;
+    const bar = Math.floor(step / barLen) % tr.chords.length;
     const dur8 = tr.stepSec;
 
     // 1. Warm Rhodes Electric Piano Chords (on beat 1, plus gentle syncopated comp on step 8)
-    if (stepInBar === 0 || (stepInBar === 8 && tr !== TRACK_DATA.pack)) {
+    if (stepInBar === 0 || (stepInBar === 8 && tr !== TRACK_DATA.pack && !tr.singleComp)) {
       const ch = tr.chords[bar];
-      const len = stepInBar === 0 ? dur8 * 7.4 : dur8 * 5.2;
+      const len = stepInBar === 0 ? dur8 * Math.min(7.4, barLen * 0.95) : dur8 * 5.2;
       const vel = stepInBar === 0 ? 0.115 : 0.068;
       ch.forEach((n, idx) => {
         const f = FREQ[n];
@@ -415,7 +640,7 @@ export class AudioEngine {
     }
 
     // 4. Sparkling Celesta / Harp Arpeggio Counter-Voice
-    const an = tr.arp[stepInBar];
+    const an = tr.arp[step % tr.arp.length];
     if (an && FREQ[an]) {
       this._bell(FREQ[an], time, dur8 * 1.8, tr === TRACK_DATA.pack ? 0.11 : 0.062);
     }
@@ -677,6 +902,23 @@ export class AudioEngine {
       case 'reroll':
         this._noise(now, 0.14, 0.2, 1000);
         this._tone(380, 'triangle', now, 0.1, 0.18, d, 2400, 760);
+        break;
+      case 'spectral':
+        [784, 622, 523, 415, 311].forEach((f, i) => this._tone(f, 'sine', now + i * 0.07, 0.36, 0.2, d, 3000, f * 0.985));
+        this._noise(now, 0.4, 0.05, 4000);
+        break;
+      case 'legend':
+        [392, 523, 659, 784, 1046, 1319, 1568].forEach((f, i) => this._tone(f, 'triangle', now + i * 0.06, 0.5, 0.24, d, 4600));
+        break;
+      case 'story':
+        this._tone(196, 'triangle', now, 0.5, 0.22, d, 900);
+        this._tone(294, 'sine', now + 0.08, 0.5, 0.18, d, 1600);
+        this._tone(440, 'sine', now + 0.16, 0.6, 0.14, d, 2400);
+        break;
+      case 'boss_in':
+        this._tone(110, 'sawtooth', now, 0.55, 0.2, d, 700, 55);
+        this._noise(now, 0.3, 0.12, 300);
+        [233, 277, 330].forEach((f, i) => this._tone(f, 'triangle', now + 0.12 + i * 0.09, 0.4, 0.16, d, 1500));
         break;
       case 'btn':
         this._tone(420, 'triangle', now, 0.04, 0.18, d, 2200, 360);

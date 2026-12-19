@@ -1,0 +1,108 @@
+// Story layer for 小丑牌：霓虹賭局 — chapter stages, Boss lore and endings.
+// Pure data + tiny helpers; the engine never depends on this file.
+
+export const PROLOGUE = {
+  title: '序章　千燈城',
+  lines: [
+    '千燈城沒有白天。城中央那座霓虹塔，從一樓到塔頂，每一層都有人把最重要的東西輸在牌桌上。',
+    '你是個忘了自己名字的小丑。名字、笑聲，連同那張會笑的臉，全在某一晚輸給了塔頂的「莊家」。',
+    '今晚你帶著一副舊牌回來。規矩很簡單：一層一層贏上去，把屬於你的東西贏回來。',
+  ],
+};
+
+// One stage per ante. `tint` recolours the swirling background while you are on that floor.
+export const CHAPTERS = [
+  { ante: 1, act: 1, name: '後巷牌桌', en: 'BACK ALLEY', tint: { c1: [0.16, 0.47, 0.34], c2: [0.09, 0.30, 0.25], c3: [0.04, 0.13, 0.11] },
+    intro: '雨還在下。霓虹塔的後門只開給兩種人：送貨的，和不怕輸的。看門人掀開雨布，底下是一張缺角的牌桌。' },
+  { ante: 2, act: 1, name: '霓虹酒廊', en: 'NEON LOUNGE', tint: { c1: [0.55, 0.22, 0.50], c2: [0.12, 0.30, 0.48], c3: [0.06, 0.08, 0.16] },
+    intro: '電鋼琴在七拍子裡打轉。這一層的客人都笑得很大聲，仔細看，他們的笑都是租來的。' },
+  { ante: 3, act: 1, name: '輪盤大廳', en: 'ROULETTE HALL', tint: { c1: [0.62, 0.20, 0.16], c2: [0.10, 0.36, 0.22], c3: [0.07, 0.09, 0.07] },
+    intro: '十二座輪盤同時轉動，卻沒有一顆珠子落下。發牌員說：在這裡，運氣是按次計費的。' },
+  { ante: 4, act: 1, name: '鏡廳', en: 'HALL OF MIRRORS', tint: { c1: [0.30, 0.52, 0.62], c2: [0.34, 0.30, 0.56], c3: [0.07, 0.10, 0.16] },
+    intro: '每一面鏡子裡的你都在打不同的牌。有幾個你已經輸光了，正隔著玻璃看你。' },
+  { ante: 5, act: 1, name: '貴賓包廂', en: 'VIP ROOM', tint: { c1: [0.52, 0.12, 0.22], c2: [0.42, 0.30, 0.08], c3: [0.10, 0.05, 0.07] },
+    intro: '絲絨門簾後面沒有籌碼聲。這裡的人下注用的是年份、記憶，和別人的名字。' },
+  { ante: 6, act: 1, name: '空中花園', en: 'SKY GARDEN', tint: { c1: [0.22, 0.56, 0.30], c2: [0.50, 0.28, 0.46], c3: [0.05, 0.12, 0.10] },
+    intro: '塔的第六層種滿了不會謝的花。園丁提醒你別聞：香味是莊家的，聞了要付錢。' },
+  { ante: 7, act: 1, name: '金庫迴廊', en: 'VAULT CORRIDOR', tint: { c1: [0.60, 0.46, 0.14], c2: [0.20, 0.24, 0.30], c3: [0.08, 0.08, 0.09] },
+    intro: '長廊兩側是一格格保險箱，鎖著歷代挑戰者輸掉的東西。你認出其中一格，上面掛著你的舊鈴鐺。' },
+  { ante: 8, act: 1, name: '塔頂王座', en: 'THE CROWN', tint: { c1: [0.70, 0.18, 0.34], c2: [0.30, 0.12, 0.50], c3: [0.07, 0.04, 0.12] },
+    intro: '最後一層沒有屋頂。王座是空的，桌上只擺著一件聖物——莊家讓它替自己出牌。' },
+  { ante: 9, act: 2, name: '地下當鋪', en: 'THE PAWNSHOP', tint: { c1: [0.46, 0.34, 0.16], c2: [0.16, 0.22, 0.20], c3: [0.06, 0.06, 0.05] },
+    intro: '你贏回了笑聲，電梯卻沒有停在一樓。地下一層的當鋪掌櫃翻著帳本：「你的名字，還押在更下面。」' },
+  { ante: 10, act: 2, name: '鍋爐房', en: 'BOILER ROOM', tint: { c1: [0.78, 0.34, 0.10], c2: [0.36, 0.10, 0.08], c3: [0.10, 0.05, 0.04] },
+    intro: '整座塔的霓虹，燒的是輸家的運氣。管線在頭頂轟隆作響，每一根都刻著一個人的名字。' },
+  { ante: 11, act: 2, name: '檔案庫', en: 'THE ARCHIVE', tint: { c1: [0.24, 0.34, 0.52], c2: [0.14, 0.16, 0.26], c3: [0.05, 0.06, 0.10] },
+    intro: '這裡收著每一局牌的紀錄，包括還沒打的。你翻到自己的那一頁，最後一行是空白的。' },
+  { ante: 12, act: 2, name: '莊家的牌桌', en: 'THE HOUSE', tint: { c1: [0.38, 0.38, 0.42], c2: [0.10, 0.10, 0.14], c3: [0.02, 0.02, 0.03] },
+    intro: '最深處只有一盞燈、一張桌、一個人。他抬起頭，戴著你的臉：「坐。最後一局，我親自發牌。」' },
+];
+export const ENDLESS_CHAPTER = {
+  act: 3, name: '無盡迴廊', en: 'THE ENDLESS', tint: { c1: [0.30, 0.20, 0.62], c2: [0.10, 0.42, 0.52], c3: [0.05, 0.05, 0.14] },
+  intro: '牌桌之後還有牌桌。沒有人要你留下，也沒有人攔著你繼續贏。',
+};
+export const ACT_NAMES = { 1: '第一幕　霓虹塔', 2: '第二幕　地下金庫', 3: '終幕之後' };
+
+export function chapterFor(ante) {
+  return CHAPTERS.find((c) => c.ante === ante) || { ...ENDLESS_CHAPTER, ante };
+}
+export function chapterLabel(ante) {
+  return ante <= CHAPTERS.length ? `第 ${ante} 關` : `無盡 ${ante - CHAPTERS.length}`;
+}
+
+// title = the role they play in the tower; intro = what they say as the blind begins; defeat = their parting line.
+export const BOSS_LORE = {
+  hook:      { title: '收帳人',     intro: '欠莊家的，我一張一張勾回來。', defeat: '……這筆帳，先記著。' },
+  water:     { title: '典獄長',     intro: '在我的牢裡，沒有人能換牌。', defeat: '水退了。走吧。' },
+  needle:    { title: '裁縫',       intro: '一針見血。你只有一次機會。', defeat: '線斷了……你的手真穩。' },
+  wall:      { title: '砌牆人',     intro: '我砌了四十年，還沒有人翻過去。', defeat: '原來牆也會倒。' },
+  club:      { title: '草地管理員', intro: '我的地盤，不准長梅花。', defeat: '草又長出來了。' },
+  goad:      { title: '馴馬師',     intro: '黑桃太野，我替你拔掉。', defeat: '韁繩鬆了。' },
+  head:      { title: '鎖匠',       intro: '心這種東西，鎖起來最安全。', defeat: '鑰匙給你。' },
+  window:    { title: '玻璃匠',     intro: '方塊？我全嵌進窗框裡了。', defeat: '窗破了，風真大。' },
+  eye:       { title: '監視者',     intro: '同樣的把戲，我不看第二次。', defeat: '我眨眼了。' },
+  plant:     { title: '園丁的寵物', intro: '（它對著你的 J、Q、K 流口水。）', defeat: '（它打了個嗝，吐出一頂王冠。）' },
+  manacle:   { title: '獄卒',       intro: '手伸出來。牌，少拿一張。', defeat: '鎖生鏽了。' },
+  psychic:   { title: '占卜師',     intro: '我已經看見你要出五張。少一張都不算。', defeat: '這一手，我沒算到。' },
+  pillar:    { title: '老柱子',     intro: '打過的牌會留下回音，回音不能再用。', defeat: '……安靜了。' },
+  curtain:   { title: '舞台監督',   intro: '燈光，暗。開場的牌先別看。', defeat: '謝幕。' },
+  serpent:   { title: '耳語者',     intro: '慢慢來，一次只給你三張。', defeat: '嘶——算你快。' },
+  mouth:     { title: '美食家',     intro: '我只吃一種口味，第一口由你決定。', defeat: '飽了。' },
+  flint:     { title: '打火匠',     intro: '你的牌型，我先敲掉一半。', defeat: '火熄了。' },
+  arm:       { title: '拳師',       intro: '出什麼牌型，我就把它打回原形。', defeat: '好拳。' },
+  hourglass: { title: '計時員',     intro: '拖得越久，我要的越多。', defeat: '時間到。你贏。' },
+  mask:      { title: '化妝師',     intro: '人頭牌都戴上面具了，猜猜誰是誰？', defeat: '妝花了。' },
+  taxman:    { title: '稅務官',     intro: '贏可以，利息歸公。', defeat: '收據開給你。' },
+  tooth:     { title: '牙醫',       intro: '每出一張，拔你一塊錢。', defeat: '下次記得預約。' },
+  ox:        { title: '鬥牛',       intro: '老是同一招？我就頂走你的錢包。', defeat: '哞……' },
+  magnet:    { title: '電工',       intro: '花俏的強化牌，通通給我消磁。', defeat: '跳電了。' },
+  frost:     { title: '冰雕師',     intro: '你的小丑，我一個一個冰起來。', defeat: '春天來了。' },
+  heart:     { title: '聖物・莊家的心',   intro: '（它每跳一下，你就有一個同伴說不出話。）', defeat: '（心跳停了。裡面是空的。）' },
+  leaf:      { title: '聖物・莊家的耐心', intro: '（葉子蓋住了整副牌。它在等你放棄一個同伴。）', defeat: '（葉子枯了，落在你的帽尖上。）' },
+  vessel:    { title: '聖物・莊家的胃口', intro: '（杯子深不見底。要填滿它，得拿出三倍的本事。）', defeat: '（杯子滿了，溢出來的全是別人的籌碼。）' },
+  acorn:     { title: '聖物・莊家的記性', intro: '（它搖了搖，你的小丑們忘了自己站在哪。）', defeat: '（殼裂開了，裡面是一張舊合照。）' },
+  bell:      { title: '聖物・莊家的規矩', intro: '（鐘響一聲，你的手就自己伸向某一張牌。）', defeat: '（鐘啞了。）' },
+  house:     { title: '戴著你的臉的人',   intro: '花色？今晚由我決定哪一門不算數。', defeat: '……輪到你離席了。' },
+};
+
+export const ENDINGS = {
+  act1: {
+    title: '第一幕　終',
+    big: '擊敗塔頂聖物！',
+    lines: [
+      '聖物在你面前裂成兩半，裡面滾出一枚溫熱的鈴鐺。你把它繫回帽尖，搖了搖——笑聲回來了。',
+      '電梯門打開。面板上所有樓層的按鈕都熄了，只剩一個向下的箭頭。',
+    ],
+    next: '進入第二幕：地下金庫',
+  },
+  act2: {
+    title: '終幕　離席',
+    big: '擊敗莊家！',
+    lines: [
+      '莊家攤開最後一手牌，是五張空白。「我早就沒有自己的牌了。」他摘下你的臉，底下什麼也沒有。',
+      '「每個贏到這裡的人，都得決定要不要坐我的位子。」',
+      '你把臉戴回去，報上自己的名字，然後站起來。身後的霓虹一層一層熄滅——真正的贏家，是懂得離席的人。',
+    ],
+    next: '留在牌桌：無盡迴廊',
+  },
+};

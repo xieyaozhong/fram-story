@@ -3,14 +3,17 @@
 
 import { SUITS, HANDS } from './data.js';
 
+// Stone cards have no rank and no suit; they always score when played.
+export function isStone(card) { return !!card && card.enh === 'stone'; }
+
 export function cardHasSuit(card, suit) {
-  if (!card) return false;
+  if (!card || isStone(card)) return false;
   if (card.enh === 'wild') return true;
   return card.suit === suit;
 }
 
 export function isFaceCard(card) {
-  return !!card && (card.rank === 11 || card.rank === 12 || card.rank === 13);
+  return !!card && !isStone(card) && (card.rank === 11 || card.rank === 12 || card.rank === 13);
 }
 
 function findFlush(cards, needed) {
@@ -61,10 +64,19 @@ function findStraight(cards, needed) {
   return chosen;
 }
 
-export function evaluateHand(cards, opts = {}) {
+export function evaluateHand(allCards, opts = {}) {
   const { fourFingers = false } = opts;
-  if (!cards || cards.length === 0) return null;
+  if (!allCards || allCards.length === 0) return null;
   const needed = fourFingers ? 4 : 5;
+  // Stone cards never help form a hand, but every played Stone card scores.
+  const cards = allCards.filter((c) => !isStone(c));
+  if (cards.length === 0) {
+    return {
+      id: 'high_card', info: HANDS.high_card,
+      scoringIds: new Set(allCards.map((c) => c.uid)), scoringCards: [...allCards],
+      contains: { pair: false, two_pair: false, three_of_a_kind: false, four_of_a_kind: false, straight: false, flush: false },
+    };
+  }
 
   const groups = new Map();
   for (const c of cards) {
@@ -136,6 +148,10 @@ export function evaluateHand(cards, opts = {}) {
     scoring = [best];
   }
 
+  if (cards.length !== allCards.length) {
+    const keep = new Set(scoring);
+    scoring = allCards.filter((c) => keep.has(c) || isStone(c));
+  }
   return {
     id: handId,
     info: HANDS[handId],

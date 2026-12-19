@@ -97,6 +97,12 @@ export class SwirlBG {
     this.target = PALETTES[mode] || PALETTES.play;
   }
 
+  // Custom palette (story chapters recolour the table); falls back to the play palette's speed.
+  setPalette(pal, speed = PALETTES.play.speed) {
+    if (!pal || !pal.c1) { this.target = PALETTES.play; return; }
+    this.target = { c1: pal.c1, c2: pal.c2, c3: pal.c3, speed: pal.speed || speed };
+  }
+
   resize() {
     if (!this.canvas || typeof window === 'undefined') return;
     const scale = this.gl ? 0.5 : 0.35;

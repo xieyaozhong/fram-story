@@ -2,12 +2,13 @@
 // Zero DOM dependencies so it can be fully tested in headless Node.
 
 import {
-  SAVE_KEY, META_KEY, SUITS, RANKS, RANK_CHIPS, HANDS, getAnteBase,
+  SAVE_KEY, META_KEY, SUITS, RANKS, RANK_CHIPS, HANDS, HAND_ORDER, getAnteBase,
   BOSS_BLINDS, SKIP_TAGS, JOKERS, JOKER_MAP, PLANETS, PLANET_MAP,
   TAROTS, TAROT_MAP, VOUCHERS, VOUCHER_MAP, PACKS, PACK_MAP,
-  ENHANCEMENTS, EDITIONS, SEALS,
+  ENHANCEMENTS, EDITIONS, SEALS, SUIT_INFO, SPECTRALS, SPECTRAL_MAP,
+  RANDOM_ENHANCEMENTS, RANDOM_EDITIONS,
 } from './data.js';
-import { evaluateHand, cardHasSuit, isFaceCard } from './poker.js';
+import { evaluateHand, cardHasSuit, isFaceCard, isStone } from './poker.js';
 
 function shuffle(arr) {
   for (let i = arr.length - 1; i > 0; i--) {
@@ -23,7 +24,7 @@ export function loadMeta() {
     const raw = localStorage.getItem(META_KEY);
     if (raw) return JSON.parse(raw);
   } catch {}
-  return { wins: 0, bestHand: 0, bestAnte: 1 };
+  return { wins: 0, trueWins: 0, bestHand: 0, bestAnte: 1 };
 }
 export function saveMeta(meta) {
   try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch {}
@@ -42,7 +43,8 @@ export class BalatroRun {
     this.baseDiscards = deckId === 'red' ? 4 : 3;
     this.handSize = 8;
     this.maxJokers = 5;
-    this.maxCons = 2;
+    this.maxCons = deckId === 'nebula' ? 3 : 2;
+    this.spectralRate = deckId === 'ghost' ? 0.12 : 0; // chance a shop shelf slot holds a Spectral card
     this.shopSlots = 2;
     this.interestCap = 5;
     this.discount = 1;
@@ -63,7 +65,26 @@ export class BalatroRun {
     this.vouchers = [];
     this.grosExtinct = false;
     this.wonAnte8 = false;
+    this.wonAnte12 = false;
+    this.pendingVictory = null;     // 'act1' | 'act2' — shown after the cash-out
+    this.victoryKind = null;
+    this.bossesBeaten = 0;
+    this.tarotsUsed = 0;
+    this.lastConsumable = null;     // { kind, id } for The Fool
+    this.houseSuit = null;          // The House: suit voided for the current hand
+    this.storyAnteSeen = 0;         // UI: last ante whose chapter intro was shown
     this.usedBossIds = [];
+    this.usedFinisherIds = [];
+    // Per-round Boss state
+    this.bossDisabled = false;      // Boss ability knocked out for this round (Luchador / Tamer)
+    this.frozenJokerUids = [];      // Frost
+    this.faceDownUids = [];         // Mask / Curtain
+    this.antePlayedUids = [];       // Pillar
+    this.leafActive = false;        // Verdant Leaf
+    this.forcedUid = null;          // Cerulean Bell
+    this.jokerOrderLocked = false;  // Amber Acorn
+    this.mouthHandId = null;        // Mouth
+    this.oxHandId = null;           // Ox
 
     this.handLevels = {};
     this.handPlayed = {};
@@ -93,6 +114,9 @@ export class BalatroRun {
     this.stats = { bestHand: 0, handsPlayed: 0, cardsDiscarded: 0 };
     this._rollAnteBlinds();
     this._rollAnteVoucher();
+    // Starting gifts of the new decks
+    if (deckId === 'ghost') this.consumables.push(this._makeConsumable('spectral', this._randomSpectralId(false)));
+    if (deckId === 'nebula') this.consumables.push(this._makeConsumable('planet', this._pickRandomPlanet().id));
   }
 
   _uid() { return `c${this.nextUid++}`; }
@@ -102,6 +126,7 @@ export class BalatroRun {
     const suits = deckId === 'checkered' ? ['S', 'S', 'H', 'H'] : SUITS;
     for (const s of suits) {
       for (const r of RANKS) {
+        if (deckId === 'abandoned' && r >= 11 && r <= 13) continue; // no face cards
         this.deck.push({ uid: this._uid(), suit: s, rank: r, enh: null, ed: null, seal: null, extraChips: 0 });
       }
     }
@@ -131,7 +156,71 @@ export class BalatroRun {
     try { localStorage.removeItem(SAVE_KEY); } catch {}
   }
 
-  hasJoker(id) { return this.jokers.some((j) => j.id === id && j.uid !== this.disabledJokerUid); }
+  // ----- Joker / Boss state helpers -----
+  isJokerDisabled(j) {
+    return !!j && (j.uid === this.disabledJokerUid || (this.frozenJokerUids || []).includes(j.uid));
+  }
+  hasJoker(id) { return this.jokers.some((j) => j.id === id && !this.isJokerDisabled(j)); }
+  countJoker(id) { return this.jokers.filter((j) => j.id === id && !this.isJokerDisabled(j)).length; }
+
+  // Active Boss id for the round in play, or null (not a Boss round / tamed / knocked out).
+  bossId() {
+    const b = this.currentBlind;
+    if (this.phase !== 'play' || !b || b.kind !== 'boss' || this.bossDisabled) return null;
+    if (this.jokers.some((j) => j.id === 'tamer')) return null;
+    return b.boss.id;
+  }
+  isBossTamed(b = this.currentBlind) {
+    if (!b || b.kind !== 'boss') return false;
+    if (this.jokers.some((j) => j.id === 'tamer')) return true;
+    return this.phase === 'play' && b === this.currentBlind && !!this.bossDisabled;
+  }
+  // Target shown on the blind-select screen (the Tamer caps oversized Boss targets at 2×).
+  blindTarget(b) {
+    if (b.kind === 'boss' && this.jokers.some((j) => j.id === 'tamer')) {
+      return Math.round(getAnteBase(this.ante) * Math.min(b.boss.mult, 2));
+    }
+    return b.target;
+  }
+  // Boss description with live specifics (locked hand type, tamed state…).
+  bossDesc(b = this.currentBlind) {
+    if (!b || b.kind !== 'boss') return '';
+    if (this.isBossTamed(b)) return `${b.boss.desc}（效果已失效）`;
+    const live = this.phase === 'play' && b === this.currentBlind;
+    if (b.boss.id === 'ox') {
+      const hid = live && this.oxHandId ? this.oxHandId : this.mostPlayedHandId();
+      return `${b.boss.desc}（目前：${HANDS[hid].name}）`;
+    }
+    if (b.boss.id === 'mouth' && live && this.mouthHandId) return `${b.boss.desc}（已鎖定：${HANDS[this.mouthHandId].name}）`;
+    if (b.boss.id === 'leaf' && live && !this.leafActive) return `${b.boss.desc}（已解除）`;
+    if (b.boss.id === 'house' && live && this.houseSuit) return `${b.boss.desc}（本手失效：${SUIT_INFO[this.houseSuit].name} ${SUIT_INFO[this.houseSuit].symbol}）`;
+    return b.boss.desc;
+  }
+  mostPlayedHandId() {
+    // Ties resolve to the humbler hand (High Card first), so an unplayed run never names a secret hand.
+    let best = 'high_card', bestN = -1;
+    for (const id of [...HAND_ORDER].reverse()) {
+      const n = this.handPlayed[id] || 0;
+      if (n > bestN) { best = id; bestN = n; }
+    }
+    return best;
+  }
+  getHandSize() {
+    let n = this.handSize + this.countJoker('juggler');
+    if (this.bossId() === 'manacle') n -= 1;
+    return Math.max(1, n);
+  }
+  getMaxDiscards() { return this.baseDiscards + this.countJoker('drunkard'); }
+  // Negative-edition Jokers do not take up a slot.
+  getMaxJokers() { return this.maxJokers + this.jokers.filter((j) => j.ed === 'neg').length; }
+  canUseNow(it) {
+    if (it.kind === 'planet') return true;
+    if (it.kind === 'tarot') return TAROT_MAP[it.id].minSel === 0;
+    if (it.kind === 'spectral') { const d = SPECTRAL_MAP[it.id]; return d.minSel === 0 && !d.needsHand; }
+    return false;
+  }
+  isFaceDown(card) { return !!card && (this.faceDownUids || []).includes(card.uid); }
+  takeNote() { const n = this._note || null; this._note = null; return n; }
 
   getHandStats(handId) {
     const h = HANDS[handId] || HANDS.high_card;
@@ -149,26 +238,41 @@ export class BalatroRun {
   }
 
   sellValue(item) {
-    return Math.max(1, Math.floor((item.cost || 2) / 2));
+    return Math.max(1, Math.floor((item.cost || 2) / 2)) + (item.state?.sellBonus || 0);
   }
 
   isCardDebuffed(card) {
-    if (!this.currentBlind || this.currentBlind.kind !== 'boss') return false;
-    const bid = this.currentBlind.boss.id;
+    const bid = this.bossId();
+    if (!bid) return false;
     if (bid === 'club' && cardHasSuit(card, 'C')) return true;
     if (bid === 'goad' && cardHasSuit(card, 'S')) return true;
     if (bid === 'head' && cardHasSuit(card, 'H')) return true;
     if (bid === 'window' && cardHasSuit(card, 'D')) return true;
     if (bid === 'plant' && isFaceCard(card)) return true;
+    if (bid === 'magnet' && card.enh) return true;
+    if (bid === 'pillar' && (this.antePlayedUids || []).includes(card.uid)) return true;
+    if (bid === 'leaf' && this.leafActive) return true;
+    if (bid === 'house' && this.houseSuit && cardHasSuit(card, this.houseSuit)) return true;
     return false;
   }
 
   _rollAnteBlinds() {
     const base = getAnteBase(this.ante);
-    let bossPool = BOSS_BLINDS.filter((b) => (this.ante === 8 ? b.finisher : !b.finisher && !this.usedBossIds.includes(b.id)));
-    if (bossPool.length === 0) bossPool = BOSS_BLINDS.filter((b) => !b.finisher);
+    const isFinisherAnte = this.ante % 8 === 0;
+    let bossPool;
+    if (this.ante === 12) {
+      bossPool = BOSS_BLINDS.filter((b) => b.id === 'house'); // Act II finale
+    } else if (isFinisherAnte) {
+      bossPool = BOSS_BLINDS.filter((b) => b.finisher && !this.usedFinisherIds.includes(b.id));
+      if (bossPool.length === 0) { this.usedFinisherIds = []; bossPool = BOSS_BLINDS.filter((b) => b.finisher); }
+    } else {
+      const eligible = (b) => !b.finisher && !b.special && (b.minAnte || 1) <= this.ante;
+      bossPool = BOSS_BLINDS.filter((b) => eligible(b) && !this.usedBossIds.includes(b.id));
+      if (bossPool.length === 0) { this.usedBossIds = []; bossPool = BOSS_BLINDS.filter(eligible); }
+    }
     const boss = pick(bossPool);
-    this.usedBossIds.push(boss.id);
+    if (!boss.special) (isFinisherAnte ? this.usedFinisherIds : this.usedBossIds).push(boss.id);
+    this.antePlayedUids = [];
     const t1 = pick(SKIP_TAGS);
     const t2 = pick(SKIP_TAGS.filter((t) => t.id !== t1.id));
     this.anteBlinds = [
@@ -188,21 +292,44 @@ export class BalatroRun {
     if (this.phase !== 'blinds') return;
     const b = this.anteBlinds[this.blindIdx];
     this.currentBlind = b;
-    this.targetScore = b.target;
+    this.phase = 'play';
+    this.bossDisabled = false;
     this.roundScore = 0;
     this.round++;
-    this.handsLeft = b.kind === 'boss' && b.boss.id === 'needle' ? 1 : this.baseHands;
-    this.discardsLeft = b.kind === 'boss' && b.boss.id === 'water' ? 0 : this.baseDiscards;
     this.usedHandsThisRound = [];
     this.disabledJokerUid = null;
+    this.frozenJokerUids = [];
+    this.faceDownUids = [];
+    this.forcedUid = null;
+    this.jokerOrderLocked = false;
+    this.mouthHandId = null;
+    this.oxHandId = null;
+    this.leafActive = false;
     this.selectedUids = [];
     this.played = [];
     this.discardPile = [];
+
+    const boss = this.bossId();
+    this.targetScore = this.blindTarget(b);
+    this.handsLeft = boss === 'needle' ? 1 : this.baseHands;
+    this.discardsLeft = boss === 'water' ? 0 : this.getMaxDiscards();
+    const burglars = this.countJoker('burglar');
+    if (burglars > 0) { this.handsLeft += 3 * burglars; this.discardsLeft = 0; }
+    if (boss === 'ox') this.oxHandId = this.mostPlayedHandId();
+    if (boss === 'leaf') this.leafActive = this.jokers.length > 0;
+    if (boss === 'acorn' && this.jokers.length > 1) { shuffle(this.jokers); this.jokerOrderLocked = true; }
+    this.houseSuit = boss === 'house' ? pick(SUITS) : null;
+    // Jokers that act when a blind is selected
+    for (const j of this.jokers) {
+      if (this.isJokerDisabled(j)) continue;
+      if (j.id === 'cartomancer' && this.consumables.length < this.maxCons) this.consumables.push(this._makeConsumable('tarot', pick(TAROTS).id));
+      if (j.id === 'marble') this.deck.push({ uid: this._uid(), suit: pick(SUITS), rank: pick(RANKS), enh: 'stone', ed: null, seal: null, extraChips: 0 });
+    }
+
     this.drawPile = shuffle([...this.deck]);
     this.hand = [];
-    this._drawToFull();
+    this._drawToFull(true);
     this._pickDisabledJokerIfHeart();
-    this.phase = 'play';
     this.save();
   }
 
@@ -246,31 +373,75 @@ export class BalatroRun {
   }
 
   _pickDisabledJokerIfHeart() {
-    if (this.currentBlind?.kind === 'boss' && this.currentBlind.boss.id === 'heart' && this.jokers.length > 0) {
+    if (this.bossId() === 'heart' && this.jokers.length > 0) {
       this.disabledJokerUid = pick(this.jokers).uid;
     } else {
       this.disabledJokerUid = null;
     }
   }
 
-  _drawToFull() {
-    while (this.hand.length < this.handSize && this.drawPile.length > 0) {
-      this.hand.push(this.drawPile.pop());
+  // Bell finisher: one random hand card is always force-selected.
+  _ensureForced() {
+    if (this.bossId() !== 'bell' || this.hand.length === 0) { this.forcedUid = null; return; }
+    if (!this.hand.some((c) => c.uid === this.forcedUid)) this.forcedUid = pick(this.hand).uid;
+    if (!this.selectedUids.includes(this.forcedUid)) this.selectedUids.unshift(this.forcedUid);
+  }
+
+  // Knock out the current Boss ability mid-round (Luchador sold, Tamer sold).
+  _disableBoss() {
+    const b = this.currentBlind;
+    if (!b || b.kind !== 'boss') return;
+    const id = b.boss.id;
+    const wasActive = this.bossId() === id;
+    this.bossDisabled = true;
+    if (wasActive) {
+      if (id === 'water' && this.countJoker('burglar') === 0) this.discardsLeft = this.getMaxDiscards();
+      if (id === 'needle') this.handsLeft += Math.max(0, this.baseHands - 1);
+    }
+    this.targetScore = Math.min(this.targetScore, Math.round(getAnteBase(this.ante) * Math.min(b.boss.mult, 2)));
+    this.disabledJokerUid = null;
+    this.frozenJokerUids = [];
+    this.faceDownUids = [];
+    this.leafActive = false;
+    this.forcedUid = null;
+    this.jokerOrderLocked = false;
+    this.mouthHandId = null;
+    this.houseSuit = null;
+    if (this.phase === 'play') this._drawToFull();
+  }
+
+  _drawToFull(initial = false) {
+    const boss = this.bossId();
+    const size = this.getHandSize();
+    const limit = !initial && boss === 'serpent' ? 3 : Infinity;
+    let drawn = 0;
+    while (this.hand.length < size && this.drawPile.length > 0 && drawn < limit) {
+      const c = this.drawPile.pop();
+      if ((boss === 'curtain' && initial) || (boss === 'mask' && isFaceCard(c))) this.faceDownUids.push(c.uid);
+      this.hand.push(c);
+      drawn++;
     }
     this.sortHand();
+    this._ensureForced();
   }
 
   sortHand(mode = this.sortMode) {
     this.sortMode = mode;
     const suitOrd = { S: 0, H: 1, C: 2, D: 3 };
-    if (mode === 'rank') {
-      this.hand.sort((a, b) => b.rank - a.rank || suitOrd[a.suit] - suitOrd[b.suit]);
-    } else {
-      this.hand.sort((a, b) => suitOrd[a.suit] - suitOrd[b.suit] || b.rank - a.rank);
-    }
+    const fd = new Set(this.faceDownUids || []);
+    // Face-down cards sit on the right in a scrambled order so position leaks nothing.
+    const scramble = (c) => ((parseInt(String(c.uid).slice(1), 10) || 0) * 2654435761 + this.round * 40503) % 9973;
+    this.hand.sort((a, b) => {
+      const fa = fd.has(a.uid) ? 1 : 0, fb = fd.has(b.uid) ? 1 : 0;
+      if (fa !== fb) return fa - fb;
+      if (fa) return scramble(a) - scramble(b);
+      if (mode === 'rank') return b.rank - a.rank || suitOrd[a.suit] - suitOrd[b.suit];
+      return suitOrd[a.suit] - suitOrd[b.suit] || b.rank - a.rank;
+    });
   }
 
   toggleSelect(uid) {
+    if (uid === this.forcedUid && this.phase === 'play') return null;
     const idx = this.selectedUids.indexOf(uid);
     if (idx >= 0) {
       this.selectedUids.splice(idx, 1);
@@ -290,17 +461,37 @@ export class BalatroRun {
   previewSelected() {
     const sel = this.getSelectedCards();
     if (sel.length === 0) return null;
+    if (sel.some((c) => this.isFaceDown(c))) return { hidden: true };
     const ev = evaluateHand(sel, { fourFingers: this.hasJoker('four_fingers') });
     if (!ev) return null;
     const st = this.getHandStats(ev.id);
+    if (this.bossId() === 'flint') {
+      st.chips = Math.max(1, Math.round(st.chips / 2));
+      st.mult = Math.max(1, Math.round(st.mult / 2));
+    }
     return { ...ev, ...st };
   }
 
   canPlay() {
-    return this.phase === 'play' && this.handsLeft > 0 && this.selectedUids.length >= 1 && this.selectedUids.length <= 5;
+    const n = this.getSelectedCards().length;
+    return this.phase === 'play' && this.handsLeft > 0 && n >= 1 && n <= 5;
   }
   canDiscard() {
-    return this.phase === 'play' && this.discardsLeft > 0 && this.selectedUids.length >= 1 && this.selectedUids.length <= 5;
+    const n = this.getSelectedCards().length;
+    return this.phase === 'play' && this.discardsLeft > 0 && n >= 1 && n <= 5;
+  }
+
+  // A round with no card left to play can never be finished: refill an emptied hand,
+  // and end the run if the whole deck is gone.
+  _checkOutOfCards() {
+    if (this.phase !== 'play') return false;
+    if (this.hand.length === 0 && this.drawPile.length > 0) this._drawToFull();
+    if (this.hand.length === 0) {
+      this.phase = 'gameover';
+      BalatroRun.clearSave();
+      return true;
+    }
+    return false;
   }
 
   discardSelected() {
@@ -310,6 +501,7 @@ export class BalatroRun {
     const set = new Set(this.selectedUids);
     this.hand = this.hand.filter((c) => !set.has(c.uid));
     this.selectedUids = [];
+    this.faceDownUids = this.faceDownUids.filter((u) => !set.has(u));
     this.discardsLeft--;
     this.stats.cardsDiscarded += sel.length;
 
@@ -321,14 +513,27 @@ export class BalatroRun {
       }
       this.discardPile.push(c);
     }
-    // Green joker -1 mult on discard
-    for (const j of this.jokers) {
-      if (j.id === 'green' && j.uid !== this.disabledJokerUid && (j.state.mult || 0) > 0) {
+    for (let i = this.jokers.length - 1; i >= 0; i--) {
+      const j = this.jokers[i];
+      if (this.isJokerDisabled(j)) continue;
+      // Green joker -1 mult on discard
+      if (j.id === 'green' && (j.state.mult || 0) > 0) {
         j.state.mult--;
         events.push({ kind: 'joker_info', uid: j.uid, text: '-1 倍率' });
       }
+      // Ramen cools down with every discarded card
+      if (j.id === 'ramen') {
+        j.state.xmult = +((j.state.xmult ?? 2) - 0.01 * sel.length).toFixed(2);
+        if (j.state.xmult <= 1) {
+          events.push({ kind: 'joker_info', uid: j.uid, text: '吃完了！' });
+          this.jokers.splice(i, 1);
+        } else {
+          events.push({ kind: 'joker_info', uid: j.uid, text: `×${j.state.xmult.toFixed(2)}` });
+        }
+      }
     }
     this._drawToFull();
+    if (this._checkOutOfCards()) return { events, outcome: 'gameover' };
     this.save();
     return { events };
   }
@@ -340,54 +545,118 @@ export class BalatroRun {
     const set = new Set(this.selectedUids);
     this.hand = this.hand.filter((c) => !set.has(c.uid));
     this.selectedUids = [];
+    this.faceDownUids = this.faceDownUids.filter((u) => !set.has(u));
     this.played = played;
     this.handsLeft--;
     this.stats.handsPlayed++;
 
+    const boss = this.bossId();
+    const isBossRound = this.currentBlind?.kind === 'boss';
+    const isFinalHand = this.handsLeft === 0;
+    const events = [];
+
     const ev = evaluateHand(played, { fourFingers: this.hasJoker('four_fingers') });
     this.lastHandId = ev.id;
+
+    // ----- Boss effects that fire as the hand is played -----
+    if (boss === 'tooth') {
+      const loss = Math.min(Math.max(0, this.money), played.length);
+      if (loss > 0) {
+        this.money -= loss;
+        events.push({ kind: 'debuff', text: `利齒：-$${loss}` });
+      }
+    }
+    if (boss === 'ox' && ev.id === this.oxHandId && this.money > 0) {
+      this.money = 0;
+      events.push({ kind: 'banner', text: `蠻牛：打出最常用的【${HANDS[ev.id].name}】，金錢歸零！` });
+    }
+    if (boss === 'arm' && (this.handLevels[ev.id] || 1) > 1) {
+      this.handLevels[ev.id]--;
+      events.push({ kind: 'banner', text: `重拳：${HANDS[ev.id].name} 降為 Lv.${this.handLevels[ev.id]}` });
+    }
     const st = this.getHandStats(ev.id);
 
-    // Boss: The Eye (no repeat hand types)
-    const eyeBlocked = this.currentBlind?.kind === 'boss' && this.currentBlind.boss.id === 'eye'
-      && this.usedHandsThisRound.includes(ev.id);
-    if (!eyeBlocked) {
+    // ----- Boss effects that void the whole hand -----
+    let blockMsg = null;
+    if (boss === 'eye' && this.usedHandsThisRound.includes(ev.id)) {
+      blockMsg = '靈視眼：不可重複打出相同牌型！得分 0';
+    } else if (boss === 'psychic' && played.length !== 5) {
+      blockMsg = '讀心者：必須剛好打出 5 張牌！得分 0';
+    } else if (boss === 'mouth' && this.mouthHandId && this.mouthHandId !== ev.id) {
+      blockMsg = `巨口：本回合只有【${HANDS[this.mouthHandId].name}】能得分！得分 0`;
+    }
+    if (boss === 'mouth' && !this.mouthHandId) this.mouthHandId = ev.id;
+
+    const playedBefore = this.usedHandsThisRound.includes(ev.id);
+    const prevCounts = { ...this.handPlayed };
+    if (!blockMsg) {
       this.usedHandsThisRound.push(ev.id);
       this.handPlayed[ev.id] = (this.handPlayed[ev.id] || 0) + 1;
     }
 
-    let chips = eyeBlocked ? 0 : st.chips;
-    let mult = eyeBlocked ? 0 : st.mult;
-    const events = [];
+    let chips = blockMsg ? 0 : st.chips;
+    let mult = blockMsg ? 0 : st.mult;
+    if (!blockMsg && boss === 'flint') {
+      chips = Math.max(1, Math.round(chips / 2));
+      mult = Math.max(1, Math.round(mult / 2));
+    }
+    const startChips = chips, startMult = mult;
 
-    if (eyeBlocked) {
-      events.push({ kind: 'banner', text: '靈視眼：不可重複打出相同牌型！得分 0', chips: 0, mult: 0 });
+    if (blockMsg) {
+      events.push({ kind: 'banner', text: blockMsg, chips: 0, mult: 0 });
     } else {
-      // Pre-play scaling (Green joker +1 mult)
+      const off = (j) => this.isJokerDisabled(j);
+
+      // Pre-play scaling (own Jokers only — copies never grow someone else's counter)
       for (const j of this.jokers) {
-        if (j.id === 'green' && j.uid !== this.disabledJokerUid) {
+        if (off(j)) continue;
+        if (j.id === 'green') {
           j.state.mult = (j.state.mult || 0) + 1;
           events.push({ kind: 'joker_info', uid: j.uid, text: '+1 倍率' });
+        } else if (j.id === 'runner' && ev.contains.straight) {
+          j.state.chips = (j.state.chips || 0) + 15;
+          events.push({ kind: 'joker_info', uid: j.uid, text: '+15 籌碼' });
+        } else if (j.id === 'obelisk') {
+          const maxPrev = Math.max(0, ...Object.values(prevCounts));
+          if ((prevCounts[ev.id] || 0) >= maxPrev) {
+            if ((j.state.xmult || 1) > 1) events.push({ kind: 'joker_info', uid: j.uid, text: '重置！' });
+            j.state.xmult = 1;
+          } else {
+            j.state.xmult = +((j.state.xmult || 1) + 0.2).toFixed(2);
+            events.push({ kind: 'joker_info', uid: j.uid, text: '+×0.2' });
+          }
+        } else if (j.id === 'midas') {
+          let turned = 0;
+          for (const c of ev.scoringCards) {
+            if (isFaceCard(c) && c.enh !== 'gold' && !this.isCardDebuffed(c)) { c.enh = 'gold'; turned++; }
+          }
+          if (turned > 0) events.push({ kind: 'joker_info', uid: j.uid, text: '點石成金！' });
         }
       }
 
-      const activeJokers = this.jokers.filter((j) => j.uid !== this.disabledJokerUid);
-      const effectiveDefs = (idx) => {
-        // Resolve Blueprint copying the Joker to its right (prevent cycle)
+      // Resolve copy Jokers: Blueprint → right neighbour, Brainstorm → leftmost (cycle-safe).
+      const resolve = (idx) => {
+        const seen = new Set();
         let cur = this.jokers[idx];
-        let guard = 6;
-        while (cur && cur.id === 'blueprint' && cur.uid !== this.disabledJokerUid && guard-- > 0) {
-          cur = this.jokers[idx + 1];
-          idx++;
+        while (cur && !seen.has(idx)) {
+          if (off(cur)) return null;
+          seen.add(idx);
+          if (cur.id === 'blueprint') idx += 1;
+          else if (cur.id === 'brainstorm') idx = 0;
+          else return cur;
+          cur = this.jokers[idx];
         }
-        return cur && cur.uid !== this.disabledJokerUid ? cur : null;
+        return null;
       };
+      const effs = this.jokers.map((_, i) => resolve(i));
+      const countEff = (id) => effs.reduce((n, e) => n + (e && e.id === id ? 1 : 0), 0);
 
-      const chadCount = this.jokers.reduce((acc, j, i) => {
-        if (j.uid === this.disabledJokerUid) return acc;
-        const eff = effectiveDefs(i);
-        return acc + (eff && eff.id === 'chad' ? 2 : 0);
-      }, 0);
+      const chadCount = countEff('chad') * 2;
+      const hackCount = countEff('hack');
+      const sockCount = countEff('sock');
+      const duskCount = isFinalHand ? countEff('dusk') : 0;
+      const phantomCount = countEff('phantom');
+      const FIB = new Set([14, 2, 3, 5, 8]);
 
       let firstFaceTriggered = false;
       const glassBrokenUids = new Set();
@@ -398,10 +667,15 @@ export class BalatroRun {
           events.push({ kind: 'debuff', target: 'card', uid: c.uid, text: '失效！', chips, mult });
           return;
         }
-        const reps = 1 + (c.seal === 'red' ? 1 : 0) + (sIdx === 0 ? chadCount : 0);
+        const stone = isStone(c);
+        const rk = stone ? 0 : c.rank; // Stone cards have no rank for any rank-based effect
+        const reps = 1 + (c.seal === 'red' ? 1 : 0) + (sIdx === 0 ? chadCount : 0)
+          + (rk >= 2 && rk <= 5 ? hackCount : 0)
+          + (isFaceCard(c) ? sockCount : 0)
+          + duskCount + phantomCount;
         for (let rep = 0; rep < reps; rep++) {
           if (rep > 0) events.push({ kind: 'retrigger', target: 'card', uid: c.uid, text: '再次觸發！', chips, mult });
-          const baseC = (RANK_CHIPS[c.rank] || 0) + (c.extraChips || 0);
+          const baseC = (stone ? 50 : (RANK_CHIPS[c.rank] || 0)) + (c.extraChips || 0);
           chips += baseC;
           events.push({ kind: 'chip', target: 'card', uid: c.uid, val: baseC, text: `+${baseC}`, chips, mult });
 
@@ -444,20 +718,30 @@ export class BalatroRun {
           // On-scored card Joker triggers
           const isFirstFace = isFaceCard(c) && !firstFaceTriggered;
           this.jokers.forEach((j, ji) => {
-            if (j.uid === this.disabledJokerUid) return;
-            const eff = effectiveDefs(ji);
+            if (off(j)) return;
+            const eff = effs[ji];
             if (!eff) return;
-            if (eff.id === 'greedy' && cardHasSuit(c, 'D')) { mult += 3; events.push({ kind: 'mult', target: 'joker', uid: j.uid, text: '+3', chips, mult }); }
-            if (eff.id === 'lusty' && cardHasSuit(c, 'H')) { mult += 3; events.push({ kind: 'mult', target: 'joker', uid: j.uid, text: '+3', chips, mult }); }
-            if (eff.id === 'wrathful' && cardHasSuit(c, 'S')) { mult += 3; events.push({ kind: 'mult', target: 'joker', uid: j.uid, text: '+3', chips, mult }); }
-            if (eff.id === 'gluttonous' && cardHasSuit(c, 'C')) { mult += 3; events.push({ kind: 'mult', target: 'joker', uid: j.uid, text: '+3', chips, mult }); }
-            if (eff.id === 'even_steven' && c.rank <= 10 && c.rank % 2 === 0) { mult += 4; events.push({ kind: 'mult', target: 'joker', uid: j.uid, text: '+4', chips, mult }); }
-            if (eff.id === 'odd_todd' && ((c.rank <= 9 && c.rank % 2 === 1) || c.rank === 14)) { chips += 31; events.push({ kind: 'chip', target: 'joker', uid: j.uid, text: '+31', chips, mult }); }
-            if (eff.id === 'scholar' && c.rank === 14) {
-              chips += 20; events.push({ kind: 'chip', target: 'joker', uid: j.uid, text: '+20', chips, mult });
-              mult += 4; events.push({ kind: 'mult', target: 'joker', uid: j.uid, text: '+4', chips, mult });
+            const jC = (v) => { chips += v; events.push({ kind: 'chip', target: 'joker', uid: j.uid, text: `+${v}`, chips, mult }); };
+            const jM = (v) => { mult += v; events.push({ kind: 'mult', target: 'joker', uid: j.uid, text: `+${v}`, chips, mult }); };
+            if (eff.id === 'greedy' && cardHasSuit(c, 'D')) jM(3);
+            if (eff.id === 'lusty' && cardHasSuit(c, 'H')) jM(3);
+            if (eff.id === 'wrathful' && cardHasSuit(c, 'S')) jM(3);
+            if (eff.id === 'gluttonous' && cardHasSuit(c, 'C')) jM(3);
+            if (eff.id === 'even_steven' && rk >= 2 && rk <= 10 && rk % 2 === 0) jM(4);
+            if (eff.id === 'odd_todd' && ((rk <= 9 && rk % 2 === 1) || rk === 14)) jC(31);
+            if (eff.id === 'scholar' && rk === 14) { jC(20); jM(4); }
+            if (eff.id === 'smiley' && isFaceCard(c)) jM(5);
+            if (eff.id === 'scary_face' && isFaceCard(c)) jC(30);
+            if (eff.id === 'walkie' && (rk === 10 || rk === 4)) { jC(10); jM(4); }
+            if (eff.id === 'fibonacci' && FIB.has(rk)) jM(8);
+            if (eff.id === 'royal_pair' && (rk === 13 || rk === 12)) {
+              mult = +(mult * 2).toFixed(2);
+              events.push({ kind: 'xmult', target: 'joker', uid: j.uid, text: '×2', chips, mult });
             }
-            if (eff.id === 'smiley' && isFaceCard(c)) { mult += 5; events.push({ kind: 'mult', target: 'joker', uid: j.uid, text: '+5', chips, mult }); }
+            if (eff.id === 'hiker') {
+              c.extraChips = (c.extraChips || 0) + 5;
+              events.push({ kind: 'joker_info', uid: j.uid, text: '永久 +5' });
+            }
             if (eff.id === 'photograph' && isFirstFace) {
               mult = +(mult * 2).toFixed(2);
               events.push({ kind: 'xmult', target: 'joker', uid: j.uid, text: '×2', chips, mult });
@@ -468,7 +752,12 @@ export class BalatroRun {
         if (c.enh === 'glass' && Math.random() < 0.25) glassBrokenUids.add(c.uid);
       });
 
-      // 2. Held-in-hand triggers (Steel ×1.5, Baron King ×1.5, Red seal retrigger)
+      // 2. Held-in-hand triggers (Steel ×1.5, Baron King ×1.5, Raised Fist, Red seal retrigger)
+      let lowest = null;
+      for (const hc of this.hand) {
+        if (this.isCardDebuffed(hc) || isStone(hc)) continue;
+        if (!lowest || hc.rank < lowest.rank) lowest = hc;
+      }
       for (const hc of this.hand) {
         if (this.isCardDebuffed(hc)) continue;
         const reps = 1 + (hc.seal === 'red' ? 1 : 0);
@@ -477,23 +766,27 @@ export class BalatroRun {
             mult = +(mult * 1.5).toFixed(2);
             events.push({ kind: 'xmult', target: 'hand', uid: hc.uid, text: '×1.5', chips, mult });
           }
-          if (hc.rank === 13) {
-            this.jokers.forEach((j, ji) => {
-              if (j.uid === this.disabledJokerUid) return;
-              const eff = effectiveDefs(ji);
-              if (eff && eff.id === 'baron') {
-                mult = +(mult * 1.5).toFixed(2);
-                events.push({ kind: 'xmult', target: 'joker', uid: j.uid, text: '×1.5', chips, mult });
-              }
-            });
-          }
+          this.jokers.forEach((j, ji) => {
+            if (off(j)) return;
+            const eff = effs[ji];
+            if (!eff) return;
+            if (eff.id === 'baron' && hc.rank === 13 && !isStone(hc)) {
+              mult = +(mult * 1.5).toFixed(2);
+              events.push({ kind: 'xmult', target: 'joker', uid: j.uid, text: '×1.5', chips, mult });
+            }
+            if (eff.id === 'raised_fist' && hc === lowest) {
+              const v = (RANK_CHIPS[hc.rank] || 0) * 2;
+              mult += v;
+              events.push({ kind: 'mult', target: 'joker', uid: j.uid, text: `+${v}`, chips, mult });
+            }
+          });
         }
       }
 
       // 3. Independent Joker triggers (left to right)
       this.jokers.forEach((j, ji) => {
-        if (j.uid === this.disabledJokerUid) return;
-        const eff = effectiveDefs(ji);
+        if (off(j)) return;
+        const eff = effs[ji];
         if (eff) {
           const addC = (v) => { if (v > 0) { chips += v; events.push({ kind: 'chip', target: 'joker', uid: j.uid, text: `+${v}`, chips, mult }); } };
           const addM = (v) => { if (v > 0) { mult += v; events.push({ kind: 'mult', target: 'joker', uid: j.uid, text: `+${v}`, chips, mult }); } };
@@ -520,6 +813,28 @@ export class BalatroRun {
             case 'steel_joker': mulM(1 + this.deck.filter((c) => c.enh === 'steel').length * 0.2); break;
             case 'duo': if (ev.contains.pair) mulM(2); break;
             case 'tribe': if (ev.contains.flush) mulM(2); break;
+            // --- New Jokers ---
+            case 'abstract': addM(this.jokers.length * 3); break;
+            case 'blue_joker': addC(this.drawPile.length * 2); break;
+            case 'runner': addC(eff.state.chips || 0); break;
+            case 'bull': addC(Math.max(0, this.money) * 2); break;
+            case 'acrobat': if (isFinalHand) mulM(3); break;
+            case 'card_sharp': if (playedBefore) mulM(3); break;
+            case 'ramen': mulM(eff.state.xmult ?? 2); break;
+            case 'trio': if (ev.contains.three_of_a_kind) mulM(3); break;
+            case 'family': if (ev.contains.four_of_a_kind) mulM(4); break;
+            case 'order': if (ev.contains.straight) mulM(3); break;
+            case 'obelisk': mulM(eff.state.xmult || 1); break;
+            case 'fortune_teller': addM(this.tarotsUsed || 0); break;
+            case 'stone_joker': addC(this.deck.filter((c) => c.enh === 'stone').length * 25); break;
+            case 'ringmaster': mulM(eff.state.xmult || 1); break;
+            case 'alchemist': mulM(1 + Math.floor(Math.max(0, this.money) / 10) * 0.5); break;
+            case 'matador':
+              if (isBossRound) {
+                this.money += 3;
+                events.push({ kind: 'gold', target: 'joker', uid: j.uid, text: '+$3', chips, mult });
+              }
+              break;
           }
         }
         // Joker's own edition
@@ -550,6 +865,9 @@ export class BalatroRun {
       this._pendingBrokenUids = glassBrokenUids;
     }
 
+    // The Pillar remembers every card played this ante
+    for (const c of played) if (!this.antePlayedUids.includes(c.uid)) this.antePlayedUids.push(c.uid);
+
     const handTotal = Math.round(chips * mult);
     this.roundScore += handTotal;
     if (handTotal > this.stats.bestHand) this.stats.bestHand = handTotal;
@@ -559,8 +877,8 @@ export class BalatroRun {
 
     return {
       evalResult: ev,
-      startChips: eyeBlocked ? 0 : st.chips,
-      startMult: eyeBlocked ? 0 : st.mult,
+      startChips,
+      startMult,
       finalChips: chips,
       finalMult: mult,
       handTotal,
@@ -570,7 +888,7 @@ export class BalatroRun {
 
   // Called by UI right after scoring animation completes.
   finishPlayStep() {
-    const broken = this._pendingBrokenUids || new Set();
+    const broken = this._pendingBrokenUids instanceof Set ? this._pendingBrokenUids : new Set();
     for (const c of this.played) {
       if (!broken.has(c.uid)) this.discardPile.push(c);
     }
@@ -586,21 +904,51 @@ export class BalatroRun {
       return { outcome: 'gameover' };
     }
 
+    const boss = this.bossId();
+    const notes = [];
     // Boss: The Hook discards 2 random hand cards
-    if (this.currentBlind?.kind === 'boss' && this.currentBlind.boss.id === 'hook') {
+    if (boss === 'hook') {
       for (let i = 0; i < 2 && this.hand.length > 0; i++) {
         const idx = Math.floor(Math.random() * this.hand.length);
-        this.discardPile.push(this.hand.splice(idx, 1)[0]);
+        const [c] = this.hand.splice(idx, 1);
+        this.faceDownUids = this.faceDownUids.filter((u) => u !== c.uid);
+        this.discardPile.push(c);
       }
     }
+    // Boss: The Hourglass raises the bar after every hand
+    if (boss === 'hourglass') {
+      this.targetScore += Math.round(this.currentBlind.target * 0.1);
+      notes.push(`沙漏：目標提高至 ${this.targetScore.toLocaleString()}`);
+    }
+    // Boss: The Frost freezes the leftmost live Joker
+    if (boss === 'frost') {
+      const victim = this.jokers.find((j) => !this.frozenJokerUids.includes(j.uid));
+      if (victim) {
+        this.frozenJokerUids.push(victim.uid);
+        notes.push(`寒霜：【${JOKER_MAP[victim.id].name}】被凍結了！`);
+      }
+    }
+    // The House voids a different suit every hand
+    if (boss === 'house') {
+      const prev = this.houseSuit;
+      this.houseSuit = pick(SUITS.filter((x) => x !== prev));
+      notes.push(`莊家：這一手 ${SUIT_INFO[this.houseSuit].name} ${SUIT_INFO[this.houseSuit].symbol} 不算數`);
+    }
+    // Verdant Leaf can never soft-lock a run that has no Joker left to sell
+    if (boss === 'leaf' && this.leafActive && this.jokers.length === 0) {
+      this.leafActive = false;
+      notes.push('翠綠之葉：沒有小丑牌可賣，效果解除');
+    }
     this._drawToFull();
+    if (this._checkOutOfCards()) return { outcome: 'gameover' };
     this._pickDisabledJokerIfHeart();
     this.save();
-    return { outcome: 'continue' };
+    return { outcome: 'continue', notes };
   }
 
   _winBlind() {
     const b = this.currentBlind;
+    const boss = this.bossId();
     b.status = 'done';
     const notes = [];
 
@@ -618,11 +966,12 @@ export class BalatroRun {
       }
     }
 
-    // End-of-round Joker effects (Popcorn, Gros Michel, Cavendish, Golden)
+    // End-of-round Joker effects (Popcorn, Gros Michel, Cavendish, Golden, Egg)
     let goldenBonus = 0;
     for (let i = this.jokers.length - 1; i >= 0; i--) {
       const j = this.jokers[i];
       if (j.id === 'golden') goldenBonus += 4;
+      if (j.id === 'egg') j.state.sellBonus = (j.state.sellBonus || 0) + 3;
       if (j.id === 'popcorn') {
         j.state.mult -= 4;
         if (j.state.mult <= 0) { notes.push('熱騰爆米花吃光了！'); this.jokers.splice(i, 1); }
@@ -639,9 +988,13 @@ export class BalatroRun {
     const rows = [
       { label: `${b.name} 獎勵`, amount: b.reward },
     ];
-    if (this.handsLeft > 0) rows.push({ label: `剩餘出牌 (${this.handsLeft} × $1)`, amount: this.handsLeft });
-    const interest = Math.min(this.interestCap, Math.floor(this.money / 5));
-    if (interest > 0) rows.push({ label: `利息（每 $5 獲 $1，上限 $${this.interestCap}）`, amount: interest });
+    if (boss === 'taxman') {
+      notes.push('稅吏：利息與剩餘出牌獎金被沒收！');
+    } else {
+      if (this.handsLeft > 0) rows.push({ label: `剩餘出牌 (${this.handsLeft} × $1)`, amount: this.handsLeft });
+      const interest = Math.min(this.interestCap, Math.floor(this.money / 5));
+      if (interest > 0) rows.push({ label: `利息（每 $5 獲 $1，上限 $${this.interestCap}）`, amount: interest });
+    }
     if (goldenBonus > 0) rows.push({ label: '黃金小丑獎勵', amount: goldenBonus });
     if (goldCards > 0) rows.push({ label: '手中黃金牌獎勵', amount: goldCards });
 
@@ -657,12 +1010,34 @@ export class BalatroRun {
     this.cashout = { rows, total, notes };
     this.phase = 'cashout';
     this.disabledJokerUid = null;
+    this.frozenJokerUids = [];
+    this.faceDownUids = [];
+    this.forcedUid = null;
+    this.jokerOrderLocked = false;
+    this.leafActive = false;
+    this.houseSuit = null;
+    this.selectedUids = [];
 
+    if (b.kind === 'boss') {
+      this.bossesBeaten = (this.bossesBeaten || 0) + 1;
+      for (const j of this.jokers) {
+        if (j.id === 'ringmaster') { j.state.xmult = (j.state.xmult || 1) + 1; notes.push(`馬戲團長升為 ×${j.state.xmult}`); }
+      }
+    }
     if (b.kind === 'boss' && this.ante === 8 && !this.wonAnte8) {
       this.wonAnte8 = true;
+      this.pendingVictory = 'act1';
       const meta = loadMeta();
       meta.wins = (meta.wins || 0) + 1;
       meta.bestAnte = Math.max(meta.bestAnte || 1, 8);
+      saveMeta(meta);
+    }
+    if (b.kind === 'boss' && this.ante === 12 && !this.wonAnte12) {
+      this.wonAnte12 = true;
+      this.pendingVictory = 'act2';
+      const meta = loadMeta();
+      meta.trueWins = (meta.trueWins || 0) + 1;
+      meta.bestAnte = Math.max(meta.bestAnte || 1, 12);
       saveMeta(meta);
     }
     this.save();
@@ -673,7 +1048,11 @@ export class BalatroRun {
     if (this.phase !== 'cashout' || !this.cashout) return;
     this.money += this.cashout.total;
     this.cashout = null;
-    if (this.wonAnte8 && this.ante === 8 && this.blindIdx === 2) {
+    // Legacy saves made before the story update carry no pendingVictory flag.
+    if (!this.pendingVictory && !this.victoryKind && this.wonAnte8 && this.ante === 8 && this.blindIdx === 2) this.pendingVictory = 'act1';
+    if (this.pendingVictory) {
+      this.victoryKind = this.pendingVictory;
+      this.pendingVictory = null;
       this.phase = 'victory';
       this.save();
       return;
@@ -698,7 +1077,7 @@ export class BalatroRun {
   _makeJoker(id, forceEd = null) {
     const def = JOKER_MAP[id];
     const ed = this._rollEdition(forceEd);
-    const edExtra = ed === 'poly' ? 4 : ed === 'holo' ? 3 : ed === 'foil' ? 2 : 0;
+    const edExtra = ed === 'neg' ? 5 : ed === 'poly' ? 4 : ed === 'holo' ? 3 : ed === 'foil' ? 2 : 0;
     return {
       uid: this._uid(), kind: 'joker', id,
       cost: def.cost + edExtra,
@@ -708,7 +1087,13 @@ export class BalatroRun {
   }
 
   _makeConsumable(kind, id) {
-    return { uid: this._uid(), kind, id, cost: 3 };
+    return { uid: this._uid(), kind, id, cost: kind === 'spectral' ? 4 : 3 };
+  }
+
+  // The Soul is a rare pull; everything else is equally likely.
+  _randomSpectralId(allowSoul = true) {
+    if (allowSoul && Math.random() < 0.04) return 'soul';
+    return pick(SPECTRALS.filter((x) => !x.rare)).id;
   }
 
   _pickRandomJoker(rarityOverride = null) {
@@ -719,7 +1104,8 @@ export class BalatroRun {
       rarity = r < 0.68 ? 'common' : r < 0.93 ? 'uncommon' : 'rare';
     }
     let pool = JOKERS.filter((j) => j.rarity === rarity && !owned.has(j.id) && (!j.hiddenUntil || this[j.hiddenUntil]));
-    if (pool.length === 0) pool = JOKERS.filter((j) => !owned.has(j.id) && (!j.hiddenUntil || this[j.hiddenUntil]));
+    // Legendary Jokers never appear by chance — only through The Soul.
+    if (pool.length === 0) pool = JOKERS.filter((j) => j.rarity !== 'legendary' && !owned.has(j.id) && (!j.hiddenUntil || this[j.hiddenUntil]));
     if (pool.length === 0) pool = [JOKER_MAP.joker];
     return pick(pool);
   }
@@ -757,6 +1143,9 @@ export class BalatroRun {
         const jk = this._makeJoker(def.id, wantHolo && !usedHolo ? 'holo' : null);
         if (wantHolo && !usedHolo) usedHolo = true;
         this.shopMain.push({ item: jk, price: this.priceOf(jk.cost, isInitial), bought: false });
+      } else if (this.spectralRate && Math.random() < this.spectralRate) {
+        const sp = this._makeConsumable('spectral', this._randomSpectralId());
+        this.shopMain.push({ item: sp, price: this.priceOf(sp.cost, isInitial), bought: false });
       } else if (r < 0.56) {
         const def = this._pickRandomJoker();
         const jk = this._makeJoker(def.id);
@@ -788,17 +1177,19 @@ export class BalatroRun {
     if (!slot || slot.bought || this.money < slot.price) return { ok: false };
     const it = slot.item;
     if (it.kind === 'joker') {
-      if (this.jokers.length >= this.maxJokers) return { ok: false, reason: '小丑欄位已滿！' };
+      if (this.jokers.length >= this.getMaxJokers()) return { ok: false, reason: '小丑欄位已滿！' };
       this.money -= slot.price;
       slot.bought = true;
       this.jokers.push(it);
       this.save();
       return { ok: true, kind: 'joker' };
     }
-    if (useImmediately && (it.kind === 'planet' || (it.kind === 'tarot' && TAROT_MAP[it.id].minSel === 0))) {
+    if (useImmediately && this.canUseNow(it)) {
+      // Pay first (so effects like "money becomes 0" apply to what is left), refund if it cannot be used.
       this.money -= slot.price;
-      slot.bought = true;
       const res = this._applyConsumable(it, []);
+      if (!res.ok) { this.money += slot.price; return res; }
+      slot.bought = true;
       this.save();
       return { ok: true, kind: it.kind, msg: res.msg };
     }
@@ -841,15 +1232,16 @@ export class BalatroRun {
     for (let i = 0; i < def.count; i++) {
       if (def.kind === 'tarot') items.push(this._makeConsumable('tarot', pick(TAROTS).id));
       else if (def.kind === 'planet') items.push(this._makeConsumable('planet', this._pickRandomPlanet().id));
+      else if (def.kind === 'spectral') items.push(this._makeConsumable('spectral', this._randomSpectralId()));
       else if (def.kind === 'joker') items.push(this._makeJoker(this._pickRandomJoker().id));
       else if (def.kind === 'card') {
-        const enh = Math.random() < 0.75 ? pick(Object.keys(ENHANCEMENTS)) : null;
+        const enh = Math.random() < 0.75 ? pick(RANDOM_ENHANCEMENTS) : null;
         const seal = Math.random() < 0.35 ? pick(Object.keys(SEALS)) : null;
-        const ed = Math.random() < 0.2 ? pick(Object.keys(EDITIONS)) : null;
+        const ed = Math.random() < 0.2 ? pick(RANDOM_EDITIONS) : null;
         items.push({ uid: this._uid(), kind: 'card', suit: pick(SUITS), rank: pick(RANKS), enh, seal, ed, extraChips: 0 });
       }
     }
-    const sampleHand = def.kind === 'tarot' ? shuffle([...this.deck]).slice(0, this.handSize) : [];
+    const sampleHand = def.kind === 'tarot' || def.kind === 'spectral' ? shuffle([...this.deck]).slice(0, this.getHandSize()) : [];
     sampleHand.sort((a, b) => b.rank - a.rank);
     this.selectedUids = [];
     this.activePack = { def, items, left: def.choose, hand: sampleHand };
@@ -864,7 +1256,7 @@ export class BalatroRun {
     const it = pk.items[idx];
     let msg = '';
     if (it.kind === 'joker') {
-      if (this.jokers.length >= this.maxJokers) return { ok: false, reason: '小丑欄位已滿！' };
+      if (this.jokers.length >= this.getMaxJokers()) return { ok: false, reason: '小丑欄位已滿！' };
       this.jokers.push(it);
       msg = `獲得【${JOKER_MAP[it.id].name}】！`;
     } else if (it.kind === 'card') {
@@ -906,12 +1298,133 @@ export class BalatroRun {
       this.consumables.splice(idx, 0, it);
       return res;
     }
-    if (it.kind === 'tarot' && TAROT_MAP[it.id].maxSel > 0) this.selectedUids = [];
+    if ((it.kind === 'tarot' && TAROT_MAP[it.id].maxSel > 0) || (it.kind === 'spectral' && SPECTRAL_MAP[it.id].maxSel > 0)) this.selectedUids = [];
+    if (this.phase === 'play') {
+      this.selectedUids = this.selectedUids.filter((u) => this.hand.some((c) => c.uid === u));
+      if (this._checkOutOfCards()) return { ...res, outcome: 'gameover' };
+      this._ensureForced();
+    }
     this.save();
     return res;
   }
 
   _applyConsumable(it, sel, handRef = null) {
+    const res = this._applyConsumableInner(it, sel, handRef);
+    if (res.ok) {
+      if (it.kind === 'tarot') {
+        this.tarotsUsed = (this.tarotsUsed || 0) + 1;
+        if (it.id !== 'fool') this.lastConsumable = { kind: 'tarot', id: it.id };
+      } else if (it.kind === 'planet') {
+        this.lastConsumable = { kind: 'planet', id: it.id };
+      }
+    }
+    return res;
+  }
+
+  // Permanently removes cards from the deck and from every pile they may sit in.
+  _destroyCards(cards, handRef = null) {
+    const ids = new Set(cards.map((c) => c.uid));
+    const keep = (c) => !ids.has(c.uid);
+    this.deck = this.deck.filter(keep);
+    this.hand = this.hand.filter(keep);
+    this.drawPile = this.drawPile.filter(keep);
+    this.discardPile = this.discardPile.filter(keep);
+    if (handRef && handRef !== this.hand) {
+      for (let i = handRef.length - 1; i >= 0; i--) if (ids.has(handRef[i].uid)) handRef.splice(i, 1);
+    }
+    this.faceDownUids = (this.faceDownUids || []).filter((u) => !ids.has(u));
+    this.selectedUids = this.selectedUids.filter((u) => !ids.has(u));
+  }
+
+  // Adds a brand-new card to the deck; mid-round it is shuffled into the draw pile.
+  _addCardToDeck(rank, suit, enh = null, ed = null, seal = null, extraChips = 0) {
+    const c = { uid: this._uid(), suit, rank, enh, ed, seal, extraChips };
+    this.deck.push(c);
+    if (this.phase === 'play') this.drawPile.splice(Math.floor(Math.random() * (this.drawPile.length + 1)), 0, c);
+    return c;
+  }
+
+  _applySpectral(it, sel, handRef) {
+    const t = SPECTRAL_MAP[it.id];
+    const live = this.phase === 'play' ? this.hand : (this.phase === 'pack' && handRef ? handRef : null);
+    const done = (msg) => ({ ok: true, kind: 'spectral', msg });
+    if (t.minSel > 0 && (sel.length < t.minSel || sel.length > t.maxSel)) return { ok: false, reason: `請先選取 ${t.minSel} 張手牌！` };
+    if (t.needsHand && (!live || live.length === 0)) return { ok: false, reason: '需要有手牌時才能使用！' };
+    const randomFrom = (arr, n) => shuffle([...arr]).slice(0, n);
+    if (t.seal) { sel[0].seal = t.seal; return done(`${t.name}：蓋上【${SEALS[t.seal].name}】！`); }
+    switch (t.id) {
+      case 'aura': {
+        sel[0].ed = pick(RANDOM_EDITIONS);
+        return done(`靈光：變成【${EDITIONS[sel[0].ed].name}】！`);
+      }
+      case 'cryptid': {
+        const o = sel[0];
+        for (let i = 0; i < 2; i++) this._addCardToDeck(o.rank, o.suit, o.enh, o.ed, o.seal, o.extraChips || 0);
+        return done('分身：牌組加入 2 張複本！');
+      }
+      case 'familiar': {
+        this._destroyCards(randomFrom(live, 1), handRef);
+        for (let i = 0; i < 3; i++) this._addCardToDeck(pick([11, 12, 13]), pick(SUITS), pick(RANDOM_ENHANCEMENTS));
+        return done('使魔：獻出 1 張牌，換來 3 張強化人頭牌！');
+      }
+      case 'grim': {
+        this._destroyCards(randomFrom(live, 1), handRef);
+        for (let i = 0; i < 2; i++) this._addCardToDeck(14, pick(SUITS), pick(RANDOM_ENHANCEMENTS));
+        return done('冥契：獻出 1 張牌，換來 2 張強化 A！');
+      }
+      case 'sigil': {
+        const suit = pick(SUITS);
+        for (const c of live) if (!isStone(c)) c.suit = suit;
+        return done(`咒印：手牌全部變成 ${SUIT_INFO[suit].name} ${SUIT_INFO[suit].symbol}！`);
+      }
+      case 'immolate': {
+        const victims = randomFrom(live, 5);
+        this._destroyCards(victims, handRef);
+        this.money += 20;
+        return done(`獻祭：摧毀 ${victims.length} 張牌，獲得 +$20！`);
+      }
+      case 'wraith': {
+        if (this.jokers.length >= this.getMaxJokers()) return { ok: false, reason: '小丑欄位已滿！' };
+        const jk = this._makeJoker(this._pickRandomJoker('rare').id);
+        this.jokers.push(jk);
+        this.money = 0;
+        return done(`幽魂：召來【${JOKER_MAP[jk.id].name}】，金錢歸零！`);
+      }
+      case 'ectoplasm': {
+        const cands = this.jokers.filter((j) => !j.ed);
+        if (cands.length === 0) return { ok: false, reason: '沒有無版本的小丑牌！' };
+        const jk = pick(cands);
+        jk.ed = 'neg';
+        this.handSize = Math.max(1, this.handSize - 1);
+        return done(`靈質：【${JOKER_MAP[jk.id].name}】變為負片，手牌上限 −1`);
+      }
+      case 'hex': {
+        const cands = this.jokers.filter((j) => !j.ed);
+        if (cands.length === 0) return { ok: false, reason: '沒有無版本的小丑牌！' };
+        const jk = pick(cands);
+        jk.ed = 'poly';
+        this.jokers = [jk];
+        return done(`妖術：只留下多彩的【${JOKER_MAP[jk.id].name}】！`);
+      }
+      case 'black_hole': {
+        for (const id of Object.keys(HANDS)) this.handLevels[id] = (this.handLevels[id] || 1) + 1;
+        return done('黑洞：所有牌型升 1 級！');
+      }
+      case 'soul': {
+        if (this.jokers.length >= this.getMaxJokers()) return { ok: false, reason: '小丑欄位已滿！' };
+        const owned = new Set(this.jokers.map((j) => j.id));
+        const pool = JOKERS.filter((j) => j.rarity === 'legendary' && !owned.has(j.id));
+        if (pool.length === 0) return { ok: false, reason: '已擁有所有傳說小丑！' };
+        const jk = this._makeJoker(pick(pool).id);
+        this.jokers.push(jk);
+        return done(`靈魂：傳說小丑【${JOKER_MAP[jk.id].name}】降臨！`);
+      }
+    }
+    return { ok: false };
+  }
+
+  _applyConsumableInner(it, sel, handRef = null) {
+    if (it.kind === 'spectral') return this._applySpectral(it, sel, handRef);
     if (it.kind === 'planet') {
       const pl = PLANET_MAP[it.id];
       this.handLevels[pl.hand] = (this.handLevels[pl.hand] || 1) + 1;
@@ -963,6 +1476,8 @@ export class BalatroRun {
         const ids = new Set(sel.map((c) => c.uid));
         this.deck = this.deck.filter((c) => !ids.has(c.uid));
         this.hand = this.hand.filter((c) => !ids.has(c.uid));
+        this.drawPile = this.drawPile.filter((c) => !ids.has(c.uid));
+        this.faceDownUids = (this.faceDownUids || []).filter((u) => !ids.has(u));
         if (handRef) {
           for (let i = handRef.length - 1; i >= 0; i--) if (ids.has(handRef[i].uid)) handRef.splice(i, 1);
         }
@@ -973,6 +1488,20 @@ export class BalatroRun {
         left.suit = right.suit; left.rank = right.rank; left.enh = right.enh;
         left.ed = right.ed; left.seal = right.seal; left.extraChips = right.extraChips;
         return { ok: true, kind: 'tarot', msg: '死神：左側牌已複製右側牌！' };
+      }
+      if (t.id === 'fool') {
+        const last = this.lastConsumable;
+        if (!last) return { ok: false, reason: '本局還沒有可以複製的牌！' };
+        if (this.consumables.length >= this.maxCons) return { ok: false, reason: '消耗牌欄位已滿！' };
+        this.consumables.push(this._makeConsumable(last.kind, last.id));
+        const nm = last.kind === 'planet' ? PLANET_MAP[last.id].name : TAROT_MAP[last.id].name;
+        return { ok: true, kind: 'tarot', msg: `愚者：複製了【${nm}】！` };
+      }
+      if (t.id === 'judgement') {
+        if (this.jokers.length >= this.getMaxJokers()) return { ok: false, reason: '小丑欄位已滿！' };
+        const jk = this._makeJoker(this._pickRandomJoker().id);
+        this.jokers.push(jk);
+        return { ok: true, kind: 'tarot', msg: `審判：【${JOKER_MAP[jk.id].name}】加入牌區！` };
       }
       if (t.id === 'emperor') {
         let n = 0;
@@ -991,9 +1520,25 @@ export class BalatroRun {
   sellJoker(uid) {
     const idx = this.jokers.findIndex((j) => j.uid === uid);
     if (idx < 0) return 0;
-    const val = this.sellValue(this.jokers[idx]);
+    const jk = this.jokers[idx];
+    const val = this.sellValue(jk);
+    const inBossRound = this.phase === 'play' && this.currentBlind?.kind === 'boss' && !this.bossDisabled;
+    const bossBefore = this.bossId();
     this.money += val;
     this.jokers.splice(idx, 1);
+    this._note = null;
+    if (inBossRound) {
+      if (jk.id === 'luchador') {
+        this._disableBoss();
+        this._note = '摔角手：本回合 Boss 效果失效！';
+      } else if (jk.id === 'tamer') {
+        // The Boss stays tamed for the rest of this round even after the Tamer leaves.
+        this.bossDisabled = true;
+      } else if (bossBefore === 'leaf' && this.leafActive) {
+        this.leafActive = false;
+        this._note = '翠綠之葉：所有牌恢復效果！';
+      }
+    }
     this.save();
     return val;
   }
@@ -1009,10 +1554,12 @@ export class BalatroRun {
   }
 
   moveJoker(fromIdx, toIdx) {
-    if (fromIdx < 0 || toIdx < 0 || fromIdx >= this.jokers.length || toIdx >= this.jokers.length || fromIdx === toIdx) return;
+    if (this.jokerOrderLocked && this.phase === 'play') return false;
+    if (fromIdx < 0 || toIdx < 0 || fromIdx >= this.jokers.length || toIdx >= this.jokers.length || fromIdx === toIdx) return false;
     const [jk] = this.jokers.splice(fromIdx, 1);
     this.jokers.splice(toIdx, 0, jk);
     this.save();
+    return true;
   }
 
   leaveShop() {
