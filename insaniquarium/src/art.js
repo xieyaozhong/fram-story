@@ -1,4 +1,52 @@
-// Glossy, expressive PopCap-2004-inspired procedural canvas renderer for all creatures & items
+// Pre-rendered 3D glossy sprite renderer (with smooth swim-wave wobble & local override support)
+// and procedural Canvas 2D fallback while images load or in headless environments.
+import { getSprite } from './sprites.js';
+
+function drawImgFit(ctx, img, maxW, maxH) {
+  const iw = img.naturalWidth || img.width;
+  const ih = img.naturalHeight || img.height;
+  if (!iw || !ih) return;
+  const sc = Math.min(maxW / iw, maxH / ih);
+  const dw = iw * sc;
+  const dh = ih * sc;
+  ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+}
+
+// Slices a right-facing fish/creature sprite into vertical strips and applies
+// a gentle travelling sine wave strongest at the tail (left) and zero at the nose (right).
+function drawImgSwim(ctx, img, maxW, maxH, t, freq, phase, amp = 3.2, strips = 7) {
+  const iw = img.naturalWidth || img.width;
+  const ih = img.naturalHeight || img.height;
+  if (!iw || !ih) return;
+  const sc = Math.min(maxW / iw, maxH / ih);
+  const dw = iw * sc;
+  const dh = ih * sc;
+  if (amp <= 0.1 || strips <= 1) {
+    ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+    return;
+  }
+  const sw = iw / strips;
+  const sd = dw / strips;
+  for (let i = 0; i < strips; i++) {
+    // u = 1 at far-left tail tip, 0 at far-right nose
+    const u = Math.max(0, 1 - (i + 0.5) / (strips * 0.72));
+    const dy = Math.sin(t * freq + phase + i * 0.65) * amp * u * u;
+    ctx.drawImage(img, i * sw, 0, sw + 0.6, ih, -dw / 2 + i * sd, -dh / 2 + dy, sd + 0.5, dh);
+  }
+}
+
+const FISH_DRAW_BOX = {
+  guppy_small:   [56, 46],
+  guppy_large:   [68, 54],
+  guppy_king:    [76, 60],
+  guppy_star:    [70, 52],
+  carnivore:     [96, 80],
+  starcatcher:   [68, 48],
+  cruncher:      [76, 52],
+  beetlemuncher: [92, 72],
+  breeder:       [88, 70],
+  ultravore:     [148, 114],
+};
 
 function glossyEllipse(ctx, x, y, rx, ry, cTop, cMid, cBot, stroke = '#1a1a2e', lw = 2.2) {
   const g = ctx.createRadialGradient(x - rx * 0.25, y - ry * 0.35, Math.max(1, rx * 0.12), x, y, Math.max(rx, ry) * 1.15);
@@ -101,6 +149,36 @@ export function drawFish(ctx, f, t) {
   const chomp = (f.chomp || 0) > 0;
   const sc = f.scale || 1;
   ctx.scale(sc, sc);
+
+  // Use 3D pre-rendered sprite when loaded
+  let spKey = f.type;
+  let extraScale = 1;
+  if (f.type === 'guppy') {
+    if (f.isStar) spKey = 'guppy_star';
+    else if (f.stage >= 3) { spKey = 'guppy_king'; extraScale = 0.94; }
+    else if (f.stage >= 1) { spKey = 'guppy_large'; extraScale = f.stage === 1 ? 0.96 : 1.0; }
+    else spKey = 'guppy_small';
+  }
+  const spImg = getSprite(spKey, hungry ? 'hungry' : 'normal');
+  if (spImg) {
+    const [bw, bh] = FISH_DRAW_BOX[spKey] || [72, 56];
+    const pitch = f.dead ? 0 : Math.max(-0.22, Math.min(0.22, ((f.vy || 0) / 140)));
+    ctx.rotate(pitch);
+    const chompX = chomp ? 1.14 : 1;
+    const chompY = chomp ? 0.88 : 1;
+    ctx.scale(extraScale * chompX, extraScale * chompY);
+    const isIcon = f._icon;
+    const amp = (f.dead || isIcon || f.type === 'starcatcher') ? 0 : (f.hungry ? 4.4 : 2.8);
+    drawImgSwim(ctx, spImg, bw, bh, t, f.hungry ? 16 : 9, f.phase || 0, amp, 7);
+    if (f.type === 'guppy' && f.isStar && !f.dead && !isIcon) {
+      ctx.globalAlpha = 0.55 + Math.sin(t * 7 + (f.phase || 0)) * 0.35;
+      ctx.fillStyle = '#fff59d';
+      drawStarShape(ctx, 14, -14, 4, 4.5, 1.4);
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
 
   if (f.type === 'guppy') {
     const isKing = f.stage >= 3;
@@ -250,6 +328,65 @@ export function drawPet(ctx, id, t, opts = {}) {
   ctx.scale(flip, 1);
   const bob = Math.sin(t * 4.5) * 2.5;
 
+  // Use 3D pre-rendered sprite when loaded
+  const petKey = id === 'stinky' ? (hiding ? 'stinky_hide' : 'stinky')
+    : id === 'niko' ? (hasPearl || openAmt > 0.35 ? 'niko_open' : 'niko_closed')
+    : id;
+  const petImg = getSprite(petKey);
+  if (petImg) {
+    const PET_BOX = {
+      stinky: [66, 52], stinky_hide: [48, 48],
+      niko_open: [68, 60], niko_closed: [66, 50],
+      clyde: [56, 68], itchy: [84, 58],
+      prego: [72, 54], zorf: [56, 62],
+      vert: [72, 52], gumbo: [70, 58],
+    };
+    const [bw, bh] = PET_BOX[petKey] || [64, 56];
+    if (id === 'stinky') {
+      ctx.translate(0, hiding ? 6 : 2);
+      const crawl = hiding ? 1 : 1 + Math.sin(t * 7) * 0.03;
+      ctx.scale(crawl, 1 / crawl);
+      drawImgFit(ctx, petImg, bw, bh);
+    } else if (id === 'niko') {
+      ctx.translate(0, 4);
+      if (hasPearl) {
+        ctx.save();
+        ctx.shadowColor = '#fff6ff'; ctx.shadowBlur = 18;
+        ctx.fillStyle = `rgba(255, 250, 220, ${(0.22 + Math.sin(t * 6) * 0.12).toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(2, 0, 18, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      drawImgFit(ctx, petImg, bw, bh);
+    } else if (id === 'clyde') {
+      const pulse = Math.sin(t * 5) * 0.09;
+      ctx.translate(0, bob * 0.6);
+      ctx.scale(1 + pulse, 1 - pulse);
+      drawImgFit(ctx, petImg, bw, bh);
+    } else if (id === 'zorf') {
+      ctx.translate(0, bob);
+      ctx.rotate(Math.sin(t * 4) * 0.07);
+      drawImgFit(ctx, petImg, bw, bh);
+    } else if (id === 'gumbo') {
+      ctx.translate(0, bob * 0.45);
+      drawImgSwim(ctx, petImg, bw, bh, t, 9, 0, 2.5, 6);
+      if (glowing) {
+        ctx.save();
+        const g = ctx.createRadialGradient(22, -16, 2, 22, -16, 22 + Math.sin(t * 10) * 4);
+        g.addColorStop(0, 'rgba(255, 255, 230, 0.92)');
+        g.addColorStop(0.45, 'rgba(92, 235, 255, 0.55)');
+        g.addColorStop(1, 'rgba(92, 235, 255, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(22, -16, 26, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    } else {
+      if (id === 'itchy' && angry) ctx.scale(1.06, 1.06);
+      drawImgSwim(ctx, petImg, bw, bh, t, angry ? 20 : 9, 0, 2.8, 6);
+    }
+    ctx.restore();
+    return;
+  }
+
   if (id === 'stinky') {
     // Classic brown-shelled snail!
     if (!hiding) {
@@ -375,6 +512,44 @@ export function drawAlien(ctx, a, t) {
   const wag = Math.sin(t * 10 + (a.phase || 0));
   const flash = (a.hitFlash || 0) > 0;
 
+  const alImg = getSprite(a.type);
+  if (alImg) {
+    const ALIEN_BOX = {
+      sylvester: [108, 86], balrog: [118, 112], gus: [114, 92],
+      destructor: [120, 114], cyrax: [168, 126],
+    };
+    const [bw, bh] = ALIEN_BOX[a.type] || [112, 96];
+    const swimAmp = a.type === 'destructor' || a.type === 'balrog' ? 1.8 : 3.2;
+    drawImgSwim(ctx, alImg, bw, bh, t, 10, a.phase || 0, swimAmp, 6);
+    if (flash) {
+      const flImg = getSprite(a.type, 'flash');
+      if (flImg) {
+        ctx.globalAlpha = 0.78;
+        drawImgSwim(ctx, flImg, bw, bh, t, 10, a.phase || 0, swimAmp, 6);
+        ctx.globalAlpha = 1;
+      }
+    }
+    ctx.restore();
+    // Draw HP / Fullness bar above alien
+    const barW = a.type === 'cyrax' ? 110 : 72;
+    const barH = 9;
+    const bx = a.x - barW / 2;
+    const by = a.y - a.radius * bloat - 20;
+    ctx.fillStyle = 'rgba(10, 16, 26, 0.82)';
+    ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+    const ratio = Math.max(0, Math.min(1, a.feedToKill ? (1 - a.hp / a.maxHp) : (a.hp / a.maxHp)));
+    ctx.fillStyle = a.feedToKill ? '#7dff6b' : (ratio > 0.4 ? '#ff595e' : '#ffca3a');
+    ctx.fillRect(bx, by, barW * ratio, barH);
+    if (a.feedToKill) {
+      ctx.font = 'bold 11px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#d9ff85';
+      ctx.fillText('餵食撐爆牠！', a.x, by - 4);
+      ctx.textAlign = 'left';
+    }
+    return;
+  }
+
   if (a.type === 'sylvester') {
     // Classic goofy lumpy purple-green alien!
     ctx.strokeStyle = '#240b36'; ctx.fillStyle = flash ? '#fff' : '#6be04c'; ctx.lineWidth = 2.5;
@@ -453,6 +628,38 @@ export function drawCoin(ctx, c, t) {
   if (c.fadeAlpha !== undefined) ctx.globalAlpha = c.fadeAlpha;
   const spin = Math.max(0.28, Math.abs(Math.cos(t * 4.8 + (c.phase || 0))));
 
+  const coinKey = c.type === 'silver' ? 'coin_silver'
+    : c.type === 'gold' ? 'coin_gold'
+    : c.type === 'big_pearl' ? (getSprite('big_pearl') ? 'big_pearl' : 'pearl')
+    : c.type;
+  const coinImg = getSprite(coinKey);
+  if (coinImg) {
+    if (c.type === 'silver' || c.type === 'gold') {
+      ctx.scale(spin, 1);
+      drawImgFit(ctx, coinImg, 28, 28);
+    } else if (c.type === 'diamond') {
+      ctx.shadowColor = '#70f3ff'; ctx.shadowBlur = 10;
+      ctx.scale(0.95 + Math.sin(t * 6 + (c.phase || 0)) * 0.05, 1);
+      drawImgFit(ctx, coinImg, 32, 28);
+    } else if (c.type === 'star') {
+      ctx.rotate(Math.sin(t * 4 + (c.phase || 0)) * 0.22);
+      ctx.shadowColor = '#ffe047'; ctx.shadowBlur = 10;
+      drawImgFit(ctx, coinImg, 30, 30);
+    } else if (c.type === 'beetle') {
+      ctx.rotate(Math.sin(t * 6 + (c.phase || 0)) * 0.1);
+      drawImgFit(ctx, coinImg, 30, 34);
+    } else if (c.type === 'pearl' || c.type === 'big_pearl') {
+      const sz = c.type === 'big_pearl' ? 36 : 26;
+      ctx.shadowColor = c.type === 'big_pearl' ? '#ffe0fa' : '#ffffff'; ctx.shadowBlur = 12;
+      drawImgFit(ctx, coinImg, sz, sz);
+    } else if (c.type === 'chest') {
+      ctx.shadowColor = '#ffd23f'; ctx.shadowBlur = 16;
+      drawImgFit(ctx, coinImg, 44, 42);
+    }
+    ctx.restore();
+    return;
+  }
+
   if (c.type === 'silver' || c.type === 'gold') {
     const isGold = c.type === 'gold';
     ctx.scale(spin, 1);
@@ -503,6 +710,16 @@ export function drawFood(ctx, fd, t) {
   ctx.save();
   ctx.translate(fd.x, fd.y);
   if (fd.kind === 'star_potion') {
+    const potImg = getSprite('star_potion');
+    if (potImg) {
+      ctx.save();
+      ctx.rotate(Math.sin(t * 5) * 0.18);
+      ctx.shadowColor = '#ff70d9'; ctx.shadowBlur = 12;
+      drawImgFit(ctx, potImg, 28, 34);
+      ctx.restore();
+      ctx.restore();
+      return;
+    }
     ctx.save();
     ctx.rotate(Math.sin(t * 5) * 0.2);
     ctx.shadowColor = '#ff70d9'; ctx.shadowBlur = 12;
@@ -528,6 +745,14 @@ export function drawEgg(ctx, pieces, t = 0) {
   ctx.save();
   const shake = pieces >= 2 ? Math.sin(t * 16) * 0.08 : 0;
   ctx.rotate(shake);
+  const eggKey = `egg_${Math.max(0, Math.min(2, pieces || 0))}`;
+  const eggImg = getSprite(eggKey);
+  if (eggImg) {
+    if (pieces >= 2) { ctx.shadowColor = '#ffe878'; ctx.shadowBlur = 10; }
+    drawImgFit(ctx, eggImg, 36, 44);
+    ctx.restore();
+    return;
+  }
   glossyEllipse(ctx, 0, 2, 16, 20, '#fffdf5', '#ffe8a3', '#d99b38', '#4f2c08', 2.2);
   ctx.fillStyle = '#ff6b8b';
   ctx.beginPath(); ctx.arc(-6, -4, 3.8, 0, Math.PI * 2); ctx.arc(7, 4, 4.2, 0, Math.PI * 2); ctx.fill();
@@ -550,28 +775,50 @@ export function drawShopIcon(canvas, kind, meta = {}) {
   ctx.clearRect(0, 0, w, h);
   ctx.save();
   ctx.translate(w / 2, h / 2);
-  if (kind === 'guppy') drawFish(ctx, { type: 'guppy', x: 0, y: 0, stage: 1, scale: 0.62, flip: 1 }, 0);
-  else if (kind === 'carnivore') drawFish(ctx, { type: 'carnivore', x: 0, y: 0, scale: 0.44, flip: 1 }, 0);
-  else if (kind === 'starcatcher') drawFish(ctx, { type: 'starcatcher', x: 0, y: 0, scale: 0.56, flip: 1 }, 0);
-  else if (kind === 'cruncher') drawFish(ctx, { type: 'cruncher', x: 0, y: 0, scale: 0.54, flip: 1 }, 0);
-  else if (kind === 'beetlemuncher') drawFish(ctx, { type: 'beetlemuncher', x: 0, y: 0, scale: 0.42, flip: 1 }, 0);
-  else if (kind === 'breeder') drawFish(ctx, { type: 'breeder', x: 0, y: 0, scale: 0.48, flip: 1 }, 0);
-  else if (kind === 'ultravore') drawFish(ctx, { type: 'ultravore', x: 0, y: 0, scale: 0.28, flip: 1 }, 0);
+  if (kind === 'guppy') drawFish(ctx, { type: 'guppy', x: 0, y: 0, stage: 1, scale: 0.72, flip: 1, _icon: true }, 0);
+  else if (kind === 'carnivore') drawFish(ctx, { type: 'carnivore', x: 0, y: 0, scale: 0.52, flip: 1, _icon: true }, 0);
+  else if (kind === 'starcatcher') drawFish(ctx, { type: 'starcatcher', x: 0, y: 0, scale: 0.74, flip: 1, _icon: true }, 0);
+  else if (kind === 'cruncher') drawFish(ctx, { type: 'cruncher', x: 0, y: 0, scale: 0.68, flip: 1, _icon: true }, 0);
+  else if (kind === 'beetlemuncher') drawFish(ctx, { type: 'beetlemuncher', x: 0, y: 0, scale: 0.54, flip: 1, _icon: true }, 0);
+  else if (kind === 'breeder') drawFish(ctx, { type: 'breeder', x: 0, y: 0, scale: 0.56, flip: 1, _icon: true }, 0);
+  else if (kind === 'ultravore') drawFish(ctx, { type: 'ultravore', x: 0, y: 0, scale: 0.35, flip: 1, _icon: true }, 0);
   else if (kind === 'star_potion') { ctx.scale(1.25, 1.25); drawFood(ctx, { x: 0, y: 0, kind: 'star_potion' }, 0); }
-  else if (kind === 'food_lv') { ctx.scale(1.6, 1.6); drawFood(ctx, { x: 0, y: 0, lv: Math.min(3, (meta.lv || 1) + 1) }, 0); }
+  else if (kind === 'food_lv') { ctx.scale(1.75, 1.75); drawFood(ctx, { x: 0, y: 0, lv: Math.min(3, (meta.lv || 1) + 1) }, 0); }
   else if (kind === 'food_cap') {
-    ctx.scale(0.95, 0.95);
+    ctx.scale(1.05, 1.05);
     drawFood(ctx, { x: -8, y: -5, lv: 2 }, 0);
     drawFood(ctx, { x: 8, y: -5, lv: 2 }, 0);
     drawFood(ctx, { x: 0, y: 6, lv: 2 }, 0);
   } else if (kind === 'laser') {
-    ctx.fillStyle = '#ffe047'; ctx.strokeStyle = '#3d0919'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.roundRect(-14, -6, 22, 11, 4); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#ff4d6d'; ctx.fillRect(6, -3, 10, 5);
-    ctx.fillStyle = '#8c3b52'; ctx.fillRect(-10, 4, 8, 9);
+    const lImg = getSprite('laser_icon');
+    if (lImg) {
+      drawImgFit(ctx, lImg, 48, 38);
+    } else {
+      ctx.fillStyle = '#ffe047'; ctx.strokeStyle = '#3d0919'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(-14, -6, 22, 11, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ff4d6d'; ctx.fillRect(6, -3, 10, 5);
+      ctx.fillStyle = '#8c3b52'; ctx.fillRect(-10, 4, 8, 9);
+    }
   } else if (kind === 'egg') {
-    ctx.scale(0.78, 0.78);
+    ctx.scale(0.95, 0.95);
     drawEgg(ctx, meta.pieces || 0, 0);
+  }
+  ctx.restore();
+}
+
+export function drawMissile(ctx, m, t) {
+  ctx.save();
+  ctx.translate(m.x, m.y);
+  ctx.rotate(Math.atan2(m.vy || 0, m.vx || 1));
+  const mImg = getSprite('missile');
+  if (mImg) {
+    const pulse = 1 + Math.sin(t * 28) * 0.06;
+    ctx.scale(pulse, 1);
+    drawImgFit(ctx, mImg, 36, 18);
+  } else {
+    ctx.fillStyle = '#ff385c'; ctx.strokeStyle = '#33040e'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(0, 0, 12, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffe047'; ctx.beginPath(); ctx.arc(-11, 0, 4, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
 }

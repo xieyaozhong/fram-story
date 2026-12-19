@@ -1,6 +1,10 @@
 import { WORLD_W, WORLD_H, TANKS, STAGES, PETS, PET_ORDER } from './data.js';
 import { Sound } from './audio.js';
 import { drawPet, drawShopIcon, drawEgg } from './art.js';
+import {
+  SPRITE_MANIFEST, onSpritesChange, loadSavedOverrides, importFiles,
+  scanLocalFolder, clearOverrides, removeOverride, getOverrideKeys, hasOverride,
+} from './sprites.js';
 import { InsaniGame } from './game.js';
 
 const $ = (id) => document.getElementById(id);
@@ -97,6 +101,7 @@ function goTitle() {
   $('bottom-hint').classList.add('hidden');
   $('pet-modal').classList.add('hidden');
   $('hatch-modal').classList.add('hidden');
+  $('tex-modal').classList.add('hidden');
   $('title-overlay').classList.remove('hidden');
   game.returnToTitle();
   renderTitle();
@@ -119,7 +124,7 @@ function renderShopBar() {
       btn.disabled = info.maxed;
       btn.innerHTML = `<span class="slot-hotkey">${idx + 1}</span>${info.lv ? `<span class="slot-lv">${info.lv}</span>` : ''}`;
       const ic = document.createElement('canvas');
-      ic.className = 'slot-icon'; ic.width = 48; ic.height = 44;
+      ic.className = 'slot-icon'; ic.width = 56; ic.height = 48;
       drawShopIcon(ic, kind, { lv: game.foodLv, pieces: game.eggPieces });
       btn.appendChild(ic);
       const nm = document.createElement('div'); nm.className = 'slot-name'; nm.textContent = info.name;
@@ -176,6 +181,7 @@ function renderActivePetsHud(petIds) {
 function openPetModal(kind, stageIdx, showStagePicker = false) {
   pendingKind = kind;
   pendingStage = stageIdx;
+  pendingShowStagePicker = showStagePicker;
   $('title-overlay').classList.add('hidden');
   $('hatch-modal').classList.add('hidden');
   $('pet-modal').classList.remove('hidden');
@@ -345,6 +351,93 @@ window.addEventListener('keydown', (e) => {
 });
 
 renderTitle();
+
+// ===== Local-Only Custom Texture Pack UI =====
+let pendingShowStagePicker = false;
+const origOpenPetModal = openPetModal;
+function updateTexBadge() {
+  const n = getOverrideKeys().length;
+  const badge = $('tex-count-badge');
+  if (n > 0) { badge.textContent = ` (${n})`; badge.classList.remove('hidden'); }
+  else badge.classList.add('hidden');
+}
+function renderTexModal() {
+  const n = getOverrideKeys().length;
+  $('tex-status').textContent = `目前已覆寫：${n} / ${SPRITE_MANIFEST.length} 項（點擊綠色已覆寫標籤可單獨還原）`;
+  const list = $('tex-key-list');
+  list.innerHTML = '';
+  for (const item of SPRITE_MANIFEST) {
+    const custom = hasOverride(item.key);
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'tex-chip' + (custom ? ' custom' : '');
+    chip.title = custom ? `點擊還原 ${item.key}` : `檔名：${item.key}.${item.isBg ? 'jpg' : 'png'}`;
+    chip.textContent = `${custom ? '✓ ' : ''}${item.key} · ${item.label}`;
+    if (custom) {
+      chip.onclick = async () => { await removeOverride(item.key); renderTexModal(); updateTexBadge(); };
+    }
+    list.appendChild(chip);
+  }
+}
+async function handleTexImport(files) {
+  const { matched, ignored } = await importFiles(files);
+  renderTexModal();
+  updateTexBadge();
+  if (matched.length > 0) {
+    $('tex-status').textContent = `✅ 已套用 ${matched.length} 張自訂材質${ignored.length ? `（略過 ${ignored.length} 張未對應檔名）` : ''}！`;
+  } else {
+    $('tex-status').textContent = `⚠ 未找到對應檔名（請參考下方標籤命名，例如 guppy_small.png）。`;
+  }
+}
+$('btn-custom-tex').onclick = () => {
+  $('title-overlay').classList.add('hidden');
+  renderTexModal();
+  $('tex-modal').classList.remove('hidden');
+};
+$('btn-tex-close').onclick = () => {
+  $('tex-modal').classList.add('hidden');
+  $('title-overlay').classList.remove('hidden');
+};
+$('btn-tex-files').onclick = () => $('input-tex-files').click();
+$('btn-tex-dir').onclick = () => $('input-tex-dir').click();
+$('input-tex-files').onchange = (e) => { handleTexImport(e.target.files); e.target.value = ''; };
+$('input-tex-dir').onchange = (e) => { handleTexImport(e.target.files); e.target.value = ''; };
+$('btn-tex-scan').onclick = async () => {
+  $('tex-status').textContent = '正在掃描 ./custom-assets/ ...';
+  const { matched } = await scanLocalFolder();
+  renderTexModal();
+  updateTexBadge();
+  $('tex-status').textContent = matched.length > 0
+    ? `✅ 從 custom-assets/ 載入了 ${matched.length} 張自訂材質！`
+    : '未在 ./custom-assets/ 找到可對應的圖片（請確認檔名與下方標籤一致）。';
+};
+$('btn-tex-reset').onclick = async () => {
+  await clearOverrides();
+  renderTexModal();
+  updateTexBadge();
+  $('tex-status').textContent = '已全部還原為預設 3D 光澤精靈圖！';
+};
+const dz = $('tex-dropzone');
+dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+dz.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dz.classList.remove('dragover');
+  if (e.dataTransfer?.files?.length) handleTexImport(e.dataTransfer.files);
+});
+
+// Auto-refresh static sprite canvases (shop bar, title parade, pet HUD/modal) once images load or change
+onSpritesChange(() => {
+  updateTexBadge();
+  if (!$('title-overlay').classList.contains('hidden')) renderTitle();
+  if (!$('shop-bar').classList.contains('hidden')) renderShopBar();
+  if (!$('active-pets-hud').classList.contains('hidden')) renderActivePetsHud(game.pets.map((p) => p.id));
+  if (!$('pet-modal').classList.contains('hidden')) {
+    origOpenPetModal(pendingKind, pendingStage, pendingShowStagePicker);
+  }
+  if (!$('tex-modal').classList.contains('hidden')) renderTexModal();
+});
+loadSavedOverrides().then(updateTexBadge);
 
 let last = null;
 function loop(now) {

@@ -4,7 +4,8 @@ import {
   FOOD_NUTRITION, LASER_DAMAGE, TANKS, STAGES, PETS, PET_ORDER,
   SHOP_CATALOG, ALIENS, COIN_VALUES,
 } from './data.js';
-import { drawFish, drawPet, drawAlien, drawCoin, drawFood } from './art.js';
+import { getTankBg } from './sprites.js';
+import { drawFish, drawPet, drawAlien, drawCoin, drawFood, drawMissile } from './art.js';
 
 function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -994,9 +995,9 @@ export class InsaniGame {
       ctx.translate((Math.random() - 0.5) * this.shake * 28, (Math.random() - 0.5) * this.shake * 28);
     }
 
-    // 1. Lush painted aquarium backdrop (or gradient fallback while loading)
+    // 1. Lush painted aquarium backdrop (supports local custom overrides via sprites.js)
     const tank = TANKS[this.tankId - 1] || TANKS[0];
-    const bg = this.bgs[this.tankId];
+    const bg = getTankBg(this.tankId) || this.bgs[this.tankId];
     if (bg && bg.complete && bg.naturalWidth > 0) {
       ctx.drawImage(bg, -6, -6, WORLD_W + 12, WORLD_H + 12);
     } else {
@@ -1077,14 +1078,7 @@ export class InsaniGame {
     for (const a of this.aliens) drawAlien(ctx, a, this.time);
 
     // Homing missiles
-    for (const m of this.missiles) {
-      ctx.save(); ctx.translate(m.x, m.y);
-      ctx.rotate(Math.atan2(m.vy, m.vx));
-      ctx.fillStyle = '#ff385c'; ctx.strokeStyle = '#33040e'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(0, 0, 12, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#ffe047'; ctx.beginPath(); ctx.arc(-11, 0, 4, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    }
+    for (const m of this.missiles) drawMissile(ctx, m, this.time);
 
     // Flying collected coins
     for (const fc of this.flyingCoins) drawCoin(ctx, fc, this.time);

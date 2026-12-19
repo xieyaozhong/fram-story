@@ -63,7 +63,10 @@
             <button id="btn-zen" class="aqua-btn aqua-purple">✨ 自由養成 ($5,000)</button>
           </div>
           <div class="title-stats" id="title-stats"></div>
-          <a id="btn-go-farm" class="switch-game-link" href="../" target="_blank" rel="noopener noreferrer">🌱 另開分頁玩《牧場物語》 ↗</a>
+          <div class="title-links">
+            <button id="btn-custom-tex" class="switch-game-link switch-tex-btn" type="button">🎨 自訂材質<span id="tex-count-badge" class="hidden"></span></button>
+            <a id="btn-go-farm" class="switch-game-link" href="../" target="_blank" rel="noopener noreferrer">🌱 另開分頁玩《牧場物語》 ↗</a>
+          </div>
         </div>
       </div>
 
@@ -106,6 +109,30 @@
           <p id="state-desc" class="modal-sub"></p>
           <div id="state-stats" class="hatch-summary"></div>
           <div class="modal-actions" id="state-actions"></div>
+        </div>
+      </div>
+
+      <!-- Local-Only Custom Texture Pack Override Modal -->
+      <div id="tex-modal" class="overlay hidden">
+        <div class="modal-panel glass-panel tex-panel">
+          <h2>🎨 本機自訂材質包</h2>
+          <p class="modal-sub">預設使用原創 3D 光澤精靈圖。你可以在此匯入自己的圖片覆寫指定角色或背景；所有圖片僅保存在你本機瀏覽器，絕不會上傳至網路或 GitHub。</p>
+          <div id="tex-dropzone" class="tex-dropzone">
+            <div>拖曳 PNG / JPG / WebP 圖片到此處，或選擇檔案／資料夾</div>
+            <div class="tex-drop-btns">
+              <button id="btn-tex-files" class="aqua-btn aqua-cyan tex-sm-btn" type="button">📁 選擇圖片檔</button>
+              <button id="btn-tex-dir" class="aqua-btn tex-sm-btn" type="button">🗂 選擇整個資料夾</button>
+              <button id="btn-tex-scan" class="aqua-btn tex-sm-btn" type="button" title="僅限本機預覽使用">🔍 掃描 custom-assets/</button>
+            </div>
+            <input id="input-tex-files" type="file" accept="image/*" multiple class="hidden" />
+            <input id="input-tex-dir" type="file" accept="image/*" webkitdirectory multiple class="hidden" />
+          </div>
+          <div id="tex-status" class="tex-status">目前已覆寫：0 / 42 項（點擊已覆寫標籤可單獨還原）</div>
+          <div id="tex-key-list" class="tex-key-list"></div>
+          <div class="modal-actions">
+            <button id="btn-tex-reset" class="aqua-btn tex-sm-btn" type="button">🗑 全部還原預設 3D</button>
+            <button id="btn-tex-close" class="aqua-btn aqua-gold" type="button">完成返回</button>
+          </div>
         </div>
       </div>
     </div>

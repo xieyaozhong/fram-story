@@ -49,25 +49,36 @@ html, body {
   flex-direction: column;
   border-radius: 18px;
   overflow: hidden;
-  border: 5px solid #1e3f5c;
+  border: 6px solid #2b4660;
   box-shadow:
-    inset 0 0 0 2px #7cc4f5,
-    0 20px 60px rgba(0, 0, 0, 0.78),
-    0 0 40px rgba(40, 180, 255, 0.25);
+    inset 0 0 0 2px #c7e4fa,
+    0 0 0 2px #0b1824,
+    0 22px 62px rgba(0, 0, 0, 0.82),
+    0 0 42px rgba(56, 186, 255, 0.24);
   background: #0a2d4a;
 }
 
-/* ===== PopCap-Style Glossy Top Shop Bar ===== */
+/* ===== Classic 2004 Brushed Metallic Beveled Top Shop Bar ===== */
 #shop-bar {
-  height: 82px;
+  position: relative;
+  height: 86px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
-  background: linear-gradient(180deg, #6aa0cc 0%, #3a6b96 22%, #23496e 65%, #16304a 100%);
-  border-bottom: 4px solid #0d1f30;
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 4px 12px rgba(0, 0, 0, 0.45);
+  padding: 7px 14px;
+  background:
+    radial-gradient(circle at 7px 7px, #d8eeff 0, #5b7f9e 2.4px, #122436 3.2px, transparent 3.8px),
+    radial-gradient(circle at calc(100% - 7px) 7px, #d8eeff 0, #5b7f9e 2.4px, #122436 3.2px, transparent 3.8px),
+    radial-gradient(circle at 7px calc(100% - 7px), #d8eeff 0, #5b7f9e 2.4px, #122436 3.2px, transparent 3.8px),
+    radial-gradient(circle at calc(100% - 7px) calc(100% - 7px), #d8eeff 0, #5b7f9e 2.4px, #122436 3.2px, transparent 3.8px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 2px, rgba(0, 0, 0, 0.025) 2px 4px),
+    linear-gradient(180deg, #b8d8f0 0%, #6d9ac0 10%, #446f94 38%, #284b6b 78%, #18324a 100%);
+  border-bottom: 4px solid #0b1b2b;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -3px 6px rgba(6, 16, 26, 0.72),
+    0 5px 14px rgba(0, 0, 0, 0.55);
   z-index: 12;
 }
 
@@ -77,6 +88,10 @@ html, body {
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 6px;
   height: 100%;
+  padding: 2px;
+  border-radius: 13px;
+  background: rgba(8, 22, 36, 0.42);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.65), 0 1px 0 rgba(210, 238, 255, 0.35);
 }
 
 .shop-slot {
@@ -86,33 +101,44 @@ html, body {
   align-items: center;
   justify-content: space-between;
   padding: 3px 2px 2px;
-  border-radius: 11px;
-  border: 2px solid #0e2236;
-  background: linear-gradient(180deg, #8ed1ff 0%, #3f8ec4 40%, #1e5782 100%);
+  border-radius: 10px;
+  border: 2px solid #0d2033;
+  background:
+    radial-gradient(ellipse 90% 42% at 50% 6%, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0) 100%),
+    linear-gradient(180deg, #8fd4ff 0%, #4293c9 38%, #1f5c8a 82%, #154063 100%);
   box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.65),
-    inset 0 -3px 6px rgba(0, 20, 40, 0.45),
-    0 2px 0 rgba(255, 255, 255, 0.25);
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.8),
+    inset 0 -4px 7px rgba(0, 18, 36, 0.55),
+    0 2px 0 #091724;
   cursor: pointer;
   color: #fff;
   font-family: var(--font);
-  transition: transform 0.06s, filter 0.1s;
+  transition: transform 0.06s, filter 0.1s, box-shadow 0.08s;
   min-width: 0;
 }
 .shop-slot:hover:not(:disabled) {
   filter: brightness(1.14);
   transform: translateY(-1px);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -4px 7px rgba(0, 18, 36, 0.45),
+    0 3px 8px rgba(100, 220, 255, 0.35);
 }
 .shop-slot:active:not(:disabled) {
   transform: translateY(1px);
+  box-shadow: inset 0 2px 6px rgba(0, 18, 36, 0.65);
 }
 .shop-slot.egg-slot {
-  background: linear-gradient(180deg, #ffe98a 0%, #e89c1e 48%, #a65c00 100%);
-  border-color: #4f2a00;
+  background:
+    radial-gradient(ellipse 90% 42% at 50% 6%, rgba(255, 255, 230, 0.65) 0%, rgba(255, 255, 255, 0) 100%),
+    linear-gradient(180deg, #ffe885 0%, #e59618 46%, #9e5400 100%);
+  border-color: #4a2600;
 }
 .shop-slot.weapon-slot {
-  background: linear-gradient(180deg, #ff99b4 0%, #cc3b66 48%, #7a1836 100%);
-  border-color: #3d0919;
+  background:
+    radial-gradient(ellipse 90% 42% at 50% 6%, rgba(255, 225, 235, 0.58) 0%, rgba(255, 255, 255, 0) 100%),
+    linear-gradient(180deg, #ff99b4 0%, #cc3b66 46%, #751532 100%);
+  border-color: #3a0817;
 }
 .shop-slot.locked, .shop-slot:disabled {
   filter: saturate(0.28) brightness(0.62);
@@ -126,11 +152,14 @@ html, body {
 .slot-hotkey {
   position: absolute;
   top: 2px;
-  left: 4px;
+  left: 3px;
   font-size: 9px;
   font-weight: 900;
-  color: rgba(255, 255, 255, 0.85);
-  text-shadow: 0 1px 2px #000;
+  color: #eef8ff;
+  background: rgba(6, 20, 34, 0.58);
+  padding: 0 3.5px;
+  border-radius: 4px;
+  line-height: 1.25;
 }
 .slot-lv {
   position: absolute;
@@ -144,9 +173,10 @@ html, body {
   border-radius: 4px;
 }
 .slot-icon {
-  width: 38px;
-  height: 36px;
+  width: 44px;
+  height: 38px;
   display: block;
+  filter: drop-shadow(0 2px 2px rgba(0, 12, 24, 0.45));
 }
 .slot-name {
   font-size: 10px;
@@ -182,12 +212,17 @@ html, body {
 }
 
 .money-box {
-  min-width: 128px;
-  background: linear-gradient(180deg, #071929 0%, #0e2e47 100%);
-  border: 3px solid #0b1c2c;
-  border-radius: 12px;
+  min-width: 132px;
+  background:
+    repeating-linear-gradient(180deg, rgba(120, 255, 140, 0.03) 0 2px, transparent 2px 4px),
+    linear-gradient(180deg, #04121f 0%, #092638 60%, #0d3647 100%);
+  border: 3px solid #091724;
+  border-radius: 11px;
   padding: 4px 10px;
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.8), 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow:
+    inset 0 3px 8px rgba(0, 0, 0, 0.9),
+    inset 0 0 12px rgba(55, 220, 120, 0.14),
+    0 1.5px 0 rgba(215, 240, 255, 0.48);
   text-align: right;
 }
 .money-top {
@@ -424,22 +459,110 @@ kbd {
   color: #9ad8ff;
   min-height: 18px;
 }
-.switch-game-link {
-  display: inline-block;
+.title-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
   margin-top: 8px;
+}
+.switch-game-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 4px 14px;
+  font-family: var(--font);
   font-size: 12px;
   font-weight: 700;
   color: #e6ffda;
   text-decoration: none;
-  background: rgba(56, 138, 42, 0.45);
-  border: 1.5px solid rgba(154, 240, 128, 0.65);
+  background: rgba(56, 138, 42, 0.48);
+  border: 1.5px solid rgba(154, 240, 128, 0.68);
   border-radius: 999px;
+  cursor: pointer;
   transition: background 0.12s, transform 0.08s;
 }
 .switch-game-link:hover {
-  background: rgba(74, 168, 56, 0.72);
+  background: rgba(74, 168, 56, 0.75);
   transform: translateY(-1px);
+}
+.switch-tex-btn {
+  color: #e0f5ff;
+  background: rgba(24, 118, 178, 0.52);
+  border-color: rgba(128, 222, 255, 0.72);
+}
+.switch-tex-btn:hover {
+  background: rgba(34, 148, 214, 0.78);
+}
+
+/* ===== Custom Texture Pack Modal ===== */
+.tex-panel {
+  width: min(680px, 95%);
+}
+.tex-dropzone {
+  border: 2.5px dashed rgba(130, 220, 255, 0.72);
+  background: rgba(6, 28, 50, 0.6);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: #d4f2ff;
+  transition: background 0.12s, border-color 0.12s;
+}
+.tex-dropzone.dragover {
+  background: rgba(28, 132, 198, 0.42);
+  border-color: #ffe878;
+}
+.tex-drop-btns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.tex-sm-btn {
+  font-size: 12px;
+  padding: 6px 12px;
+  border-radius: 10px;
+}
+.tex-status {
+  font-size: 12px;
+  color: #ffe878;
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+.tex-key-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  max-height: 150px;
+  overflow-y: auto;
+  padding: 6px;
+  background: rgba(4, 18, 32, 0.55);
+  border-radius: 10px;
+  border: 1px solid rgba(120, 205, 255, 0.25);
+  margin-bottom: 12px;
+}
+.tex-chip {
+  font-size: 11px;
+  font-family: var(--font);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(150, 220, 255, 0.3);
+  color: #b8e3ff;
+  cursor: default;
+}
+.tex-chip.custom {
+  background: rgba(74, 196, 86, 0.35);
+  border-color: #88ff96;
+  color: #ecffee;
+  cursor: pointer;
+}
+.tex-chip.custom:hover {
+  background: rgba(220, 68, 68, 0.45);
+  border-color: #ff9c9c;
 }
 
 .aqua-btn {

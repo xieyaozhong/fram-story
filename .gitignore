@@ -1,0 +1,3 @@
+# Local-only user-supplied custom textures (never commit or publish!)
+insaniquarium/custom-assets/*
+!insaniquarium/custom-assets/README.md
