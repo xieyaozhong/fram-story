@@ -517,6 +517,14 @@ kbd {
 .switch-mario-link:hover {
   background: rgba(238, 114, 34, 0.88);
 }
+.switch-raiden-link {
+  color: #e8f4ff;
+  background: rgba(28, 76, 198, 0.62);
+  border-color: rgba(132, 206, 255, 0.8);
+}
+.switch-raiden-link:hover {
+  background: rgba(46, 102, 232, 0.88);
+}
 
 /* ===== Custom Texture Pack Modal ===== */
 .tex-panel {

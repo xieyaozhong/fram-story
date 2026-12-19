@@ -346,6 +346,7 @@ html, body {
 .portal-farm  { background: linear-gradient(180deg, #43a84a, #246c2a); }
 .portal-aqua  { background: linear-gradient(180deg, #1b99c4, #0f5680); }
 .portal-joker { background: linear-gradient(180deg, #8b3dd4, #4e1984); }
+.portal-raiden { background: linear-gradient(180deg, #2d7ce0, #163b96); }
 
 #pause-overlay, #end-overlay {
   justify-content: center;

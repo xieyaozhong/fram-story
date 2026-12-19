@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>雷電戰機：蒼穹雷鳴（Raiden Arcade 復刻版）</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="cabinet-shell">
+    <div id="tate-bezel">
+      <!-- Top Arcade Utility Strip -->
+      <div id="cab-bar">
+        <div class="bar-left">
+          <span class="cab-badge">RAIDEN-90</span>
+          <span id="bar-stage" class="bar-stage">STAGE 1</span>
+        </div>
+        <div class="bar-right">
+          <button id="btn-auto" class="util-btn active" title="自動連發開關 (F)">🔥 連發:開</button>
+          <button id="btn-crt" class="util-btn" title="CRT 掃描線">📺 CRT</button>
+          <button id="btn-mute" class="util-btn" title="音效與音樂 (M)">🔊 音效</button>
+          <button id="btn-pause" class="util-btn" title="暫停 (P)">⏸</button>
+          <button id="btn-home" class="util-btn" title="回標題">🏠</button>
+        </div>
+      </div>
+
+      <div id="screen-wrap">
+        <canvas id="game-canvas" width="360" height="480"></canvas>
+
+        <!-- Title Screen Overlay -->
+        <div id="title-overlay" class="overlay">
+          <div class="title-header">
+            <div class="title-eyebrow">SEIBU-STYLE VERTICAL ARCADE SHMUP</div>
+            <h1 class="title-logo">RAIDEN</h1>
+            <div class="title-zh">雷電戰機 · 蒼穹雷鳴</div>
+          </div>
+
+          <div class="title-center">
+            <button id="btn-start" class="arc-btn arc-btn-hot">▶ START MISSION（從第 1 關出擊）</button>
+
+            <div class="stage-select-box">
+              <div class="select-label">快速出擊關卡：</div>
+              <div class="stage-btns">
+                <button class="stg-btn" data-stage="0">1. 草原防線</button>
+                <button class="stg-btn" data-stage="1">2. 碧藍艦隊</button>
+                <button class="stg-btn" data-stage="2">3. 黃昏要塞</button>
+                <button class="stg-btn" data-stage="3">4. 軌道母艦</button>
+              </div>
+            </div>
+
+            <div class="weapon-legend">
+              <span class="wp-chip wp-red">🔴 紅：扇形火神砲</span>
+              <span class="wp-chip wp-blue">🔵 藍：穿透雷射</span>
+              <span class="wp-chip wp-purple">🟣 紫：追蹤閃電</span>
+              <span class="wp-chip wp-miss">🟠 M核彈 / 🟢 H追蹤彈</span>
+            </div>
+
+            <div class="hi-score-banner">HI-SCORE <span id="title-hiscore">000000</span></div>
+          </div>
+
+          <div class="title-footer-block">
+            <div class="controls-strip">
+              <span><kbd>WASD</kbd>/<kbd>方向鍵</kbd> 或 <strong>滑鼠拖曳</strong> 駕駛</span>
+              <span><kbd>Z</kbd>/<kbd>Space</kbd> 射擊（預設自動連發）</span>
+              <span><kbd>X</kbd>/<kbd>Shift</kbd>/<kbd>右鍵</kbd> 💣 核爆清屏</span>
+              <span><kbd>P</kbd> 暫停</span>
+            </div>
+
+            <div class="portal-row">
+              <a class="portal-pill p-farm" href="../" target="_blank" rel="noopener noreferrer">🌱 牧場物語 ↗</a>
+              <a class="portal-pill p-aqua" href="../insaniquarium/" target="_blank" rel="noopener noreferrer">🐠 怪怪水族館 ↗</a>
+              <a class="portal-pill p-joker" href="../balatro/" target="_blank" rel="noopener noreferrer">🃏 小丑牌 ↗</a>
+              <a class="portal-pill p-mario" href="../mario/" target="_blank" rel="noopener noreferrer">🍄 超級馬力歐 ↗</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pause Overlay -->
+        <div id="pause-overlay" class="overlay hidden">
+          <div class="modal-card">
+            <div class="modal-title">PAUSED</div>
+            <p class="modal-sub">按 P 或 Esc 繼續作戰</p>
+            <div class="modal-actions">
+              <button id="btn-resume" class="arc-btn arc-btn-hot">繼續作戰</button>
+              <button id="btn-restart" class="arc-btn">重打本關</button>
+              <button id="btn-to-title" class="arc-btn">返回基地標題</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Game Over / All Clear Overlay -->
+        <div id="end-overlay" class="overlay hidden">
+          <div class="modal-card">
+            <div id="end-title" class="modal-title">GAME OVER</div>
+            <p id="end-sub" class="modal-sub">任務中止，重整戰機再度出擊！</p>
+            <div id="end-stats" class="end-stats">SCORE 000000</div>
+            <div class="modal-actions">
+              <button id="btn-retry" class="arc-btn arc-btn-hot">再度出擊（CONTINUE）</button>
+              <button id="btn-end-title" class="arc-btn">返回基地標題</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile / Quick Action Strip -->
+      <div id="touch-bar">
+        <span class="touch-tip">👆 直接在畫面滑動即可駕駛戰機</span>
+        <button id="btn-touch-bomb" class="bomb-trigger">💣 核爆彈 (BOMB)</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
