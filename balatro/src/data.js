@@ -21,14 +21,17 @@ export const RANK_CHIPS = {
   11:10, 12:10, 13:10, 14:11,
 };
 
+// Every deck belongs to a partner character (see story.js). All but the red deck are unlocked by
+// defeating that partner's Boss; while a partner is still locked, their Boss is guaranteed to be
+// the Boss of the listed ante, so the unlock path follows the stages in order.
 export const DECKS = [
   { id: 'red', name: '紅色牌組', color: '#fe5f55', icon: '♠', desc: '每回合額外獲得 <span class="kw-m">+1 次棄牌</span>，更輕鬆湊出大牌型。' },
-  { id: 'blue', name: '藍色牌組', color: '#009dff', icon: '♥', desc: '每回合額外獲得 <span class="kw-c">+1 次出牌</span>，容錯高且每回合多領利息。' },
-  { id: 'yellow', name: '黃色牌組', color: '#f5c23b', icon: '♦', desc: '開局額外獲得 <span class="kw-g">+$10</span>，前期就能吃滿利息與狂買小丑。' },
-  { id: 'checkered', name: '方格牌組', color: '#9b5de5', icon: '♣', desc: '開局 52 張僅由 <span class="kw-o">黑桃 ♠ 與紅心 ♥</span> 各 26 張組成，同花流最爽！' },
-  { id: 'ghost', name: '幽靈牌組', color: '#64748b', icon: '✦', desc: '開局持有 1 張 <span class="kw-p">幻靈牌</span>，且商店貨架有機會直接出現幻靈牌。' },
-  { id: 'abandoned', name: '無面牌組', color: '#0d9488', icon: 'A', desc: '開局牌組 <span class="kw-o">沒有人頭牌</span>（共 40 張），順子與同花更容易湊齊。' },
-  { id: 'nebula', name: '星雲牌組', color: '#1d4ed8', icon: '★', desc: '開局 <span class="kw-p">消耗牌欄位 +1</span>，並持有 1 張隨機 <span class="kw-c">星球牌</span>。' },
+  { id: 'blue', name: '藍色牌組', color: '#009dff', icon: '♥', unlock: { boss: 'hook', ante: 1 }, desc: '每回合額外獲得 <span class="kw-c">+1 次出牌</span>，容錯高且每回合多領利息。' },
+  { id: 'yellow', name: '黃色牌組', color: '#f5c23b', icon: '♦', unlock: { boss: 'taxman', ante: 2 }, desc: '開局額外獲得 <span class="kw-g">+$10</span>，前期就能吃滿利息與狂買小丑。' },
+  { id: 'checkered', name: '方格牌組', color: '#9b5de5', icon: '♣', unlock: { boss: 'window', ante: 3 }, desc: '開局 52 張僅由 <span class="kw-o">黑桃 ♠ 與紅心 ♥</span> 各 26 張組成，同花流最爽！' },
+  { id: 'abandoned', name: '無面牌組', color: '#0d9488', icon: 'A', unlock: { boss: 'mask', ante: 4 }, desc: '開局牌組 <span class="kw-o">沒有人頭牌</span>（共 40 張），順子與同花更容易湊齊。' },
+  { id: 'nebula', name: '星雲牌組', color: '#1d4ed8', icon: '★', unlock: { boss: 'psychic', ante: 5 }, desc: '開局 <span class="kw-p">消耗牌欄位 +1</span>，並持有 1 張隨機 <span class="kw-c">星球牌</span>。' },
+  { id: 'ghost', name: '幽靈牌組', color: '#64748b', icon: '✦', unlock: { boss: 'heart', ante: 8 }, desc: '開局持有 1 張 <span class="kw-p">幻靈牌</span>，且商店貨架有機會直接出現幻靈牌。' },
 ];
 
 export const HAND_ORDER = [

@@ -108,6 +108,7 @@ function drawJesterFace(ctx, cx, cy, s, c1, c2, mood = 'happy', skin = '#fff6e8'
   ctx.strokeStyle = '#1b2028'; ctx.lineWidth = 4; ctx.lineCap = 'round';
   ctx.beginPath();
   if (mood === 'angry') ctx.arc(0, 26, 14, Math.PI * 1.15, Math.PI * 1.85);
+  else if (mood === 'flat') { ctx.moveTo(-11, 20); ctx.lineTo(11, 20); }
   else if (mood === 'smug') { ctx.moveTo(-14, 18); ctx.quadraticCurveTo(4, 28, 18, 13); }
   else ctx.arc(0, 12, 16, 0.15, Math.PI - 0.15);
   ctx.stroke();

@@ -1,7 +1,7 @@
 // Original multi-track Web Audio retro 7/4 synth-jazz lounge soundtrack & juicy poker SFX.
 // Features lookahead scheduling, warm Rhodes electric piano, walking synth bass,
-// brushed jazz percussion, celesta bells, tape-echo delay bus, and 15 adaptive themes
-// (the 6 original 7/4 lounge themes + 9 story themes in 4-, 5-, 6- and 7-beat bars).
+// brushed jazz percussion, celesta bells and a tape-echo delay bus. The game's soundtrack is the
+// 12 story themes (4-, 5-, 6- and 7-beat bars); the 6 earlier 7/4 lounge themes remain as classics.
 
 const AUDIO_PREF_KEY = 'jester_deck_audio_v1';
 
@@ -11,23 +11,28 @@ for (let o = 1; o <= 7; o++) {
   NAMES.forEach((n, i) => { FREQ[n + o] = 440 * Math.pow(2, ((o + 1) * 12 + i - 69) / 12); });
 }
 
+// The soundtrack the game plays by scene (12 story themes), followed by the 6 earlier lounge
+// themes, which stay selectable in the music box as classics but are no longer auto-played.
 export const MUSIC_TRACKS = [
-  { id: 'main',    name: '霓虹賭局', sub: '七拍夢幻電鋼琴主旋律' },
-  { id: 'shop',    name: '霓虹商店', sub: '輕快爵士酒館休息室' },
-  { id: 'pack',    name: '星光夢境', sub: '秘術與天體豎琴琶音' },
-  { id: 'boss',    name: '高壓決戰', sub: 'Boss 盲注深沉脈衝合成' },
-  { id: 'cashout', name: '黃金結算', sub: '凱旋微醺電鋼琴節奏' },
-  { id: 'endless', name: '無盡深淵', sub: '霓虹超頻宇宙爵士融合' },
-  // --- Story themes ---
   { id: 'title',    name: '序幕・千燈城', sub: '標題畫面・緩慢鐘琴序曲' },
+  { id: 'lounge',   name: '霓虹酒廊', sub: '第 1–2 關・七拍電鋼琴主題' },
   { id: 'velvet',   name: '絲絨賭桌', sub: '第 3–4 關・六拍搖擺小調' },
   { id: 'highroll', name: '豪賭之夜', sub: '第 5–8 關・快板放克' },
-  { id: 'vault',    name: '地底金庫', sub: '第二幕・七拍利底亞微光' },
+  { id: 'vault',    name: '地底金庫', sub: '第二幕與無盡・七拍利底亞微光' },
+  { id: 'gaze',     name: '盲注官的凝視', sub: 'Boss 盲注・七拍 C 小調' },
   { id: 'undertow', name: '暗流', sub: 'Boss 盲注・F 小調低鳴' },
   { id: 'finisher', name: '聖物・緋色終局', sub: '終局與最終 Boss・五拍急板' },
+  { id: 'midnight', name: '午夜商店', sub: '商店與結算・七拍輕爵士' },
   { id: 'bazaar',   name: '深夜特賣', sub: '後期商店・巴薩諾瓦' },
   { id: 'victory',  name: '凱旋', sub: '通關結局・明亮大調' },
   { id: 'gameover', name: '散場', sub: '對局結束・慢板小調' },
+  // --- Classics (manual selection only) ---
+  { id: 'main',    name: '霓虹賭局', sub: '經典曲目・七拍夢幻電鋼琴主旋律', classic: true },
+  { id: 'shop',    name: '霓虹商店', sub: '經典曲目・輕快爵士酒館休息室', classic: true },
+  { id: 'pack',    name: '星光夢境', sub: '經典曲目・秘術與天體豎琴琶音', classic: true },
+  { id: 'boss',    name: '高壓決戰', sub: '經典曲目・Boss 盲注深沉脈衝合成', classic: true },
+  { id: 'cashout', name: '黃金結算', sub: '經典曲目・凱旋微醺電鋼琴節奏', classic: true },
+  { id: 'endless', name: '無盡深淵', sub: '經典曲目・霓虹超頻宇宙爵士融合', classic: true },
 ];
 
 // Each track runs on a 14-step eighth-note cycle (7/4 time signature: 4+3 feel),
@@ -204,6 +209,52 @@ const TRACK_DATA = {
 // Rhodes / bass / lead / bell / drum voices. `bar` is the number of eighth-note steps per bar.
 const _ = null;
 const STORY_TRACKS = {
+  lounge: {
+    beat: 320, bar: 7, lead: 'triangle', cutoff: 1650,
+    chords: [
+      ['D3','F3','A3','C4','E4'],
+      ['D3','F3','A3','C4','E4'],
+      ['A#2','D3','F3','A3','C4'],
+      ['G2','A#2','D3','F3','A3'],
+    ],
+    mel: [
+      ['A4',_,'E5','D5',_,'C5','A4','F4',_,'A4','G4',_,'E4',_],
+      ['D5',_,'F5','E5',_,'C5',_,'A4','C5',_,'D5',_,'A4',_],
+      ['A#4',_,'D5','F5',_,'D5','C5','A#4',_,'G4','A4',_,_,_],
+    ],
+    form: [0,0,1,2], bass: ['r',_,_,'5',_,'r',_], arp: _,
+    drums: { kick: [0], brush: [], hat: [3,5] },
+  },
+  gaze: {
+    beat: 285, bar: 7, lead: 'triangle', cutoff: 1650,
+    chords: [
+      ['C3','D#3','G3','A#3','D4'],
+      ['G#2','C3','D#3','G3','A#3'],
+      ['F2','G#2','C3','D#3','G3'],
+      ['G2','B2','D3','F3','G#3'],
+    ],
+    mel: [
+      ['G4',_,'D#5','D5',_,'C5','G4','G#4',_,'F4','G4',_,'D4',_],
+      ['C5',_,'D#5','G5',_,'F5','D#5','D5',_,'B4','D5',_,'G4',_],
+    ],
+    form: [0,0,0,1], bass: ['r','r',_,'r',_,'5','r'], arp: _,
+    drums: { kick: [0,3,5], brush: [], hat: [1,2,4,6] },
+  },
+  midnight: {
+    beat: 320, bar: 7, lead: 'triangle', cutoff: 1650,
+    chords: [
+      ['F3','A3','C4','E4','G4'],
+      ['D3','F3','A3','C4','E4'],
+      ['A#2','D3','F3','A3','D4'],
+      ['C3','E3','G3','A#3','D4'],
+    ],
+    mel: [
+      ['C5','E5',_,'G5','F5',_,'D5','A4','C5',_,'D5','E5',_,'G4'],
+      ['A#4','D5',_,'F5','D5',_,'A#4','G4','A#4',_,'C5','E5',_,_],
+    ],
+    form: [0,1,0,1], bass: ['r',_,'5',_,'r',_,'o'], arp: _,
+    drums: { kick: [], brush: [], hat: [2,4,6] },
+  },
   title: {
     beat: 380, bar: 8, lead: 'sine', cutoff: 2600,
     chords: [
@@ -415,7 +466,7 @@ export class AudioEngine {
     this.muted = false;
     this.sfxEnabled = true;
     this.bgmLevelIdx = 1; // 0=high, 1=med (default), 2=low, 3=off
-    this.sceneMode = 'main';
+    this.sceneMode = 'title';
     this.trackOverride = 'auto'; // 'auto' or track id
     this.timer = null;
     this.step = 0;
@@ -453,7 +504,7 @@ export class AudioEngine {
 
   getActiveTrackId() {
     if (this.trackOverride !== 'auto' && TRACK_DATA[this.trackOverride]) return this.trackOverride;
-    return TRACK_DATA[this.sceneMode] ? this.sceneMode : 'main';
+    return TRACK_DATA[this.sceneMode] ? this.sceneMode : 'lounge';
   }
 
   getActiveTrackInfo() {
@@ -569,7 +620,7 @@ export class AudioEngine {
   }
 
   setMode(mode) {
-    this.sceneMode = TRACK_DATA[mode] ? mode : 'main';
+    this.sceneMode = TRACK_DATA[mode] ? mode : 'lounge';
   }
 
   resetPitch() {
@@ -590,7 +641,7 @@ export class AudioEngine {
       }
       while (this.nextTime < this.ctx.currentTime + 0.14) {
         const trackId = this.getActiveTrackId();
-        const tr = TRACK_DATA[trackId] || TRACK_DATA.main;
+        const tr = TRACK_DATA[trackId] || TRACK_DATA.lounge;
         // Tracks with a different bar/loop shape always start from their first bar.
         if (trackId !== this._lastTrackId) {
           const prev = TRACK_DATA[this._lastTrackId];

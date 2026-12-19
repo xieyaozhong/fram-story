@@ -4,16 +4,17 @@
 import {
   DECKS, SUITS, SUIT_INFO, RANKS, RANK_LABEL, RANK_CHIPS, HAND_ORDER, HANDS,
   ENHANCEMENTS, EDITIONS, SEALS, SKIP_TAGS, RARITY_INFO, JOKERS, JOKER_MAP,
-  PLANET_MAP, TAROT_MAP, VOUCHER_MAP, PACK_MAP, BOSS_BLINDS, SPECTRAL_MAP,
+  PLANET_MAP, TAROT_MAP, VOUCHER_MAP, PACK_MAP, BOSS_BLINDS, SPECTRAL_MAP, BOSS_MAP,
 } from './data.js';
 import { SwirlBG } from './bg.js';
 import { AudioEngine, MUSIC_TRACKS } from './audio.js';
-import { PROLOGUE, CHAPTERS, ACT_NAMES, BOSS_LORE, ENDINGS, chapterFor, chapterLabel } from './story.js';
+import { PROLOGUE, CHAPTERS, ACT_NAMES, BOSS_LORE, ENDINGS, CHARACTERS, chapterFor, chapterLabel } from './story.js';
 import {
   paintPlayingCard, paintJokerCard, paintPlanetCard, paintTarotCard,
   paintVoucherCard, paintPackCard, paintCardBack, paintBossIcon, paintSpectralCard,
 } from './art.js';
-import { BalatroRun, loadMeta } from './engine.js';
+import { paintCharacter } from './characters.js';
+import { BalatroRun, loadMeta, isDeckUnlocked, deckUnlockedByBoss } from './engine.js';
 
 const $ = (id) => document.getElementById(id);
 const bg = new SwirlBG($('bg-canvas'));
@@ -21,6 +22,7 @@ const audio = new AudioEngine();
 
 let run = null;
 let chosenDeck = 'red';
+let viewDeck = 'red'; // deck whose partner card is shown on the title (may be a locked one)
 let busy = false;
 let speedMult = 1; // 1, 2, 4
 let highContrast = true;
@@ -41,16 +43,14 @@ function sceneTrack() {
   if (run.phase === 'victory') return 'victory';
   if (run.phase === 'gameover') return 'gameover';
   const a = run.ante;
-  if (run.phase === 'pack') return 'pack';
-  if (run.phase === 'cashout') return 'cashout';
-  if (run.phase === 'shop') return a >= 5 ? 'bazaar' : 'shop';
+  if (run.phase === 'shop' || run.phase === 'pack' || run.phase === 'cashout') return a >= 5 ? 'bazaar' : 'midnight';
   if (run.phase === 'play' && run.currentBlind?.kind === 'boss') {
     const b = run.currentBlind.boss;
     if (b.finisher || b.special) return 'finisher';
-    return a % 2 === 0 ? 'undertow' : 'boss';
+    return a % 2 === 0 ? 'undertow' : 'gaze';
   }
-  // Act I floors 1–2 / 3–4 / 5–8, Act II vault, then the endless corridor
-  return a >= 13 ? 'endless' : a >= 9 ? 'vault' : a >= 5 ? 'highroll' : a >= 3 ? 'velvet' : 'main';
+  // Act I floors 1–2 / 3–4 / 5–8, then the vault theme for Act II and the endless corridor
+  return a >= 9 ? 'vault' : a >= 5 ? 'highroll' : a >= 3 ? 'velvet' : 'lounge';
 }
 
 // ===== Story cut-ins (prologue, chapter intros, Boss entrances) =====
@@ -66,6 +66,12 @@ function showStory(opts, onDone) {
     setBlindChip(chip, { kind: 'boss', boss: opts.boss });
     card.appendChild(chip);
   }
+  if (opts.portrait) {
+    const cv = document.createElement('canvas');
+    cv.className = 'story-portrait';
+    paintCharacter(cv, opts.portrait, false, 'full');
+    card.appendChild(cv);
+  }
   const add = (cls, text) => { if (!text) return; const d = document.createElement('div'); d.className = cls; d.textContent = text; card.appendChild(d); };
   add('story-kicker', opts.kicker);
   add('story-title', opts.title);
@@ -77,7 +83,9 @@ function showStory(opts, onDone) {
   btn.className = 'b-btn b-orange b-md story-btn';
   btn.textContent = opts.btn || '繼續';
   card.appendChild(btn);
-  if (opts.boss) card.style.setProperty('--story-accent', opts.boss.color === '#111827' ? '#e5e7eb' : opts.boss.color); else card.style.removeProperty('--story-accent');
+  if (opts.boss) card.style.setProperty('--story-accent', opts.boss.color === '#111827' ? '#e5e7eb' : opts.boss.color);
+  else if (opts.accent) card.style.setProperty('--story-accent', opts.accent);
+  else card.style.removeProperty('--story-accent');
   ov.classList.remove('hidden');
   storyOpen = true;
   const close = (e) => {
@@ -107,10 +115,37 @@ function maybeShowChapterStory() {
     audio.play('story');
     showStory({ kind: 'chapter', kicker: `${ACT_NAMES[ch.act]}　${chapterLabel(ante)}`, title: ch.name, sub: ch.en, lines: [ch.intro], btn: '入座' });
   };
+  // A run with a partner's deck introduces that partner between the prologue and the first stage.
+  const showPartner = () => {
+    const deck = deckInfo(run.deckId);
+    const pc = CHARACTERS[run.deckId];
+    if (!pc || run.deckId === 'red') { showChapter(); return; }
+    audio.play('story');
+    showStory({ kind: 'partner', portrait: run.deckId, accent: deck.color, kicker: '本局搭檔', title: pc.name, sub: pc.title, quote: pc.quote, rule: `${deck.name}：${stripTags(deck.desc)}`, btn: '一起上樓' }, showChapter);
+  };
   if (fresh) {
     audio.play('story');
-    showStory({ kind: 'prologue', kicker: 'JESTER DECK', title: PROLOGUE.title, lines: PROLOGUE.lines, btn: '走進霓虹塔' }, showChapter);
+    showStory({ kind: 'prologue', kicker: 'JESTER DECK', title: PROLOGUE.title, lines: PROLOGUE.lines, btn: '走進霓虹塔' }, showPartner);
   } else showChapter();
+}
+
+function deckInfo(id) { return DECKS.find((d) => d.id === id) || DECKS[0]; }
+function stripTags(html) { return String(html).replace(/<[^>]+>/g, ''); }
+
+// Cut-in for partners unlocked by the Boss that was just beaten.
+function maybeShowUnlocks() {
+  if (!run || run.phase !== 'cashout' || storyOpen) return;
+  const ids = run.takeUnlocks();
+  if (!ids.length) return;
+  const next = () => {
+    const id = ids.shift();
+    if (!id) return;
+    const deck = deckInfo(id);
+    const pc = CHARACTERS[id];
+    audio.play('legend');
+    showStory({ kind: 'partner', portrait: id, accent: deck.color, kicker: '新搭檔加入！', title: pc.name, sub: pc.title, lines: [pc.bio], quote: pc.quote, rule: `解鎖【${deck.name}】：${stripTags(deck.desc)}`, btn: '歡迎入夥' }, next);
+  };
+  next();
 }
 
 $('app').classList.toggle('hc-suits', highContrast);
@@ -370,15 +405,47 @@ function renderTitle() {
   // Deck picker
   const dp = $('deck-picker');
   dp.innerHTML = '';
+  const profile = loadMeta();
+  if (!isDeckUnlocked(chosenDeck, profile)) chosenDeck = 'red';
+  if (!DECKS.some((d) => d.id === viewDeck)) viewDeck = chosenDeck;
   for (const d of DECKS) {
+    const open = isDeckUnlocked(d.id, profile);
+    const pc = CHARACTERS[d.id];
     const btn = document.createElement('button');
-    btn.className = 'deck-opt' + (d.id === chosenDeck ? ' active' : '');
-    btn.innerHTML = `<div class="deck-swatch" style="background:${d.color}">${d.icon}</div><div class="deck-opt-name">${d.name}</div>`;
-    btn.onclick = () => { audio.unlock(); audio.play('btn'); chosenDeck = d.id; renderTitle(); };
+    btn.className = 'deck-opt' + (d.id === chosenDeck ? ' active' : '') + (open ? '' : ' locked') + (d.id === viewDeck && d.id !== chosenDeck ? ' viewing' : '');
+    const cv = document.createElement('canvas');
+    cv.className = 'deck-portrait';
+    cv.style.borderColor = open ? d.color : '#4a5562';
+    paintCharacter(cv, d.id, !open);
+    btn.appendChild(cv);
+    btn.insertAdjacentHTML('beforeend', `<div class="deck-opt-name">${open ? pc.name : '？？？'}</div><div class="deck-opt-deck" style="color:${open ? d.color : '#7d8a98'}">${open ? d.name : '🔒 未解鎖'}</div>`);
+    btn.onclick = () => {
+      audio.unlock(); audio.play(open ? 'btn' : 'debuff');
+      viewDeck = d.id;
+      if (open) chosenDeck = d.id;
+      renderTitle();
+    };
     dp.appendChild(btn);
   }
-  const cur = DECKS.find((d) => d.id === chosenDeck) || DECKS[0];
-  $('deck-desc').innerHTML = cur.desc;
+  const cur = deckInfo(viewDeck);
+  const curPc = CHARACTERS[cur.id];
+  const curOpen = isDeckUnlocked(cur.id, profile);
+  if (curOpen) {
+    $('deck-desc').innerHTML = `<div class="pc-head"><b>${curPc.name}</b><span class="pc-title">${curPc.title}</span></div><div class="pc-bio">${curPc.bio}</div><div class="pc-quote">${curPc.quote}</div><div class="pc-perk"><span class="pc-deck" style="background:${cur.color}">${cur.name}</span>${cur.desc}</div>`;
+  } else {
+    const ub = BOSS_MAP[cur.unlock.boss];
+    $('deck-desc').innerHTML = `<div class="pc-head"><b>？？？</b><span class="pc-title">尚未加入的搭檔</span></div><div class="pc-lock">🔒 擊敗 <b>${chapterLabel(cur.unlock.ante)}</b> 的 Boss「<b style="color:#ffd0cc">${ub.name}</b>」（${BOSS_LORE[ub.id]?.title || ''}）即可解鎖。解鎖之前，${ub.name}一定會在${chapterLabel(cur.unlock.ante)}登場。</div><div class="pc-perk"><span class="pc-deck" style="background:#4a5562">${cur.name}</span>${cur.desc}</div>`;
+  }
+  // wrap the text and put the half-body portrait on its left
+  const descEl = $('deck-desc');
+  const textWrap = document.createElement('div'); textWrap.className = 'pc-text';
+  while (descEl.firstChild) textWrap.appendChild(descEl.firstChild);
+  const big = document.createElement('canvas'); big.className = 'pc-portrait';
+  big.style.borderColor = curOpen ? cur.color : '#4a5562';
+  paintCharacter(big, cur.id, !curOpen, 'full');
+  descEl.append(big, textWrap);
+  const unlockedCount = DECKS.filter((d) => isDeckUnlocked(d.id, profile)).length;
+  $('deck-picker-label').textContent = `選擇搭檔與牌組（已解鎖 ${unlockedCount} / ${DECKS.length}）`;
 
   const saved = BalatroRun.load();
   const btnCont = $('btn-play-continue');
@@ -440,6 +507,7 @@ function renderAll() {
   else if (run.phase === 'victory') openEndModal(true);
   else if (run.phase === 'gameover') openEndModal(false);
   maybeShowChapterStory();
+  maybeShowUnlocks();
 }
 
 function renderSidebar() {
@@ -486,6 +554,22 @@ function renderSidebar() {
       $('hp-mult').textContent = '0';
       setFire(false);
     }
+  }
+
+  // Partner for this run
+  const pBox = $('partner-box');
+  if (pBox && pBox.dataset.deck !== run.deckId) {
+    const deck = deckInfo(run.deckId);
+    const pc = CHARACTERS[deck.id];
+    pBox.dataset.deck = run.deckId;
+    paintCharacter($('partner-portrait'), deck.id);
+    $('partner-portrait').style.borderColor = deck.color;
+    $('partner-name').textContent = pc.name;
+    $('partner-deck').textContent = deck.name;
+    $('partner-deck').style.color = deck.color;
+    pBox.onmouseenter = (e) => showTip(e, `${pc.name}・${pc.title}`, `${pc.quote}<br/><b>${deck.name}</b>：${deck.desc}`, '搭檔', deck.color);
+    pBox.onmousemove = moveTip;
+    pBox.onmouseleave = hideTip;
   }
 
   // Pending Skip Tags
@@ -629,7 +713,7 @@ function renderBlinds() {
       <div class="blind-col-hdr" style="background:${hdrCol}">${b.name}</div>
       <div class="blind-chip-icon blind-chip-lg" style="background:${hdrCol}"></div>
       <div class="blind-col-desc">
-        ${b.kind === 'boss' ? `${b.boss.special ? '<div class="finisher-tag">最終 Boss</div>' : b.boss.finisher ? '<div class="finisher-tag">終局 Boss</div>' : ''}<div class="boss-role">${BOSS_LORE[b.boss.id]?.title || ''}</div><div style="color:#ffd0cc;font-weight:900;margin-bottom:4px">${run.bossDesc(b).replace(/^(終局|最終) Boss：/, '')}</div>` : ''}
+        ${b.kind === 'boss' ? `${b.boss.special ? '<div class="finisher-tag">最終 Boss</div>' : b.boss.finisher ? '<div class="finisher-tag">終局 Boss</div>' : ''}<div class="boss-role">${BOSS_LORE[b.boss.id]?.title || ''}</div><div style="color:#ffd0cc;font-weight:900;margin-bottom:4px">${run.bossDesc(b).replace(/^(終局|最終) Boss：/, '')}</div>${deckUnlockedByBoss(b.boss.id) ? '<div class="unlock-tag">擊敗可解鎖新搭檔</div>' : ''}` : ''}
         <div>至少獲得</div>
         <div class="blind-col-score">${fmtNum(run.blindTarget(b))}</div>
         <div class="blind-col-rew">獎勵：${'$'.repeat(b.reward)}</div>
@@ -646,7 +730,7 @@ function renderBlinds() {
           kind: 'boss', boss: b.boss,
           kicker: b.boss.special ? '最終 Boss' : b.boss.finisher ? '終局 Boss' : 'Boss 盲注',
           title: b.name, sub: lore.title, quote: lore.intro.startsWith('（') ? lore.intro : `「${lore.intro}」`,
-          rule: run.bossDesc(b).replace(/^(終局|最終) Boss：/, ''), btn: '應戰',
+          rule: run.bossDesc(b).replace(/^(終局|最終) Boss：/, '') + (deckUnlockedByBoss(b.boss.id) ? '　｜　擊敗可解鎖新搭檔' : ''), btn: '應戰',
         }, go);
       } else { audio.play('btn'); go(); }
     };
@@ -1061,6 +1145,7 @@ function openBossModal() {
   const regular = BOSS_BLINDS.filter((b) => !b.finisher && !b.special);
   const finishers = BOSS_BLINDS.filter((b) => b.finisher);
   const finals = BOSS_BLINDS.filter((b) => b.special);
+  const codexMeta = loadMeta();
   openModal(`魔王圖鑑（共 ${BOSS_BLINDS.length} 種）`, (body) => {
     const addSection = (title, list) => {
       const h = document.createElement('div'); h.className = 'coll-section'; h.textContent = title;
@@ -1075,7 +1160,9 @@ function openBossModal() {
         const target = boss.mult === 2 ? '' : ` · 目標 ${boss.mult}×`;
         const lore = BOSS_LORE[boss.id] || { title: '', intro: '' };
         const quote = lore.intro.startsWith('（') ? lore.intro : `「${lore.intro}」`;
-        item.insertAdjacentHTML('beforeend', `<b>${boss.name}</b><div class="boss-role">${lore.title}</div><span class="tt-badge" style="background:${boss.color};margin:0">${tag}${target}</span><div class="coll-desc">${boss.desc.replace(/^(終局|最終) Boss：/, '')}</div><div class="boss-quote">${quote}</div>`);
+        const freed = DECKS.find((d) => d.unlock && d.unlock.boss === boss.id);
+        const freedHtml = freed ? `<div class="unlock-tag">${isDeckUnlocked(freed.id, codexMeta) ? `已解鎖搭檔：${CHARACTERS[freed.id].name}` : `擊敗可解鎖搭檔（${chapterLabel(freed.unlock.ante)}必定登場）`}</div>` : '';
+        item.insertAdjacentHTML('beforeend', `<b>${boss.name}</b><div class="boss-role">${lore.title}</div><span class="tt-badge" style="background:${boss.color};margin:0">${tag}${target}</span><div class="coll-desc">${boss.desc.replace(/^(終局|最終) Boss：/, '')}</div><div class="boss-quote">${quote}</div>${freedHtml}`);
         grid.appendChild(item);
       }
       body.appendChild(grid);
@@ -1113,7 +1200,8 @@ function openChaptersModal() {
 
 function openMusicModal() {
   audio.unlock();
-  openModal(`🎵 小丑牌音樂盒（原創配樂 ${MUSIC_TRACKS.length} 首）`, (body) => {
+  const mainCount = MUSIC_TRACKS.filter((t) => !t.classic).length;
+  openModal(`🎵 小丑牌音樂盒（配樂 ${mainCount} 首＋經典 ${MUSIC_TRACKS.length - mainCount} 首）`, (body) => {
     const list = document.createElement('div'); list.className = 'opt-list';
     const addRow = (label, getVal, onClick) => {
       const row = document.createElement('div'); row.className = 'opt-row';
@@ -1140,7 +1228,14 @@ function openMusicModal() {
     ];
     const renderTracks = () => {
       grid.innerHTML = '';
+      let classicHeader = false;
       for (const t of items) {
+        if (t.classic && !classicHeader) {
+          classicHeader = true;
+          const h = document.createElement('div'); h.className = 'track-sep';
+          h.textContent = '經典曲目 — 不會自動播放，可在這裡手動選取';
+          grid.appendChild(h);
+        }
         const isSel = audio.trackOverride === t.id;
         const isNow = t.id !== 'auto' && audio.getActiveTrackId() === t.id && audio.isBgmPlaying();
         const btn = document.createElement('button');
@@ -1186,7 +1281,7 @@ function openOptionsModal() {
     body.appendChild(list);
 
     const acts = document.createElement('div'); acts.className = 'end-btns';
-    const btnMusic = document.createElement('button'); btnMusic.className = 'b-btn b-blue b-md'; btnMusic.textContent = `🎵 音樂盒（${MUSIC_TRACKS.length}首）`;
+    const btnMusic = document.createElement('button'); btnMusic.className = 'b-btn b-blue b-md'; btnMusic.textContent = '🎵 音樂盒';
     btnMusic.onclick = () => openMusicModal();
     const btnColl = document.createElement('button'); btnColl.className = 'b-btn b-orange b-md'; btnColl.textContent = '🃏 小丑圖鑑';
     btnColl.onclick = () => openCollectionModal();

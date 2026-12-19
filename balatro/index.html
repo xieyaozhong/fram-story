@@ -5,9 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>小丑牌：霓虹賭局（Jester Deck）</title>
   <meta name="description" content="小丑牌：霓虹賭局 — 原創撲克肉鴿：湊牌型、疊倍率、破盲注、衝無盡。" />
-  <meta name="theme-color" content="#141b22" />
-  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg" />
+  <meta name="theme-color" content="#2a1c66" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="小丑牌" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" type="image/png" sizes="48x48" href="./icons/favicon-48.png" />
   <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="./icons/favicon-16.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -32,7 +37,7 @@
         <div class="title-sub">JESTER DECK — 一層一層贏上霓虹塔，把你的笑聲贏回來。</div>
 
         <div class="deck-picker-wrap">
-          <div class="deck-picker-label">選擇起始牌組</div>
+          <div id="deck-picker-label" class="deck-picker-label">選擇搭檔與牌組</div>
           <div id="deck-picker" class="deck-picker"></div>
           <div id="deck-desc" class="deck-desc"></div>
         </div>
@@ -131,12 +136,22 @@
         </div>
 
         <!-- Active Skip Tags -->
+        <!-- Partner character for this run -->
+        <div id="partner-box" class="partner-box">
+          <canvas id="partner-portrait" class="partner-portrait" width="256" height="256"></canvas>
+          <div class="partner-text">
+            <div class="partner-lbl">搭檔</div>
+            <div id="partner-name" class="partner-name"></div>
+            <div id="partner-deck" class="partner-deck"></div>
+          </div>
+        </div>
+
         <div id="active-tags" class="active-tags"></div>
 
         <!-- Compact Music Jukebox Strip -->
         <div id="bgm-bar" class="bgm-bar">
           <button id="btn-bgm-toggle" class="bgm-icon-btn" title="開關背景音樂 (M)">🎵</button>
-          <div id="bgm-now" class="bgm-now" title="點擊開啟音樂盒切換配樂">霓虹賭局</div>
+          <div id="bgm-now" class="bgm-now" title="點擊開啟音樂盒切換配樂">序幕・千燈城</div>
           <button id="btn-bgm-box" class="bgm-open-btn" title="開啟音樂盒">選曲</button>
         </div>
       </aside>

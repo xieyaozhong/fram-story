@@ -2,7 +2,7 @@
 // Zero DOM dependencies so it can be fully tested in headless Node.
 
 import {
-  SAVE_KEY, META_KEY, SUITS, RANKS, RANK_CHIPS, HANDS, HAND_ORDER, getAnteBase,
+  SAVE_KEY, META_KEY, SUITS, RANKS, RANK_CHIPS, HANDS, HAND_ORDER, getAnteBase, DECKS, BOSS_MAP,
   BOSS_BLINDS, SKIP_TAGS, JOKERS, JOKER_MAP, PLANETS, PLANET_MAP,
   TAROTS, TAROT_MAP, VOUCHERS, VOUCHER_MAP, PACKS, PACK_MAP,
   ENHANCEMENTS, EDITIONS, SEALS, SUIT_INFO, SPECTRALS, SPECTRAL_MAP,
@@ -20,11 +20,32 @@ function shuffle(arr) {
 function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 
 export function loadMeta() {
+  let m = null;
   try {
     const raw = localStorage.getItem(META_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) m = JSON.parse(raw);
   } catch {}
-  return { wins: 0, trueWins: 0, bestHand: 0, bestAnte: 1 };
+  if (!m || typeof m !== 'object') m = { wins: 0, trueWins: 0, bestHand: 0, bestAnte: 1 };
+  if (!m.bossesDefeated || typeof m.bossesDefeated !== 'object') {
+    // Profiles from before the partner update: credit the unlock Boss of every floor already cleared,
+    // so nobody loses a deck they could already play.
+    m.bossesDefeated = {};
+    for (const d of DECKS) {
+      if (!d.unlock) continue;
+      if ((m.bestAnte || 1) > d.unlock.ante || (d.unlock.ante === 8 && (m.wins || 0) > 0)) m.bossesDefeated[d.unlock.boss] = 1;
+    }
+  }
+  return m;
+}
+export function isDeckUnlocked(deckId, meta = loadMeta()) {
+  const d = DECKS.find((x) => x.id === deckId);
+  if (!d) return false;
+  return !d.unlock || (meta.bossesDefeated?.[d.unlock.boss] || 0) > 0;
+}
+// Deck that defeating this Boss would unlock right now (null if none / already unlocked).
+export function deckUnlockedByBoss(bossId, meta = loadMeta()) {
+  const d = DECKS.find((x) => x.unlock && x.unlock.boss === bossId);
+  return d && !isDeckUnlocked(d.id, meta) ? d : null;
 }
 export function saveMeta(meta) {
   try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch {}
@@ -221,6 +242,8 @@ export class BalatroRun {
   }
   isFaceDown(card) { return !!card && (this.faceDownUids || []).includes(card.uid); }
   takeNote() { const n = this._note || null; this._note = null; return n; }
+  // Deck ids unlocked since the UI last asked (shown once as a cut-in).
+  takeUnlocks() { const u = this.newUnlocks || []; this.newUnlocks = []; if (u.length) this.save(); return u; }
 
   getHandStats(handId) {
     const h = HANDS[handId] || HANDS.high_card;
@@ -259,19 +282,30 @@ export class BalatroRun {
   _rollAnteBlinds() {
     const base = getAnteBase(this.ante);
     const isFinisherAnte = this.ante % 8 === 0;
+    // Partners still locked: their Boss is guaranteed on its own floor and never shows up before it.
+    const meta = loadMeta();
+    const wanted = DECKS.filter((d) => d.unlock && !isDeckUnlocked(d.id, meta));
+    const forced = wanted.find((d) => d.unlock.ante === this.ante);
+    const reserved = new Set(wanted.filter((d) => d.unlock.ante > this.ante).map((d) => d.unlock.boss));
     let bossPool;
     if (this.ante === 12) {
       bossPool = BOSS_BLINDS.filter((b) => b.id === 'house'); // Act II finale
+    } else if (forced && BOSS_MAP[forced.unlock.boss]) {
+      bossPool = [BOSS_MAP[forced.unlock.boss]];
     } else if (isFinisherAnte) {
       bossPool = BOSS_BLINDS.filter((b) => b.finisher && !this.usedFinisherIds.includes(b.id));
       if (bossPool.length === 0) { this.usedFinisherIds = []; bossPool = BOSS_BLINDS.filter((b) => b.finisher); }
     } else {
       const eligible = (b) => !b.finisher && !b.special && (b.minAnte || 1) <= this.ante;
-      bossPool = BOSS_BLINDS.filter((b) => eligible(b) && !this.usedBossIds.includes(b.id));
+      bossPool = BOSS_BLINDS.filter((b) => eligible(b) && !this.usedBossIds.includes(b.id) && !reserved.has(b.id));
+      if (bossPool.length === 0) bossPool = BOSS_BLINDS.filter((b) => eligible(b) && !this.usedBossIds.includes(b.id));
       if (bossPool.length === 0) { this.usedBossIds = []; bossPool = BOSS_BLINDS.filter(eligible); }
     }
     const boss = pick(bossPool);
-    if (!boss.special) (isFinisherAnte ? this.usedFinisherIds : this.usedBossIds).push(boss.id);
+    if (!boss.special) {
+      const used = boss.finisher ? this.usedFinisherIds : this.usedBossIds;
+      if (!used.includes(boss.id)) used.push(boss.id);
+    }
     this.antePlayedUids = [];
     const t1 = pick(SKIP_TAGS);
     const t2 = pick(SKIP_TAGS.filter((t) => t.id !== t1.id));
@@ -1019,6 +1053,15 @@ export class BalatroRun {
     this.selectedUids = [];
 
     if (b.kind === 'boss') {
+      // Record the kill in the profile; a first kill may unlock that Boss's partner deck.
+      const meta = loadMeta();
+      const unlockDeck = deckUnlockedByBoss(b.boss.id, meta);
+      meta.bossesDefeated[b.boss.id] = (meta.bossesDefeated[b.boss.id] || 0) + 1;
+      saveMeta(meta);
+      if (unlockDeck) {
+        this.newUnlocks = [...(this.newUnlocks || []), unlockDeck.id];
+        notes.push(`新搭檔加入：解鎖【${unlockDeck.name}】！`);
+      }
       this.bossesBeaten = (this.bossesBeaten || 0) + 1;
       for (const j of this.jokers) {
         if (j.id === 'ringmaster') { j.state.xmult = (j.state.xmult || 1) + 1; notes.push(`馬戲團長升為 ×${j.state.xmult}`); }
