@@ -509,6 +509,14 @@ kbd {
 .switch-joker-link:hover {
   background: rgba(232, 68, 60, 0.82);
 }
+.switch-mario-link {
+  color: #fff7dc;
+  background: rgba(218, 92, 18, 0.62);
+  border-color: rgba(255, 214, 120, 0.8);
+}
+.switch-mario-link:hover {
+  background: rgba(238, 114, 34, 0.88);
+}
 
 /* ===== Custom Texture Pack Modal ===== */
 .tex-panel {

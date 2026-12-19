@@ -1,0 +1,454 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 25%, #1d2238 0%, #0d0f1a 72%, #07080f 100%);
+  color: #fff;
+  font-family: 'Noto Sans TC', sans-serif;
+}
+
+#arcade-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  gap: 8px;
+}
+
+#crt-bezel {
+  position: relative;
+  display: flex;
+  flex-direction: column-reverse;
+  background: linear-gradient(180deg, #2a2d3d 0%, #171923 100%);
+  border: 3px solid #444960;
+  border-radius: 14px;
+  padding: 8px 10px 10px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  max-width: min(96vw, 820px);
+}
+
+#top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+  padding: 0 2px;
+}
+
+.bar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cart-tag {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 10px;
+  background: #d82800;
+  color: #fff;
+  padding: 4px 7px;
+  border-radius: 4px;
+  letter-spacing: 0.5px;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.stage-name {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 11px;
+  color: #f8d878;
+}
+
+.bar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.util-btn {
+  background: #2c3147;
+  color: #e9edf8;
+  border: 1px solid #4a5275;
+  border-radius: 6px;
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: 'Noto Sans TC', sans-serif;
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.15s ease;
+}
+
+.util-btn:hover {
+  background: #3d4464;
+}
+
+.util-btn:active {
+  transform: translateY(1px);
+}
+
+.util-btn.active {
+  background: #c84c0c;
+  border-color: #fc9838;
+  color: #fff;
+}
+
+#screen-wrap {
+  position: relative;
+  width: min(92vw, calc((100vh - 76px) * 256 / 240), 768px);
+  aspect-ratio: 256 / 240;
+  background: #000;
+  border: 3px solid #090a10;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.85);
+}
+
+#screen-wrap.crt-on::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0.22) 3px,
+    rgba(0, 0, 0, 0.22) 4px
+  );
+  box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.45);
+  z-index: 25;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 18px 14px;
+  z-index: 15;
+}
+
+.overlay.hidden {
+  display: none;
+}
+
+#title-overlay {
+  background: linear-gradient(180deg, rgba(16, 28, 64, 0.22) 0%, rgba(12, 18, 40, 0.14) 55%, rgba(0, 0, 0, 0.48) 100%);
+}
+
+/* Iconic NES brick-orange bolted title plaque */
+.nes-logo-box {
+  position: relative;
+  margin-top: 26px;
+  padding: 14px 28px 12px;
+  background: linear-gradient(180deg, #d85214 0%, #b83a08 100%);
+  border: 4px solid #160a04;
+  box-shadow:
+    inset 4px 4px 0 #fc9838,
+    inset -4px -4px 0 #7c2404,
+    0 8px 0 rgba(0, 0, 0, 0.55);
+  text-align: center;
+}
+
+.nes-bolt {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background: #fc9838;
+  border: 2px solid #2a1004;
+}
+.nes-bolt.tl { top: 6px; left: 6px; }
+.nes-bolt.tr { top: 6px; right: 6px; }
+.nes-bolt.bl { bottom: 6px; left: 6px; }
+.nes-bolt.br { bottom: 6px; right: 6px; }
+
+.nes-logo-top {
+  font-family: 'Press Start 2P', monospace;
+  font-size: clamp(13px, 2.2vw, 18px);
+  color: #fce0a8;
+  text-shadow: 3px 3px 0 #240c04;
+  letter-spacing: 4px;
+}
+
+.nes-logo-main {
+  font-family: 'Press Start 2P', monospace;
+  font-size: clamp(20px, 3.8vw, 34px);
+  color: #ffe8c0;
+  text-shadow: 4px 4px 0 #1c0802;
+  margin-top: 6px;
+  letter-spacing: 1px;
+}
+
+.nes-logo-sub {
+  margin-top: 8px;
+  font-size: clamp(12px, 1.8vw, 15px);
+  font-weight: 900;
+  color: #fff2a6;
+  text-shadow: 2px 2px 0 #2b0f04;
+  letter-spacing: 2px;
+}
+
+.title-menu {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.nes-btn {
+  font-family: 'Noto Sans TC', sans-serif;
+  font-size: clamp(13px, 1.9vw, 15px);
+  font-weight: 900;
+  padding: 10px 22px;
+  border: 3px solid #160a04;
+  border-radius: 6px;
+  background: #f8f0d8;
+  color: #1c1208;
+  box-shadow: inset 0 -3px 0 #c8b890, 0 4px 0 rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  transition: transform 0.08s ease, filter 0.12s ease;
+}
+
+.nes-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.nes-btn:active {
+  transform: translateY(2px);
+}
+
+.nes-btn-primary {
+  background: linear-gradient(180deg, #ffda45 0%, #f09c14 100%);
+  color: #241004;
+  box-shadow: inset 0 2px 0 #fff4a8, inset 0 -3px 0 #a85404, 0 5px 0 rgba(0, 0, 0, 0.55);
+}
+
+.stage-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  background: rgba(12, 16, 32, 0.78);
+  padding: 6px 10px;
+  border: 2px solid rgba(255, 232, 160, 0.45);
+  border-radius: 8px;
+}
+
+.picker-label {
+  font-size: 12px;
+  font-weight: 900;
+  color: #ffe27a;
+}
+
+.nes-stage-btn {
+  font-family: 'Noto Sans TC', sans-serif;
+  font-size: 12px;
+  font-weight: 900;
+  padding: 4px 9px;
+  background: #2748b8;
+  color: #fff;
+  border: 2px solid #0e1a4a;
+  border-radius: 5px;
+  box-shadow: inset 0 1px 0 #7ca8ff;
+  cursor: pointer;
+}
+
+.nes-stage-btn:hover {
+  background: #e52521;
+  border-color: #4a0808;
+}
+
+.top-score-line {
+  font-family: 'Press Start 2P', monospace;
+  font-size: clamp(11px, 1.7vw, 14px);
+  color: #fff;
+  text-shadow: 2px 2px 0 #000;
+  background: rgba(0, 0, 0, 0.55);
+  padding: 5px 12px;
+  border-radius: 6px;
+}
+
+.title-controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 12px;
+  background: rgba(0, 0, 0, 0.72);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #f4f6ff;
+}
+
+.title-controls-bar kbd {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 9px;
+  background: #2d344f;
+  border: 1px solid #6b76a6;
+  border-radius: 3px;
+  padding: 2px 4px;
+  color: #ffe27a;
+  margin-right: 2px;
+}
+
+.portal-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.portal-pill {
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 900;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  color: #fff;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+  transition: transform 0.1s ease, filter 0.15s ease;
+}
+
+.portal-pill:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.1);
+}
+
+.portal-farm  { background: linear-gradient(180deg, #43a84a, #246c2a); }
+.portal-aqua  { background: linear-gradient(180deg, #1b99c4, #0f5680); }
+.portal-joker { background: linear-gradient(180deg, #8b3dd4, #4e1984); }
+
+#pause-overlay, #end-overlay {
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.68);
+}
+
+.pause-card, .end-card {
+  background: #161b2e;
+  border: 4px solid #fc9838;
+  border-radius: 10px;
+  padding: 22px 28px;
+  text-align: center;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75);
+  min-width: 260px;
+}
+
+.pause-title, .end-title {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 22px;
+  color: #ffe066;
+  text-shadow: 3px 3px 0 #260d04;
+  margin-bottom: 10px;
+}
+
+.pause-hint, .end-sub {
+  font-size: 14px;
+  color: #dce4ff;
+  margin-bottom: 14px;
+  line-height: 1.5;
+}
+
+.end-score {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 13px;
+  color: #80f090;
+  margin-bottom: 16px;
+}
+
+.pause-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Mobile / Touch Controller */
+#touch-pad {
+  display: none;
+  width: min(94vw, 520px);
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 6px;
+}
+
+@media (pointer: coarse), (max-width: 720px) {
+  #touch-pad {
+    display: flex;
+  }
+  #screen-wrap {
+    width: min(94vw, calc((100vh - 170px) * 256 / 240));
+  }
+}
+
+.dpad, .ab-btns {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.pad-btn, .act-btn {
+  border: 3px solid #141620;
+  color: #fff;
+  font-weight: 900;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.pad-btn {
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  background: #363c54;
+  font-size: 20px;
+  box-shadow: inset 0 -3px 0 #1e2230;
+}
+
+.act-btn {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 14px;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.35);
+}
+
+.act-btn small {
+  font-family: 'Noto Sans TC', sans-serif;
+  font-size: 9px;
+  margin-top: 2px;
+}
+
+.act-b { background: #e09018; }
+.act-a { background: #d82800; }
