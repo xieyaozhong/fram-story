@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>小丑牌：霓虹賭局（Jester Deck）</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="app" class="crt-on">
+    <!-- Swirling psychedelic retro background -->
+    <canvas id="bg-canvas"></canvas>
+    <div class="crt-overlay" aria-hidden="true"></div>
+
+    <!-- ===== TITLE SCREEN ===== -->
+    <section id="title-screen" class="screen">
+      <div class="title-inner">
+        <div class="title-badge">POKER ROGUELIKE · 原創致敬版</div>
+        <div class="title-logo-row">
+          <h1 class="title-logo">小丑牌</h1>
+          <div id="title-hero-card" class="title-hero-card"></div>
+        </div>
+        <div class="title-sub">JESTER DECK — 湊牌型 · 疊倍率 · 破盲注 · 衝無盡！</div>
+
+        <div class="deck-picker-wrap">
+          <div class="deck-picker-label">選擇起始牌組</div>
+          <div id="deck-picker" class="deck-picker"></div>
+          <div id="deck-desc" class="deck-desc"></div>
+        </div>
+
+        <div class="title-actions">
+          <button id="btn-play-new" class="b-btn b-blue b-lg">▶ 開始新局</button>
+          <button id="btn-play-continue" class="b-btn b-orange b-lg hidden">↻ 繼續對局</button>
+          <button id="btn-title-collection" class="b-btn b-red b-md">🃏 小丑圖鑑</button>
+          <button id="btn-title-audio" class="b-btn b-dark b-md">🔊 音效：開</button>
+        </div>
+
+        <div id="title-best" class="title-best"></div>
+
+        <div class="title-cross-links">
+          <a class="cross-pill cross-farm" href="../" target="_blank" rel="noopener noreferrer">🌱 牧場物語 ↗</a>
+          <a class="cross-pill cross-aqua" href="../insaniquarium/" target="_blank" rel="noopener noreferrer">🐠 怪怪水族館 ↗</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== MAIN RUN LAYOUT ===== -->
+    <section id="game-screen" class="screen hidden">
+      <!-- Left Iconic Sidebar Dashboard -->
+      <aside id="sidebar" class="sidebar">
+        <div id="blind-box" class="blind-box">
+          <div id="blind-name" class="blind-name">小盲注</div>
+          <div class="blind-body">
+            <div id="blind-chip-icon" class="blind-chip-icon">SB</div>
+            <div class="blind-req-col">
+              <div class="blind-req-lbl">至少獲得</div>
+              <div id="blind-target" class="blind-target">300</div>
+              <div id="blind-reward" class="blind-reward">獎勵 $$$</div>
+            </div>
+          </div>
+          <div id="blind-boss-desc" class="blind-boss-desc hidden"></div>
+        </div>
+
+        <div class="panel-box round-score-box">
+          <div class="rs-lbl">回合<br/>得分</div>
+          <div id="round-score" class="rs-val">0</div>
+        </div>
+
+        <!-- Live Hand Preview + Chips x Mult -->
+        <div id="hand-preview-box" class="panel-box hand-preview-box">
+          <div class="hp-top">
+            <span id="hp-name" class="hp-name">請選取手牌</span>
+            <span id="hp-lvl" class="hp-lvl"></span>
+          </div>
+          <div class="hp-math">
+            <div id="chips-box" class="math-pill chips-pill">
+              <canvas id="flame-chips" class="flame-canvas" width="120" height="72"></canvas>
+              <span id="hp-chips">0</span>
+            </div>
+            <span class="math-x">×</span>
+            <div id="mult-box" class="math-pill mult-pill">
+              <canvas id="flame-mult" class="flame-canvas" width="120" height="72"></canvas>
+              <span id="hp-mult">0</span>
+            </div>
+          </div>
+          <div id="hp-total-pop" class="hp-total-pop hidden">0</div>
+        </div>
+
+        <!-- Stats + Utility Buttons -->
+        <div class="side-grid">
+          <div class="side-utils">
+            <button id="btn-run-info" class="b-btn b-red b-sm">牌型<br/>資訊</button>
+            <button id="btn-options" class="b-btn b-orange b-sm">設定<br/>選單</button>
+          </div>
+          <div class="side-stats">
+            <div class="stat-row">
+              <div class="stat-cell">
+                <div class="stat-lbl">出牌</div>
+                <div id="stat-hands" class="stat-val c-blue">4</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-lbl">棄牌</div>
+                <div id="stat-discards" class="stat-val c-red">3</div>
+              </div>
+            </div>
+            <div class="stat-cell money-cell">
+              <div id="stat-money" class="stat-val c-gold">$4</div>
+            </div>
+            <div class="stat-row">
+              <div class="stat-cell">
+                <div class="stat-lbl">底注</div>
+                <div class="stat-val c-orange"><span id="stat-ante">1</span><small>/8</small></div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-lbl">回合</div>
+                <div id="stat-round" class="stat-val c-orange">1</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Skip Tags -->
+        <div id="active-tags" class="active-tags"></div>
+      </aside>
+
+      <!-- Right Playfield -->
+      <main class="playfield">
+        <!-- Top Bar: Jokers + Consumables -->
+        <div class="top-trays">
+          <div class="tray-group joker-group">
+            <div id="joker-tray" class="card-tray joker-tray"></div>
+            <div class="tray-meta">
+              <span id="joker-count">0 / 5</span>
+              <span class="tray-tip">左→右依序觸發，點選可賣出或拖曳換位</span>
+            </div>
+          </div>
+          <div class="tray-group cons-group">
+            <div id="cons-tray" class="card-tray cons-tray"></div>
+            <div class="tray-meta"><span id="cons-count">0 / 2</span></div>
+          </div>
+        </div>
+
+        <!-- Center Dynamic Stage -->
+        <div class="center-stage">
+          <!-- Phase: BLIND SELECT -->
+          <div id="phase-blinds" class="phase-panel hidden">
+            <div id="blind-cards" class="blind-cards"></div>
+          </div>
+
+          <!-- Phase: PLAYING -->
+          <div id="phase-play" class="phase-panel hidden">
+            <div id="played-area" class="played-area"></div>
+            <div id="play-banner" class="play-banner hidden"></div>
+            <div id="hand-wrap" class="hand-wrap">
+              <div id="hand-area" class="hand-area"></div>
+              <div id="hand-count" class="hand-count">0 / 8</div>
+            </div>
+            <div class="play-controls">
+              <button id="btn-play-hand" class="b-btn b-blue b-act" disabled>出牌</button>
+              <div class="sort-box">
+                <div class="sort-lbl">排序</div>
+                <div class="sort-btns">
+                  <button id="btn-sort-rank" class="b-btn b-orange b-xs">點數</button>
+                  <button id="btn-sort-suit" class="b-btn b-orange b-xs">花色</button>
+                </div>
+              </div>
+              <button id="btn-discard" class="b-btn b-red b-act" disabled>棄牌</button>
+            </div>
+          </div>
+
+          <!-- Phase: CASHOUT -->
+          <div id="phase-cashout" class="phase-panel hidden">
+            <div class="cashout-card">
+              <button id="btn-cashout" class="b-btn b-gold b-cashout">領取：$4</button>
+              <div id="cashout-rows" class="cashout-rows"></div>
+            </div>
+          </div>
+
+          <!-- Phase: SHOP -->
+          <div id="phase-shop" class="phase-panel hidden">
+            <div class="shop-shell">
+              <div class="shop-sign-row">
+                <div class="shop-sign">✦ 霓虹商店 SHOP ✦</div>
+                <div class="shop-sign-sub">強化牌組、升級牌型、打造神級小丑聯動！</div>
+              </div>
+              <div class="shop-top-row">
+                <div class="shop-left-btns">
+                  <button id="btn-next-round" class="b-btn b-red b-shop-next">下一關<br/>▶</button>
+                  <button id="btn-reroll" class="b-btn b-green b-shop-reroll">重抽<br/><span id="reroll-cost">$5</span></button>
+                </div>
+                <div id="shop-main-tray" class="shop-tray shop-main-tray"></div>
+              </div>
+              <div class="shop-bot-row">
+                <div class="shop-voucher-wrap">
+                  <div class="shop-sub-lbl">ANTE 1 優惠券</div>
+                  <div id="shop-voucher-slot" class="shop-tray shop-voucher-slot"></div>
+                </div>
+                <div class="shop-packs-wrap">
+                  <div class="shop-sub-lbl">補充包（立即開啟）</div>
+                  <div id="shop-packs-tray" class="shop-tray shop-packs-tray"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Phase: BOOSTER PACK -->
+          <div id="phase-pack" class="phase-panel hidden">
+            <div class="pack-shell">
+              <div id="pack-title" class="pack-title">秘術補充包</div>
+              <div id="pack-sub" class="pack-sub">選擇 1 張（剩餘 1）</div>
+              <div id="pack-cards" class="pack-cards"></div>
+              <div id="pack-hand-wrap" class="pack-hand-wrap hidden">
+                <div class="pack-hand-lbl">先選取下方手牌，再點擊上方塔羅牌套用效果：</div>
+                <div id="pack-hand" class="hand-area pack-hand"></div>
+              </div>
+              <div class="pack-actions">
+                <button id="btn-pack-skip" class="b-btn b-grey b-md">略過</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom-right Deck Stack -->
+          <button id="btn-deck-stack" class="deck-stack" title="檢視剩餘牌組">
+            <div class="deck-card-back"></div>
+            <div id="deck-count-lbl" class="deck-count-lbl">52/52</div>
+          </button>
+        </div>
+      </main>
+    </section>
+
+    <!-- Floating Popups Layer -->
+    <div id="fx-layer" class="fx-layer"></div>
+
+    <!-- Floating Dynamic Tooltip -->
+    <div id="tooltip" class="tooltip hidden"></div>
+
+    <!-- ===== MODALS ===== -->
+    <div id="modal-backdrop" class="modal-backdrop hidden">
+      <div id="modal-box" class="modal-box">
+        <div class="modal-head">
+          <h2 id="modal-title">標題</h2>
+          <button id="modal-close" class="b-btn b-red b-xs">✕</button>
+        </div>
+        <div id="modal-body" class="modal-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

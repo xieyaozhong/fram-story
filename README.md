@@ -4,6 +4,7 @@
 
 - 👉 **線上遊玩《牧場物語》**：https://xieyaozhong.github.io/fram-story/
 - 🐠 **同專案子分頁《怪怪水族館》**：https://xieyaozhong.github.io/fram-story/insaniquarium/（介紹詳見 [insaniquarium/README.md](./insaniquarium/README.md)）
+- 🃏 **同專案子分頁《小丑牌》**：https://xieyaozhong.github.io/fram-story/balatro/（介紹詳見 [balatro/README.md](./balatro/README.md)）
 - 🎨 **開源美術素材授權與來源**：詳見 [CREDITS.md](./CREDITS.md)（程式碼採 MIT，LPC 素材採 CC-BY-SA 3.0 / OGA-BY 3.0 / GPL 3.0+）。
 
 ## 主要特色

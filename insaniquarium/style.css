@@ -494,6 +494,14 @@ kbd {
 .switch-tex-btn:hover {
   background: rgba(34, 148, 214, 0.78);
 }
+.switch-joker-link {
+  color: #ffe8e6;
+  background: rgba(204, 48, 42, 0.56);
+  border-color: rgba(255, 168, 162, 0.75);
+}
+.switch-joker-link:hover {
+  background: rgba(232, 68, 60, 0.82);
+}
 
 /* ===== Custom Texture Pack Modal ===== */
 .tex-panel {
