@@ -257,6 +257,12 @@ export class AudioEngine {
         this._tone(340, 'square', now, 0.07, 0.14, d, 520);
         this._tone(420, 'square', now + 0.09, 0.06, 0.12, d, 280);
         break;
+      case 'dog_angry':
+        // Startled sharp yelp followed by furious double bark!
+        this._tone(640, 'sawtooth', now, 0.08, 0.18, d, 940);
+        this._tone(440, 'square', now + 0.09, 0.09, 0.18, d, 250);
+        this._tone(490, 'square', now + 0.20, 0.10, 0.18, d, 210);
+        break;
       case 'bell':
         this._tone(1175, 'sine', now, 0.22, 0.3, d);
         this._tone(1760, 'sine', now + 0.04, 0.2, 0.2, d);

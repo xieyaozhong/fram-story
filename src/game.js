@@ -232,7 +232,7 @@ export class Game {
       barnTroughs: [false, false, false, false],
       incubator: null, // { daysLeft }
 
-      dog: { x: 7.5 * TILE, y: 7.2 * TILE, hearts: 0, petToday: false, vx: 0, vy: 0, timer: 2 },
+      dog: { x: 7.5 * TILE, y: 7.2 * TILE, hearts: 0, petToday: false, vx: 0, vy: 0, timer: 2, angryTimer: 0, hitFlash: 0, fleeDustTimer: 0, barkCooldown: 0 },
       animals: [
         {
           id: 'c1', type: 'chicken', name: '咕咕', map: 'coop',
@@ -314,6 +314,12 @@ export class Game {
       if (!Array.isArray(this.state.beachForage)) {
         this.state.beachForage = [];
         this._spawnBeachForage();
+      }
+      if (this.state.dog) {
+        if (this.state.dog.angryTimer === undefined) this.state.dog.angryTimer = 0;
+        if (this.state.dog.hitFlash === undefined) this.state.dog.hitFlash = 0;
+        if (this.state.dog.fleeDustTimer === undefined) this.state.dog.fleeDustTimer = 0;
+        if (this.state.dog.barkCooldown === undefined) this.state.dog.barkCooldown = 0;
       }
     }
     this._syncActiveNpcs();
@@ -639,8 +645,10 @@ export class Game {
       }
       if (tState.water <= 0) {
         this._startSwing('watering_can', 0.24, [], 0, false);
-        this.audio.sfx('error');
-        this.toast('灑水壺沒水了！請到牧場水池或河邊補水。');
+        if (!this._checkHitDog('watering_can_empty', [{ tx, ty }])) {
+          this.audio.sfx('error');
+          this.toast('灑水壺沒水了！請到牧場水池或河邊補水。');
+        }
         return;
       }
     }
@@ -652,7 +660,9 @@ export class Game {
         this._startFishing(tx, ty);
       } else {
         this._startSwing('fishing_rod', 0.30, [{ tx, ty }], 0, false);
-        this.toast('請面對水面按 Z 拋竿！');
+        if (!this._checkHitDog('fishing_rod', [{ tx, ty }])) {
+          this.toast('請面對水面按 Z 拋竿！');
+        }
       }
       return;
     }
@@ -682,6 +692,10 @@ export class Game {
     // Animal care tools: brush, milker, shears
     if (tId === 'brush' || tId === 'milker' || tId === 'shears') {
       this._startSwing(tId, tId === 'brush' ? 0.40 : 0.32, [{ tx, ty }], 0, false);
+      if ((tId === 'shears' || tId === 'milker') && this._checkHitDog(tId, [{ tx, ty }])) {
+        this.ui.syncHUD();
+        return;
+      }
       const target = this._findNearbyAnimal(28);
       if (!target || target.type === 'chicken' || target.type === 'chick') {
         this.toast('請靠近乳牛或綿羊使用！');
@@ -761,7 +775,66 @@ export class Game {
     else if (tId === 'hammer') this.audio.sfx('hammer');
     else if (tId === 'sickle') this.audio.sfx('sickle');
 
+    // Classic FoMT detail: hitting or splashing the dog makes it furious and run away!
+    this._checkHitDog(tId, targets);
+
     this.ui.syncHUD();
+  }
+
+  _canDogStand(x, y) {
+    if (this.state.map !== 'farm') return false;
+    if (x < 1.6 * TILE || x > 27.4 * TILE || y < 2.6 * TILE || y > 19.4 * TILE) return false;
+    const map = this.maps.farm;
+    const tx = Math.floor(x / TILE);
+    const ty = Math.floor(y / TILE);
+    if (isWaterTile(map.ground[ty]?.[tx])) return false;
+    return this._canStand(x, y);
+  }
+
+  _checkHitDog(toolId, targets = []) {
+    if (this.state.map !== 'farm' || !this.state.dog) return false;
+    const d = this.state.dog;
+    const dv = DIR_VEC[this.state.dir] || DIR_VEC.down;
+    const strikeX = this.state.px + dv.dx * 15;
+    const strikeY = this.state.py + dv.dy * 15;
+    const hitInFront = Math.hypot(d.x - strikeX, d.y - strikeY) < 18;
+    const hitInTiles = targets.some((t) => Math.hypot(d.x - (t.tx * TILE + 8), d.y - (t.ty * TILE + 8)) < 16.5);
+    if (!hitInFront && !hitInTiles) return false;
+
+    // Drop affection, trigger angry bark, shake, emote, and bolt away!
+    d.hearts = Math.max(0, Number((d.hearts - 0.5).toFixed(2)));
+    d.angryTimer = 7.5;
+    d.hitFlash = 0.55;
+    d.barkCooldown = 1.8;
+    d.fleeDustTimer = 0;
+
+    let dx = d.x - this.state.px;
+    let dy = d.y - this.state.py;
+    const len = Math.hypot(dx, dy);
+    if (len < 1) {
+      dx = dv.dx;
+      dy = dv.dy;
+    } else {
+      dx /= len;
+      dy /= len;
+    }
+    const fleeSpd = 112;
+    d.vx = dx * fleeSpd;
+    d.vy = dy * fleeSpd;
+    d.dir = Math.abs(d.vx) > Math.abs(d.vy) ? (d.vx < 0 ? 'left' : 'right') : (d.vy < 0 ? 'up' : 'down');
+
+    this.audio.sfx('dog_angry');
+    this.shakeTimer = Math.max(this.shakeTimer, 0.12);
+    this.addEmote(d.x, d.y - 18, '💢', '#ff3b5c');
+    this.addFloat(d.x, d.y - 16, '−♥ 生氣逃走！', '#ff6b81');
+    this.spawnBurst(d.x, d.y - 6, toolId === 'watering_can' ? '#70cfff' : '#ff6b81', 10);
+
+    if (toolId === 'watering_can') {
+      this.toast(`${this.state.dogName} 被水潑到了！生氣地逃走了…（好感度下降）`);
+    } else {
+      this.toast(`${this.state.dogName} 被打到了！生氣地逃走了…（好感度下降）`);
+    }
+    return true;
   }
 
   _applyFarmTool(tId, tState, x, y, chargeLv) {
@@ -975,6 +1048,14 @@ export class Game {
     if (this.state.map === 'farm') {
       const d = this.state.dog;
       if (Math.hypot(this.state.px - d.x, this.state.py - d.y) < 22) {
+        if ((d.angryTimer || 0) > 0) {
+          this.audio.sfx('dog_angry');
+          d.angryTimer = Math.max(1.8, d.angryTimer - 1.2);
+          d.barkCooldown = 1.6;
+          this.addEmote(d.x, d.y - 18, '💢', '#ff3b5c');
+          this.toast(`${this.state.dogName} 還在生氣！汪汪叫著躲開了…`);
+          return;
+        }
         this.audio.sfx('dog');
         if (!d.petToday) {
           d.petToday = true;
@@ -2294,6 +2375,13 @@ export class Game {
 
     // Dog & NPC daily reset
     s.dog.petToday = false;
+    s.dog.angryTimer = 0;
+    s.dog.hitFlash = 0;
+    s.dog.barkCooldown = 0;
+    s.dog.x = 7.5 * TILE;
+    s.dog.y = 7.2 * TILE;
+    s.dog.vx = 0;
+    s.dog.vy = 0;
     s.spouseBentoToday = false;
     s.beachRestedToday = false;
     for (const st of Object.values(s.npcs)) {
@@ -2411,7 +2499,9 @@ export class Game {
       return def.marriageable ? `X 與${def.name}聊天／約會` : `X 與${def.name}對話`;
     }
     if (this.state.map === 'farm' && Math.hypot(this.state.px - this.state.dog.x, this.state.py - this.state.dog.y) < 22) {
-      return `X 摸摸${this.state.dogName}`;
+      return (this.state.dog.angryTimer || 0) > 0
+        ? `X 安撫生氣的${this.state.dogName}`
+        : `X 摸摸${this.state.dogName}`;
     }
     const animal = this._findNearbyAnimal(22);
     if (animal) return `X 摸摸／照顧 ${animal.name}`;
@@ -2750,7 +2840,7 @@ export class Game {
       ent.y = clamp(ent.y + ent.vy * step, minY, maxY);
     };
     if (this.state.map === 'farm') {
-      moveWander(this.state.dog, 6 * TILE, 12 * TILE, 7 * TILE, 11 * TILE, 22);
+      this._updateDog(step, moveWander);
     }
     for (const a of this.state.animals) {
       if (a.map === this.state.map) {
@@ -2758,6 +2848,102 @@ export class Game {
         const maxY = a.map === 'coop' ? 7 * TILE : 8 * TILE;
         moveWander(a, 2 * TILE, maxX, 3.2 * TILE, maxY, a.type === 'cow' ? 12 : 16);
       }
+    }
+  }
+
+  _steerDogAlong(d, targetAngle, spd, step) {
+    const offsets = [0, 0.55, -0.55, 1.15, -1.15, 1.85, -1.85, 2.5, -2.5];
+    const probe = Math.max(6, spd * step * 2.5);
+    for (const off of offsets) {
+      const a = targetAngle + off;
+      const ux = Math.cos(a);
+      const uy = Math.sin(a);
+      const nx = d.x + ux * spd * step;
+      const ny = d.y + uy * spd * step;
+      if (this._canDogStand(nx, ny) && this._canDogStand(d.x + ux * probe, d.y + uy * probe)) {
+        d.x = nx;
+        d.y = ny;
+        d.vx = ux * spd;
+        d.vy = uy * spd;
+        d.dir = Math.abs(d.vx) > Math.abs(d.vy) ? (d.vx < 0 ? 'left' : 'right') : (d.vy < 0 ? 'up' : 'down');
+        return true;
+      }
+    }
+    // Fallback single-axis slide
+    const ux = Math.cos(targetAngle);
+    const uy = Math.sin(targetAngle);
+    let moved = false;
+    if (this._canDogStand(d.x + ux * spd * step, d.y)) { d.x += ux * spd * step; d.vx = ux * spd; moved = true; } else { d.vx = 0; }
+    if (this._canDogStand(d.x, d.y + uy * spd * step)) { d.y += uy * spd * step; d.vy = uy * spd; moved = true; } else { d.vy = 0; }
+    if (moved) {
+      d.dir = Math.abs(d.vx) > Math.abs(d.vy) ? (d.vx < 0 ? 'left' : 'right') : (d.vy < 0 ? 'up' : 'down');
+    }
+    return moved;
+  }
+
+  _updateDog(step, moveWander) {
+    const d = this.state.dog;
+    if (!d) return;
+    if ((d.hitFlash || 0) > 0) d.hitFlash = Math.max(0, d.hitFlash - step);
+    if ((d.barkCooldown || 0) > 0) d.barkCooldown = Math.max(0, d.barkCooldown - step);
+
+    if ((d.angryTimer || 0) > 0) {
+      d.angryTimer = Math.max(0, d.angryTimer - step);
+      const dx = d.x - this.state.px;
+      const dy = d.y - this.state.py;
+      const dist = Math.hypot(dx, dy);
+
+      // Re-bark & bolt if player chases closely while dog is angry!
+      if (dist < 54 && (d.barkCooldown || 0) <= 0) {
+        d.barkCooldown = 2.0;
+        d.angryTimer = Math.max(d.angryTimer, 4.2);
+        this.audio.sfx('dog_angry');
+        this.addEmote(d.x, d.y - 18, '💢', '#ff3b5c');
+      }
+
+      if (dist < 122 || d.angryTimer > 3.6) {
+        const awayAngle = dist > 0.5 ? Math.atan2(dy, dx) : Math.atan2((DIR_VEC[this.state.dir] || DIR_VEC.down).dy, (DIR_VEC[this.state.dir] || DIR_VEC.down).dx);
+        const spd = dist < 76 ? 112 : 84;
+        const moved = this._steerDogAlong(d, awayAngle, spd, step);
+        d.fleeDustTimer = (d.fleeDustTimer || 0) - step;
+        if (moved && d.fleeDustTimer <= 0) {
+          d.fleeDustTimer = 0.12;
+          this.particles.push({
+            x: d.x + (Math.random() - 0.5) * 6,
+            y: d.y + 4,
+            vx: -d.vx * 0.14 + (Math.random() - 0.5) * 8,
+            vy: -12 - Math.random() * 8,
+            g: 20,
+            color: '#f2e4c8',
+            size: 2.2,
+            t: 0.36,
+          });
+        }
+      } else {
+        // Safe distance: catch breath & sulk angrily
+        d.vx = 0;
+        d.vy = 0;
+      }
+      return;
+    }
+
+    // Calmly trot back toward the cozy doghouse yard if it fled far away
+    const inYard = d.x >= 6 * TILE && d.x <= 12 * TILE && d.y >= 7 * TILE && d.y <= 11 * TILE;
+    if (!inYard) {
+      const homeAngle = Math.atan2(8.4 * TILE - d.y, 8.8 * TILE - d.x);
+      this._steerDogAlong(d, homeAngle, 38, step);
+      return;
+    }
+
+    // Normal cozy yard wandering (obstacle-safe)
+    const prevX = d.x, prevY = d.y;
+    moveWander(d, 6 * TILE, 12 * TILE, 7 * TILE, 11 * TILE, 22);
+    if (!this._canDogStand(d.x, d.y)) {
+      d.x = prevX;
+      d.y = prevY;
+      d.vx = 0;
+      d.vy = 0;
+      d.timer = 0.25;
     }
   }
 

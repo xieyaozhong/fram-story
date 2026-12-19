@@ -704,17 +704,50 @@ export class Renderer {
     }
 
     // Helper to draw 4-dir animated LPC animal
-    const drawAnimal = (type, wx, wy, dir, moving, champion = false, woolDays = 0, sick = false) => {
+    const drawAnimal = (type, wx, wy, dir, moving, champion = false, woolDays = 0, sick = false, opts = null) => {
       const { key, size } = getAnimalSheetInfo(type, champion, woolDays);
       const sheet = this.sprites.animals[key];
       if (!sheet) return;
       const row = DIR_ROW[dir || 'down'] ?? 2;
-      const col = moving ? (Math.floor(Math.max(0, game.time) * 6) % 4) : 0;
+      const fps = opts?.fleeing ? 13 : 6;
+      const col = moving ? (Math.floor(Math.max(0, game.time) * fps) % 4) : 0;
       const drawW = type === 'cow' ? 84 : type === 'sheep' ? 76 : size;
       const drawH = drawW;
       pushSort(wy + 10, () => {
+        const hitF = opts?.hitFlash || 0;
+        const angry = opts?.angry || false;
+        const hopY = hitF > 0 ? Math.sin((hitF / 0.55) * Math.PI) * 14 : 0;
+        const jitterX = hitF > 0 ? Math.sin(game.time * 65) * 3 : (angry && !moving ? Math.sin(game.time * 26) * 1.1 : 0);
         this._drawShadow(ctx, wx, wy + 8, drawW * 0.28, drawW * 0.11, 0.26);
-        ctx.drawImage(sheet, col * size, row * size, size, size, Math.round(wx - drawW / 2), Math.round(wy - drawH * 0.72), drawW, drawH);
+        const dx = Math.round(wx - drawW / 2 + jitterX);
+        const dy = Math.round(wy - drawH * 0.72 - hopY);
+        if (hitF > 0 && Math.floor(hitF * 18) % 2 === 0) {
+          ctx.save();
+          ctx.filter = 'brightness(1.28) sepia(0.7) hue-rotate(-45deg) saturate(3)';
+          ctx.drawImage(sheet, col * size, row * size, size, size, dx, dy, drawW, drawH);
+          ctx.restore();
+        } else {
+          ctx.drawImage(sheet, col * size, row * size, size, size, dx, dy, drawW, drawH);
+        }
+        if (angry) {
+          const bob = Math.sin(game.time * 12) * 2.5;
+          const bx = Math.round(wx + jitterX);
+          const by = Math.round(wy - drawH * 0.74 - hopY + bob - 4);
+          ctx.save();
+          ctx.fillStyle = 'rgba(255, 245, 245, 0.94)';
+          ctx.strokeStyle = '#c92a42';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(bx, by, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.font = 'bold 13px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#e02446';
+          ctx.fillText('💢', bx, by + 1);
+          ctx.restore();
+        }
         if (sick) {
           ctx.fillStyle = '#9c4ce0';
           ctx.font = 'bold 16px sans-serif';
@@ -733,7 +766,12 @@ export class Renderer {
     // Farm Shiba dog
     if (s.map === 'farm') {
       const d = s.dog;
-      drawAnimal('dog', d.x * SCALE, d.y * SCALE, d.dir || 'down', d.vx !== 0 || d.vy !== 0);
+      const spd = Math.hypot(d.vx || 0, d.vy || 0);
+      drawAnimal('dog', d.x * SCALE, d.y * SCALE, d.dir || 'down', spd > 0.5, false, 0, false, {
+        angry: (d.angryTimer || 0) > 0,
+        fleeing: (d.angryTimer || 0) > 0 && spd > 40,
+        hitFlash: d.hitFlash || 0,
+      });
     }
 
     // Livestock animals
