@@ -49,6 +49,7 @@ export class RaidenGame {
     this.loopNum = 1;
 
     this.scrollY = 0;
+    this.spaceScrollY = 0;
     this.stageTime = 0;
     this.waveCursor = 0;
     this.stageScript = [];
@@ -391,7 +392,8 @@ export class RaidenGame {
 
     // Scroll terrain continuously even behind Title Screen!
     const bgSpd = this.stageIdx === 3 ? 72 : 42;
-    this.scrollY = (this.scrollY + bgSpd * step) % 480;
+    this.scrollY = (this.scrollY + bgSpd * step) % H;
+    this.spaceScrollY = (this.spaceScrollY + bgSpd * 0.28 * step) % H;
     for (const s of this.stars) {
       s.y += s.spd * step;
       if (s.y > H) { s.y = -2; s.x = Math.random() * W; }
@@ -1366,117 +1368,141 @@ export class RaidenGame {
     return this._cloudTex;
   }
 
+  _tileBg(ctx, img, scroll) {
+    const y0 = scroll;
+    ctx.drawImage(img, 0, y0 - H, W, H + 0.6);
+    ctx.drawImage(img, 0, y0, W, H + 0.6);
+  }
+
   _renderTerrain(ctx) {
-    const sy = Math.floor(this.scrollY);
+    const bg = this.sprites.bg;
+    const sy = this.scrollY;
     if (this.stageIdx === 0) {
-      // Stage 1: Classic Raiden Emerald Plains + dirt road + river bridge + pine forests!
+      if (bg && bg.stage1) {
+        this._tileBg(ctx, bg.stage1, sy);
+        // Live animated river sunlight sparkles & airfield/bridge beacons
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (const off of [-H, 0]) {
+          const y0 = sy + off;
+          for (let k = 0; k < 14; k++) {
+            const rx = ((k * 29 + this.time * 16) % W);
+            const ry = y0 + 197 + Math.sin((rx / W) * Math.PI * 2 + 0.55) * 17 + Math.sin(k * 2.1) * 10;
+            const a = 0.25 + 0.35 * Math.sin(this.time * 5 + k * 1.9);
+            if (a > 0.32) {
+              ctx.fillStyle = `rgba(210, 248, 255, ${(a - 0.25).toFixed(3)})`;
+              ctx.fillRect(rx, ry, 7, 1.4);
+            }
+          }
+          // Blinking red/cyan radar & bridge approach beacons
+          const blink = Math.sin(this.time * 5.2) > 0.25;
+          if (blink) {
+            this._glow(ctx, '#ff4a38', 316, y0 + 136, 12, 0.85);
+            this._glow(ctx, '#4ef2ff', 51, y0 + 424, 14, 0.55);
+          }
+        }
+        ctx.restore();
+        return;
+      }
+      // Procedural fallback while loading
       ctx.fillStyle = '#336e36';
       ctx.fillRect(0, 0, W, H);
       for (let tileY = -480; tileY <= 480; tileY += 480) {
-        const y0 = tileY + sy;
-        // Patchwork farm fields
+        const y0 = tileY + Math.floor(sy);
         ctx.fillStyle = '#3f803c';
         ctx.fillRect(14, y0 + 20, 108, 130);
         ctx.fillRect(236, y0 + 210, 110, 150);
-        ctx.fillStyle = '#2b5e2e';
-        ctx.fillRect(220, y0 + 30, 120, 110);
-        ctx.fillRect(18, y0 + 260, 118, 130);
-        // Winding highway road
         ctx.fillStyle = '#7c7668';
         ctx.fillRect(156, y0, 48, 480);
-        ctx.fillStyle = '#a89f8c';
-        ctx.fillRect(160, y0, 4, 480);
-        ctx.fillRect(196, y0, 4, 480);
-        ctx.fillStyle = '#e8d898';
-        for (let dy = 8; dy < 480; dy += 28) ctx.fillRect(179, y0 + dy, 2, 14);
-        // Sparkling blue river crossing with steel bridge!
         ctx.fillStyle = '#1b5fa8';
         ctx.fillRect(0, y0 + 160, W, 42);
-        ctx.fillStyle = '#3ca0e8';
-        for (let rx = 8; rx < W; rx += 32) ctx.fillRect(rx, y0 + 174 + (rx % 10), 16, 3);
-        ctx.fillStyle = '#586274';
-        ctx.fillRect(150, y0 + 156, 60, 50);
-        ctx.fillStyle = '#9aa6ba';
-        ctx.fillRect(152, y0 + 158, 4, 46);
-        ctx.fillRect(204, y0 + 158, 4, 46);
-        // Scattered pine tree clumps
-        ctx.fillStyle = '#1e4a22';
-        for (const [tx, ty] of [[42,84],[82,110],[290,82],[318,108],[66,310],[92,340],[268,388],[310,414]]) {
-          ctx.beginPath(); ctx.arc(tx, y0 + ty, 13, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#2d6e30';
-          ctx.beginPath(); ctx.arc(tx - 2, y0 + ty - 2, 9, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#1e4a22';
-        }
       }
     } else if (this.stageIdx === 1) {
-      // Stage 2: Deep Azure Ocean & Naval Islands!
+      if (bg && bg.stage2) {
+        this._tileBg(ctx, bg.stage2, sy);
+        // Live animated ocean sun-glints & naval pier beacon strobes
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (const off of [-H, 0]) {
+          const y0 = sy + off;
+          for (let k = 0; k < 28; k++) {
+            const sa = 0.5 + 0.5 * Math.sin(this.time * 3.6 + k * 1.7);
+            if (sa < 0.62) continue;
+            ctx.fillStyle = `rgba(225, 248, 255, ${((sa - 0.62) * 1.9).toFixed(3)})`;
+            ctx.fillRect((k * 89 + 19) % W, y0 + ((k * 137) % H), 6, 1.4);
+          }
+          if (Math.sin(this.time * 4.4) > 0.3) {
+            this._glow(ctx, '#ff6838', 124, y0 + 136, 12, 0.8);
+            this._glow(ctx, '#4ee8ff', 316, y0 + 344, 12, 0.8);
+          }
+        }
+        ctx.restore();
+        return;
+      }
       ctx.fillStyle = '#124682';
       ctx.fillRect(0, 0, W, H);
-      for (let tileY = -480; tileY <= 480; tileY += 480) {
-        const y0 = tileY + sy;
-        ctx.fillStyle = '#1e63ad';
-        for (let dy = 0; dy < 480; dy += 30) {
-          ctx.fillRect((dy * 7) % 290, y0 + dy, 54, 4);
-        }
-        ctx.fillStyle = 'rgba(180, 232, 255, 0.35)';
-        for (let dy = 12; dy < 480; dy += 44) {
-          ctx.fillRect((dy * 13) % 310, y0 + dy, 24, 2);
-        }
-        // Sun-glint shimmer sparkles dancing on the waves
-        for (let k = 0; k < 22; k++) {
-          const sa = 0.5 + 0.5 * Math.sin(this.time * 3.2 + k * 1.7);
-          if (sa < 0.55) continue;
-          ctx.fillStyle = `rgba(235, 250, 255, ${((sa - 0.55) * 1.6).toFixed(3)})`;
-          ctx.fillRect((k * 89 + 23) % W, y0 + ((k * 137) % 480), 6, 1.5);
-        }
-        // Naval island outcrops
-        ctx.fillStyle = '#d6be86';
-        ctx.beginPath(); ctx.ellipse(48, y0 + 120, 44, 64, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(314, y0 + 340, 48, 70, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#387a42';
-        ctx.beginPath(); ctx.ellipse(46, y0 + 118, 34, 52, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(316, y0 + 338, 36, 56, 0, 0, Math.PI * 2); ctx.fill();
-      }
     } else if (this.stageIdx === 2) {
-      // Stage 3: Sunset Industrial Fortress Decking!
+      if (bg && bg.stage3) {
+        this._tileBg(ctx, bg.stage3, sy);
+        // Pulsing molten furnace under-glow in cooling trenches + runway approach strobes!
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const heat = 0.25 + 0.20 * Math.sin(this.time * 4.2);
+        const chase = Math.floor(this.time * 8) % 15;
+        for (const off of [-H, 0]) {
+          const y0 = sy + off;
+          ctx.fillStyle = `rgba(255, 118, 28, ${heat.toFixed(3)})`;
+          ctx.fillRect(2, y0, 24, H);
+          ctx.fillRect(W - 26, y0, 24, H);
+          // Warm vent core glow
+          this._glow(ctx, '#ff7822', 148, y0 + 150, 34, heat * 1.4);
+          this._glow(ctx, '#ff7822', W - 148, y0 + 150, 34, heat * 1.4);
+          this._glow(ctx, '#ff7822', 148, y0 + 390, 34, heat * 1.4);
+          this._glow(ctx, '#ff7822', W - 148, y0 + 390, 34, heat * 1.4);
+          // Chase-lit amber runway guide beacons
+          const cy = y0 + (14 - chase) * 32 + 12;
+          this._glow(ctx, '#ffd25a', W / 2, cy, 22, 0.78);
+        }
+        ctx.restore();
+        return;
+      }
       ctx.fillStyle = '#3a242c';
       ctx.fillRect(0, 0, W, H);
-      for (let tileY = -480; tileY <= 480; tileY += 480) {
-        const y0 = tileY + sy;
-        ctx.fillStyle = '#4e333c';
-        for (let dy = 0; dy < 480; dy += 60) {
-          ctx.fillRect(16, y0 + dy + 6, W - 32, 48);
-          ctx.strokeStyle = '#24141a';
-          ctx.strokeRect(16, y0 + dy + 6, W - 32, 48);
-        }
-        // Twin armored rail lines
-        ctx.fillStyle = '#807078';
-        ctx.fillRect(88, y0, 4, 480); ctx.fillRect(116, y0, 4, 480);
-        ctx.fillRect(240, y0, 4, 480); ctx.fillRect(268, y0, 4, 480);
-        // Amber caution runway stripes
-        ctx.fillStyle = '#d98826';
-        for (let dy = 0; dy < 480; dy += 32) {
-          ctx.fillRect(174, y0 + dy, 12, 16);
-        }
-      }
     } else {
-      // Stage 4: Deep Orbital Starfield + Metallic Carrier Deck!
-      ctx.fillStyle = '#070a16';
-      ctx.fillRect(0, 0, W, H);
+      // Stage 4: Two-layer true parallax — slow cosmic nebula & planet behind orbital carrier superstructure!
+      if (bg && bg.stage4Space) {
+        this._tileBg(ctx, bg.stage4Space, this.spaceScrollY);
+      } else {
+        ctx.fillStyle = '#070a16';
+        ctx.fillRect(0, 0, W, H);
+      }
+      // Mid-layer drifting parallax stars visible through the orbital superstructure gaps!
       for (const s of this.stars) {
         ctx.fillStyle = s.col;
         ctx.fillRect(Math.round(s.x), Math.round(s.y), s.sz, s.sz);
       }
-      for (let tileY = -480; tileY <= 480; tileY += 480) {
-        const y0 = tileY + sy;
-        ctx.fillStyle = 'rgba(38, 48, 76, 0.72)';
-        ctx.fillRect(46, y0, W - 92, 480);
-        ctx.strokeStyle = '#5e74a8';
-        for (let dy = 0; dy < 480; dy += 64) ctx.strokeRect(52, y0 + dy + 4, W - 104, 56);
-        // Glowing cyan energy conduits
-        ctx.fillStyle = 'rgba(72, 224, 255, 0.55)';
-        ctx.fillRect(62, y0, 4, 480);
-        ctx.fillRect(W - 66, y0, 4, 480);
+      if (bg && bg.stage4Deck) {
+        this._tileBg(ctx, bg.stage4Deck, sy);
+        // Animated electric-cyan plasma pulses racing along conduits + breathing fusion cores!
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const pulseY = (H - ((this.time * 185) % H));
+        this._glow(ctx, '#68ecff', 88, pulseY, 24, 0.85);
+        this._glow(ctx, '#68ecff', W - 88, (pulseY + H * 0.5) % H, 24, 0.85);
+        const corePulse = 0.55 + 0.35 * Math.sin(this.time * 5.6);
+        for (const off of [-H, 0]) {
+          const y0 = sy + off;
+          for (const cy of [107.5, 267.5, 427.5]) {
+            this._glow(ctx, '#38d8ff', W / 2, y0 + cy, 34 + corePulse * 10, corePulse);
+          }
+        }
+        ctx.restore();
+      } else {
+        for (let tileY = -480; tileY <= 480; tileY += 480) {
+          const y0 = tileY + Math.floor(sy);
+          ctx.fillStyle = 'rgba(38, 48, 76, 0.72)';
+          ctx.fillRect(46, y0, W - 92, 480);
+        }
       }
     }
   }

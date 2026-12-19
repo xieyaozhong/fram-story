@@ -549,8 +549,17 @@ function makeTinted(img, color) {
   return c;
 }
 
+const BG_FILES = {
+  stage1: 'bg_stage1.jpg',
+  stage2: 'bg_stage2.jpg',
+  stage3: 'bg_stage3.jpg',
+  stage4Space: 'bg_stage4_space.jpg',
+  stage4Deck: 'bg_stage4_deck.png',
+};
+
 function loadPngBank(bank) {
   bank.png = {};
+  bank.bg = {};
   bank.shadow = {};
   bank.white = {};
   bank.pngLoaded = 0;
@@ -569,6 +578,13 @@ function loadPngBank(bank) {
     };
     img.onerror = () => { bank.pngFailed.push(key); };
     img.src = `./assets/sprites/${key}.png?${ASSET_VER}`;
+  }
+  for (const [key, file] of Object.entries(BG_FILES)) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => { bank.bg[key] = img; };
+    img.onerror = () => { bank.pngFailed.push(`bg/${file}`); };
+    img.src = `./assets/bg/${file}?${ASSET_VER}`;
   }
 }
 
