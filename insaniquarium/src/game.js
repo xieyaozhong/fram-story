@@ -1,11 +1,11 @@
 import {
   WORLD_W, WORLD_H, FLOOR_Y, CEIL_Y, SAVE_KEY, FOOD_DROP_COST,
   FOOD_QUALITY_PRICES, FOOD_LIMIT_PRICES, LASER_PRICES, FOOD_LIMIT_BY_LV,
-  FOOD_NUTRITION, LASER_DAMAGE, TANKS, STAGES, PETS, PET_ORDER,
+  FOOD_NUTRITION, LASER_DAMAGE, EXTRA_PET_SLOT_PRICE, TANKS, STAGES, PETS, PET_ORDER,
   SHOP_CATALOG, ALIENS, COIN_VALUES,
 } from './data.js';
 import { getTankBg } from './sprites.js';
-import { drawFish, drawPet, drawAlien, drawCoin, drawFood, drawMissile } from './art.js';
+import { drawFish, drawPet, drawAlien, drawCoin, drawFood, drawMissile, drawBomb, drawPetOrb } from './art.js';
 
 function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -61,10 +61,69 @@ export class InsaniGame {
           unlockedPets: Array.isArray(d.unlockedPets) ? d.unlockedPets : [],
           shells: d.shells || 0,
           bestTimeTrial: d.bestTimeTrial || 0,
+          extraPetSlot: !!d.extraPetSlot,
         };
       }
     } catch {}
-    return { maxStage: 0, unlockedPets: [], shells: 0, bestTimeTrial: 0 };
+    return { maxStage: 0, unlockedPets: [], shells: 0, bestTimeTrial: 0, extraPetSlot: false };
+  }
+
+  getMaxPets(kind = this.playKind) {
+    if (kind === 'zen') return 4;
+    return this.progress.extraPetSlot ? 4 : 3;
+  }
+
+  buyBonusPet(petId) {
+    const def = PETS[petId];
+    if (!def || !def.bonus || this.progress.unlockedPets.includes(petId)) return false;
+    if (this.progress.shells < def.shellPrice) { this.sound.play('error'); return false; }
+    this.progress.shells -= def.shellPrice;
+    this.progress.unlockedPets.push(petId);
+    if (this.selectedPets.length < this.getMaxPets('adventure')) this.selectedPets.push(petId);
+    this._saveProgress();
+    this.sound.play('hatch');
+    return true;
+  }
+
+  buyExtraPetSlot() {
+    if (this.progress.extraPetSlot || this.progress.shells < EXTRA_PET_SLOT_PRICE) {
+      this.sound.play('error');
+      return false;
+    }
+    this.progress.shells -= EXTRA_PET_SLOT_PRICE;
+    this.progress.extraPetSlot = true;
+    this._saveProgress();
+    this.sound.play('king');
+    return true;
+  }
+
+  _petEffId(p) {
+    return p.id === 'presto' && p.morphed ? p.morphed : p.id;
+  }
+
+  hasActivePet(id) {
+    return this.pets.some((p) => this._petEffId(p) === id);
+  }
+
+  morphPresto(targetPetId) {
+    const p = this.pets.find((x) => x.id === 'presto');
+    if (!p || !PETS[targetPetId] || targetPetId === 'presto') return false;
+    if (p.morphCd > 0) return false;
+    // Release any Wadsworth sheltered fish before morphing away!
+    if (p.sheltered && p.sheltered.length) {
+      this._releaseSheltered(p);
+    }
+    p.morphed = targetPetId;
+    p.morphCd = 8;
+    p.hasPearl = false; p.openAmt = 0; p.charged = false; p.ready = false;
+    p.timer = this._petInitTimer(targetPetId);
+    if (this._isFloorPet(targetPetId)) p.y = FLOOR_Y - 14;
+    else if (p.y > FLOOR_Y - 30) p.y = FLOOR_Y - 64;
+    this.sound.play('king');
+    this.spawnBurst(p.x, p.y, '#c77dff', 20);
+    this.cb.onToast(`✨ 普雷斯托變身成了「${PETS[targetPetId].name}」！`, 2200);
+    this.cb.onSyncPets(this.pets);
+    return true;
   }
 
   _saveProgress() {
@@ -80,11 +139,15 @@ export class InsaniGame {
     this.flyingCoins = [];
     this.aliens = [];
     this.missiles = [];
+    this.bombs = [];
+    this.petOrbs = [];
     this.lasers = [];
     this.ripples = [];
     this.particles = [];
     this.floats = [];
     this.portal = null;
+    this.nextAlienPreview = null;
+    this.sneezeDelayedWave = false;
     this.shake = 0;
     for (let i = 0; i < 6; i++) {
       this._spawnFish('guppy', 140 + i * 130, 140 + (i % 3) * 95, i % 3 === 0 ? 3 : i % 2 === 0 ? 2 : 1);
@@ -97,7 +160,7 @@ export class InsaniGame {
     this.playKind = kind;
     this.stageIndex = clamp(stageIndex, 0, STAGES.length - 1);
     const st = STAGES[this.stageIndex];
-    this.stage = kind === 'adventure' ? st : {
+    this.stage = kind === 'adventure' ? { ...st, slots: [...st.slots] } : {
       id: kind === 'timetrial' ? 'TIME' : 'ZEN',
       tank: (stageIndex % 4) + 1,
       startMoney: kind === 'zen' ? 5000 : 400,
@@ -109,8 +172,17 @@ export class InsaniGame {
       alienInterval: kind === 'zen' ? 999999 : 48,
       aliens: ['sylvester', 'balrog', 'gus'],
       unlockPet: null,
-      tip: kind === 'timetrial' ? '計時 3 分鐘！盡可能賺取最高總金額！' : '自由養成模式：無外星人威脅，盡情打造夢幻水族館！',
+      tip: kind === 'timetrial' ? '計時 3 分鐘！盡可能賺取最高總金額！' : '自由養成模式：無外星人威脅，開放全部 24 隻原版寵物！',
     };
+
+    const maxP = this.getMaxPets(kind);
+    const activePets = petIds.slice(0, maxP);
+    // Blip unlocks empty shop slots early!
+    if (activePets.includes('blip') && kind === 'adventure') {
+      if (!this.stage.slots[3]) this.stage.slots[3] = 'carnivore';
+      if (!this.stage.slots[4]) this.stage.slots[4] = 'breeder';
+      if (!this.stage.slots[5]) this.stage.slots[5] = 'laser';
+    }
 
     this.tankId = this.stage.tank;
     this.money = this.stage.startMoney;
@@ -125,6 +197,8 @@ export class InsaniGame {
     this.alienTimer = this.stage.alienInterval;
     this.alienWave = 0;
     this.portal = null;
+    this.nextAlienPreview = null;
+    this.sneezeDelayedWave = false;
     this.shake = 0;
 
     this.fish = [];
@@ -134,6 +208,8 @@ export class InsaniGame {
     this.flyingCoins = [];
     this.aliens = [];
     this.missiles = [];
+    this.bombs = [];
+    this.petOrbs = [];
     this.lasers = [];
     this.ripples = [];
     this.particles = [];
@@ -143,7 +219,6 @@ export class InsaniGame {
       this._spawnFish('guppy', 260 + i * 160, 140 + (i % 2) * 80, 0);
     }
 
-    const activePets = petIds.slice(0, 3);
     activePets.forEach((pid, idx) => this._spawnPet(pid, idx));
 
     this.mode = 'playing';
@@ -151,7 +226,7 @@ export class InsaniGame {
     this.sound.playBGM(TANKS[this.tankId - 1].bgm);
     this.cb.onSyncShop();
     this.cb.onSyncHUD();
-    this.cb.onSyncPets(activePets);
+    this.cb.onSyncPets(this.pets);
     this.cb.onWarning(null);
     if (this.stage.tip) this.cb.onToast(this.stage.tip, 4200);
   }
@@ -182,18 +257,36 @@ export class InsaniGame {
     return f;
   }
 
+  _isFloorPet(id) {
+    return id === 'stinky' || id === 'niko' || id === 'rufus' || id === 'rhubarb';
+  }
+
+  _petInitTimer(id) {
+    return {
+      niko: 14, prego: 13, zorf: 5, vert: 6, meryl: 14, shrapnel: 10,
+      amp: 24, gash: 22, nostradamus: 11, walter: 9,
+    }[id] || 2;
+  }
+
   _spawnPet(id, idx) {
-    const isFloor = id === 'stinky' || id === 'niko';
+    const floor = this._isFloorPet(id);
     this.pets.push({
       id,
-      x: 240 + idx * 240,
-      y: id === 'niko' ? FLOOR_Y - 12 : id === 'stinky' ? FLOOR_Y - 14 : 180 + idx * 60,
+      morphed: null,
+      morphCd: 0,
+      x: 180 + idx * 195,
+      y: id === 'niko' ? FLOOR_Y - 12 : floor ? FLOOR_Y - 14 : id === 'nimbus' ? FLOOR_Y - 58 : 165 + (idx % 3) * 70,
       vx: 35, vy: 12, flip: 1,
-      timer: id === 'niko' ? 14 : id === 'prego' ? 13 : id === 'zorf' ? 5 : id === 'vert' ? 6 : 2,
+      timer: this._petInitTimer(id),
       hasPearl: false,
       openAmt: 0,
       pearlExpire: 0,
       attackCd: 0,
+      singTimer: 0,
+      sheltered: [],
+      charged: false,
+      ready: false,
+      eaten: 0,
     });
   }
 
@@ -308,17 +401,58 @@ export class InsaniGame {
         }
       }
 
-      // 3. Collect Niko's open pearl!
+      // 3. Click Shrapnel's bombs ($150!) before they explode
+      for (let i = this.bombs.length - 1; i >= 0; i--) {
+        const b = this.bombs[i];
+        if (Math.hypot(b.x - x, b.y - y) <= 28) {
+          this.bombs.splice(i, 1);
+          this._collectValue(b.x, b.y, 'bomb');
+          return;
+        }
+      }
+
+      // 4. Interactive Pets: Niko pearl, Amp lightning discharge, Walter punch, Presto morph
       for (const p of this.pets) {
-        if (p.id === 'niko' && p.hasPearl && Math.hypot(p.x - x, p.y - y) <= 36) {
+        const eid = this._petEffId(p);
+        if (Math.hypot(p.x - x, p.y - y) > 40) continue;
+        if (eid === 'niko' && p.hasPearl) {
           p.hasPearl = false;
           p.timer = 15;
           this._collectValue(p.x, p.y - 6, 'pearl');
           return;
         }
+        if (eid === 'amp' && p.charged) {
+          p.charged = false;
+          p.timer = 26;
+          this._triggerAmpShock(p);
+          return;
+        }
+        if (eid === 'walter' && p.ready) {
+          p.ready = false;
+          p.timer = 10;
+          this._triggerWalterPunch(p);
+          return;
+        }
+        if (p.id === 'presto' && p.morphCd <= 0 && this.cb.onPrestoClick) {
+          this.cb.onPrestoClick(p);
+          return;
+        }
       }
 
-      // 4. Collect coins / diamonds / pearls / stars / chests!
+      // 5. Collect Nostradamus's funny $1 sneeze bubble if clicked directly
+      for (let i = this.foods.length - 1; i >= 0; i--) {
+        const fd = this.foods[i];
+        if (fd.kind === 'snot' && Math.hypot(fd.x - x, fd.y - y) <= 22) {
+          this.foods.splice(i, 1);
+          this.money += 1; this.earned += 1;
+          this.sound.play('coin');
+          this.floats.push({ x: fd.x, y: fd.y - 8, text: '+$1', col: '#d9ff85', t: 0.8 });
+          this.cb.onSyncHUD(true);
+          return;
+        }
+      }
+
+      // 6. Collect coins / diamonds / pearls / stars / chests!
       for (let i = this.coins.length - 1; i >= 0; i--) {
         const c = this.coins[i];
         if (Math.hypot(c.x - x, c.y - y) <= (c.type === 'chest' ? 30 : 24)) {
@@ -482,20 +616,41 @@ export class InsaniGame {
       }
     }
 
-    // Alien wave timer
+    // Alien wave timer (supports Nostradamus sneeze delay & Blip 7s early radar preview!)
     if (this.aliens.length === 0 && !this.portal && this.stage.alienInterval < 9999) {
       this.alienTimer -= s;
-      if (this.alienTimer <= 0) {
+      if (this.alienTimer <= 5 && !this.sneezeDelayedWave && this.hasActivePet('nostradamus')) {
+        this.sneezeDelayedWave = true;
+        this.alienTimer += 12;
+        this.nextAlienPreview = null;
+        this.sound.play('drop');
+        const np = this.pets.find((p) => this._petEffId(p) === 'nostradamus');
+        if (np) this.spawnBurst(np.x + np.flip * 22, np.y, '#d9ff85', 14);
+        this.cb.onToast('🤧 諾查丹瑪斯打了大噴嚏，把外星人入侵延後 12 秒！', 2800);
+      }
+      if (this.alienTimer <= 7 && !this.nextAlienPreview) {
         const pool = this.stage.aliens;
         const type = pool[this.alienWave % pool.length];
-        this.alienWave++;
-        this.alienTimer = Math.max(30, this.stage.alienInterval - this.alienWave * 2);
-        this.portal = {
+        this.nextAlienPreview = {
           x: 180 + Math.random() * (WORLD_W - 360),
           y: 120 + Math.random() * (WORLD_H - 260),
           type,
+        };
+      }
+      if (this.alienTimer <= 0) {
+        const preview = this.nextAlienPreview;
+        const pool = this.stage.aliens;
+        const type = preview ? preview.type : pool[this.alienWave % pool.length];
+        this.alienWave++;
+        this.alienTimer = Math.max(30, this.stage.alienInterval - this.alienWave * 2);
+        this.sneezeDelayedWave = false;
+        this.portal = {
+          x: preview ? preview.x : 180 + Math.random() * (WORLD_W - 360),
+          y: preview ? preview.y : 120 + Math.random() * (WORLD_H - 260),
+          type,
           t: 2.6,
         };
+        this.nextAlienPreview = null;
         this.sound.play('siren');
         this.sound.playBGM('alien');
         this.cb.onWarning(`⚠ 警告！「${ALIENS[type].name}」即將現身！${ALIENS[type].feedToKill ? '（請餵食撐爆牠！）' : '（點擊射擊擊退！）'}`);
@@ -523,14 +678,17 @@ export class InsaniGame {
     this._updateFoods(s);
     this._updateFish(s, false);
     this._updatePets(s);
+    this._updateBombsAndOrbs(s);
     this._updateAliens(s);
     this._updateCoins(s);
     this._updateFX(s);
 
-    // Check Game Over (0 alive fish and can't afford $100 guppy and no Prego)
-    const aliveFish = this.fish.filter((f) => !f.dead).length;
-    const hasPrego = this.pets.some((p) => p.id === 'prego');
-    if (aliveFish === 0 && !hasPrego && this.money < 100 && this.coins.length === 0 && this.playKind !== 'zen') {
+    // Check Game Over (count Wadsworth sheltered fish & Angie resurrecting dead fish too)
+    const shelteredCount = this.pets.reduce((n, p) => n + (p.sheltered ? p.sheltered.length : 0), 0);
+    const aliveFish = this.fish.filter((f) => !f.dead).length + shelteredCount;
+    const hasPrego = this.hasActivePet('prego');
+    const hasAngieRescuing = this.hasActivePet('angie') && this.fish.some((f) => f.dead);
+    if (aliveFish === 0 && !hasPrego && !hasAngieRescuing && this.money < 100 && this.coins.length === 0 && this.playKind !== 'zen') {
       this.mode = 'gameover';
       this.sound.play('die');
       this.cb.onGameOver();
@@ -553,14 +711,15 @@ export class InsaniGame {
   }
 
   _updateFish(s, isDemo) {
-    const gumbo = this.pets.find((p) => p.id === 'gumbo' && (this.aliens.length > 0 || this.portal));
+    const gumbo = this.pets.find((p) => this._petEffId(p) === 'gumbo' && (this.aliens.length > 0 || this.portal));
+    const hasAngie = this.hasActivePet('angie');
     for (let i = this.fish.length - 1; i >= 0; i--) {
       const f = this.fish[i];
       if (f.chomp > 0) f.chomp -= s;
       if (f.dead) {
-        f.y += 32 * s;
-        f.deadAlpha -= s * 0.45;
-        if (f.y > FLOOR_Y + 12 || f.deadAlpha <= 0) this.fish.splice(i, 1);
+        f.y = Math.min(FLOOR_Y - 10, f.y + (hasAngie ? 14 : 32) * s);
+        f.deadAlpha -= s * (hasAngie ? 0.16 : 0.45);
+        if ((!hasAngie && f.y > FLOOR_Y + 12) || f.deadAlpha <= 0) this.fish.splice(i, 1);
         continue;
       }
       f.aliveTime += s;
@@ -634,6 +793,10 @@ export class InsaniGame {
               this.sound.play('king');
               this.spawnBurst(f.x, f.y, '#ff70d9', 16);
               f.hunger = 100;
+            } else if (target.kind === 'snot') {
+              f.hunger = 100;
+              this._dropCoin(f.x, f.y + 8, 'gold');
+              this.spawnBurst(f.x, f.y, '#d9ff85', 8);
             } else {
               f.hunger = Math.min(100, f.hunger + FOOD_NUTRITION[target.lv || 1]);
               f.eaten += target.lv || 1;
@@ -726,10 +889,80 @@ export class InsaniGame {
     }
   }
 
+  _forceFishDrop(f) {
+    if (f.dead) return;
+    if (f.type === 'guppy') {
+      if (f.isStar) this._dropCoin(f.x, f.y + 8, 'star');
+      else if (f.stage === 1) this._dropCoin(f.x, f.y + 8, 'silver');
+      else if (f.stage === 2) this._dropCoin(f.x, f.y + 8, 'gold');
+      else if (f.stage === 3) this._dropCoin(f.x, f.y + 8, 'diamond');
+    } else if (f.type === 'carnivore') this._dropCoin(f.x, f.y + 10, 'diamond');
+    else if (f.type === 'cruncher') this._dropCoin(f.x, f.y - 12, 'beetle');
+    else if (f.type === 'beetlemuncher') this._dropCoin(f.x, f.y + 10, 'big_pearl');
+    else if (f.type === 'ultravore') this._dropCoin(f.x, f.y + 14, 'chest');
+  }
+
+  _releaseSheltered(p) {
+    if (!p.sheltered || p.sheltered.length === 0) return;
+    for (const f of p.sheltered) {
+      f.x = clamp(p.x + (Math.random() - 0.5) * 40, 44, WORLD_W - 44);
+      f.y = clamp(p.y + (Math.random() - 0.5) * 26, CEIL_Y + 24, FLOOR_Y - 24);
+      f.vx = (Math.random() - 0.5) * 90;
+      f.vy = (Math.random() - 0.5) * 50;
+      this.fish.push(f);
+    }
+    this.spawnBurst(p.x, p.y, '#7ce8ff', 16);
+    this.sound.play('birth');
+    p.sheltered = [];
+  }
+
+  _triggerAmpShock(p) {
+    this.sound.play('alien_boom');
+    this.shake = 0.24;
+    this.spawnBurst(p.x, p.y, '#fef08a', 26);
+    this.spawnBurst(p.x, p.y, '#38bdf8', 20);
+    let count = 0;
+    for (let i = this.fish.length - 1; i >= 0; i--) {
+      const f = this.fish[i];
+      if (!f.dead && f.type === 'guppy') {
+        this._dropCoin(f.x, f.y, 'diamond');
+        this.spawnBurst(f.x, f.y, '#fef08a', 10);
+        if (this.playKind !== 'zen') this.fish.splice(i, 1);
+        count++;
+      }
+    }
+    this.cb.onToast(count > 0 ? `⚡ 安普釋放高壓雷電，將 ${count} 隻孔雀魚化為 $200 鑽石！` : '⚡ 安普釋放了高壓電光！', 2400);
+  }
+
+  _triggerWalterPunch(p) {
+    this.sound.play('alien_boom');
+    this.shake = 0.14;
+    this.spawnBurst(p.x + p.flip * 24, p.y, '#ff595e', 18);
+    let drops = 0;
+    for (const f of this.fish) {
+      if (!f.dead) {
+        this._forceFishDrop(f);
+        f.hunger = Math.max(18, f.hunger - 10);
+        drops++;
+      }
+    }
+    for (const op of this.pets) {
+      if (this._petEffId(op) === 'brinkley') {
+        this._dropCoin(op.x, op.y - 10, 'diamond');
+        drops++;
+      }
+    }
+    this.cb.onToast(`🥊 華特使出企鵝重拳！逼出 ${drops} 份寶物！`, 2000);
+  }
+
   _updatePets(s) {
     const danger = this.aliens.length > 0 || !!this.portal;
     for (const p of this.pets) {
-      if (p.id === 'stinky') {
+      if (p.morphCd > 0) p.morphCd = Math.max(0, p.morphCd - s);
+      if (p.singTimer > 0) p.singTimer = Math.max(0, p.singTimer - s);
+      const eid = this._petEffId(p);
+
+      if (eid === 'stinky') {
         p.hiding = danger;
         if (!danger) {
           const target = this._nearest(p, this.coins.filter((c) => c.type !== 'star' && c.type !== 'beetle'));
@@ -747,7 +980,7 @@ export class InsaniGame {
           p.x = clamp(p.x + p.vx * s, 36, WORLD_W - 36);
           if (Math.abs(p.vx) > 4) p.flip = p.vx >= 0 ? 1 : -1;
         }
-      } else if (p.id === 'niko') {
+      } else if (eid === 'niko') {
         if (p.hasPearl) {
           p.openAmt = Math.min(1, p.openAmt + s * 3);
           p.pearlExpire -= s;
@@ -761,7 +994,7 @@ export class InsaniGame {
             this.sound.play('birth');
           }
         }
-      } else if (p.id === 'itchy') {
+      } else if (eid === 'itchy') {
         p.attackCd = Math.max(0, p.attackCd - s);
         const foe = this._nearest(p, this.aliens.filter((a) => !a.feedToKill));
         if (foe) {
@@ -781,7 +1014,7 @@ export class InsaniGame {
           if (p.timer <= 0) { p.timer = 2; p.vx = (Math.random() - 0.5) * 90; p.vy = (Math.random() - 0.5) * 40; }
         }
         this._moveFloatPet(p, s);
-      } else if (p.id === 'prego') {
+      } else if (eid === 'prego') {
         p.timer -= s;
         if (p.timer <= 0) {
           p.timer = 14.5;
@@ -792,7 +1025,7 @@ export class InsaniGame {
           }
         }
         this._wanderPet(p, s, 45);
-      } else if (p.id === 'zorf') {
+      } else if (eid === 'zorf') {
         p.timer -= s;
         if (p.timer <= 0) {
           p.timer = 3.8;
@@ -803,7 +1036,7 @@ export class InsaniGame {
           }
         }
         this._wanderPet(p, s, 50);
-      } else if (p.id === 'clyde') {
+      } else if (eid === 'clyde') {
         const target = this._nearest(p, this.coins.filter((c) => c.type !== 'star' && c.type !== 'beetle'));
         if (target) {
           const dx = target.x - p.x, dy = target.y - p.y, d = Math.hypot(dx, dy) || 1;
@@ -817,17 +1050,16 @@ export class InsaniGame {
         } else {
           this._wanderPet(p, s, 38);
         }
-      } else if (p.id === 'vert') {
+      } else if (eid === 'vert') {
         p.timer -= s;
         if (p.timer <= 0) {
           p.timer = 6.2;
           this._dropCoin(p.x, p.y + 8, 'gold');
         }
         this._wanderPet(p, s, 48);
-      } else if (p.id === 'gumbo') {
+      } else if (eid === 'gumbo') {
         p.glowing = danger;
         if (danger && this.aliens[0]) {
-          // Swim opposite corner from nearest alien to protect guppies!
           const safeX = this.aliens[0].x > WORLD_W / 2 ? 120 : WORLD_W - 120;
           const safeY = this.aliens[0].y > WORLD_H / 2 ? 110 : WORLD_H - 120;
           p.vx += (safeX - p.x) * s * 1.4;
@@ -837,7 +1069,299 @@ export class InsaniGame {
         } else {
           this._wanderPet(p, s, 50);
         }
+      } else if (eid === 'rufus') {
+        // Fiddler crab patrols floor and slams aliens near bottom for high damage!
+        p.attackCd = Math.max(0, p.attackCd - s);
+        const foe = this._nearest(p, this.aliens.filter((a) => !a.feedToKill));
+        if (foe) {
+          const dx = foe.x - p.x;
+          p.vx = Math.sign(dx) * Math.min(135, Math.abs(dx) * 5);
+          if (Math.abs(dx) < foe.radius + 26 && foe.y > FLOOR_Y - 155 && p.attackCd <= 0) {
+            p.attackCd = 0.72;
+            foe.hp -= 3.2;
+            foe.vy = Math.min(foe.vy, -110);
+            foe.hitFlash = 0.1;
+            this.spawnBurst(foe.x, foe.y, '#ff6b52', 10);
+            if (foe.hp <= 0) this._killAlien(this.aliens.indexOf(foe));
+          }
+        } else {
+          p.timer -= s;
+          if (p.timer <= 0) { p.timer = 2 + Math.random() * 2; p.vx = (Math.random() - 0.5) * 48; }
+        }
+        p.x = clamp(p.x + p.vx * s, 38, WORLD_W - 38);
+        p.y = FLOOR_Y - 14;
+        if (Math.abs(p.vx) > 4) p.flip = p.vx >= 0 ? 1 : -1;
+      } else if (eid === 'meryl') {
+        // Mermaid sings every 16s to make all adult/medium guppies burst coins!
+        p.timer -= s;
+        if (p.timer <= 0) {
+          p.timer = 16;
+          p.singTimer = 2.4;
+          this.sound.play('king');
+          this.spawnBurst(p.x, p.y - 16, '#ffe878', 14);
+          for (const f of this.fish) {
+            if (!f.dead && f.type === 'guppy' && f.stage >= 1) this._forceFishDrop(f);
+          }
+        }
+        this._wanderPet(p, s, 48);
+      } else if (eid === 'wadsworth') {
+        // Whale shelters small & medium guppies inside mouth during alien danger!
+        if (danger) {
+          for (let i = this.fish.length - 1; i >= 0; i--) {
+            const f = this.fish[i];
+            if (!f.dead && f.type === 'guppy' && f.stage <= 1) {
+              const dx = p.x - f.x, dy = p.y - f.y, d = Math.hypot(dx, dy) || 1;
+              f.vx += (dx / d) * 260 * s;
+              f.vy += (dy / d) * 260 * s;
+              if (d < 44) {
+                this.fish.splice(i, 1);
+                p.sheltered.push(f);
+                this.spawnBurst(p.x, p.y, '#93c5fd', 5);
+              }
+            }
+          }
+        } else if (p.sheltered.length > 0) {
+          this._releaseSheltered(p);
+        }
+        this._wanderPet(p, s, 40);
+      } else if (eid === 'seymour') {
+        // Sea turtle slows all coin drops by 50% (handled in _updateCoins)
+        this._wanderPet(p, s, 34);
+      } else if (eid === 'shrapnel') {
+        // Mechanical fish drops clickable $150 bombs
+        p.timer -= s;
+        if (p.timer <= 0) {
+          p.timer = 10.5;
+          this.bombs.push({ x: p.x, y: p.y + 14, vy: 28, age: 0 });
+          this.sound.play('drop');
+        }
+        this._wanderPet(p, s, 48);
+      } else if (eid === 'blip') {
+        // Sonar dolphin (passive hunger bars + 7s early alien reticle + early shop unlock)
+        this._wanderPet(p, s, 68);
+      } else if (eid === 'rhubarb') {
+        // Hermit crab herds low-swimming fish back upward!
+        const lowFish = this.fish.filter((f) => !f.dead && f.type !== 'starcatcher' && f.y > FLOOR_Y - 115);
+        const target = this._nearest(p, lowFish);
+        if (target) {
+          const dx = target.x - p.x;
+          p.vx = Math.sign(dx) * Math.min(120, Math.abs(dx) * 4.5);
+          if (Math.hypot(target.x - p.x, target.y - p.y) < 42) {
+            target.vy = -135;
+            target.tvy = -55;
+            this.spawnBurst(target.x, target.y + 8, '#ffd6a5', 5);
+          }
+        } else {
+          p.timer -= s;
+          if (p.timer <= 0) { p.timer = 2 + Math.random() * 2; p.vx = (Math.random() - 0.5) * 45; }
+        }
+        p.x = clamp(p.x + p.vx * s, 38, WORLD_W - 38);
+        p.y = FLOOR_Y - 14;
+        if (Math.abs(p.vx) > 4) p.flip = p.vx >= 0 ? 1 : -1;
+      } else if (eid === 'nimbus') {
+        // Manta ray bounces falling coins & food back up into mid-water!
+        const fallers = [
+          ...this.coins.filter((c) => c.type !== 'beetle' && c.y > FLOOR_Y - 105 && c.vy >= 0),
+          ...this.foods.filter((fd) => fd.y > FLOOR_Y - 105),
+        ];
+        const target = this._nearest(p, fallers);
+        if (target) {
+          const dx = target.x - p.x, dy = (target.y + 14) - p.y, d = Math.hypot(dx, dy) || 1;
+          p.vx += ((dx / d) * 165 - p.vx) * s * 5;
+          p.vy += ((dy / d) * 145 - p.vy) * s * 5;
+          if (Math.hypot(target.x - p.x, target.y - p.y) < 34) {
+            target.vy = -155;
+            if ('floorTime' in target) { target.floorTime = 0; target.fadeAlpha = 1; }
+            this.spawnBurst(target.x, target.y, '#d8b4fe', 6);
+            this.sound.play('drop');
+          }
+          this._moveFloatPet(p, s);
+        } else {
+          this._wanderPet(p, s, 60);
+        }
+      } else if (eid === 'amp') {
+        // Electric eel charges every 26s; click to zap guppies into diamonds!
+        if (!p.charged) {
+          p.timer -= s;
+          if (p.timer <= 0) {
+            p.charged = true;
+            this.sound.play('grow');
+            this.spawnBurst(p.x, p.y, '#fef08a', 14);
+          }
+        }
+        this._wanderPet(p, s, 56);
+      } else if (eid === 'gash') {
+        // Fierce great white shark: massive 4.6 dmg vs aliens, occasionally eats a guppy during peace
+        p.attackCd = Math.max(0, p.attackCd - s);
+        const foe = this._nearest(p, this.aliens.filter((a) => !a.feedToKill));
+        if (foe) {
+          const dx = foe.x - p.x, dy = foe.y - p.y, d = Math.hypot(dx, dy) || 1;
+          p.vx += ((dx / d) * 245 - p.vx) * s * 6;
+          p.vy += ((dy / d) * 245 - p.vy) * s * 6;
+          if (d < foe.radius + 20 && p.attackCd <= 0) {
+            p.attackCd = 0.62;
+            foe.hp -= 4.6;
+            foe.hitFlash = 0.1;
+            this.spawnBurst(foe.x, foe.y, '#ff595e', 10);
+            p.vx = -(dx / d) * 150;
+            if (foe.hp <= 0) this._killAlien(this.aliens.indexOf(foe));
+          }
+          this._moveFloatPet(p, s);
+        } else {
+          p.timer -= s;
+          if (p.timer <= 0 && this.playKind !== 'zen') {
+            const guppies = this.fish.filter((f) => !f.dead && f.type === 'guppy');
+            if (guppies.length > 2) {
+              const snack = this._nearest(p, guppies);
+              if (snack) {
+                const dx = snack.x - p.x, dy = snack.y - p.y, d = Math.hypot(dx, dy) || 1;
+                p.vx += ((dx / d) * 140 - p.vx) * s * 4;
+                p.vy += ((dy / d) * 140 - p.vy) * s * 4;
+                if (d < 28) {
+                  this.fish.splice(this.fish.indexOf(snack), 1);
+                  this.sound.play('eat');
+                  this.spawnBurst(snack.x, snack.y, '#ff9494', 10);
+                  p.timer = 24;
+                }
+                this._moveFloatPet(p, s);
+                continue;
+              }
+            }
+            p.timer = 6;
+          }
+          this._wanderPet(p, s, 62);
+        }
+      } else if (eid === 'angie') {
+        // Angel fish flies to any dead fish and resurrects it!
+        const fallen = this._nearest(p, this.fish.filter((f) => f.dead));
+        if (fallen) {
+          const dx = fallen.x - p.x, dy = fallen.y - p.y, d = Math.hypot(dx, dy) || 1;
+          p.vx += ((dx / d) * 180 - p.vx) * s * 6;
+          p.vy += ((dy / d) * 180 - p.vy) * s * 6;
+          if (d < 32) {
+            fallen.dead = false;
+            fallen.deadAlpha = 1;
+            fallen.hunger = 82;
+            fallen.hungry = false;
+            this.sound.play('grow');
+            this.spawnBurst(fallen.x, fallen.y, '#fff59d', 18);
+          }
+          this._moveFloatPet(p, s);
+        } else {
+          this._wanderPet(p, s, 50);
+        }
+      } else if (eid === 'presto') {
+        // Unmorphed Presto wanders playfully until clicked to morph!
+        this._wanderPet(p, s, 58);
+      } else if (eid === 'brinkley') {
+        // Diving elephant eats normal food; every 3 pellets trumpets out treasure!
+        const fd = this._nearest(p, this.foods.filter((x) => x.kind === 'food'));
+        if (fd) {
+          const dx = fd.x - p.x, dy = fd.y - p.y, d = Math.hypot(dx, dy) || 1;
+          p.vx += ((dx / d) * 120 - p.vx) * s * 4;
+          p.vy += ((dy / d) * 120 - p.vy) * s * 4;
+          if (d < 30) {
+            this.foods.splice(this.foods.indexOf(fd), 1);
+            this.sound.play('eat');
+            p.eaten = (p.eaten || 0) + 1;
+            if (p.eaten >= 3) {
+              p.eaten = 0;
+              const r = Math.random();
+              const drop = r < 0.06 ? 'chest' : r < 0.22 ? 'pearl' : r < 0.50 ? 'diamond' : 'star';
+              this._dropCoin(p.x + p.flip * 22, p.y - 10, drop, -65);
+              this.sound.play(drop === 'chest' ? 'king' : 'diamond');
+              this.spawnBurst(p.x + p.flip * 22, p.y - 10, '#ffe878', 14);
+            }
+          }
+          this._moveFloatPet(p, s);
+        } else {
+          this._wanderPet(p, s, 44);
+        }
+      } else if (eid === 'nostradamus') {
+        // Drops funny nutritious sneeze bubbles every 12s (alien delay handled in update())
+        p.timer -= s;
+        if (p.timer <= 0) {
+          p.timer = 12;
+          this.foods.push({ x: p.x + p.flip * 20, y: p.y + 4, kind: 'snot', lv: 2, vy: 28, phase: Math.random() * 6 });
+          this.sound.play('drop');
+        }
+        this._wanderPet(p, s, 46);
+      } else if (eid === 'stanley') {
+        // Sea dragon fires homing energy orbs at missiles AND all aliens (including Gus!)
+        p.attackCd = Math.max(0, p.attackCd - s);
+        if (p.attackCd <= 0 && (this.missiles.length > 0 || this.aliens.length > 0)) {
+          p.attackCd = 1.1;
+          this.petOrbs.push({ x: p.x + p.flip * 18, y: p.y - 6, vx: p.flip * 120, vy: -30, life: 4 });
+          this.sound.play('laser');
+          this.spawnBurst(p.x + p.flip * 18, p.y - 6, '#5ce1ff', 6);
+        }
+        this._wanderPet(p, s, 54);
+      } else if (eid === 'walter') {
+        // Boxing penguin charges every 10s; click to punch fish into dropping coins!
+        if (!p.ready) {
+          p.timer -= s;
+          if (p.timer <= 0) {
+            p.ready = true;
+            this.sound.play('birth');
+          }
+        }
+        this._wanderPet(p, s, 52);
       }
+    }
+  }
+
+  _updateBombsAndOrbs(s) {
+    // Shrapnel bombs
+    for (let i = this.bombs.length - 1; i >= 0; i--) {
+      const b = this.bombs[i];
+      b.age += s;
+      b.y += b.vy * s;
+      let boom = b.y >= FLOOR_Y - 6;
+      if (!boom && b.age > 1.4 && this.playKind !== 'zen') {
+        if (this.fish.some((f) => !f.dead && Math.hypot(f.x - b.x, f.y - b.y) < 26)) boom = true;
+      }
+      if (boom) {
+        this.bombs.splice(i, 1);
+        this.spawnBurst(b.x, b.y, '#ff595e', 18);
+        this.spawnBurst(b.x, b.y, '#ffe066', 12);
+        if (this.playKind !== 'zen') {
+          this.sound.play('alien_boom');
+          this.shake = Math.max(this.shake, 0.14);
+          const hasAngie = this.hasActivePet('angie');
+          for (let j = this.fish.length - 1; j >= 0; j--) {
+            const f = this.fish[j];
+            if (!f.dead && Math.hypot(f.x - b.x, f.y - b.y) < 68) {
+              if (hasAngie) { f.dead = true; f.deadAlpha = 1; }
+              else this.fish.splice(j, 1);
+            }
+          }
+        }
+      }
+    }
+    // Stanley homing energy orbs
+    for (let i = this.petOrbs.length - 1; i >= 0; i--) {
+      const o = this.petOrbs[i];
+      o.life -= s;
+      if (o.life <= 0) { this.petOrbs.splice(i, 1); continue; }
+      const target = this._nearest(o, this.missiles) || this._nearest(o, this.aliens);
+      if (target) {
+        const dx = target.x - o.x, dy = target.y - o.y, d = Math.hypot(dx, dy) || 1;
+        o.vx += ((dx / d) * 280 - o.vx) * s * 7;
+        o.vy += ((dy / d) * 280 - o.vy) * s * 7;
+        if (d < (target.radius || 18) + 12) {
+          this.petOrbs.splice(i, 1);
+          this.spawnBurst(o.x, o.y, '#5ce1ff', 10);
+          if (this.missiles.includes(target)) {
+            this.missiles.splice(this.missiles.indexOf(target), 1);
+          } else if (this.aliens.includes(target)) {
+            target.hp -= 2.4;
+            target.hitFlash = 0.09;
+            if (target.hp <= 0) this._killAlien(this.aliens.indexOf(target));
+          }
+          continue;
+        }
+      }
+      o.x += o.vx * s; o.y += o.vy * s;
     }
   }
 
@@ -883,7 +1407,8 @@ export class InsaniGame {
             a.hitFlash = 0.08;
             if (a.hp <= 0) { this._killAlien(i); continue; }
           } else if (this.fish.includes(prey)) {
-            this.fish.splice(this.fish.indexOf(prey), 1);
+            if (this.hasActivePet('angie')) { prey.dead = true; prey.deadAlpha = 1; }
+            else this.fish.splice(this.fish.indexOf(prey), 1);
             this.sound.play('eat');
             this.spawnBurst(prey.x, prey.y, '#ff595e', 14);
             this.shake = 0.14;
@@ -924,7 +1449,8 @@ export class InsaniGame {
         m.vx += ((dx / d) * 105 - m.vx) * s * 3.5;
         m.vy += ((dy / d) * 105 - m.vy) * s * 3.5;
         if (d < 20) {
-          this.fish.splice(this.fish.indexOf(prey), 1);
+          if (this.hasActivePet('angie')) { prey.dead = true; prey.deadAlpha = 1; }
+          else this.fish.splice(this.fish.indexOf(prey), 1);
           this.spawnBurst(prey.x, prey.y, '#ff595e', 14);
           this.missiles.splice(i, 1);
           continue;
@@ -936,9 +1462,11 @@ export class InsaniGame {
   }
 
   _updateCoins(s) {
+    const coinSlow = this.hasActivePet('seymour') ? 0.5 : 1;
     for (let i = this.coins.length - 1; i >= 0; i--) {
       const c = this.coins[i];
-      c.y += c.vy * s;
+      const spMul = c.type === 'beetle' || c.vy < 0 ? 1 : coinSlow;
+      c.y += c.vy * spMul * s;
       if (c.type !== 'beetle' && c.vy < 32) c.vy = Math.min(32, c.vy + 120 * s);
       if (c.type === 'beetle') {
         if (c.y < CEIL_Y) this.coins.splice(i, 1);
@@ -1052,6 +1580,21 @@ export class InsaniGame {
       ctx.beginPath(); ctx.arc(b.x - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.28, 0, Math.PI * 2); ctx.fill();
     }
 
+    // 6a. Blip early sonar warning reticle (7s before alien warp!)
+    if (this.hasActivePet('blip') && this.nextAlienPreview && !this.portal && this.aliens.length === 0) {
+      const pv = this.nextAlienPreview;
+      ctx.save();
+      ctx.translate(pv.x, pv.y);
+      ctx.strokeStyle = `rgba(110, 255, 140, ${(0.55 + Math.sin(this.time * 10) * 0.35).toFixed(2)})`;
+      ctx.lineWidth = 2.4;
+      const rr = 34 + Math.sin(this.time * 8) * 6;
+      ctx.beginPath(); ctx.arc(0, 0, rr, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-rr - 8, 0); ctx.lineTo(rr + 8, 0); ctx.moveTo(0, -rr - 8); ctx.lineTo(0, rr + 8); ctx.stroke();
+      ctx.fillStyle = '#a6ffbe'; ctx.font = '900 12px "Noto Sans TC", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(`海豚聲納：${ALIENS[pv.type]?.name || '外星人'} (${Math.max(1, Math.ceil(this.alienTimer))}s)`, 0, -rr - 10);
+      ctx.restore();
+    }
+
     // 6. Alien warp portal!
     if (this.portal) {
       const pt = this.portal;
@@ -1070,11 +1613,28 @@ export class InsaniGame {
     for (const fd of this.foods) drawFood(ctx, fd, this.time);
     for (const p of this.pets) {
       ctx.save(); ctx.translate(p.x, p.y);
-      drawPet(ctx, p.id, this.time, { flip: p.flip, hiding: p.hiding, hasPearl: p.hasPearl, openAmt: p.openAmt, angry: this.aliens.length > 0, glowing: p.glowing });
+      drawPet(ctx, p.id, this.time, {
+        flip: p.flip, hiding: p.hiding, hasPearl: p.hasPearl, openAmt: p.openAmt,
+        angry: this.aliens.length > 0, glowing: p.glowing, singing: p.singTimer > 0,
+        shelteredCount: p.sheltered ? p.sheltered.length : 0,
+        charged: p.charged, ready: p.ready, morphed: p.morphed, isPresto: p.id === 'presto',
+      });
       ctx.restore();
     }
-    for (const f of this.fish) drawFish(ctx, f, this.time);
+    const showHunger = this.hasActivePet('blip');
+    for (const f of this.fish) {
+      drawFish(ctx, f, this.time);
+      if (showHunger && !f.dead) {
+        const bw = 34, bh = 5, bx = f.x - bw / 2, by = f.y - 26 * (f.scale || 1) - 8;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.65)'; ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+        const ratio = clamp(f.hunger / 100, 0, 1);
+        ctx.fillStyle = ratio > 0.45 ? '#7dff6b' : ratio > 0.25 ? '#ffe047' : '#ff4d6d';
+        ctx.fillRect(bx, by, bw * ratio, bh);
+      }
+    }
     for (const c of this.coins) drawCoin(ctx, c, this.time);
+    for (const b of this.bombs) drawBomb(ctx, b, this.time);
+    for (const o of this.petOrbs) drawPetOrb(ctx, o, this.time);
     for (const a of this.aliens) drawAlien(ctx, a, this.time);
 
     // Homing missiles

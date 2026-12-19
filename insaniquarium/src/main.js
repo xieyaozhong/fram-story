@@ -1,4 +1,4 @@
-import { WORLD_W, WORLD_H, TANKS, STAGES, PETS, PET_ORDER } from './data.js';
+import { WORLD_W, WORLD_H, EXTRA_PET_SLOT_PRICE, TANKS, STAGES, PETS, PET_ORDER } from './data.js';
 import { Sound } from './audio.js';
 import { drawPet, drawShopIcon, drawEgg } from './art.js';
 import {
@@ -30,6 +30,7 @@ const game = new InsaniGame(canvas, sound, {
   onSyncHUD: syncHUD,
   onSyncPets: renderActivePetsHud,
   onToast: showToast,
+  onPrestoClick: openMorphModal,
   onWarning: (msg) => {
     const b = $('alien-banner');
     if (msg) { $('alien-banner-text').textContent = msg; b.classList.remove('hidden'); }
@@ -102,6 +103,7 @@ function goTitle() {
   $('pet-modal').classList.add('hidden');
   $('hatch-modal').classList.add('hidden');
   $('tex-modal').classList.add('hidden');
+  $('morph-modal').classList.add('hidden');
   $('title-overlay').classList.remove('hidden');
   game.returnToTitle();
   renderTitle();
@@ -161,35 +163,96 @@ function syncHUD(pop = false) {
   }
 }
 
-function renderActivePetsHud(petIds) {
+function renderActivePetsHud(petList) {
   const wrap = $('active-pets-hud');
   wrap.innerHTML = '';
-  if (!petIds.length) { wrap.classList.add('hidden'); return; }
+  const items = (petList || []).map((x) => (typeof x === 'string' ? { id: x, morphed: null } : x));
+  if (!items.length) { wrap.classList.add('hidden'); return; }
   wrap.classList.remove('hidden');
-  for (const pid of petIds) {
+  for (const p of items) {
+    const effId = p.id === 'presto' && p.morphed ? p.morphed : p.id;
     const pill = document.createElement('div');
-    pill.className = 'pet-pill';
+    pill.className = 'pet-pill' + (p.id === 'presto' ? ' presto-pill' : '');
     const c = document.createElement('canvas'); c.width = 24; c.height = 24;
-    const ctx = c.getContext('2d'); ctx.translate(12, 12); ctx.scale(0.36, 0.36);
-    drawPet(ctx, pid, 0, { hasPearl: true, openAmt: 0.7 });
+    const ctx = c.getContext('2d'); ctx.translate(12, 12); ctx.scale(0.32, 0.32);
+    drawPet(ctx, effId, 0, { hasPearl: true, openAmt: 0.7 });
     pill.appendChild(c);
-    pill.insertAdjacentHTML('beforeend', `<span>${PETS[pid].name}</span>`);
+    const label = p.id === 'presto' ? (p.morphed ? `${PETS[p.morphed].name} ↻` : '普雷斯托 ↻') : PETS[effId].name;
+    pill.insertAdjacentHTML('beforeend', `<span>${label}</span>`);
+    if (p.id === 'presto') {
+      pill.title = '點擊切換普雷斯托變身形態';
+      pill.onclick = () => {
+        if (game.mode === 'playing') openMorphModal(p);
+      };
+    }
     wrap.appendChild(pill);
   }
+}
+
+function openMorphModal(prestoPet) {
+  if (!prestoPet) return;
+  if (prestoPet.morphCd > 0) {
+    showToast(`普雷斯托變身冷卻中（剩餘 ${Math.ceil(prestoPet.morphCd)} 秒）`);
+    return;
+  }
+  game.mode = 'paused';
+  const grid = $('morph-grid');
+  grid.innerHTML = '';
+  const pool = game.playKind === 'zen'
+    ? PET_ORDER.filter((id) => id !== 'presto')
+    : game.progress.unlockedPets.filter((id) => id !== 'presto');
+  const usable = pool.length > 0 ? pool : ['stinky', 'niko', 'itchy', 'prego', 'zorf'];
+  for (const pid of usable) {
+    const def = PETS[pid];
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'pet-card' + (prestoPet.morphed === pid ? ' selected' : '');
+    const c = document.createElement('canvas'); c.width = 48; c.height = 44;
+    const ctx = c.getContext('2d'); ctx.translate(24, 22); ctx.scale(0.56, 0.56);
+    drawPet(ctx, pid, 0, { hasPearl: true, openAmt: 0.7 });
+    card.appendChild(c);
+    card.insertAdjacentHTML('beforeend', `<div class="pet-card-name">${def.name}</div><div class="pet-card-role">${def.role}</div>`);
+    card.onclick = () => {
+      $('morph-modal').classList.add('hidden');
+      game.mode = 'playing';
+      game.morphPresto(pid);
+    };
+    grid.appendChild(card);
+  }
+  $('morph-modal').classList.remove('hidden');
 }
 
 function openPetModal(kind, stageIdx, showStagePicker = false) {
   pendingKind = kind;
   pendingStage = stageIdx;
   pendingShowStagePicker = showStagePicker;
+  const maxPets = game.getMaxPets(kind);
   $('title-overlay').classList.add('hidden');
   $('hatch-modal').classList.add('hidden');
   $('pet-modal').classList.remove('hidden');
   $('pet-modal-title').textContent = kind === 'zen'
-    ? '自由養成：挑選水族箱與寵物（最多 3 隻）'
+    ? `自由養成：挑選水族箱與全部 24 隻原版寵物（最多 ${maxPets} 隻）`
     : kind === 'timetrial'
-      ? '計時挑戰：挑選水族箱與寵物（最多 3 隻）'
-      : `Tank ${STAGES[stageIdx].id}：選擇出戰寵物（最多 3 隻）`;
+      ? `計時挑戰：挑選水族箱與出戰寵物（最多 ${maxPets} 隻）`
+      : `Tank ${STAGES[stageIdx].id}：選擇出戰寵物（最多 ${maxPets} 隻）`;
+
+  $('shell-balance').textContent = kind === 'zen'
+    ? `🐚 貝殼幣：${game.progress.shells}（自由模式全 24 隻寵物＋4 格免費體驗！）`
+    : `🐚 貝殼幣：${game.progress.shells}（可購買下方 4 隻金色獎勵寵物或第 4 格出戰槽）`;
+  const btnSlot4 = $('btn-buy-slot4');
+  if (game.progress.extraPetSlot) {
+    btnSlot4.textContent = '✓ 已解鎖 4 格出戰槽';
+    btnSlot4.disabled = true;
+  } else {
+    btnSlot4.textContent = `🔓 解鎖第 4 格出戰槽（🐚 ${EXTRA_PET_SLOT_PRICE}）`;
+    btnSlot4.disabled = game.progress.shells < EXTRA_PET_SLOT_PRICE;
+    btnSlot4.onclick = () => {
+      if (game.buyExtraPetSlot()) {
+        showToast('🎉 已永久解鎖第 4 格寵物出戰槽！');
+        openPetModal(kind, pendingStage, showStagePicker);
+      }
+    };
+  }
 
   const sp = $('stage-picker');
   sp.innerHTML = '';
@@ -198,7 +261,7 @@ function openPetModal(kind, stageIdx, showStagePicker = false) {
     STAGES.forEach((st, i) => {
       const b = document.createElement('button');
       b.className = 'stage-btn' + (i === pendingStage ? ' active' : '');
-      b.textContent = `Tank ${st.id}`;
+      b.textContent = `${st.id}`;
       b.disabled = i > game.progress.maxStage;
       b.onclick = () => { pendingStage = i; openPetModal(kind, i, true); };
       sp.appendChild(b);
@@ -222,20 +285,38 @@ function openPetModal(kind, stageIdx, showStagePicker = false) {
   for (const pid of PET_ORDER) {
     const p = PETS[pid];
     const unlocked = allAllowed || game.progress.unlockedPets.includes(pid);
+    const buyableBonus = !unlocked && p.bonus && game.progress.shells >= p.shellPrice;
     const sel = unlocked && game.selectedPets.includes(pid);
     const card = document.createElement('button');
-    card.className = `pet-card ${!unlocked ? 'locked' : ''} ${sel ? 'selected' : ''}`;
-    const c = document.createElement('canvas'); c.width = 58; c.height = 54;
-    const ctx = c.getContext('2d'); ctx.translate(29, 28); ctx.scale(0.75, 0.75);
+    card.className = `pet-card ${p.bonus ? 'bonus-card' : ''} ${!unlocked ? 'locked' : ''} ${buyableBonus ? 'bonus-buyable' : ''} ${sel ? 'selected' : ''}`;
+    const c = document.createElement('canvas'); c.width = 48; c.height = 44;
+    const ctx = c.getContext('2d'); ctx.translate(24, 22); ctx.scale(0.56, 0.56);
     drawPet(ctx, pid, 0, { hasPearl: true, openAmt: 0.7 });
     card.appendChild(c);
-    card.insertAdjacentHTML('beforeend', `${sel ? '<span class="pet-check">✓</span>' : ''}<div class="pet-card-name">${unlocked ? p.name : '？？？'}</div><div class="pet-card-role">${unlocked ? p.role : '通關解鎖'}</div>`);
+    const subText = unlocked ? p.role : p.bonus ? `🐚 ${p.shellPrice}` : '通關解鎖';
+    card.insertAdjacentHTML('beforeend', `${sel ? '<span class="pet-check">✓</span>' : ''}<div class="pet-card-name">${unlocked || p.bonus ? p.name : '？？？'}</div><div class="pet-card-role">${subText}</div>`);
     card.onclick = () => {
-      if (!unlocked) { $('pet-desc-box').textContent = `通過冒險模式對應關卡即可孵化並解鎖「${p.name}」！`; return; }
+      if (!unlocked) {
+        if (p.bonus) {
+          if (game.progress.shells >= p.shellPrice) {
+            if (game.buyBonusPet(pid)) {
+              showToast(`🎉 已用貝殼幣解鎖獎勵寵物「${p.name}」！`);
+              openPetModal(kind, pendingStage, showStagePicker);
+            }
+          } else {
+            $('pet-desc-box').textContent = `【${p.name}・${p.species}】需要 🐚 ${p.shellPrice} 貝殼幣解鎖（目前 ${game.progress.shells}）。${p.desc}`;
+          }
+        } else {
+          const stIdx = STAGES.findIndex((s) => s.unlockPet === pid);
+          const stName = stIdx >= 0 ? `Tank ${STAGES[stIdx].id}` : '冒險模式';
+          $('pet-desc-box').textContent = `通過 ${stName} 即可孵化並解鎖「${p.name}（${p.species}）」！（自由養成模式可直接體驗）`;
+        }
+        return;
+      }
       $('pet-desc-box').textContent = `【${p.name}・${p.species}】${p.desc}`;
       if (sel) game.selectedPets = game.selectedPets.filter((x) => x !== pid);
-      else if (game.selectedPets.length < 3) game.selectedPets.push(pid);
-      else showToast('最多只能同時攜帶 3 隻寵物出戰！');
+      else if (game.selectedPets.length < maxPets) game.selectedPets.push(pid);
+      else showToast(`最多只能同時攜帶 ${maxPets} 隻寵物出戰！`);
       openPetModal(kind, pendingStage, showStagePicker);
     };
     grid.appendChild(card);
@@ -243,9 +324,10 @@ function openPetModal(kind, stageIdx, showStagePicker = false) {
 }
 
 function activePetsFor(kind) {
+  const maxP = game.getMaxPets(kind);
   return kind === 'zen'
-    ? game.selectedPets.slice(0, 3)
-    : game.selectedPets.filter((p) => game.progress.unlockedPets.includes(p)).slice(0, 3);
+    ? game.selectedPets.slice(0, maxP)
+    : game.selectedPets.filter((p) => game.progress.unlockedPets.includes(p)).slice(0, maxP);
 }
 
 function launchCurrent() {
@@ -279,7 +361,7 @@ function openHatchModal({ stage, unlocked, reward, earned, elapsed, aliens }) {
     const isFinal = game.stageIndex >= STAGES.length - 1;
     $('hatch-title').textContent = isFinal ? '🏆 恭喜全破怪怪水族館！' : `Tank ${stage.id} 過關！`;
     $('hatch-pet-name').textContent = isFinal ? '你成為了傳說中的深海飼養大師！' : '繼續挑戰下一座水族箱！';
-    $('hatch-pet-desc').textContent = isFinal ? '所有 8 隻寵物都已解鎖，可以隨時挑戰計時模式或自由養成！' : '你的寵物夥伴已準備好陪你迎接新關卡！';
+    $('hatch-pet-desc').textContent = isFinal ? '所有 20 隻冒險寵物已全數收齊，還能用貝殼幣解鎖 4 隻獎勵寵物與第 4 格出戰槽！' : '你的寵物夥伴已準備好陪你迎接新關卡！';
   }
   ctx.restore();
   const min = Math.floor(elapsed / 60), sec = Math.floor(elapsed % 60);
@@ -305,11 +387,12 @@ $('btn-timetrial').onclick = () => {
 };
 $('btn-zen').onclick = () => {
   sound.unlock();
-  if (game.selectedPets.length === 0) game.selectedPets = ['stinky', 'prego', 'clyde'];
+  if (game.selectedPets.length === 0) game.selectedPets = ['stinky', 'prego', 'brinkley', 'presto'];
   openPetModal('zen', 0, false);
 };
 $('btn-pet-go').onclick = () => { sound.unlock(); launchCurrent(); };
 $('btn-pet-back').onclick = goTitle;
+$('btn-morph-cancel').onclick = () => { $('morph-modal').classList.add('hidden'); game.mode = 'playing'; };
 $('btn-hatch-next').onclick = () => openPetModal('adventure', game.stageIndex + 1, false);
 $('btn-hatch-menu').onclick = goTitle;
 $('btn-mute').onclick = () => { sound.unlock(); $('btn-mute').textContent = sound.toggleMute() ? '🔇' : '🔊'; };
@@ -431,7 +514,7 @@ onSpritesChange(() => {
   updateTexBadge();
   if (!$('title-overlay').classList.contains('hidden')) renderTitle();
   if (!$('shop-bar').classList.contains('hidden')) renderShopBar();
-  if (!$('active-pets-hud').classList.contains('hidden')) renderActivePetsHud(game.pets.map((p) => p.id));
+  if (!$('active-pets-hud').classList.contains('hidden')) renderActivePetsHud(game.pets);
   if (!$('pet-modal').classList.contains('hidden')) {
     origOpenPetModal(pendingKind, pendingStage, pendingShowStagePicker);
   }

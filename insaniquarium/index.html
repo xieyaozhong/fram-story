@@ -71,17 +71,33 @@
         </div>
       </div>
 
-      <!-- Pet Selection / Stage Select Modal -->
+      <!-- Pet Selection / Stage Select / Shell Shop Modal -->
       <div id="pet-modal" class="overlay hidden">
-        <div class="modal-panel glass-panel">
+        <div class="modal-panel glass-panel pet-modal-panel">
           <h2 id="pet-modal-title">選擇出戰寵物（最多 3 隻）</h2>
-          <p id="pet-modal-sub" class="modal-sub">已解鎖寵物會陪你一起進水族箱幫忙撿錢、生魚或打外星人！</p>
+          <p id="pet-modal-sub" class="modal-sub">收錄原版全部 24 隻寵物（20 隻冒險解鎖＋4 隻貝殼幣獎勵寵物）！</p>
           <div id="stage-picker" class="stage-picker hidden"></div>
+          <div id="shell-shop-bar" class="shell-shop-bar">
+            <span id="shell-balance">🐚 貝殼幣：0</span>
+            <button id="btn-buy-slot4" class="stage-btn shell-buy-btn" type="button">🔓 解鎖第 4 格出戰槽（🐚 1500）</button>
+          </div>
           <div id="pet-grid" class="pet-grid"></div>
-          <div id="pet-desc-box" class="pet-desc-box">點選上方寵物查看能力並切換出戰（最多 3 隻）。</div>
+          <div id="pet-desc-box" class="pet-desc-box">點選上方寵物查看能力並切換出戰。</div>
           <div class="modal-actions">
             <button id="btn-pet-go" class="aqua-btn aqua-gold">開始關卡！</button>
             <button id="btn-pet-back" class="aqua-btn">返回</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Presto Live Morph Picker Modal -->
+      <div id="morph-modal" class="overlay hidden">
+        <div class="modal-panel glass-panel pet-modal-panel">
+          <h2>✨ 普雷斯托變身術！</h2>
+          <p class="modal-sub">挑選你想讓普雷斯托立刻變身的寵物（變身冷卻 8 秒）：</p>
+          <div id="morph-grid" class="pet-grid"></div>
+          <div class="modal-actions">
+            <button id="btn-morph-cancel" class="aqua-btn">取消繼續遊戲</button>
           </div>
         </div>
       </div>

@@ -15,17 +15,33 @@ export const SPRITE_MANIFEST = [
   { key: 'starcatcher',   label: '捕星魚',   group: '魚類' },
   { key: 'beetlemuncher', label: '食蟲魚',   group: '魚類' },
   { key: 'breeder',       label: '繁殖母魚', group: '魚類' },
-  // Pets
-  { key: 'stinky',      label: '史丁奇（蝸牛）',   group: '寵物' },
-  { key: 'stinky_hide', label: '史丁奇（縮殼）',   group: '寵物' },
-  { key: 'niko_open',   label: '妮可（開殼有珠）', group: '寵物' },
-  { key: 'niko_closed', label: '妮可（閉殼）',     group: '寵物' },
-  { key: 'clyde',       label: '克萊德（水母）',   group: '寵物' },
-  { key: 'itchy',       label: '阿伊（藍劍魚）',   group: '寵物' },
-  { key: 'prego',       label: '普萊格（魚媽媽）', group: '寵物' },
-  { key: 'zorf',        label: '佐夫（綠海馬）',   group: '寵物' },
-  { key: 'vert',        label: '維提（骨頭魚）',   group: '寵物' },
-  { key: 'gumbo',       label: '小乖（燈籠魚）',   group: '寵物' },
+  // Pets (all 24 original pets)
+  { key: 'stinky',      label: '史丁奇（蝸牛）',     group: '寵物', bundled: true },
+  { key: 'stinky_hide', label: '史丁奇（縮殼）',     group: '寵物', bundled: true },
+  { key: 'niko_open',   label: '妮可（開殼有珠）',   group: '寵物', bundled: true },
+  { key: 'niko_closed', label: '妮可（閉殼）',       group: '寵物', bundled: true },
+  { key: 'clyde',       label: '克萊德（水母）',     group: '寵物', bundled: true },
+  { key: 'itchy',       label: '阿伊（藍劍魚）',     group: '寵物', bundled: true },
+  { key: 'prego',       label: '普萊格（魚媽媽）',   group: '寵物', bundled: true },
+  { key: 'zorf',        label: '佐夫（綠海馬）',     group: '寵物', bundled: true },
+  { key: 'vert',        label: '維提（骨頭魚）',     group: '寵物', bundled: true },
+  { key: 'gumbo',       label: '小乖（燈籠魚）',     group: '寵物', bundled: true },
+  { key: 'rufus',       label: '魯夫斯（招潮蟹）',   group: '寵物', bundled: false },
+  { key: 'meryl',       label: '梅莉爾（美人魚）',   group: '寵物', bundled: false },
+  { key: 'wadsworth',   label: '華茲華斯（藍鯨）',   group: '寵物', bundled: false },
+  { key: 'seymour',     label: '西摩（海龜）',       group: '寵物', bundled: true },
+  { key: 'shrapnel',    label: '彈片（機械魚）',     group: '寵物', bundled: false },
+  { key: 'blip',        label: '布利普（海豚）',     group: '寵物', bundled: false },
+  { key: 'rhubarb',     label: '魯巴布（寄居蟹）',   group: '寵物', bundled: false },
+  { key: 'nimbus',      label: '尼布斯（魔鬼魚）',   group: '寵物', bundled: false },
+  { key: 'amp',         label: '安普（電鰻）',       group: '寵物', bundled: true },
+  { key: 'gash',        label: '蓋許（大白鯊）',     group: '寵物', bundled: true },
+  { key: 'angie',       label: '安琪（天使魚）',     group: '寵物', bundled: false },
+  { key: 'presto',      label: '普雷斯托（變形蝌蚪）', group: '寵物', bundled: true },
+  { key: 'brinkley',    label: '布林克利（潛水象）', group: '寵物', bundled: true },
+  { key: 'nostradamus', label: '諾查丹瑪斯（大鼻魚）', group: '寵物', bundled: true },
+  { key: 'stanley',     label: '史丹利（小海龍）',   group: '寵物', bundled: true },
+  { key: 'walter',      label: '華特（拳擊企鵝）',   group: '寵物', bundled: true },
   // Aliens & Missile
   { key: 'sylvester',  label: '希維斯',     group: '外星人' },
   { key: 'balrog',     label: '巴爾羅格',   group: '外星人' },
@@ -87,6 +103,7 @@ function isReady(img) {
 function loadDefaultImages() {
   if (typeof Image === 'undefined') return;
   for (const item of SPRITE_MANIFEST) {
+    if (item.bundled === false) continue;
     const img = new Image();
     img.decoding = 'async';
     img.onload = scheduleNotify;

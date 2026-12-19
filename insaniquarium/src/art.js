@@ -323,15 +323,21 @@ export function drawFish(ctx, f, t) {
 }
 
 export function drawPet(ctx, id, t, opts = {}) {
-  const { flip = 1, hiding = false, hasPearl = false, openAmt = 0, angry = false, glowing = false } = opts;
+  const {
+    flip = 1, hiding = false, hasPearl = false, openAmt = 0,
+    angry = false, glowing = false, singing = false,
+    shelteredCount = 0, charged = false, ready = false,
+    morphed = null, isPresto = false,
+  } = opts;
+  const effId = id === 'presto' && morphed ? morphed : id;
   ctx.save();
   ctx.scale(flip, 1);
   const bob = Math.sin(t * 4.5) * 2.5;
 
   // Use 3D pre-rendered sprite when loaded
-  const petKey = id === 'stinky' ? (hiding ? 'stinky_hide' : 'stinky')
-    : id === 'niko' ? (hasPearl || openAmt > 0.35 ? 'niko_open' : 'niko_closed')
-    : id;
+  const petKey = effId === 'stinky' ? (hiding ? 'stinky_hide' : 'stinky')
+    : effId === 'niko' ? (hasPearl || openAmt > 0.35 ? 'niko_open' : 'niko_closed')
+    : effId;
   const petImg = getSprite(petKey);
   if (petImg) {
     const PET_BOX = {
@@ -340,14 +346,18 @@ export function drawPet(ctx, id, t, opts = {}) {
       clyde: [56, 68], itchy: [84, 58],
       prego: [72, 54], zorf: [56, 62],
       vert: [72, 52], gumbo: [70, 58],
+      rufus: [70, 56], meryl: [72, 66], wadsworth: [92, 66], seymour: [72, 54],
+      shrapnel: [72, 54], blip: [82, 54], rhubarb: [66, 54], nimbus: [80, 56],
+      amp: [86, 54], gash: [92, 62], angie: [72, 64], presto: [56, 54],
+      brinkley: [74, 62], nostradamus: [72, 58], stanley: [74, 62], walter: [64, 68],
     };
     const [bw, bh] = PET_BOX[petKey] || [64, 56];
-    if (id === 'stinky') {
+    if (effId === 'stinky' || effId === 'rufus' || effId === 'rhubarb') {
       ctx.translate(0, hiding ? 6 : 2);
       const crawl = hiding ? 1 : 1 + Math.sin(t * 7) * 0.03;
       ctx.scale(crawl, 1 / crawl);
       drawImgFit(ctx, petImg, bw, bh);
-    } else if (id === 'niko') {
+    } else if (effId === 'niko') {
       ctx.translate(0, 4);
       if (hasPearl) {
         ctx.save();
@@ -357,16 +367,24 @@ export function drawPet(ctx, id, t, opts = {}) {
         ctx.restore();
       }
       drawImgFit(ctx, petImg, bw, bh);
-    } else if (id === 'clyde') {
+    } else if (effId === 'clyde') {
       const pulse = Math.sin(t * 5) * 0.09;
       ctx.translate(0, bob * 0.6);
       ctx.scale(1 + pulse, 1 - pulse);
       drawImgFit(ctx, petImg, bw, bh);
-    } else if (id === 'zorf') {
+    } else if (effId === 'zorf' || effId === 'walter' || effId === 'brinkley') {
       ctx.translate(0, bob);
       ctx.rotate(Math.sin(t * 4) * 0.07);
+      if (effId === 'walter' && ready) {
+        ctx.save();
+        ctx.shadowColor = '#ff595e'; ctx.shadowBlur = 18;
+        ctx.strokeStyle = `rgba(255, 232, 120, ${(0.55 + Math.sin(t * 10) * 0.35).toFixed(2)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 0, 32, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
       drawImgFit(ctx, petImg, bw, bh);
-    } else if (id === 'gumbo') {
+    } else if (effId === 'gumbo') {
       ctx.translate(0, bob * 0.45);
       drawImgSwim(ctx, petImg, bw, bh, t, 9, 0, 2.5, 6);
       if (glowing) {
@@ -380,9 +398,11 @@ export function drawPet(ctx, id, t, opts = {}) {
         ctx.restore();
       }
     } else {
-      if (id === 'itchy' && angry) ctx.scale(1.06, 1.06);
-      drawImgSwim(ctx, petImg, bw, bh, t, angry ? 20 : 9, 0, 2.8, 6);
+      if ((effId === 'itchy' || effId === 'gash') && angry) ctx.scale(1.06, 1.06);
+      if (effId === 'wadsworth' && shelteredCount > 0) ctx.scale(1.12, 1.08);
+      drawImgSwim(ctx, petImg, bw, bh, t, angry ? 18 : 8.5, 0, 2.8, 6);
     }
+    drawPetAuraOverlay(ctx, effId, t, { flip, singing, shelteredCount, charged, ready, isPresto });
     ctx.restore();
     return;
   }
@@ -498,7 +518,224 @@ export function drawPet(ctx, id, t, opts = {}) {
     ctx.beginPath(); ctx.arc(28, -16, glowing ? 8 : 5, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
     drawEye(ctx, 11, -1, 5.2, 0.35, 0);
+  } else if (effId === 'rufus') {
+    // Crimson fiddler crab with giant fighting pincer
+    ctx.strokeStyle = '#5c1208'; ctx.lineWidth = 3;
+    for (let i = -1; i <= 1; i++) {
+      ctx.beginPath(); ctx.moveTo(i * 10, 10); ctx.lineTo(i * 15 - 4, 20 + Math.sin(t * 10 + i) * 2); ctx.stroke();
+    }
+    glossyEllipse(ctx, -2, 6, 20, 13, '#ff9c7a', '#e03a26', '#7d150c', '#3d0904', 2.2);
+    // Giant raised right claw
+    ctx.save(); ctx.translate(18, -2); ctx.rotate(Math.sin(t * (angry ? 18 : 6)) * 0.18);
+    glossyEllipse(ctx, 4, -4, 15, 11, '#ffc285', '#ff5938', '#9c1e0c', '#3d0904', 2.2);
+    ctx.restore();
+    drawEye(ctx, -4, -10, 4.5, 0.3, 0, angry);
+    drawEye(ctx, 7, -10, 4.5, 0.3, 0, angry);
+  } else if (effId === 'meryl') {
+    // Cheerful singing mermaid
+    const wag = Math.sin(t * 7);
+    ctx.fillStyle = '#38d9c0'; ctx.strokeStyle = '#0d4a44'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-22, 6); ctx.lineTo(-34, -8 + wag * 6); ctx.lineTo(-32, 18 + wag * 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    glossyEllipse(ctx, -10, 6, 18, 10, '#a6fff0', '#2ec4b6', '#0f6e68', '#093836', 2);
+    glossyEllipse(ctx, 8, -2, 13, 14, '#ffe5d4', '#ffbfa0', '#d98b6c', '#5c2b1a', 2);
+    // Flowing coral-red hair
+    glossyEllipse(ctx, 3, -12, 15, 10, '#ff8f70', '#e63946', '#8c1520', '#42080d', 2);
+    drawEye(ctx, 13, -3, 4.4, 0.3, 0);
+  } else if (effId === 'wadsworth') {
+    // Plump cobalt baby whale
+    const wag = Math.sin(t * 5);
+    ctx.fillStyle = '#3b82f6'; ctx.strokeStyle = '#0f2247'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(-26, 2); ctx.lineTo(-42, -14 + wag * 5); ctx.lineTo(-38, 14 + wag * 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    glossyEllipse(ctx, 2, 0, 32, 22, '#93c5fd', '#2563eb', '#1e3a8a', '#0c1c45', 2.4);
+    ctx.fillStyle = '#eef6ff'; ctx.beginPath(); ctx.ellipse(8, 12, 22, 8, 0, 0, Math.PI * 2); ctx.fill();
+    drawEye(ctx, 17, -3, 5.2, 0.35, 0);
+  } else if (effId === 'seymour') {
+    // Gentle domed sea turtle
+    ctx.fillStyle = '#52b788'; ctx.strokeStyle = '#1b4332'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(12, 14, 10, 5, 0.4 + Math.sin(t * 4) * 0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(-12, 13, 9, 4.5, -0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    glossyEllipse(ctx, 22, 4, 11, 8, '#b7e4c7', '#52b788', '#2d6a4f', '#1b4332', 2);
+    glossyEllipse(ctx, -2, 0, 23, 16, '#f4d35e', '#b07d3c', '#5c3a14', '#2b1a07', 2.4);
+    drawEye(ctx, 25, 2, 4, 0.3, 0);
+  } else if (effId === 'shrapnel') {
+    // Mechanical wind-up bomb fish
+    const wag = Math.sin(t * 10);
+    ctx.fillStyle = '#f59e0b'; ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-22, 0); ctx.lineTo(-34, -12 + wag * 4); ctx.lineTo(-34, 12 + wag * 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fbbf24'; ctx.fillRect(-4, -24, 8, 9); ctx.strokeRect(-4, -24, 8, 9);
+    glossyEllipse(ctx, 0, 0, 24, 16, '#e5e7eb', '#6b7280', '#1f2937', '#111827', 2.4);
+    ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(13, -3, 5.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(14, -4, 2.2, 0, Math.PI * 2); ctx.fill();
+  } else if (effId === 'blip') {
+    // Sleek sonar dolphin
+    const wag = Math.sin(t * 9);
+    ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#0c4a6e'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-22, 2); ctx.lineTo(-38, -11 + wag * 6); ctx.lineTo(-36, 13 + wag * 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-6, -12); ctx.lineTo(2, -26); ctx.lineTo(10, -10); ctx.closePath(); ctx.fill(); ctx.stroke();
+    glossyEllipse(ctx, 0, 0, 26, 13, '#e0f2fe', '#38bdf8', '#0284c7', '#082f49', 2.2);
+    glossyEllipse(ctx, 26, 3, 10, 4.5, '#e0f2fe', '#38bdf8', '#0284c7', '#082f49', 2);
+    drawEye(ctx, 14, -3, 4.4, 0.35, 0);
+  } else if (effId === 'rhubarb') {
+    // Hermit crab in spiral conch shell
+    glossyEllipse(ctx, -6, 0, 20, 16, '#fde68a', '#d97706', '#78350f', '#3b1a04', 2.2);
+    glossyEllipse(ctx, 14, 7, 13, 9, '#fdba74', '#ea580c', '#9a3412', '#431407', 2);
+    drawEye(ctx, 18, -4, 4.5, 0.3, 0);
+    drawEye(ctx, 24, -2, 4.2, 0.3, 0);
+  } else if (effId === 'nimbus') {
+    // Gliding violet manta ray
+    const flap = Math.sin(t * 6) * 6;
+    ctx.fillStyle = '#8b5cf6'; ctx.strokeStyle = '#2e1065'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(-28, 2); ctx.lineTo(-42, 4 + flap * 0.4); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(24, 0); ctx.quadraticCurveTo(0, -24 + flap, -24, -4); ctx.lineTo(-24, 8); ctx.quadraticCurveTo(0, 24 - flap, 24, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+    glossyEllipse(ctx, 4, 0, 20, 12, '#e9d5ff', '#9333ea', '#581c87', '#2e1065', 2);
+    drawEye(ctx, 12, -5, 4.2, 0.3, 0);
+    drawEye(ctx, 12, 5, 4.2, 0.3, 0);
+  } else if (effId === 'amp') {
+    // Electric eel
+    const wag = Math.sin(t * 12);
+    ctx.strokeStyle = charged ? '#fef08a' : '#38bdf8'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-26, -4); ctx.lineTo(-14, -14 + wag * 3); ctx.lineTo(-2, -6); ctx.lineTo(10, -16 + wag * 3); ctx.lineTo(20, -6); ctx.stroke();
+    glossyEllipse(ctx, 0, 2, 32, 11, '#bae6fd', '#0284c7', '#1e3a8a', '#0c1c45', 2.2);
+    drawEye(ctx, 18, -1, 4.8, 0.35, 0, charged);
+  } else if (effId === 'gash') {
+    // Fierce great white shark
+    const wag = Math.sin(t * (angry ? 20 : 8));
+    ctx.fillStyle = '#64748b'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(-28, 0); ctx.lineTo(-44, -18 + wag * 6); ctx.lineTo(-34, 0); ctx.lineTo(-44, 18 + wag * 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-8, -14); ctx.lineTo(4, -32); ctx.lineTo(16, -12); ctx.closePath(); ctx.fill(); ctx.stroke();
+    glossyEllipse(ctx, 0, 0, 32, 17, '#cbd5e1', '#475569', '#1e293b', '#0f172a', 2.4);
+    ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.ellipse(4, 9, 24, 7, 0, 0, Math.PI * 2); ctx.fill();
+    drawEye(ctx, 17, -4, 5, 0.4, 0, true);
+  } else if (effId === 'angie') {
+    // Angel fish with wings & halo
+    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(4, -24, 12, 4, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.ellipse(-6, -10 + Math.sin(t * 9) * 3, 14, 8, -0.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    glossyEllipse(ctx, 2, 2, 22, 16, '#fffbeb', '#fde68a', '#60a5fa', '#1e3a8a', 2.2);
+    drawEye(ctx, 12, -1, 5, 0.3, 0);
+  } else if (effId === 'presto') {
+    // Magical wizard tadpole
+    ctx.strokeStyle = '#4f46e5'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-14, 4); ctx.quadraticCurveTo(-28, 12 + Math.sin(t * 10) * 6, -34, 2); ctx.stroke();
+    glossyEllipse(ctx, 2, 4, 18, 15, '#c7d2fe', '#6366f1', '#312e81', '#1e1b4b', 2.2);
+    // Wizard hat
+    ctx.fillStyle = '#1e3a8a'; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-12, -8); ctx.lineTo(4, -30); ctx.lineTo(18, -8); ctx.closePath(); ctx.fill(); ctx.stroke();
+    drawEye(ctx, 10, 2, 4.8, 0.35, 0);
+  } else if (effId === 'brinkley') {
+    // Diving baby elephant
+    ctx.translate(0, bob);
+    glossyEllipse(ctx, -4, 2, 24, 20, '#e2e8f0', '#94a3b8', '#475569', '#1e293b', 2.4);
+    ctx.strokeStyle = '#64748b'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(16, 4); ctx.quadraticCurveTo(30, 8, 28, -8); ctx.stroke();
+    // Yellow goggles
+    ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(10, -4, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  } else if (effId === 'nostradamus') {
+    // Big-nose fortune fish
+    glossyEllipse(ctx, -2, 2, 23, 18, '#fef3c7', '#d97706', '#92400e', '#451a03', 2.2);
+    // Giant bulbous nose
+    glossyEllipse(ctx, 20, 4, 13, 11, '#fde68a', '#f59e0b', '#b45309', '#451a03', 2.2);
+    drawEye(ctx, 9, -6, 4.8, 0.3, 0);
+  } else if (effId === 'stanley') {
+    // Emerald & gold leafy sea dragon
+    ctx.translate(0, bob);
+    ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#14532d'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-12, -10); ctx.lineTo(-28, -4); ctx.lineTo(-14, 12); ctx.closePath(); ctx.fill(); ctx.stroke();
+    glossyEllipse(ctx, 0, 2, 16, 20, '#a7f3d0', '#10b981', '#065f46', '#022c22', 2.2);
+    glossyEllipse(ctx, 18, -8, 10, 4, '#6ee7b7', '#10b981', '#065f46', '#022c22', 2);
+    drawEye(ctx, 8, -9, 4.6, 0.35, 0, angry);
+  } else if (effId === 'walter') {
+    // Boxing penguin
+    ctx.translate(0, bob);
+    glossyEllipse(ctx, 0, 2, 19, 24, '#475569', '#1e293b', '#0f172a', '#020617', 2.4);
+    ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.ellipse(4, 6, 12, 16, 0, 0, Math.PI * 2); ctx.fill();
+    // Red boxing glove
+    glossyEllipse(ctx, 20, 4, 10, 8, '#fca5a5', '#ef4444', '#991b1b', '#450a0a', 2);
+    ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.moveTo(14, -10); ctx.lineTo(26, -7); ctx.lineTo(14, -4); ctx.closePath(); ctx.fill();
+    drawEye(ctx, 9, -11, 4.5, 0.35, 0);
   }
+  drawPetAuraOverlay(ctx, effId, t, { flip, singing, shelteredCount, charged, ready, isPresto });
+  ctx.restore();
+}
+
+function drawPetAuraOverlay(ctx, effId, t, { flip = 1, singing, shelteredCount, charged, ready, isPresto }) {
+  if (effId === 'meryl' && singing) {
+    ctx.save();
+    if (flip < 0) ctx.scale(-1, 1);
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillStyle = '#ffe878';
+    ctx.fillText('♪', 20, -24 - (t * 20) % 14);
+    ctx.fillStyle = '#ff99d6';
+    ctx.fillText('♫', -24, -18 - ((t * 20 + 7) % 14));
+    ctx.restore();
+  }
+  if (effId === 'wadsworth' && shelteredCount > 0) {
+    ctx.save();
+    if (flip < 0) ctx.scale(-1, 1);
+    ctx.fillStyle = 'rgba(12, 42, 74, 0.85)';
+    ctx.strokeStyle = '#7ce8ff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, -34, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffe878'; ctx.font = '900 12px "Fredoka", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(shelteredCount), 0, -34);
+    ctx.restore();
+  }
+  if (effId === 'amp' && charged) {
+    ctx.save();
+    ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2.6;
+    ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 14;
+    for (let i = 0; i < 3; i++) {
+      const a = t * 5 + i * 2.1;
+      const r = 30 + Math.sin(t * 14 + i) * 5;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * (r - 12), Math.sin(a) * (r - 12));
+      ctx.lineTo(Math.cos(a + 0.2) * r, Math.sin(a + 0.2) * r);
+      ctx.lineTo(Math.cos(a - 0.15) * (r + 8), Math.sin(a - 0.15) * (r + 8));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  if (effId === 'walter' && ready) {
+    ctx.save();
+    if (flip < 0) ctx.scale(-1, 1);
+    ctx.fillStyle = '#ffe878'; ctx.font = '900 12px "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'center'; ctx.fillText('點擊出拳!', 0, -38 - Math.sin(t * 8) * 3);
+    ctx.restore();
+  }
+  if (isPresto) {
+    ctx.save();
+    ctx.fillStyle = '#d8b4fe';
+    drawStarShape(ctx, -20, -24 + Math.sin(t * 6) * 3, 4, 6, 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+export function drawBomb(ctx, b, t) {
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  const pulse = 1 + Math.sin(t * 16) * 0.08;
+  ctx.scale(pulse, pulse);
+  ctx.shadowColor = '#ff595e'; ctx.shadowBlur = 14;
+  glossyEllipse(ctx, 0, 2, 14, 14, '#6b7280', '#1f2937', '#090d14', '#ef4444', 2.4);
+  ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.moveTo(2, -12); ctx.quadraticCurveTo(10, -22, 16, -16); ctx.stroke();
+  ctx.fillStyle = '#ff9f1c';
+  ctx.beginPath(); ctx.arc(16, -16, 4 + Math.sin(t * 30) * 1.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffe878'; ctx.font = '900 11px "Fredoka", sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('$', 0, 6);
+  ctx.restore();
+}
+
+export function drawPetOrb(ctx, o, t) {
+  ctx.save();
+  ctx.translate(o.x, o.y);
+  ctx.shadowColor = '#5ce1ff'; ctx.shadowBlur = 16;
+  const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 12);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, '#5ce1ff'); g.addColorStop(1, 'rgba(56,189,248,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(0, 0, 12 + Math.sin(t * 22) * 2, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
 
@@ -709,6 +946,14 @@ export function drawCoin(ctx, c, t) {
 export function drawFood(ctx, fd, t) {
   ctx.save();
   ctx.translate(fd.x, fd.y);
+  if (fd.kind === 'snot') {
+    ctx.save();
+    ctx.shadowColor = '#a3e635'; ctx.shadowBlur = 8;
+    glossyEllipse(ctx, 0, 0, 8, 7, '#ecfccb', '#84cc16', '#3f6212', '#1a2e05', 1.6);
+    ctx.restore();
+    ctx.restore();
+    return;
+  }
   if (fd.kind === 'star_potion') {
     const potImg = getSprite('star_potion');
     if (potImg) {
