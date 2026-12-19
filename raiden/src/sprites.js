@@ -523,8 +523,63 @@ function drawMedal() {
   return c;
 }
 
+// ===== High-detail pre-rendered metallic PNG sprite bank (original art, see CREDITS.md) =====
+const ASSET_VER = 'v1';
+export const PNG_KEYS = [
+  'player', 'supply', 'scout_red', 'scout_blue', 'scout_gold', 'gunship', 'bomber',
+  'frigate', 'tank_base', 'bunker_base', 'turret',
+  'boss1', 'boss2', 'boss3', 'boss4',
+  'exp_0', 'exp_1', 'exp_2', 'exp_3', 'exp_4', 'exp_5', 'exp_6', 'exp_7',
+  'shockwave', 'muzzle_star', 'flare_glow',
+];
+const SILHOUETTE_KEYS = new Set([
+  'player', 'supply', 'scout_red', 'scout_blue', 'scout_gold', 'gunship', 'bomber',
+  'frigate', 'tank_base', 'bunker_base', 'turret', 'boss1', 'boss2', 'boss3', 'boss4',
+]);
+
+function makeTinted(img, color) {
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  const x = c.getContext('2d');
+  x.drawImage(img, 0, 0);
+  x.globalCompositeOperation = 'source-in';
+  x.fillStyle = color;
+  x.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+
+function loadPngBank(bank) {
+  bank.png = {};
+  bank.shadow = {};
+  bank.white = {};
+  bank.pngLoaded = 0;
+  bank.pngTotal = PNG_KEYS.length;
+  bank.pngFailed = [];
+  for (const key of PNG_KEYS) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      bank.png[key] = img;
+      if (SILHOUETTE_KEYS.has(key)) {
+        bank.shadow[key] = makeTinted(img, '#000000');
+        bank.white[key] = makeTinted(img, '#ffffff');
+      }
+      bank.pngLoaded++;
+    };
+    img.onerror = () => { bank.pngFailed.push(key); };
+    img.src = `./assets/sprites/${key}.png?${ASSET_VER}`;
+  }
+}
+
 export function createRaidenSprites() {
   if (typeof document === 'undefined') return { headless: true };
+  const bank = buildProceduralBank();
+  loadPngBank(bank);
+  return bank;
+}
+
+function buildProceduralBank() {
   return {
     player: [-2, -1, 0, 1, 2].map((b) => drawFighter(b)),
     scout: {

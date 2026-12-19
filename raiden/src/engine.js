@@ -14,6 +14,12 @@ export const STAGES = [
   { id: 3, code: 'STAGE 4', name: '軌道宇宙戰艦', bgm: 'stage2', bossName: '終極赤紅核心母艦', bossHp: 880 },
 ];
 
+// Draw widths (logical px) for the pre-rendered metallic PNG sprites; height follows the image aspect.
+const ENEMY_DRAW = { scout: 30, supply: 50, gunship: 54, bomber: 96, tank: 30, bunker: 38, frigate: 27 };
+const BOSS_DRAW = [164, 170, 156, 176];
+// Reactor core position (normalized within each boss image) + glow tint
+const BOSS_CORE = [[0.5, 0.40, '#ff8a1c'], [0.495, 0.42, '#38d8ff'], [0.5, 0.5, '#ffc21c'], [0.505, 0.37, '#c06cff']];
+
 function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
 function dist(ax, ay, bx, by) { return Math.hypot(ax - bx, ay - by); }
 
@@ -21,7 +27,12 @@ export class RaidenGame {
   constructor(canvas, sprites, audio, callbacks = {}) {
     this.canvas = canvas;
     this.ctx = canvas ? canvas.getContext('2d') : null;
-    if (this.ctx) this.ctx.imageSmoothingEnabled = false;
+    if (this.ctx) {
+      this.ctx.imageSmoothingEnabled = true;
+      this.ctx.imageSmoothingQuality = 'high';
+    }
+    this._glowCache = new Map();
+    this._cloudTex = null;
     this.sprites = sprites;
     this.audio = audio;
     this.cb = callbacks;
@@ -62,6 +73,15 @@ export class RaidenGame {
     this.particles = [];
     this.craters = [];
     this.floats = [];
+    this.smokes = [];  // drifting smoke puffs, missile trails & mushroom-cloud billows
+    this.flares = [];  // additive hit sparks / impact star flares
+    this.clouds = Array.from({ length: 5 }, (_, i) => ({
+      x: Math.random() * W,
+      y: (i / 5) * (H + 160) - 80,
+      spd: 84 + Math.random() * 30,
+      variant: i % 3,
+      scale: 0.9 + Math.random() * 0.7,
+    }));
     this.stars = Array.from({ length: 65 }, () => ({
       x: Math.random() * W,
       y: Math.random() * H,
@@ -192,6 +212,8 @@ export class RaidenGame {
     this.particles = [];
     this.craters = [];
     this.floats = [];
+    this.smokes = [];
+    this.flares = [];
     this.stageScript = this._buildStageScript(idx);
     if (!isPreview) {
       const st = STAGES[idx];
@@ -235,7 +257,7 @@ export class RaidenGame {
       this.enemies.push({
         type: 'scout', variant,
         x, y: -22 - i * 24,
-        w: 20, h: 20,
+        w: 24, h: 24,
         vx, vy: 92 + this.stageIdx * 10,
         hp: 2 + Math.floor(this.stageIdx * 0.6), maxHp: 2,
         fireCd: 0.75 + i * 0.25,
@@ -252,7 +274,7 @@ export class RaidenGame {
       type: 'supply',
       dropKind, // weapon | missile | bomb
       x: clamp(x, 44, W - 44), y: -26,
-      w: 34, h: 28,
+      w: 40, h: 32,
       vx: x < W / 2 ? 22 : -22, vy: 52,
       hp: 8 + this.stageIdx * 2, maxHp: 8 + this.stageIdx * 2,
       fireCd: 1.5,
@@ -267,7 +289,7 @@ export class RaidenGame {
     this.enemies.push({
       type: 'gunship',
       x, y: -32,
-      w: 36, h: 30,
+      w: 44, h: 40,
       vx: 0, vy: 46,
       hp, maxHp: hp,
       fireCd: 1.1,
@@ -281,8 +303,8 @@ export class RaidenGame {
     const hp = 68 + this.stageIdx * 22;
     this.enemies.push({
       type: 'bomber',
-      x, y: -44,
-      w: 64, h: 48,
+      x, y: -48,
+      w: 78, h: 60,
       vx: 26, vy: 34,
       targetY: 96,
       hp, maxHp: hp,
@@ -299,9 +321,9 @@ export class RaidenGame {
     this.enemies.push({
       type: kind, // tank | bunker | frigate
       x: clamp(x, 32, W - 32),
-      y: kind === 'frigate' ? -42 : -20,
-      w: kind === 'frigate' ? 30 : 24,
-      h: kind === 'frigate' ? 58 : 24,
+      y: kind === 'frigate' ? -50 : -22,
+      w: kind === 'frigate' ? 24 : kind === 'bunker' ? 32 : 26,
+      h: kind === 'frigate' ? 84 : kind === 'bunker' ? 32 : 32,
       vx: kind === 'tank' ? (x < W / 2 ? 14 : -14) : 0,
       vy: 42, // scrolls naturally with ground speed!
       hp, maxHp: hp,
@@ -323,14 +345,14 @@ export class RaidenGame {
   _spawnBoss() {
     const st = STAGES[this.stageIdx];
     const hp = Math.round(st.bossHp * (1 + (this.loopNum - 1) * 0.45));
-    const sizes = [[116, 72], [132, 80], [128, 84], [142, 88]];
+    const sizes = [[136, 92], [150, 100], [140, 120], [156, 110]];
     const [bw, bh] = sizes[this.stageIdx] || sizes[0];
     this.boss = {
       stageIdx: this.stageIdx,
       name: st.bossName,
       x: W / 2,
-      y: -bh / 2 - 12,
-      targetY: 88,
+      y: -bh / 2 - 30,
+      targetY: 100,
       w: bw, h: bh,
       hp, maxHp: hp,
       vx: 46 + this.stageIdx * 8,
@@ -373,6 +395,16 @@ export class RaidenGame {
     for (const s of this.stars) {
       s.y += s.spd * step;
       if (s.y > H) { s.y = -2; s.x = Math.random() * W; }
+    }
+    // High-altitude parallax cloud wisps (drift faster than the ground = depth illusion!)
+    for (const c of this.clouds) {
+      c.y += c.spd * step;
+      if (c.y > H + 90) {
+        c.y = -90 - Math.random() * 120;
+        c.x = Math.random() * W;
+        c.variant = Math.floor(Math.random() * 3);
+        c.scale = 0.9 + Math.random() * 0.7;
+      }
     }
 
     if (this.mode === 'title' || this.mode === 'paused' || this.mode === 'gameover' || this.mode === 'victory') {
@@ -456,6 +488,7 @@ export class RaidenGame {
     }
 
     if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - step);
+    if (p.muzzleT > 0) p.muzzleT = Math.max(0, p.muzzleT - step);
 
     // Keyboard + Direct Pointer Flight Steering
     let vx = 0, vy = 0;
@@ -509,6 +542,7 @@ export class RaidenGame {
   _firePrimary() {
     const p = this.player;
     const lv = p.weaponLv;
+    p.muzzleT = 0.055;
     if (p.weapon === 'vulcan') {
       // Red Vulcan: scales up to massive 7-way screen-filling spread!
       p.fireCd = Math.max(0.085, 0.125 - lv * 0.004);
@@ -617,10 +651,25 @@ export class RaidenGame {
         if (b.t >= 0.22) {
           b.phase = 'blast';
           b.t = 0;
-          this.shakeTimer = 0.55;
-          this.flashAlpha = 0.72;
+          this.shakeTimer = 0.7;
+          this.flashAlpha = 0.8;
           // Erase all enemy bullets on screen!
           this.eBullets = [];
+          // Staggered ring of volumetric fireballs + rising mushroom-cloud billows!
+          for (let k = 0; k < 14; k++) {
+            const a = (k / 14) * Math.PI * 2 + Math.random() * 0.4;
+            const rr = 30 + Math.random() * 130;
+            this._spawnExplosion(b.x + Math.cos(a) * rr, b.y + Math.sin(a) * rr, 26 + Math.random() * 18, -k * 0.035);
+          }
+          this._spawnExplosion(b.x, b.y, 70);
+          for (let k = 0; k < 10; k++) {
+            this.smokes.push({
+              x: b.x + (Math.random() - 0.5) * 60, y: b.y + (Math.random() - 0.5) * 30,
+              vx: (Math.random() - 0.5) * 30, vy: -30 - Math.random() * 40,
+              r: 18 + Math.random() * 14, grow: 40 + Math.random() * 30,
+              t: 1.4 + Math.random() * 0.6, max: 2.0, warm: true,
+            });
+          }
         }
       } else {
         b.r = Math.min(b.maxR, 24 + b.t * 250);
@@ -649,8 +698,8 @@ export class RaidenGame {
       const b = this.pBullets[i];
       if (b.kind === 'nuclear') {
         b.vy = Math.max(-460, b.vy + b.accelY * step);
-        if (Math.random() < 0.45) {
-          this.particles.push({ x: b.x, y: b.y + 6, vx: (Math.random() - 0.5) * 14, vy: 30, col: '#dce6f5', sz: 2, t: 0.22 });
+        if (Math.random() < 0.6) {
+          this.smokes.push({ x: b.x, y: b.y + 9, vx: (Math.random() - 0.5) * 16, vy: 24, r: 2.2, grow: 14, t: 0.42, max: 0.42, light: true });
         }
       } else if (b.kind === 'homing') {
         b.life -= step;
@@ -674,8 +723,8 @@ export class RaidenGame {
           b.vx = Math.cos(nextA) * 320;
           b.vy = Math.sin(nextA) * 320;
         }
-        if (Math.random() < 0.5) {
-          this.particles.push({ x: b.x, y: b.y, vx: 0, vy: 15, col: '#a8ffbb', sz: 2, t: 0.18 });
+        if (Math.random() < 0.6) {
+          this.smokes.push({ x: b.x - b.vx * 0.02, y: b.y - b.vy * 0.02, vx: (Math.random() - 0.5) * 12, vy: 10, r: 2, grow: 12, t: 0.36, max: 0.36, light: true });
         }
         if (b.life <= 0) { this.pBullets.splice(i, 1); continue; }
       }
@@ -723,7 +772,12 @@ export class RaidenGame {
   _hitTarget(target, dmg, hx, hy) {
     target.hp -= dmg;
     target.flash = 0.07;
-    this.particles.push({ x: hx, y: hy, vx: (Math.random() - 0.5) * 90, vy: (Math.random() - 0.5) * 90, col: '#fff2a6', sz: 2, t: 0.14 });
+    this.particles.push({ x: hx, y: hy, vx: (Math.random() - 0.5) * 140, vy: (Math.random() - 0.5) * 140, col: '#fff2a6', sz: 2, t: 0.16, spark: true });
+    if (this.flares.length < 48) {
+      const pw = this.player ? this.player.weapon : 'vulcan';
+      const col = pw === 'laser' ? '#5cc8ff' : pw === 'plasma' ? '#d27cff' : '#ffb347';
+      this.flares.push({ x: hx + (Math.random() - 0.5) * 6, y: hy + (Math.random() - 0.5) * 6, t: 0, dur: 0.12, size: 14 + Math.random() * 10, col, rot: Math.random() * Math.PI });
+    }
 
     if (target === this.boss) {
       if (target.hp <= 0 && !target.dying) {
@@ -1030,18 +1084,34 @@ export class RaidenGame {
     }
   }
 
-  _spawnExplosion(x, y, maxR) {
-    this.explosions.push({ x, y, t: 0, dur: 0.34, maxR });
-    for (let k = 0; k < 8; k++) {
+  _spawnExplosion(x, y, maxR, delay = 0) {
+    // Multi-frame volumetric fireball + shockwave ring + flying debris sparks + lingering smoke!
+    this.explosions.push({ x, y, t: delay, dur: 0.36 + Math.min(0.3, maxR * 0.005), maxR, rot: Math.random() * Math.PI * 2, flip: Math.random() < 0.5 });
+    if (this.explosions.length > 70) this.explosions.shift();
+    const sparkN = maxR >= 30 ? 14 : 8;
+    for (let k = 0; k < sparkN; k++) {
       const a = Math.random() * Math.PI * 2;
-      const sp = 40 + Math.random() * 120;
+      const sp = 70 + Math.random() * (maxR >= 30 ? 220 : 150);
       this.particles.push({
         x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-        col: ['#ffffff', '#ffe066', '#ff6b2b'][k % 3],
+        col: ['#ffffff', '#ffe066', '#ff8a2b', '#c9d2e0'][k % 4],
         sz: Math.random() < 0.5 ? 3 : 2,
-        t: 0.25 + Math.random() * 0.22,
+        t: 0.28 + Math.random() * 0.3,
+        spark: true,
+        debris: k % 4 === 3,
       });
     }
+    if (this.particles.length > 360) this.particles.splice(0, this.particles.length - 360);
+    const smokeN = maxR >= 30 ? 4 : 2;
+    for (let k = 0; k < smokeN; k++) {
+      this.smokes.push({
+        x: x + (Math.random() - 0.5) * maxR * 0.6, y: y + (Math.random() - 0.5) * maxR * 0.6,
+        vx: (Math.random() - 0.5) * 18, vy: 18 + Math.random() * 16,
+        r: maxR * 0.28, grow: maxR * 1.1,
+        t: 0.7 + Math.random() * 0.4, max: 1.1,
+      });
+    }
+    if (this.smokes.length > 140) this.smokes.splice(0, this.smokes.length - 140);
   }
 
   _updateParticles(step) {
@@ -1053,8 +1123,22 @@ export class RaidenGame {
       const pt = this.particles[i];
       pt.x += pt.vx * step;
       pt.y += pt.vy * step;
+      if (pt.spark) { pt.vx *= 1 - step * 2.2; pt.vy *= 1 - step * 2.2; }
       pt.t -= step;
       if (pt.t <= 0) this.particles.splice(i, 1);
+    }
+    for (let i = this.smokes.length - 1; i >= 0; i--) {
+      const s = this.smokes[i];
+      s.x += s.vx * step;
+      s.y += s.vy * step;
+      s.r += s.grow * step;
+      s.t -= step;
+      if (s.t <= 0) this.smokes.splice(i, 1);
+    }
+    if (this.smokes.length > 220) this.smokes.splice(0, this.smokes.length - 220);
+    for (let i = this.flares.length - 1; i >= 0; i--) {
+      this.flares[i].t += step;
+      if (this.flares[i].t >= this.flares[i].dur) this.flares.splice(i, 1);
     }
     for (let i = this.floats.length - 1; i >= 0; i--) {
       const f = this.floats[i];
@@ -1065,13 +1149,19 @@ export class RaidenGame {
   }
 
   // ===== RENDERER =====
+  // Logical playfield stays 360x480; the backing canvas may be 2x (720x960) for HiDPI-crisp sprites & glow VFX.
   render() {
     const ctx = this.ctx;
     if (!ctx || this.sprites.headless) return;
+    const dpr = this.canvas.width / W;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
 
     ctx.save();
     if (this.shakeTimer > 0) {
-      const amp = Math.min(6, this.shakeTimer * 12);
+      const amp = Math.min(7, this.shakeTimer * 13);
       ctx.translate((Math.random() - 0.5) * amp * 2, (Math.random() - 0.5) * amp * 2);
     }
 
@@ -1083,57 +1173,49 @@ export class RaidenGame {
       ctx.drawImage(this.sprites.crater, Math.round(cr.x - 12), Math.round(cr.y - 12));
     }
 
-    // 3. Ground Enemies first (below clouds/airborne layer)
+    // 3. Ground Enemies (tanks, bunkers, frigates) + ground-level boss walker
     for (const e of this.enemies) {
       if (e.ground) this._renderEnemy(ctx, e);
     }
 
-    // 4. Pickups (pulsing weapon crystals, missile pods, bombs, medals)
+    // 4. Lingering smoke clouds (below aircraft)
+    this._renderSmokes(ctx);
+
+    // 5. Cast shadows of every airborne aircraft gliding over the terrain (huge arcade depth!)
+    this._renderAirShadows(ctx);
+
+    // 6. Pickups (pulsing weapon crystals, missile pods, bombs, medals)
     for (const pk of this.pickups) {
       this._renderPickup(ctx, pk);
     }
 
-    // 5. Airborne Enemies & Boss
+    // 7. Parallax high-altitude cloud wisps ABOVE ground units, BELOW aircraft
+    this._renderClouds(ctx);
+
+    // 8. Airborne Enemies & Boss
     for (const e of this.enemies) {
       if (!e.ground) this._renderEnemy(ctx, e);
     }
     if (this.boss) this._renderBoss(ctx, this.boss);
 
-    // 6. Plasma Lightning Whips & Player Bullets
+    // 9. Plasma Lightning Whips & Player Bullets (additive glow)
     this._renderPlasmaBeams(ctx);
     this._renderPlayerBullets(ctx);
 
-    // 7. Player Fighting Thunder Fighter
+    // 10. Player Fighting Thunder Fighter
     if (this.player && this.player.alive) {
       this._renderPlayer(ctx);
     }
 
-    // 8. Nuclear Bomb Shockwaves
+    // 11. Volumetric explosions, nuclear shockwaves, sparks & impact flares
+    this._renderExplosions(ctx);
     this._renderBombs(ctx);
+    this._renderSparks(ctx);
 
-    // 9. Explosions & Particles
-    for (const ex of this.explosions) {
-      const u = ex.t / ex.dur;
-      const r = Math.max(2, ex.maxR * Math.sin(u * Math.PI));
-      ctx.save();
-      ctx.globalAlpha = 1 - u * 0.65;
-      ctx.fillStyle = '#ff4a1c';
-      ctx.beginPath(); ctx.arc(ex.x, ex.y, r, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ffbe38';
-      ctx.beginPath(); ctx.arc(ex.x, ex.y, r * 0.68, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.arc(ex.x, ex.y, r * 0.36, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    }
-    for (const pt of this.particles) {
-      ctx.fillStyle = pt.col;
-      ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.sz, pt.sz);
-    }
-
-    // 10. High-Contrast Glowing Enemy Bullets (always drawn ON TOP for crisp readability!)
+    // 12. High-Contrast Glowing Enemy Bullets (always drawn ON TOP for crisp readability!)
     this._renderEnemyBullets(ctx);
 
-    // 11. Floating Score Popups
+    // 13. Floating Score Popups
     ctx.font = '8px "Press Start 2P", monospace';
     ctx.textAlign = 'center';
     for (const f of this.floats) {
@@ -1146,12 +1228,12 @@ export class RaidenGame {
     // Bomb screen flash
     if (this.flashAlpha > 0) {
       ctx.fillStyle = `rgba(255, 244, 210, ${this.flashAlpha.toFixed(2)})`;
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(-10, -10, W + 20, H + 20);
     }
 
     ctx.restore();
 
-    // 12. Boss WARNING Banner, Stage Clear Overlay & Arcade HUD
+    // 14. Boss WARNING Banner, Stage Clear Overlay & Arcade HUD
     if (this.warningTimer > 0 && Math.floor(this.time * 8) % 2 === 0) {
       ctx.fillStyle = 'rgba(180, 14, 18, 0.78)';
       ctx.fillRect(0, H * 0.38, W, 56);
@@ -1187,6 +1269,101 @@ export class RaidenGame {
     if (this.mode !== 'title') {
       this._renderHUD(ctx);
     }
+  }
+
+  // ----- Sprite helpers -----
+  _png(key) { return this.sprites.png ? this.sprites.png[key] : null; }
+
+  _drawPng(ctx, key, x, y, drawW, opts = {}) {
+    const img = this._png(key);
+    if (!img) return false;
+    const w = drawW;
+    const h = drawW * img.naturalHeight / img.naturalWidth;
+    ctx.save();
+    ctx.translate(x, y);
+    if (opts.rot) ctx.rotate(opts.rot);
+    if (opts.sx) ctx.scale(opts.sx, 1);
+    if (opts.alpha != null) ctx.globalAlpha = opts.alpha;
+    ctx.drawImage(img, -w / 2, -h / 2, w, h);
+    if (opts.flash > 0) {
+      const wh = this.sprites.white && this.sprites.white[key];
+      if (wh) {
+        ctx.globalAlpha = 0.62;
+        ctx.drawImage(wh, -w / 2, -h / 2, w, h);
+      }
+    }
+    ctx.restore();
+    return true;
+  }
+
+  _drawShadow(ctx, key, x, y, drawW, ox, oy, scale = 0.8, alpha = 0.3, rot = 0, sx = 1) {
+    const sh = this.sprites.shadow && this.sprites.shadow[key];
+    if (!sh) return;
+    const w = drawW * scale;
+    const h = w * sh.height / sh.width;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x + ox, y + oy);
+    if (rot) ctx.rotate(rot);
+    if (sx !== 1) ctx.scale(sx, 1);
+    ctx.drawImage(sh, -w / 2, -h / 2, w, h);
+    ctx.restore();
+  }
+
+  // Cached soft radial glow texture for any tint (used additively for bullets, engines, cores)
+  _glowTex(color) {
+    let c = this._glowCache.get(color);
+    if (c) return c;
+    c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grd.addColorStop(0, color);
+    grd.addColorStop(0.35, color);
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    g.globalAlpha = 1;
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 64, 64);
+    // Fade the outer half to transparent via destination-in mask
+    g.globalCompositeOperation = 'destination-in';
+    const m = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    m.addColorStop(0, 'rgba(0,0,0,1)');
+    m.addColorStop(0.45, 'rgba(0,0,0,0.55)');
+    m.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = m;
+    g.fillRect(0, 0, 64, 64);
+    this._glowCache.set(color, c);
+    return c;
+  }
+
+  _glow(ctx, color, x, y, size, alpha = 1) {
+    const t = this._glowTex(color);
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(t, x - size / 2, y - size / 2, size, size);
+    ctx.globalAlpha = 1;
+  }
+
+  _cloudTextures() {
+    if (this._cloudTex) return this._cloudTex;
+    const make = (seed) => {
+      const c = document.createElement('canvas');
+      c.width = 200; c.height = 120;
+      const g = c.getContext('2d');
+      let s = seed;
+      const rnd = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
+      for (let i = 0; i < 16; i++) {
+        const cx = 40 + rnd() * 120, cy = 36 + rnd() * 48, r = 18 + rnd() * 26;
+        const grd = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+        grd.addColorStop(0, 'rgba(255,255,255,0.55)');
+        grd.addColorStop(0.6, 'rgba(240,246,255,0.28)');
+        grd.addColorStop(1, 'rgba(230,240,255,0)');
+        g.fillStyle = grd;
+        g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+      }
+      return c;
+    };
+    this._cloudTex = [make(11), make(57), make(203)];
+    return this._cloudTex;
   }
 
   _renderTerrain(ctx) {
@@ -1245,6 +1422,13 @@ export class RaidenGame {
         for (let dy = 12; dy < 480; dy += 44) {
           ctx.fillRect((dy * 13) % 310, y0 + dy, 24, 2);
         }
+        // Sun-glint shimmer sparkles dancing on the waves
+        for (let k = 0; k < 22; k++) {
+          const sa = 0.5 + 0.5 * Math.sin(this.time * 3.2 + k * 1.7);
+          if (sa < 0.55) continue;
+          ctx.fillStyle = `rgba(235, 250, 255, ${((sa - 0.55) * 1.6).toFixed(3)})`;
+          ctx.fillRect((k * 89 + 23) % W, y0 + ((k * 137) % 480), 6, 1.5);
+        }
         // Naval island outcrops
         ctx.fillStyle = '#d6be86';
         ctx.beginPath(); ctx.ellipse(48, y0 + 120, 44, 64, 0, 0, Math.PI * 2); ctx.fill();
@@ -1300,26 +1484,150 @@ export class RaidenGame {
   _renderPlayer(ctx) {
     const p = this.player;
     if (p.invuln > 0 && Math.floor(this.time * 22) % 2 === 0) return;
+    const bank = clamp(p.bank, -2, 2);
+    const hasPng = !!this._png('player');
 
-    // Flickering jet afterburner flames!
-    const flLen = 7 + (Math.floor(this.time * 36) % 5);
-    ctx.fillStyle = '#ff6b22';
-    ctx.fillRect(Math.round(p.x - 5), Math.round(p.y + 16), 3, flLen);
-    ctx.fillRect(Math.round(p.x + 2), Math.round(p.y + 16), 3, flLen);
-    ctx.fillStyle = '#7ee8ff';
-    ctx.fillRect(Math.round(p.x - 4), Math.round(p.y + 16), 1, Math.max(3, flLen - 3));
-    ctx.fillRect(Math.round(p.x + 3), Math.round(p.y + 16), 1, Math.max(3, flLen - 3));
+    // Multi-layer additive jet afterburners (outer orange plume + cyan-white plasma core + sparks)
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const flick = Math.sin(this.time * 63) * 1.6 + Math.random() * 2.4;
+    const boost = this.input.up ? 5 : this.input.down ? -3 : 0;
+    const len = 11 + flick + boost;
+    for (const nx of [-3.6, 3.6]) {
+      const ex = p.x + nx * (1 - Math.abs(bank) * 0.08) + bank * 0.6;
+      const ey = p.y + 19;
+      this._glow(ctx, '#ff7a1c', ex, ey + 4, 16, 0.75);
+      const gr = ctx.createLinearGradient(ex, ey, ex, ey + len);
+      gr.addColorStop(0, 'rgba(255,220,140,0.95)');
+      gr.addColorStop(0.45, 'rgba(255,110,30,0.75)');
+      gr.addColorStop(1, 'rgba(255,40,0,0)');
+      ctx.fillStyle = gr;
+      ctx.beginPath();
+      ctx.moveTo(ex - 2.6, ey);
+      ctx.quadraticCurveTo(ex, ey + len * 1.2, ex + 2.6, ey);
+      ctx.closePath();
+      ctx.fill();
+      const gc = ctx.createLinearGradient(ex, ey, ex, ey + len * 0.6);
+      gc.addColorStop(0, 'rgba(255,255,255,1)');
+      gc.addColorStop(0.5, 'rgba(150,236,255,0.85)');
+      gc.addColorStop(1, 'rgba(80,180,255,0)');
+      ctx.fillStyle = gc;
+      ctx.beginPath();
+      ctx.moveTo(ex - 1.2, ey);
+      ctx.quadraticCurveTo(ex, ey + len * 0.75, ex + 1.2, ey);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
 
-    const bIdx = clamp(Math.round(p.bank) + 2, 0, 4);
-    const spr = this.sprites.player[bIdx];
-    ctx.drawImage(spr, Math.round(p.x - spr.width / 2), Math.round(p.y - spr.height / 2));
+    if (hasPng) {
+      // Smooth 3D-like banking: wingspan squeeze + subtle roll + wingtip glint on the raised wing
+      const sx = 1 - Math.abs(bank) * 0.085;
+      this._drawPng(ctx, 'player', p.x, p.y, 42, { sx, rot: bank * 0.045 });
+      if (Math.abs(bank) > 0.4) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const side = bank > 0 ? -1 : 1;
+        this._glow(ctx, '#bfe6ff', p.x + side * 15 * sx, p.y + 6, 12, Math.min(0.55, Math.abs(bank) * 0.28));
+        ctx.restore();
+      }
+    } else {
+      const bIdx = clamp(Math.round(p.bank) + 2, 0, 4);
+      const spr = this.sprites.player[bIdx];
+      ctx.drawImage(spr, Math.round(p.x - spr.width / 2), Math.round(p.y - spr.height / 2));
+    }
+
+    // Muzzle flash bursts on the nose & wing cannons whenever firing
+    if (p.muzzleT > 0 || (p.weapon === 'plasma' && this.plasmaBeams.length)) {
+      const star = this._png('muzzle_star');
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const col = p.weapon === 'laser' ? '#59c6ff' : p.weapon === 'plasma' ? '#c77dff' : '#ffb03a';
+      const pts = p.weapon === 'vulcan' && p.weaponLv >= 2 ? [[0, -24], [-9, -12], [9, -12]] : [[0, -24]];
+      for (const [ox, oy] of pts) {
+        const sz = (p.weapon === 'plasma' ? 14 : 18) + Math.random() * 6;
+        this._glow(ctx, col, p.x + ox, p.y + oy, sz * 1.4, 0.8);
+        if (star) {
+          ctx.save();
+          ctx.translate(p.x + ox, p.y + oy);
+          ctx.rotate(Math.random() * 0.5);
+          ctx.drawImage(star, -sz / 2, -sz / 2, sz, sz);
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+    }
 
     // Crisp subtle inner cockpit core marker for tight bullet dodging!
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-    ctx.fillRect(Math.round(p.x - 1), Math.round(p.y - 1), 2, 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+    ctx.beginPath(); ctx.arc(p.x, p.y, 1.4, 0, Math.PI * 2); ctx.fill();
+  }
+
+  _enemyKey(e) {
+    if (e.type === 'scout') return `scout_${e.variant || 'red'}`;
+    if (e.type === 'tank') return 'tank_base';
+    if (e.type === 'bunker') return 'bunker_base';
+    return e.type; // supply, gunship, bomber, frigate
+  }
+
+  _renderAirShadows(ctx) {
+    // Offset dark silhouettes = altitude above the terrain
+    const dim = this.stageIdx === 3 ? 0.2 : 0.3;
+    for (const e of this.enemies) {
+      if (e.ground) continue;
+      const key = this._enemyKey(e);
+      this._drawShadow(ctx, key, e.x, e.y, ENEMY_DRAW[e.type] || 30, 12, 20, 0.72, dim);
+    }
+    const b = this.boss;
+    if (b) {
+      const key = `boss${b.stageIdx + 1}`;
+      const walker = b.stageIdx === 0;
+      this._drawShadow(ctx, key, b.x, b.y, BOSS_DRAW[b.stageIdx] || 160, walker ? 6 : 18, walker ? 8 : 28, walker ? 0.96 : 0.82, dim);
+    }
+    const p = this.player;
+    if (p && p.alive && !(p.invuln > 0 && Math.floor(this.time * 22) % 2 === 0)) {
+      const bank = clamp(p.bank, -2, 2);
+      this._drawShadow(ctx, 'player', p.x, p.y, 42, 16, 26, 0.66, dim, bank * 0.045, 1 - Math.abs(bank) * 0.085);
+    }
   }
 
   _renderEnemy(ctx, e) {
+    const key = this._enemyKey(e);
+    const dw = ENEMY_DRAW[e.type] || 30;
+
+    // Engine glow on airborne enemies (engines face up since they fly down the screen)
+    if (!e.ground && this._png(key)) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const fl = 0.75 + Math.random() * 0.25;
+      if (e.type === 'scout') {
+        this._glow(ctx, '#ff8a2a', e.x - 3, e.y - 17, 10 * fl, 0.85);
+        this._glow(ctx, '#ff8a2a', e.x + 3, e.y - 17, 10 * fl, 0.85);
+      } else if (e.type === 'gunship') {
+        this._glow(ctx, '#ff7020', e.x - 7, e.y - 25, 14 * fl, 0.85);
+        this._glow(ctx, '#ff7020', e.x + 7, e.y - 25, 14 * fl, 0.85);
+      } else if (e.type === 'bomber' || e.type === 'supply') {
+        const off = e.type === 'bomber' ? 22 : 12;
+        this._glow(ctx, '#ff9a3a', e.x - off, e.y - 6, 12 * fl, 0.55);
+        this._glow(ctx, '#ff9a3a', e.x + off, e.y - 6, 12 * fl, 0.55);
+      }
+      ctx.restore();
+    }
+
+    if (this._drawPng(ctx, key, e.x, e.y, dw, { flash: e.flash })) {
+      if (e.type === 'tank' || e.type === 'bunker') {
+        const tw = e.type === 'tank' ? 24 : 30;
+        this._drawShadow(ctx, 'turret', e.x, e.y, tw, 2, 3, 1, 0.35, e.angle - Math.PI / 2);
+        this._drawPng(ctx, 'turret', e.x, e.y, tw, { rot: e.angle - Math.PI / 2, flash: e.flash });
+      }
+      // Damaged heavy units trail smoke
+      if (e.maxHp && e.hp < e.maxHp * 0.5 && Math.random() < 0.12 && this.smokes.length < 140) {
+        this.smokes.push({ x: e.x + (Math.random() - 0.5) * dw * 0.4, y: e.y, vx: 0, vy: 30, r: 3, grow: 18, t: 0.6, max: 0.6 });
+      }
+      return;
+    }
+
+    // Procedural fallback (assets still loading)
     let spr = null;
     if (e.type === 'scout') spr = this.sprites.scout[e.variant] || this.sprites.scout.red;
     else if (e.type === 'supply') spr = this.sprites.supply;
@@ -1329,12 +1637,9 @@ export class RaidenGame {
     else if (e.type === 'bunker') spr = this.sprites.bunkerBase;
     else if (e.type === 'frigate') spr = this.sprites.frigate;
     if (!spr) return;
-
     ctx.save();
     if (e.flash > 0) ctx.filter = 'brightness(2.4)';
     ctx.drawImage(spr, Math.round(e.x - spr.width / 2), Math.round(e.y - spr.height / 2));
-
-    // Rotatable tracking turret barrel on ground tanks & AA bunkers!
     if (e.type === 'tank' || e.type === 'bunker') {
       ctx.translate(e.x, e.y);
       ctx.rotate(e.angle);
@@ -1342,18 +1647,39 @@ export class RaidenGame {
       ctx.fillRect(-4, -4, 9, 8);
       ctx.fillStyle = '#a8b89e';
       ctx.fillRect(2, -2, 11, 4);
-      ctx.fillStyle = '#ffe066';
-      ctx.fillRect(11, -1, 2, 2);
     }
     ctx.restore();
   }
 
   _renderBoss(ctx, b) {
-    const spr = this.sprites.bosses[b.stageIdx] || this.sprites.bosses[0];
-    ctx.save();
-    if (b.flash > 0) ctx.filter = 'brightness(2.2)';
-    ctx.drawImage(spr, Math.round(b.x - spr.width / 2), Math.round(b.y - spr.height / 2));
-    ctx.restore();
+    const key = `boss${b.stageIdx + 1}`;
+    const dw = BOSS_DRAW[b.stageIdx] || 160;
+    const bob = b.stageIdx === 0 ? Math.abs(Math.sin(this.time * 5)) * 1.5 : Math.sin(this.time * 2.2) * 2;
+    if (this._drawPng(ctx, key, b.x, b.y + bob, dw, { flash: b.flash })) {
+      // Pulsing reactor core glow (+ faster pulse when enraged)
+      const [cx, cy, col] = BOSS_CORE[b.stageIdx] || BOSS_CORE[0];
+      const img = this._png(key);
+      const dh = dw * img.naturalHeight / img.naturalWidth;
+      const enraged = b.hp < b.maxHp * 0.5;
+      const pulse = 0.55 + 0.45 * Math.sin(this.time * (enraged ? 14 : 6));
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      this._glow(ctx, col, b.x + (cx - 0.5) * dw, b.y + bob + (cy - 0.5) * dh, 34 + pulse * 18, 0.55 + pulse * 0.35);
+      ctx.restore();
+      // Heavy damage: burning smoke & fire sparks from the hull
+      if (enraged && !b.dying && Math.random() < 0.25 && this.smokes.length < 140) {
+        const sx = b.x + (Math.random() - 0.5) * dw * 0.6;
+        const sy = b.y + (Math.random() - 0.5) * dh * 0.5;
+        this.smokes.push({ x: sx, y: sy, vx: (Math.random() - 0.5) * 10, vy: 26, r: 4, grow: 22, t: 0.8, max: 0.8 });
+        if (Math.random() < 0.4) this.flares.push({ x: sx, y: sy, t: 0, dur: 0.14, size: 14, col: '#ff8a2a', rot: Math.random() * 3 });
+      }
+    } else {
+      const spr = this.sprites.bosses[b.stageIdx] || this.sprites.bosses[0];
+      ctx.save();
+      if (b.flash > 0) ctx.filter = 'brightness(2.2)';
+      ctx.drawImage(spr, Math.round(b.x - spr.width / 2), Math.round(b.y - spr.height / 2));
+      ctx.restore();
+    }
 
     // Top Boss HP Bar!
     if (!b.dying) {
@@ -1362,73 +1688,272 @@ export class RaidenGame {
       const ratio = clamp(b.hp / b.maxHp, 0, 1);
       ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
       ctx.fillRect(bx - 2, by - 2, bw + 4, 10);
-      ctx.fillStyle = ratio > 0.5 ? '#ff5238' : '#ffe047';
-      ctx.fillRect(bx, by, Math.round(bw * ratio), 6);
+      const g = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+      g.addColorStop(0, ratio > 0.5 ? '#ff2a1c' : '#ff9a1c');
+      g.addColorStop(1, ratio > 0.5 ? '#ff8a4a' : '#ffe66a');
+      ctx.fillStyle = g;
+      ctx.fillRect(bx, by, bw * ratio, 6);
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.fillRect(bx, by, bw * ratio, 2);
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1;
       ctx.strokeRect(bx - 1, by - 1, bw + 2, 8);
     }
   }
 
-  _renderPlasmaBeams(ctx) {
-    for (const bm of this.plasmaBeams) {
-      const segs = 14;
-      ctx.save();
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      // Outer violet aura + crisp white lightning core!
-      for (const [col, w] of [['rgba(180, 60, 255, 0.75)', bm.width + 4], ['#e89cff', bm.width + 1], ['#ffffff', Math.max(1, bm.width - 1)]]) {
-        ctx.strokeStyle = col;
-        ctx.lineWidth = w;
-        ctx.beginPath();
-        for (let s = 0; s <= segs; s++) {
-          const u = s / segs;
-          const bx = bm.sx + (bm.ex - bm.sx) * u;
-          const by = bm.sy + (bm.ey - bm.sy) * u;
-          const wave = Math.sin(u * Math.PI) * Math.sin(u * 14 - this.time * 38 + bm.phase) * 14;
-          const px = bx + wave;
-          if (s === 0) ctx.moveTo(px, by);
-          else ctx.lineTo(px, by);
-        }
-        ctx.stroke();
-      }
-      ctx.restore();
+  _renderClouds(ctx) {
+    const tex = this._cloudTextures();
+    const space = this.stageIdx === 3;
+    const dusk = this.stageIdx === 2;
+    ctx.save();
+    for (const c of this.clouds) {
+      const t = tex[c.variant % tex.length];
+      const w = 200 * c.scale, h = 120 * c.scale;
+      ctx.globalAlpha = space ? 0.12 : dusk ? 0.32 : 0.42;
+      if (dusk) ctx.filter = 'sepia(0.9) saturate(2.2) hue-rotate(-20deg)';
+      else if (space) ctx.filter = 'hue-rotate(200deg) saturate(3)';
+      ctx.drawImage(t, c.x - w / 2, c.y - h / 2, w, h);
+      ctx.filter = 'none';
+    }
+    ctx.restore();
+  }
+
+  _renderSmokes(ctx) {
+    for (const s of this.smokes) {
+      const u = 1 - s.t / s.max;
+      const a = (1 - u) * (s.light ? 0.5 : 0.42);
+      if (a <= 0.01) continue;
+      let col;
+      if (s.light) col = `rgba(226,232,242,${a.toFixed(3)})`;
+      else if (s.warm) col = u < 0.35 ? `rgba(255,${Math.round(150 - u * 200)},50,${(a * 0.9).toFixed(3)})` : `rgba(70,52,48,${a.toFixed(3)})`;
+      else col = `rgba(58,52,54,${a.toFixed(3)})`;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
-  _renderPlayerBullets(ctx) {
-    for (const b of this.pBullets) {
-      if (b.kind === 'vulcan') {
-        ctx.fillStyle = '#ff441c';
-        ctx.fillRect(Math.round(b.x - b.r), Math.round(b.y - 6), b.r * 2, 12);
-        ctx.fillStyle = '#ffe866';
-        ctx.fillRect(Math.round(b.x - b.r + 1), Math.round(b.y - 5), Math.max(2, b.r * 2 - 2), 9);
+  _renderExplosions(ctx) {
+    const frames = [];
+    for (let i = 0; i < 8; i++) frames.push(this._png(`exp_${i}`));
+    const haveFrames = frames.every(Boolean);
+    const ring = this._png('shockwave');
+    for (const ex of this.explosions) {
+      if (ex.t < 0) continue;
+      const u = clamp(ex.t / ex.dur, 0, 0.999);
+      if (haveFrames) {
+        const fi = Math.min(7, Math.floor(u * 8));
+        const size = ex.maxR * 2.7;
+        ctx.save();
+        ctx.translate(ex.x, ex.y);
+        ctx.rotate(ex.rot);
+        if (ex.flip) ctx.scale(-1, 1);
+        ctx.drawImage(frames[fi], -size / 2, -size / 2, size, size);
+        ctx.restore();
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        if (u < 0.4) this._glow(ctx, '#ffd27a', ex.x, ex.y, ex.maxR * 3.2 * (1 - u), 0.9 * (1 - u / 0.4));
+        if (ring && ex.maxR >= 26) {
+          const rs = ex.maxR * (0.8 + u * 3.2);
+          ctx.globalAlpha = Math.max(0, 0.75 * (1 - u));
+          ctx.drawImage(ring, ex.x - rs, ex.y - rs, rs * 2, rs * 2);
+        }
+        ctx.restore();
+      } else {
+        const r = Math.max(2, ex.maxR * Math.sin(u * Math.PI));
+        ctx.save();
+        ctx.globalAlpha = 1 - u * 0.65;
+        ctx.fillStyle = '#ff4a1c';
+        ctx.beginPath(); ctx.arc(ex.x, ex.y, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffbe38';
+        ctx.beginPath(); ctx.arc(ex.x, ex.y, r * 0.68, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(Math.round(b.x - 1), Math.round(b.y - 4), 2, 6);
-      } else if (b.kind === 'laser') {
-        const hw = b.w / 2;
-        ctx.fillStyle = 'rgba(28, 152, 255, 0.85)';
-        ctx.fillRect(Math.round(b.x - hw), Math.round(b.y - 14), Math.round(b.w), 28);
-        ctx.fillStyle = '#7eeeff';
-        ctx.fillRect(Math.round(b.x - hw * 0.65), Math.round(b.y - 14), Math.max(2, Math.round(b.w * 0.65 * 2)), 28);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(Math.round(b.x - hw * 0.28), Math.round(b.y - 14), Math.max(2, Math.round(b.w * 0.28 * 2)), 28);
-      } else if (b.kind === 'nuclear') {
-        ctx.fillStyle = '#d84014';
-        ctx.fillRect(Math.round(b.x - 3), Math.round(b.y - 7), 6, 14);
-        ctx.fillStyle = '#ffe278';
-        ctx.fillRect(Math.round(b.x - 1), Math.round(b.y - 6), 2, 10);
-      } else if (b.kind === 'homing') {
-        ctx.fillStyle = '#20d85c';
-        ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(Math.round(b.x - 1), Math.round(b.y - 1), 2, 2);
+        ctx.beginPath(); ctx.arc(ex.x, ex.y, r * 0.36, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
       }
     }
+  }
+
+  _renderSparks(ctx) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    for (const pt of this.particles) {
+      if (pt.spark) {
+        // Motion-streak sparks / metallic debris
+        const len = pt.debris ? 0.012 : 0.03;
+        ctx.strokeStyle = pt.col;
+        ctx.globalAlpha = clamp(pt.t * 3, 0, 1);
+        ctx.lineWidth = pt.sz * 0.8;
+        ctx.beginPath();
+        ctx.moveTo(pt.x, pt.y);
+        ctx.lineTo(pt.x - pt.vx * len, pt.y - pt.vy * len);
+        ctx.stroke();
+      } else {
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = pt.col;
+        ctx.fillRect(pt.x - pt.sz / 2, pt.y - pt.sz / 2, pt.sz, pt.sz);
+      }
+    }
+    ctx.globalAlpha = 1;
+    const star = this._png('muzzle_star');
+    for (const f of this.flares) {
+      const u = f.t / f.dur;
+      const sz = f.size * (0.6 + u * 0.8);
+      this._glow(ctx, f.col, f.x, f.y, sz * 1.6, 1 - u);
+      if (star) {
+        ctx.save();
+        ctx.globalAlpha = 1 - u;
+        ctx.translate(f.x, f.y);
+        ctx.rotate(f.rot);
+        ctx.drawImage(star, -sz / 2, -sz / 2, sz, sz);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  _lightningPath(ctx, pts) {
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    ctx.stroke();
+  }
+
+  _renderPlasmaBeams(ctx) {
+    if (!this.plasmaBeams.length) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const bm of this.plasmaBeams) {
+      const segs = 16;
+      const main = [];
+      for (let s = 0; s <= segs; s++) {
+        const u = s / segs;
+        const bx = bm.sx + (bm.ex - bm.sx) * u;
+        const by = bm.sy + (bm.ey - bm.sy) * u;
+        const wave = Math.sin(u * Math.PI) * Math.sin(u * 14 - this.time * 38 + bm.phase) * 14;
+        const jit = s === 0 || s === segs ? 0 : (Math.random() - 0.5) * 5;
+        main.push([bx + wave + jit, by + jit * 0.4]);
+      }
+      // Wide violet aura -> magenta body -> white-hot core
+      for (const [col, w, a] of [['#8a2cff', bm.width + 9, 0.35], ['#c35cff', bm.width + 4, 0.7], ['#f0c8ff', bm.width + 1, 0.9], ['#ffffff', Math.max(1, bm.width - 1), 1]]) {
+        ctx.strokeStyle = col;
+        ctx.globalAlpha = a;
+        ctx.lineWidth = w;
+        this._lightningPath(ctx, main);
+      }
+      // Crackling side branches
+      ctx.strokeStyle = '#7fe8ff';
+      ctx.lineWidth = 1.2;
+      ctx.globalAlpha = 0.85;
+      for (let k = 0; k < 3; k++) {
+        const si = 2 + Math.floor(Math.random() * (segs - 4));
+        let [x, y] = main[si];
+        const br = [[x, y]];
+        const dir = Math.random() < 0.5 ? -1 : 1;
+        for (let j = 0; j < 3; j++) {
+          x += dir * (5 + Math.random() * 7);
+          y += (Math.random() - 0.5) * 10;
+          br.push([x, y]);
+        }
+        this._lightningPath(ctx, br);
+      }
+      ctx.globalAlpha = 1;
+      // Plasma anchor orb on the locked target + emitter glow
+      const pulse = 0.8 + Math.random() * 0.4;
+      this._glow(ctx, '#b45cff', bm.ex, bm.ey, 34 * pulse, 0.9);
+      this._glow(ctx, '#ffffff', bm.ex, bm.ey, 12 * pulse, 0.9);
+      this._glow(ctx, '#d48cff', bm.sx, bm.sy, 16, 0.8);
+      if (bm.ey > 0) {
+        ctx.strokeStyle = 'rgba(200,140,255,0.7)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(bm.ex, bm.ey, 12 + Math.sin(this.time * 20) * 2, this.time * 6, this.time * 6 + Math.PI * 1.4);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  _renderPlayerBullets(ctx) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const b of this.pBullets) {
+      if (b.kind === 'vulcan') {
+        // Glowing fireball teardrop with warm motion trail
+        const ang = Math.atan2(b.vy, b.vx) + Math.PI / 2;
+        this._glow(ctx, '#ff6a1c', b.x, b.y + 3, b.r * 6, 0.7);
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(ang);
+        const g = ctx.createLinearGradient(0, -6, 0, 14);
+        g.addColorStop(0, 'rgba(255,255,230,1)');
+        g.addColorStop(0.35, 'rgba(255,200,60,0.95)');
+        g.addColorStop(1, 'rgba(255,60,10,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(0, -6);
+        ctx.quadraticCurveTo(b.r * 1.3, 0, 0, 15);
+        ctx.quadraticCurveTo(-b.r * 1.3, 0, 0, -6);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.ellipse(0, -1.5, b.r * 0.45, b.r * 0.9, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      } else if (b.kind === 'laser') {
+        const hw = b.w / 2;
+        const shimmer = 0.85 + Math.sin(this.time * 50 + b.y * 0.2) * 0.15;
+        ctx.fillStyle = `rgba(20,90,255,${(0.35 * shimmer).toFixed(3)})`;
+        ctx.fillRect(b.x - hw * 2.1, b.y - 15, hw * 4.2, 30);
+        ctx.fillStyle = 'rgba(40,150,255,0.85)';
+        ctx.fillRect(b.x - hw, b.y - 15, b.w, 30);
+        ctx.fillStyle = 'rgba(140,235,255,0.95)';
+        ctx.fillRect(b.x - hw * 0.6, b.y - 15, hw * 1.2, 30);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(b.x - Math.max(0.8, hw * 0.25), b.y - 15, Math.max(1.6, hw * 0.5), 30);
+        // Pulse rings travelling along the shaft
+        if (Math.floor(b.y / 10) % 3 === 0) this._glow(ctx, '#7fd8ff', b.x, b.y, b.w * 2.6, 0.55);
+      } else if (b.kind === 'nuclear') {
+        this._glow(ctx, '#ff7a1c', b.x, b.y + 10, 16 + Math.random() * 4, 0.9);
+        ctx.fillStyle = '#ffe9a8';
+        ctx.beginPath(); ctx.moveTo(b.x - 2, b.y + 7); ctx.lineTo(b.x, b.y + 14 + Math.random() * 5); ctx.lineTo(b.x + 2, b.y + 7); ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = '#5a6272';
+        ctx.fillRect(b.x - 2.5, b.y - 6, 5, 13);
+        ctx.fillStyle = '#e04418';
+        ctx.beginPath(); ctx.moveTo(b.x - 2.5, b.y - 6); ctx.lineTo(b.x, b.y - 10); ctx.lineTo(b.x + 2.5, b.y - 6); ctx.fill();
+        ctx.fillStyle = '#c8d0de';
+        ctx.fillRect(b.x - 4, b.y + 4, 8, 2);
+        ctx.globalCompositeOperation = 'lighter';
+      } else if (b.kind === 'homing') {
+        const ang = Math.atan2(b.vy, b.vx) + Math.PI / 2;
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(ang);
+        this._glow(ctx, '#38ff7a', 0, 7, 14 + Math.random() * 3, 0.9);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = '#d8e2ee';
+        ctx.fillRect(-1.8, -5, 3.6, 10);
+        ctx.fillStyle = '#1fbf52';
+        ctx.beginPath(); ctx.moveTo(-1.8, -5); ctx.lineTo(0, -8.5); ctx.lineTo(1.8, -5); ctx.fill();
+        ctx.fillRect(-3.2, 3, 6.4, 1.6);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
   }
 
   _renderEnemyBullets(ctx) {
     const pulse = Math.floor(this.time * 16) % 2 === 0;
+    // Additive halos first (keeps bullet cores crisp & readable on top)
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const b of this.eBullets) {
+      const col = b.style === 'diamond' ? '#ff2a78' : '#ff5a1c';
+      this._glow(ctx, col, b.x, b.y, (b.style === 'big' ? 22 : 16) * (pulse ? 1.08 : 0.94), 0.8);
+    }
+    ctx.restore();
     for (const b of this.eBullets) {
       if (b.style === 'diamond') {
         ctx.fillStyle = pulse ? '#ff3878' : '#ff94c2';
@@ -1437,7 +1962,7 @@ export class RaidenGame {
         ctx.lineTo(b.x, b.y + 5); ctx.lineTo(b.x - 4, b.y);
         ctx.closePath(); ctx.fill();
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(Math.round(b.x - 1), Math.round(b.y - 1), 2, 2);
+        ctx.beginPath(); ctx.arc(b.x, b.y, 1.5, 0, Math.PI * 2); ctx.fill();
       } else if (b.style === 'big') {
         ctx.fillStyle = pulse ? '#ff3b22' : '#ffae2b';
         ctx.beginPath(); ctx.arc(b.x, b.y, 5.2, 0, Math.PI * 2); ctx.fill();
@@ -1453,23 +1978,62 @@ export class RaidenGame {
   }
 
   _renderBombs(ctx) {
+    const ring = this._png('shockwave');
     for (const b of this.bombs) {
       if (b.phase === 'fly') {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        this._glow(ctx, '#ff8a2a', b.x, b.y + 14, 30, 0.9);
+        this._glow(ctx, '#ffffff', b.x, b.y + 10, 12, 0.9);
+        ctx.restore();
         ctx.fillStyle = '#ffe066';
-        ctx.fillRect(Math.round(b.x - 4), Math.round(b.y - 10), 8, 18);
+        ctx.fillRect(b.x - 4, b.y - 10, 8, 18);
         ctx.fillStyle = '#ff3824';
-        ctx.fillRect(Math.round(b.x - 2), Math.round(b.y - 12), 4, 8);
+        ctx.beginPath(); ctx.moveTo(b.x - 4, b.y - 10); ctx.lineTo(b.x, b.y - 17); ctx.lineTo(b.x + 4, b.y - 10); ctx.fill();
+        ctx.fillStyle = '#2a2a34';
+        ctx.fillRect(b.x - 4, b.y - 2, 8, 3);
       } else {
         const u = clamp(b.t / 0.85, 0, 1);
         ctx.save();
-        ctx.globalAlpha = 1 - u * 0.72;
-        ctx.strokeStyle = '#ff5222';
-        ctx.lineWidth = 10 * (1 - u * 0.6);
-        ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = 'rgba(255, 198, 66, 0.36)';
-        ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.88, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
-        ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.45, 0, Math.PI * 2); ctx.fill();
+        ctx.globalCompositeOperation = 'lighter';
+        // Blinding plasma core
+        this._glow(ctx, '#fff2c0', b.x, b.y, b.r * 1.5, Math.max(0, 1 - u * 1.1));
+        this._glow(ctx, '#ff7a1c', b.x, b.y, b.r * 2.3, Math.max(0, 0.85 - u * 0.85));
+        // Radiating shock rays
+        ctx.lineCap = 'round';
+        for (let k = 0; k < 16; k++) {
+          const a = (k / 16) * Math.PI * 2 + this.time * 0.8;
+          const l = b.r * (0.95 + (k % 3) * 0.12);
+          const gr = ctx.createLinearGradient(b.x, b.y, b.x + Math.cos(a) * l, b.y + Math.sin(a) * l);
+          gr.addColorStop(0, `rgba(255,240,200,${(0.7 * (1 - u)).toFixed(3)})`);
+          gr.addColorStop(1, 'rgba(255,120,30,0)');
+          ctx.strokeStyle = gr;
+          ctx.lineWidth = 4 * (1 - u * 0.6);
+          ctx.beginPath();
+          ctx.moveTo(b.x, b.y);
+          ctx.lineTo(b.x + Math.cos(a) * l, b.y + Math.sin(a) * l);
+          ctx.stroke();
+        }
+        // Expanding incandescent shockwave rings
+        if (ring) {
+          ctx.globalAlpha = Math.max(0, 1 - u * 0.9);
+          ctx.drawImage(ring, b.x - b.r * 1.1, b.y - b.r * 1.1, b.r * 2.2, b.r * 2.2);
+          const r2 = b.r * 0.62;
+          ctx.globalAlpha = Math.max(0, 0.7 - u * 0.7);
+          ctx.drawImage(ring, b.x - r2, b.y - r2, r2 * 2, r2 * 2);
+        } else {
+          ctx.globalAlpha = 1 - u * 0.72;
+          ctx.strokeStyle = '#ff5222';
+          ctx.lineWidth = 10 * (1 - u * 0.6);
+          ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+        // Heat-shimmer distortion band just outside the shock front
+        ctx.save();
+        ctx.globalAlpha = 0.18 * (1 - u);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 1.12 + Math.sin(this.time * 40) * 2, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
       }
     }
@@ -1477,14 +2041,34 @@ export class RaidenGame {
 
   _renderPickup(ctx, pk) {
     let spr = null;
-    if (pk.kind === 'weapon') spr = this.sprites.orbs[WEAPON_CYCLE[pk.colorIdx]];
-    else if (pk.kind === 'missile') spr = pk.subIdx === 0 ? this.sprites.pods.nuclear : this.sprites.pods.homing;
-    else if (pk.kind === 'bomb') spr = this.sprites.pods.bomb;
-    else if (pk.kind === 'medal') spr = this.sprites.medal;
+    let col = '#ffe066';
+    if (pk.kind === 'weapon') {
+      spr = this.sprites.orbs[WEAPON_CYCLE[pk.colorIdx]];
+      col = ['#ff4a2a', '#2aa8ff', '#c45cff'][pk.colorIdx] || col;
+    } else if (pk.kind === 'missile') {
+      spr = pk.subIdx === 0 ? this.sprites.pods.nuclear : this.sprites.pods.homing;
+      col = pk.subIdx === 0 ? '#ff9a2a' : '#38ff7a';
+    } else if (pk.kind === 'bomb') { spr = this.sprites.pods.bomb; col = '#ff5a3a'; }
+    else if (pk.kind === 'medal') { spr = this.sprites.medal; col = '#ffd23a'; }
     if (!spr) return;
     const pulse = 1 + Math.sin(this.time * 10) * 0.08;
-    const w = Math.round(spr.width * pulse), h = Math.round(spr.height * pulse);
-    ctx.drawImage(spr, Math.round(pk.x - w / 2), Math.round(pk.y - h / 2), w, h);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    this._glow(ctx, col, pk.x, pk.y, 34 * pulse, 0.75);
+    const star = this._png('muzzle_star');
+    if (star) {
+      ctx.translate(pk.x, pk.y);
+      ctx.rotate(this.time * 2.4);
+      ctx.globalAlpha = 0.55 + Math.sin(this.time * 7) * 0.25;
+      ctx.drawImage(star, -15, -15, 30, 30);
+    }
+    ctx.restore();
+    const w = spr.width * pulse, h = spr.height * pulse;
+    ctx.drawImage(spr, pk.x - w / 2, pk.y - h / 2, w, h);
+    // Rotating diamond glint
+    const gx = pk.x + Math.cos(this.time * 4) * 7, gy = pk.y - 5 + Math.sin(this.time * 4) * 2;
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath(); ctx.moveTo(gx, gy - 2.5); ctx.lineTo(gx + 1.2, gy); ctx.lineTo(gx, gy + 2.5); ctx.lineTo(gx - 1.2, gy); ctx.fill();
   }
 
   _renderHUD(ctx) {
@@ -1511,9 +2095,9 @@ export class RaidenGame {
     drawTxt(subTag, W - 10, 24, '#98ffaa', 'right');
 
     // Bottom Left: Lives icons
-    const miniShip = this.sprites.player[2];
+    const miniShip = this._png('player') || this.sprites.player[2];
     for (let i = 0; i < Math.min(5, Math.max(0, p.lives)); i++) {
-      ctx.drawImage(miniShip, 8 + i * 16, H - 20, 14, 15);
+      ctx.drawImage(miniShip, 8 + i * 16, H - 21, 13, 15);
     }
 
     // Bottom Right: Nuclear Bomb stock icons!
