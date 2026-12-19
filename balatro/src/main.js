@@ -243,6 +243,24 @@ function moveTip(ev) {
   if (tipEl.classList.contains('hidden')) return;
   const pad = 12;
   const tw = tipEl.offsetWidth || 224, th = tipEl.offsetHeight || 110;
+  // Phone portrait: dock the tooltip in the empty stage area above the
+  // hand, centred, instead of following the finger over the hand cards
+  // and the play/sort/discard buttons.
+  if (window.matchMedia('(max-width: 700px) and (orientation: portrait)').matches) {
+    const x = Math.max(pad, (window.innerWidth - tw) / 2);
+    let y = null;
+    for (const sel of ['.hand-wrap', '.pack-hand']) {
+      const el = document.querySelector(sel);
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      if (r.height > 0 && r.top > th + 70) { y = r.top - th - 6; break; }
+    }
+    if (y === null) y = ev.clientY - th - 28;
+    y = Math.max(pad, Math.min(y, window.innerHeight - th - pad));
+    tipEl.style.left = `${x}px`;
+    tipEl.style.top = `${y}px`;
+    return;
+  }
   let x = ev.clientX + 16;
   let y = ev.clientY - 10;
   if (x + tw + pad > window.innerWidth) x = ev.clientX - tw - 16;

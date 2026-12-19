@@ -917,7 +917,13 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #10161c; f
   .modal-box { width: 96vw; max-height: 92dvh; }
   .coll-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
   .track-grid { grid-template-columns: 1fr; }
-  .tooltip { width: min(224px, calc(100vw - 24px)); }
+  .tooltip {
+    width: min(184px, calc(100vw - 32px));
+    padding: 6px 8px; border-width: 2.5px; border-radius: 10px;
+  }
+  .tt-name { font-size: 13px; margin-bottom: 3px; }
+  .tt-body { font-size: 11.5px; padding: 4px 6px; line-height: 1.35; }
+  .tt-badge { font-size: 9.5px; margin-top: 4px; }
   .pop-tag { font-size: 16px; }
 }
 
