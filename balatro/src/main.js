@@ -7,7 +7,7 @@ import {
   PLANET_MAP, TAROT_MAP, VOUCHER_MAP, PACK_MAP,
 } from './data.js';
 import { SwirlBG } from './bg.js';
-import { AudioEngine } from './audio.js';
+import { AudioEngine, MUSIC_TRACKS } from './audio.js';
 import {
   paintPlayingCard, paintJokerCard, paintPlanetCard, paintTarotCard,
   paintVoucherCard, paintPackCard,
@@ -261,7 +261,21 @@ function renderTitle() {
 
   const meta = loadMeta();
   $('title-best').textContent = `通關次數：${meta.wins || 0} ｜ 最高底注：Ante ${meta.bestAnte || 1} ｜ 最高單手：${fmtNum(meta.bestHand || 0)}`;
-  $('btn-title-audio').textContent = audio.muted ? '🔇 音效：關' : '🔊 音效：開';
+  syncMusicBar();
+}
+
+function syncMusicBar() {
+  const tr = audio.getActiveTrackInfo();
+  const playing = audio.isBgmPlaying();
+  const autoTag = audio.trackOverride === 'auto' ? '' : '（鎖定）';
+  $('btn-title-audio').textContent = playing ? `🎵 音樂盒：${tr.name}` : '🔇 音樂盒（靜音）';
+  const tog = $('btn-bgm-toggle');
+  if (tog) {
+    tog.textContent = playing ? '🎵' : '🔇';
+    tog.classList.toggle('muted', !playing);
+  }
+  const nowEl = $('bgm-now');
+  if (nowEl) nowEl.textContent = playing ? `${tr.name}${autoTag}` : '音樂已關閉';
 }
 
 // ===== RENDER ALL GAME UI =====
@@ -270,10 +284,13 @@ function renderAll() {
   $('title-screen').classList.add('hidden');
   $('game-screen').classList.remove('hidden');
 
-  if (run.phase === 'blinds') { bg.setMode('blind'); audio.setMode('main'); }
-  else if (run.phase === 'shop' || run.phase === 'pack' || run.phase === 'cashout') { bg.setMode('shop'); audio.setMode('shop'); }
+  if (run.phase === 'blinds') { bg.setMode('blind'); audio.setMode(run.ante > 8 ? 'endless' : 'main'); }
+  else if (run.phase === 'pack') { bg.setMode('shop'); audio.setMode('pack'); }
+  else if (run.phase === 'cashout') { bg.setMode('shop'); audio.setMode('cashout'); }
+  else if (run.phase === 'shop') { bg.setMode('shop'); audio.setMode('shop'); }
   else if (run.currentBlind?.kind === 'boss') { bg.setMode('boss'); audio.setMode('boss'); }
-  else { bg.setMode('play'); audio.setMode('main'); }
+  else { bg.setMode('play'); audio.setMode(run.ante > 8 ? 'endless' : 'main'); }
+  syncMusicBar();
 
   renderSidebar();
   renderTopTrays();
@@ -871,6 +888,58 @@ function openCollectionModal() {
   });
 }
 
+function openMusicModal() {
+  audio.unlock();
+  openModal('🎵 小丑牌音樂盒（原創七拍霓虹爵士）', (body) => {
+    const list = document.createElement('div'); list.className = 'opt-list';
+    const addRow = (label, getVal, onClick) => {
+      const row = document.createElement('div'); row.className = 'opt-row';
+      row.innerHTML = `<span>${label}</span>`;
+      const b = document.createElement('button'); b.className = 'b-btn b-blue b-xs';
+      const sync = () => { b.textContent = getVal(); syncMusicBar(); };
+      sync();
+      b.onclick = () => { audio.unlock(); audio.play('btn'); onClick(); sync(); };
+      row.appendChild(b); list.appendChild(row);
+    };
+    addRow('背景音樂音量', () => audio.muted ? '靜音' : audio.getBgmLabel(), () => { audio.cycleBgmLevel(); });
+    addRow('卡牌與計分音效', () => (audio.muted || !audio.sfxEnabled) ? '靜音' : '開啟', () => { if (audio.muted) audio.toggleMute(); else audio.toggleSfx(); });
+    body.appendChild(list);
+
+    const sub = document.createElement('div');
+    sub.style.cssText = 'font-size:12px;color:var(--gold);font-weight:900;margin-top:4px';
+    sub.textContent = '點選曲目立即試聽，或切回「自動跟隨場景」：';
+    body.appendChild(sub);
+
+    const grid = document.createElement('div'); grid.className = 'track-grid';
+    const items = [
+      { id: 'auto', name: '✨ 自動跟隨場景', sub: '隨標題／商店／補充包／Boss／結算／無盡自動切換' },
+      ...MUSIC_TRACKS,
+    ];
+    const renderTracks = () => {
+      grid.innerHTML = '';
+      for (const t of items) {
+        const isSel = audio.trackOverride === t.id;
+        const isNow = t.id !== 'auto' && audio.getActiveTrackId() === t.id && audio.isBgmPlaying();
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'track-btn' + (isSel ? ' active' : '');
+        btn.innerHTML = `<div class="track-btn-name"><span>${t.name}</span><span style="color:var(--gold);font-size:11px">${isSel ? '✓ 已選' : isNow ? '♪ 播放中' : ''}</span></div><div class="track-btn-sub">${t.sub}</div>`;
+        btn.onclick = () => {
+          audio.unlock();
+          if (!audio.isBgmPlaying()) { audio.muted = false; if (audio.bgmLevelIdx === 3) audio.bgmLevelIdx = 1; audio._syncGains(); }
+          audio.setTrackOverride(t.id);
+          audio.play('btn');
+          syncMusicBar();
+          renderTracks();
+        };
+        grid.appendChild(btn);
+      }
+    };
+    renderTracks();
+    body.appendChild(grid);
+  });
+}
+
 function openOptionsModal() {
   openModal('設定與選單', (body) => {
     const list = document.createElement('div'); list.className = 'opt-list';
@@ -878,7 +947,7 @@ function openOptionsModal() {
       const row = document.createElement('div'); row.className = 'opt-row';
       row.innerHTML = `<span>${label}</span>`;
       const b = document.createElement('button'); b.className = 'b-btn b-blue b-xs';
-      const sync = () => { b.textContent = getVal(); };
+      const sync = () => { b.textContent = getVal(); syncMusicBar(); };
       sync();
       b.onclick = () => { audio.unlock(); audio.play('btn'); onClick(); sync(); };
       row.appendChild(b); list.appendChild(row);
@@ -888,17 +957,20 @@ function openOptionsModal() {
       highContrast = !highContrast; $('app').classList.toggle('hc-suits', highContrast); if (run) renderAll();
     });
     addToggle('CRT 掃描線濾鏡', () => crtOn ? '開啟' : '關閉', () => { crtOn = !crtOn; $('app').classList.toggle('crt-on', crtOn); });
-    addToggle('背景音樂與音效', () => audio.muted ? '靜音' : '開啟', () => { audio.toggleMute(); });
+    addToggle('背景音樂音量', () => audio.muted ? '靜音' : audio.getBgmLabel(), () => { audio.cycleBgmLevel(); });
+    addToggle('卡牌音效', () => (audio.muted || !audio.sfxEnabled) ? '靜音' : '開啟', () => { if (audio.muted) audio.toggleMute(); else audio.toggleSfx(); });
     body.appendChild(list);
 
     const acts = document.createElement('div'); acts.className = 'end-btns';
+    const btnMusic = document.createElement('button'); btnMusic.className = 'b-btn b-blue b-md'; btnMusic.textContent = '🎵 音樂盒（6首）';
+    btnMusic.onclick = () => openMusicModal();
     const btnColl = document.createElement('button'); btnColl.className = 'b-btn b-orange b-md'; btnColl.textContent = '🃏 小丑圖鑑';
     btnColl.onclick = () => openCollectionModal();
     const btnNew = document.createElement('button'); btnNew.className = 'b-btn b-red b-md'; btnNew.textContent = '重新開局';
     btnNew.onclick = () => { closeModal(); startNewRun(); };
     const btnHome = document.createElement('button'); btnHome.className = 'b-btn b-dark b-md'; btnHome.textContent = '回主標題';
     btnHome.onclick = () => { closeModal(); renderTitle(); };
-    acts.append(btnColl, btnNew, btnHome);
+    acts.append(btnMusic, btnColl, btnNew, btnHome);
     body.appendChild(acts);
   });
 }
@@ -946,7 +1018,10 @@ $('btn-play-continue').onclick = () => {
   if (saved) { run = saved; activeTrayUid = null; busy = false; renderAll(); }
 };
 $('btn-title-collection').onclick = () => { audio.unlock(); audio.play('btn'); openCollectionModal(); };
-$('btn-title-audio').onclick = () => { audio.unlock(); audio.toggleMute(); renderTitle(); };
+$('btn-title-audio').onclick = () => { audio.unlock(); audio.play('btn'); openMusicModal(); };
+$('btn-bgm-toggle').onclick = () => { audio.unlock(); audio.toggleMute(); syncMusicBar(); };
+$('btn-bgm-box').onclick = () => { audio.unlock(); audio.play('btn'); openMusicModal(); };
+$('bgm-now').onclick = () => { audio.unlock(); audio.play('btn'); openMusicModal(); };
 $('btn-run-info').onclick = () => { audio.play('btn'); openRunInfo(); };
 $('btn-options').onclick = () => { audio.play('btn'); openOptionsModal(); };
 $('btn-deck-stack').onclick = () => { audio.play('btn'); openDeckModal(); };
@@ -972,7 +1047,16 @@ document.addEventListener('click', () => {
   if (activeTrayUid && run) { activeTrayUid = null; renderTopTrays(); }
 });
 
+window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
+window.addEventListener('keydown', () => audio.unlock(), { once: true });
+
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyM') {
+    audio.unlock();
+    audio.toggleMute();
+    syncMusicBar();
+    return;
+  }
   if (!run || busy || !$('modal-backdrop').classList.contains('hidden')) return;
   if (run.phase === 'play') {
     if (e.code === 'Space') { e.preventDefault(); handlePlayHand(); }

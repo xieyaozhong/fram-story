@@ -1,4 +1,8 @@
-// Original Web Audio retro dreamy lounge-synth BGM & juicy rising-pitch poker SFX.
+// Original multi-track Web Audio retro 7/4 synth-jazz lounge soundtrack & juicy poker SFX.
+// Features lookahead scheduling, warm Rhodes electric piano, walking synth bass,
+// brushed jazz percussion, celesta bells, tape-echo delay bus, and 6 adaptive themes.
+
+const AUDIO_PREF_KEY = 'jester_deck_audio_v1';
 
 const FREQ = {};
 const NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
@@ -6,42 +10,257 @@ for (let o = 1; o <= 7; o++) {
   NAMES.forEach((n, i) => { FREQ[n + o] = 440 * Math.pow(2, ((o + 1) * 12 + i - 69) / 12); });
 }
 
-// Original hypnotic dreamy electric-piano progression (inspired by retro 7/4 lounge mood)
-const CHORDS = {
-  main: [
-    ['D3','F3','A3','C4','E4'],
-    ['D3','F3','A3','C4','E4'],
-    ['A#2','D3','F3','A3','C4'],
-    ['G2','A#2','D3','F3','A3'],
-  ],
-  boss: [
-    ['C3','D#3','G3','A#3','D4'],
-    ['G#2','C3','D#3','G3','A#3'],
-    ['F2','G#2','C3','D#3','G3'],
-    ['G2','B2','D3','F3','G#3'],
-  ],
-  shop: [
-    ['F3','A3','C4','E4','G4'],
-    ['D3','F3','A3','C4','E4'],
-    ['A#2','D3','F3','A3','D4'],
-    ['C3','E3','G3','A#3','D4'],
-  ],
+export const MUSIC_TRACKS = [
+  { id: 'main',    name: '霓虹賭局', sub: '七拍夢幻電鋼琴主旋律' },
+  { id: 'shop',    name: '霓虹商店', sub: '輕快爵士酒館休息室' },
+  { id: 'pack',    name: '星光夢境', sub: '秘術與天體豎琴琶音' },
+  { id: 'boss',    name: '高壓決戰', sub: 'Boss 盲注深沉脈衝合成' },
+  { id: 'cashout', name: '黃金結算', sub: '凱旋微醺電鋼琴節奏' },
+  { id: 'endless', name: '無盡深淵', sub: '霓虹超頻宇宙爵士融合' },
+];
+
+// Each track runs on a 14-step eighth-note cycle (7/4 time signature: 4+3 feel),
+// spanning 4 bars (56 steps total) with bass, Rhodes chords, expressive lead, and drums.
+const TRACK_DATA = {
+  main: {
+    stepSec: 0.215,
+    leadWave: 'triangle',
+    leadCutoff: 1900,
+    chords: [
+      ['D3','F3','A3','C4','E4'],
+      ['D3','F3','A3','C4','E4'],
+      ['A#2','D3','F3','A3','C4'],
+      ['G2','A#2','D3','F3','A3'],
+    ],
+    bass: [
+      'D2',null,null,'A2',null,'C3',null,'D2',null,'F2',null,'A2',null,'C3',
+      'D2',null,null,'A2',null,'C3',null,'A2',null,'G2',null,'F2',null,'E2',
+      'A#1',null,null,'F2',null,'A2',null,'A#1',null,'D2',null,'F2',null,'A2',
+      'G1',null,null,'D2',null,'F2',null,'A1',null,'C#2',null,'E2',null,'G2',
+    ],
+    mel: [
+      'A4',null,null,'C5','D5',null,'E5',null,'D5',null,'C5',null,'A4',null,
+      'F4',null,null,'A4','C5',null,'D5',null,'C5',null,'A4','G4','E4',null,
+      'D5',null,null,'F5','E5',null,'D5',null,'C5',null,'A4',null,'F4',null,
+      'A4',null,'A#4',null,'D5',null,'C5',null,'A4',null,'G4',null,'E4',null,
+    ],
+    arp: [null,null,'A4',null,null,null,'E5',null,null,'C5',null,null,null,null],
+    kick:  [1,0,0,0,0,0,0,0,1,0,0,0,0,0],
+    brush: [0,0,0,0,1,0,0,0,0,0,1,0,0,0],
+    hat:   [1,0,1,0,1,0,1,1,1,0,1,0,1,0],
+  },
+  shop: {
+    stepSec: 0.195,
+    leadWave: 'triangle',
+    leadCutoff: 2400,
+    chords: [
+      ['F3','A3','C4','E4','G4'],
+      ['D3','F3','A3','C4','E4'],
+      ['A#2','D3','F3','A3','D4'],
+      ['C3','E3','G3','A#3','D4'],
+    ],
+    bass: [
+      'F2',null,'C3',null,'F2',null,'E2',null,'F2',null,'A2',null,'C3',null,
+      'D2',null,'A2',null,'D2',null,'C2',null,'D2',null,'F2',null,'A2',null,
+      'A#1',null,'F2',null,'A#1',null,'A1',null,'A#1',null,'D2',null,'F2',null,
+      'C2',null,'G2',null,'C2',null,'A#1',null,'C2',null,'E2',null,'G2',null,
+    ],
+    mel: [
+      'C5',null,'E5',null,'G5','F5',null,'E5',null,'D5',null,'C5','A4',null,
+      'A4',null,'C5',null,'E5','D5',null,'C5',null,'A4',null,'G4','F4',null,
+      'D5',null,'F5',null,'A5','G5',null,'F5',null,'D5',null,'C5','A#4',null,
+      'G4',null,'A#4','C5','D5',null,'E5',null,'G5',null,'F5','E5','D5',null,
+    ],
+    arp: ['C5',null,'G5',null,'E5',null,null,'A5',null,'G5',null,'E5',null,null],
+    kick:  [1,0,0,0,0,0,1,0,1,0,0,0,0,0],
+    brush: [0,0,0,0,1,0,0,0,0,0,1,0,0,1],
+    hat:   [1,0,1,1,1,0,1,0,1,0,1,1,1,0],
+  },
+  pack: {
+    stepSec: 0.225,
+    leadWave: 'sine',
+    leadCutoff: 2800,
+    chords: [
+      ['D3','F#3','A3','C#4','E4'],
+      ['B2','D3','F#3','A3','C#4'],
+      ['G2','B2','D3','F#3','A3'],
+      ['A2','C#3','E3','G3','B3'],
+    ],
+    bass: [
+      'D2',null,null,null,null,null,null,'A2',null,null,null,null,null,null,
+      'B1',null,null,null,null,null,null,'F#2',null,null,null,null,null,null,
+      'G1',null,null,null,null,null,null,'D2',null,null,null,null,null,null,
+      'A1',null,null,null,null,null,null,'E2',null,null,null,null,null,null,
+    ],
+    mel: [
+      'F#5',null,null,'E5',null,'D5',null,'A4',null,null,'B4',null,'C#5',null,
+      'D5',null,null,'F#5',null,'E5',null,'C#5',null,null,'A4',null,'B4',null,
+      'B4',null,'D5',null,'F#5',null,'A5',null,'G5',null,'F#5',null,'D5',null,
+      'E5',null,'G5',null,'F#5',null,'E5',null,'C#5',null,'B4',null,'A4',null,
+    ],
+    arp: ['D5','F#5','A5','C#6','A5','F#5','E5','D5','F#5','A5','E6','C#6','A5','F#5'],
+    kick:  [1,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    brush: [0,0,0,0,0,0,0,0,1,0,0,0,0,0],
+    hat:   [0,0,1,0,0,0,1,0,0,0,1,0,0,0],
+  },
+  boss: {
+    stepSec: 0.172,
+    leadWave: 'sawtooth',
+    leadCutoff: 1550,
+    chords: [
+      ['C3','D#3','G3','A#3','D4'],
+      ['G#2','C3','D#3','G3','A#3'],
+      ['F2','G#2','C3','D#3','G3'],
+      ['G2','B2','D3','F3','G#3'],
+    ],
+    bass: [
+      'C2','C2',null,'G2','C2',null,'D#2','C2','C2',null,'A#1','C2',null,'G1',
+      'G#1','G#1',null,'D#2','G#1',null,'C2','G#1','G#1',null,'G1','G#1',null,'D#1',
+      'F1','F1',null,'C2','F1',null,'G#1','F1','F1',null,'D#1','F1',null,'C2',
+      'G1','G1',null,'D2','G1',null,'F2','G1','G1',null,'G#1','G1','F1','D1',
+    ],
+    mel: [
+      'G4',null,'D#5',null,'D5','C5',null,'G4',null,'A#4','C5',null,'D5',null,
+      'D#5',null,'G5',null,'F5','D#5',null,'C5',null,'A#4','G#4',null,'G4',null,
+      'F4',null,'G#4','C5','D#5',null,'D5',null,'C5',null,'G#4','G4','F4',null,
+      'G4',null,'B4','D5','F5',null,'G#5',null,'G5',null,'F5','D5','B4',null,
+    ],
+    arp: [null,'G5',null,null,'D#5',null,null,null,'C5',null,null,'D5',null,null],
+    kick:  [1,0,0,1,0,0,1,0,1,0,0,1,0,0],
+    brush: [0,0,0,0,1,0,0,0,0,0,1,0,1,0],
+    hat:   [1,1,1,0,1,1,1,1,1,0,1,1,1,1],
+  },
+  cashout: {
+    stepSec: 0.19,
+    leadWave: 'triangle',
+    leadCutoff: 2700,
+    chords: [
+      ['G3','B3','D4','F#4','A4'],
+      ['E3','G3','B3','D4','F#4'],
+      ['C3','E3','G3','B3','D4'],
+      ['D3','F#3','A3','C4','E4'],
+    ],
+    bass: [
+      'G2',null,'D3',null,'G2',null,'B2',null,'G2',null,'D3',null,'F#2',null,
+      'E2',null,'B2',null,'E2',null,'G2',null,'E2',null,'B2',null,'D2',null,
+      'C2',null,'G2',null,'C2',null,'E2',null,'C2',null,'G2',null,'B2',null,
+      'D2',null,'A2',null,'D2',null,'F#2',null,'D2',null,'A2',null,'C3',null,
+    ],
+    mel: [
+      'B4',null,'D5',null,'G5','F#5',null,'D5',null,'E5',null,'G5','A5',null,
+      'G5',null,'F#5',null,'E5','D5',null,'B4',null,'D5',null,'E5','F#5',null,
+      'E5',null,'G5',null,'B5','A5',null,'G5',null,'E5',null,'D5','C5',null,
+      'D5',null,'F#5','A5','G5',null,'F#5',null,'D5',null,'E5','F#5','A5',null,
+    ],
+    arp: ['G5',null,'B5',null,'D6',null,null,'F#5',null,'A5',null,'D6',null,null],
+    kick:  [1,0,0,0,0,0,1,0,1,0,0,0,0,0],
+    brush: [0,0,0,0,1,0,0,0,0,0,1,0,0,0],
+    hat:   [1,0,1,0,1,0,1,1,1,0,1,0,1,0],
+  },
+  endless: {
+    stepSec: 0.168,
+    leadWave: 'sawtooth',
+    leadCutoff: 2150,
+    chords: [
+      ['E3','G3','B3','D4','F#4'],
+      ['C3','E3','G3','B3','D4'],
+      ['A2','C3','E3','G3','B3'],
+      ['B2','D#3','F#3','A3','C4'],
+    ],
+    bass: [
+      'E2',null,'B2','E2',null,'G2','B2','E2',null,'D2','E2',null,'B1','D2',
+      'C2',null,'G2','C2',null,'E2','G2','C2',null,'B1','C2',null,'G1','B1',
+      'A1',null,'E2','A1',null,'C2','E2','A1',null,'G1','A1',null,'E2','G2',
+      'B1',null,'F#2','B1',null,'D#2','F#2','B1',null,'A1','B1','A1','F#1','D#1',
+    ],
+    mel: [
+      'B4',null,'E5','F#5','G5',null,'B5',null,'A5',null,'G5','F#5','E5',null,
+      'G5',null,'B5','A5','G5',null,'E5',null,'D5',null,'E5','G5','B5',null,
+      'A5',null,'G5','E5','C5',null,'E5',null,'G5',null,'A5','B5','C6',null,
+      'B5',null,'A5','F#5','D#5',null,'F#5',null,'A5',null,'B5','A5','F#5',null,
+    ],
+    arp: ['E5','G5','B5','F#5','E5','G5','B5','D6','B5','G5','F#5','E5','B4','D5'],
+    kick:  [1,0,0,1,0,0,1,0,1,0,0,1,0,0],
+    brush: [0,0,0,0,1,0,0,0,0,0,1,0,0,1],
+    hat:   [1,1,1,0,1,1,1,0,1,1,1,0,1,1],
+  },
 };
 
-const MELODY = {
-  main: ['A4',null,'E5','D5',null,'C5','A4', 'F4',null,'A4','G4',null,'E4',null],
-  boss: ['G4',null,'D#5','D5',null,'C5','G4', 'G#4',null,'F4','G4',null,'D4',null],
-  shop: ['C5','E5',null,'G5','F5',null,'D5', 'A4','C5',null,'D5','E5',null,'G4'],
-};
+export const BGM_LEVELS = [
+  { label: '高', val: 1.0 },
+  { label: '中', val: 0.68 },
+  { label: '低', val: 0.36 },
+  { label: '關', val: 0 },
+];
 
 export class AudioEngine {
   constructor() {
     this.ctx = null;
     this.muted = false;
-    this.mode = 'main';
+    this.sfxEnabled = true;
+    this.bgmLevelIdx = 1; // 0=high, 1=med (default), 2=low, 3=off
+    this.sceneMode = 'main';
+    this.trackOverride = 'auto'; // 'auto' or track id
     this.timer = null;
     this.step = 0;
+    this.nextTime = 0;
     this.pitchStep = 0;
+    this._noiseBuf = null;
+    this._loadPrefs();
+  }
+
+  _loadPrefs() {
+    try {
+      const raw = localStorage.getItem(AUDIO_PREF_KEY);
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (typeof d.muted === 'boolean') this.muted = d.muted;
+        if (typeof d.sfxEnabled === 'boolean') this.sfxEnabled = d.sfxEnabled;
+        if (typeof d.bgmLevelIdx === 'number' && BGM_LEVELS[d.bgmLevelIdx]) this.bgmLevelIdx = d.bgmLevelIdx;
+        if (typeof d.trackOverride === 'string' && (d.trackOverride === 'auto' || TRACK_DATA[d.trackOverride])) {
+          this.trackOverride = d.trackOverride;
+        }
+      }
+    } catch {}
+  }
+
+  _savePrefs() {
+    try {
+      localStorage.setItem(AUDIO_PREF_KEY, JSON.stringify({
+        muted: this.muted,
+        sfxEnabled: this.sfxEnabled,
+        bgmLevelIdx: this.bgmLevelIdx,
+        trackOverride: this.trackOverride,
+      }));
+    } catch {}
+  }
+
+  getActiveTrackId() {
+    if (this.trackOverride !== 'auto' && TRACK_DATA[this.trackOverride]) return this.trackOverride;
+    return TRACK_DATA[this.sceneMode] ? this.sceneMode : 'main';
+  }
+
+  getActiveTrackInfo() {
+    const id = this.getActiveTrackId();
+    return MUSIC_TRACKS.find((t) => t.id === id) || MUSIC_TRACKS[0];
+  }
+
+  getBgmLabel() {
+    return BGM_LEVELS[this.bgmLevelIdx]?.label || '中';
+  }
+
+  isBgmPlaying() {
+    return !this.muted && (BGM_LEVELS[this.bgmLevelIdx]?.val || 0) > 0;
+  }
+
+  _syncGains() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const bgmVol = this.muted ? 0 : (BGM_LEVELS[this.bgmLevelIdx]?.val ?? 0.68) * 0.44;
+    const sfxVol = (this.muted || !this.sfxEnabled) ? 0 : 0.72;
+    this.master.gain.setTargetAtTime(this.muted ? 0 : 0.56, now, 0.04);
+    this.bgmG.gain.setTargetAtTime(bgmVol, now, 0.05);
+    this.sfxG.gain.setTargetAtTime(sfxVol, now, 0.03);
   }
 
   unlock() {
@@ -53,26 +272,88 @@ export class AudioEngine {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     this.ctx = new AC();
+
+    // Soft limiter / compressor so lush chords + drums + SFX never clip
+    this.comp = this.ctx.createDynamicsCompressor();
+    this.comp.threshold.value = -14;
+    this.comp.knee.value = 18;
+    this.comp.ratio.value = 4;
+    this.comp.attack.value = 0.008;
+    this.comp.release.value = 0.16;
+
     this.master = this.ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.45;
+    this.master.gain.value = this.muted ? 0 : 0.56;
+    this.comp.connect(this.master);
     this.master.connect(this.ctx.destination);
+
     this.bgmG = this.ctx.createGain();
-    this.bgmG.gain.value = 0.20;
-    this.bgmG.connect(this.master);
+    this.bgmG.gain.value = this.muted ? 0 : (BGM_LEVELS[this.bgmLevelIdx]?.val ?? 0.68) * 0.44;
+    this.bgmG.connect(this.comp);
+
+    // Warm lounge stereo-feel feedback tape echo bus
+    this.echoIn = this.ctx.createGain();
+    this.echoDelay = this.ctx.createDelay(1.0);
+    this.echoDelay.delayTime.value = 0.34;
+    this.echoFilter = this.ctx.createBiquadFilter();
+    this.echoFilter.type = 'lowpass';
+    this.echoFilter.frequency.value = 1650;
+    this.echoFb = this.ctx.createGain();
+    this.echoFb.gain.value = 0.32;
+    this.echoWet = this.ctx.createGain();
+    this.echoWet.gain.value = 0.28;
+
+    this.echoIn.connect(this.echoDelay);
+    this.echoDelay.connect(this.echoFilter);
+    this.echoFilter.connect(this.echoFb);
+    this.echoFb.connect(this.echoDelay);
+    this.echoFilter.connect(this.echoWet);
+    this.echoWet.connect(this.bgmG);
+
     this.sfxG = this.ctx.createGain();
-    this.sfxG.gain.value = 0.72;
-    this.sfxG.connect(this.master);
+    this.sfxG.gain.value = (this.muted || !this.sfxEnabled) ? 0 : 0.72;
+    this.sfxG.connect(this.comp);
+
+    // Pre-generate shared noise buffer for brushed drums & card rustles
+    const len = Math.floor(this.ctx.sampleRate * 0.5);
+    this._noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = this._noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+
     this._startBGM();
   }
 
   toggleMute() {
     this.muted = !this.muted;
-    if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.45, this.ctx.currentTime, 0.03);
+    this._syncGains();
+    this._savePrefs();
     return this.muted;
   }
 
+  cycleBgmLevel() {
+    this.bgmLevelIdx = (this.bgmLevelIdx + 1) % BGM_LEVELS.length;
+    if (this.muted && BGM_LEVELS[this.bgmLevelIdx].val > 0) this.muted = false;
+    this._syncGains();
+    this._savePrefs();
+    return this.getBgmLabel();
+  }
+
+  toggleSfx() {
+    this.sfxEnabled = !this.sfxEnabled;
+    this._syncGains();
+    this._savePrefs();
+    return this.sfxEnabled;
+  }
+
+  setTrackOverride(trackId) {
+    if (trackId === 'auto' || TRACK_DATA[trackId]) {
+      this.trackOverride = trackId;
+      this.step = 0;
+      this._savePrefs();
+    }
+  }
+
   setMode(mode) {
-    this.mode = CHORDS[mode] ? mode : 'main';
+    this.sceneMode = TRACK_DATA[mode] ? mode : 'main';
   }
 
   resetPitch() {
@@ -80,33 +361,212 @@ export class AudioEngine {
   }
 
   _startBGM() {
-    if (this.timer) return;
-    const tick = () => {
+    if (this.timer || !this.ctx) return;
+    this.nextTime = this.ctx.currentTime + 0.06;
+    const schedule = () => {
       if (!this.ctx) return;
-      const now = this.ctx.currentTime;
-      const m = this.mode;
-      const beatMs = m === 'boss' ? 285 : 320;
-      const mel = MELODY[m];
-      const chords = CHORDS[m];
-      const stepInBar = this.step % 7; // hypnotic 7-beat cycle
-      if (stepInBar === 0) {
-        const bar = Math.floor(this.step / 7) % chords.length;
-        const ch = chords[bar];
-        ch.forEach((n, idx) => {
-          const f = FREQ[n];
-          if (f) this._tone(f, idx === 0 ? 'triangle' : 'sine', now + idx * 0.015, (beatMs * 6.4) / 1000, idx === 0 ? 0.16 : 0.075, this.bgmG, 1100);
-        });
+      if (this.ctx.state !== 'running') {
+        this.nextTime = this.ctx.currentTime + 0.06;
+        return;
       }
-      const mn = mel[this.step % mel.length];
-      if (mn && FREQ[mn]) {
-        this._tone(FREQ[mn], 'triangle', now, (beatMs * 1.4) / 1000, 0.11, this.bgmG, 1650);
+      if (this.nextTime < this.ctx.currentTime - 0.15) {
+        this.nextTime = this.ctx.currentTime + 0.05;
       }
-      this.step++;
-      this.timer = setTimeout(tick, beatMs);
+      while (this.nextTime < this.ctx.currentTime + 0.14) {
+        const tr = TRACK_DATA[this.getActiveTrackId()] || TRACK_DATA.main;
+        if (this.isBgmPlaying()) {
+          this._scheduleStep(tr, this.step, this.nextTime);
+        }
+        // Subtle jazz swing on odd 8th notes
+        const swing = (this.step % 2 === 0) ? 1.07 : 0.93;
+        this.nextTime += tr.stepSec * swing;
+        this.step = (this.step + 1) % 56;
+      }
     };
-    tick();
+    this.timer = setInterval(schedule, 30);
   }
 
+  _scheduleStep(tr, step, time) {
+    const stepInBar = step % 14;
+    const bar = Math.floor(step / 14) % tr.chords.length;
+    const dur8 = tr.stepSec;
+
+    // 1. Warm Rhodes Electric Piano Chords (on beat 1, plus gentle syncopated comp on step 8)
+    if (stepInBar === 0 || (stepInBar === 8 && tr !== TRACK_DATA.pack)) {
+      const ch = tr.chords[bar];
+      const len = stepInBar === 0 ? dur8 * 7.4 : dur8 * 5.2;
+      const vel = stepInBar === 0 ? 0.115 : 0.068;
+      ch.forEach((n, idx) => {
+        const f = FREQ[n];
+        if (f) this._rhodes(f, time + idx * 0.018, len, vel * (idx === 0 ? 1.15 : 0.88));
+      });
+    }
+
+    // 2. Walking / Pulsing Synth Bass
+    const bn = tr.bass[step % tr.bass.length];
+    if (bn && FREQ[bn]) {
+      this._bass(FREQ[bn], time, dur8 * 1.75, tr === TRACK_DATA.boss ? 0.25 : 0.21);
+    }
+
+    // 3. Expressive Lounge Lead Melody
+    const mn = tr.mel[step % tr.mel.length];
+    if (mn && FREQ[mn]) {
+      this._lead(FREQ[mn], time, dur8 * 2.2, tr === TRACK_DATA.boss ? 0.11 : 0.135, tr.leadWave, tr.leadCutoff);
+    }
+
+    // 4. Sparkling Celesta / Harp Arpeggio Counter-Voice
+    const an = tr.arp[stepInBar];
+    if (an && FREQ[an]) {
+      this._bell(FREQ[an], time, dur8 * 1.8, tr === TRACK_DATA.pack ? 0.11 : 0.062);
+    }
+
+    // 5. Brushed Jazz Drum Groove
+    if (tr.kick[stepInBar]) this._kick(time, tr === TRACK_DATA.boss ? 0.26 : 0.19);
+    if (tr.brush[stepInBar]) this._brush(time, tr === TRACK_DATA.boss ? 0.13 : 0.085);
+    if (tr.hat[stepInBar]) this._hat(time, stepInBar % 2 === 0 ? 0.045 : 0.028);
+  }
+
+  _rhodes(freq, start, dur, vol) {
+    const ctx = this.ctx;
+    const o1 = ctx.createOscillator();
+    const o2 = ctx.createOscillator();
+    const oBell = ctx.createOscillator();
+    o1.type = 'sine'; o1.frequency.setValueAtTime(freq, start);
+    o2.type = 'triangle'; o2.frequency.setValueAtTime(freq, start); o2.detune.value = 5;
+    oBell.type = 'sine'; oBell.frequency.setValueAtTime(freq * 2, start);
+
+    const gMain = ctx.createGain();
+    gMain.gain.setValueAtTime(0.0008, start);
+    gMain.gain.linearRampToValueAtTime(vol, start + 0.018);
+    gMain.gain.exponentialRampToValueAtTime(Math.max(0.0008, vol * 0.35), start + dur * 0.55);
+    gMain.gain.exponentialRampToValueAtTime(0.0008, start + dur);
+
+    const gBell = ctx.createGain();
+    gBell.gain.setValueAtTime(vol * 0.32, start);
+    gBell.gain.exponentialRampToValueAtTime(0.0008, start + Math.min(0.24, dur * 0.4));
+
+    const fl = ctx.createBiquadFilter();
+    fl.type = 'lowpass';
+    fl.frequency.setValueAtTime(1900, start);
+    fl.frequency.exponentialRampToValueAtTime(750, start + dur);
+
+    o1.connect(gMain); o2.connect(gMain); oBell.connect(gBell);
+    gMain.connect(fl); gBell.connect(fl);
+    fl.connect(this.bgmG);
+    fl.connect(this.echoIn);
+
+    o1.start(start); o2.start(start); oBell.start(start);
+    o1.stop(start + dur + 0.03); o2.stop(start + dur + 0.03); oBell.stop(start + Math.min(0.28, dur + 0.02));
+  }
+
+  _bass(freq, start, dur, vol) {
+    const ctx = this.ctx;
+    const sub = ctx.createOscillator();
+    const body = ctx.createOscillator();
+    sub.type = 'sine'; sub.frequency.setValueAtTime(freq, start);
+    body.type = 'sawtooth'; body.frequency.setValueAtTime(freq, start);
+
+    const fl = ctx.createBiquadFilter();
+    fl.type = 'lowpass';
+    fl.frequency.setValueAtTime(520, start);
+    fl.frequency.exponentialRampToValueAtTime(185, start + dur);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, start);
+    g.gain.linearRampToValueAtTime(vol, start + 0.014);
+    g.gain.exponentialRampToValueAtTime(0.001, start + dur);
+
+    sub.connect(g); body.connect(fl); fl.connect(g);
+    g.connect(this.bgmG);
+    sub.start(start); body.start(start);
+    sub.stop(start + dur + 0.03); body.stop(start + dur + 0.03);
+  }
+
+  _lead(freq, start, dur, vol, wave = 'triangle', cutoff = 2000) {
+    const ctx = this.ctx;
+    const o1 = ctx.createOscillator();
+    const o2 = ctx.createOscillator();
+    o1.type = wave; o1.frequency.setValueAtTime(freq, start);
+    o2.type = 'sine'; o2.frequency.setValueAtTime(freq, start); o2.detune.value = -6;
+
+    // Gentle retro synth vibrato
+    const lfo = ctx.createOscillator();
+    const lfoG = ctx.createGain();
+    lfo.frequency.value = 5.4;
+    lfoG.gain.value = 3.5;
+    lfo.connect(lfoG); lfoG.connect(o1.detune);
+
+    const fl = ctx.createBiquadFilter();
+    fl.type = 'lowpass';
+    fl.frequency.setValueAtTime(cutoff, start);
+    fl.frequency.exponentialRampToValueAtTime(cutoff * 0.5, start + dur);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, start);
+    g.gain.linearRampToValueAtTime(vol, start + 0.025);
+    g.gain.exponentialRampToValueAtTime(0.001, start + dur);
+
+    o1.connect(fl); o2.connect(fl); fl.connect(g);
+    g.connect(this.bgmG); g.connect(this.echoIn);
+
+    lfo.start(start); o1.start(start); o2.start(start);
+    lfo.stop(start + dur + 0.03); o1.stop(start + dur + 0.03); o2.stop(start + dur + 0.03);
+  }
+
+  _bell(freq, start, dur, vol) {
+    const ctx = this.ctx;
+    const o = ctx.createOscillator();
+    o.type = 'sine'; o.frequency.setValueAtTime(freq, start);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0008, start);
+    g.gain.linearRampToValueAtTime(vol, start + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0008, start + dur);
+    o.connect(g); g.connect(this.bgmG); g.connect(this.echoIn);
+    o.start(start); o.stop(start + dur + 0.02);
+  }
+
+  _kick(start, vol) {
+    const ctx = this.ctx;
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(118, start);
+    o.frequency.exponentialRampToValueAtTime(42, start + 0.11);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, start);
+    g.gain.exponentialRampToValueAtTime(0.001, start + 0.14);
+    o.connect(g); g.connect(this.bgmG);
+    o.start(start); o.stop(start + 0.15);
+  }
+
+  _brush(start, vol) {
+    if (!this._noiseBuf) return;
+    const ctx = this.ctx;
+    const src = ctx.createBufferSource();
+    src.buffer = this._noiseBuf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = 2200; bp.Q.value = 1.2;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, start);
+    g.gain.exponentialRampToValueAtTime(0.001, start + 0.10);
+    src.connect(bp); bp.connect(g); g.connect(this.bgmG);
+    src.start(start, Math.random() * 0.25, 0.11);
+  }
+
+  _hat(start, vol) {
+    if (!this._noiseBuf) return;
+    const ctx = this.ctx;
+    const src = ctx.createBufferSource();
+    src.buffer = this._noiseBuf;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass'; hp.frequency.value = 7600;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, start);
+    g.gain.exponentialRampToValueAtTime(0.001, start + 0.042);
+    src.connect(hp); hp.connect(g); g.connect(this.bgmG);
+    src.start(start, Math.random() * 0.3, 0.05);
+  }
+
+  // ===== SFX HELPERS =====
   _tone(freq, type, start, dur, vol, dest, cutoff = 3200, freqEnd = null) {
     if (!this.ctx || !dest) return;
     const o = this.ctx.createOscillator();
@@ -142,7 +602,7 @@ export class AudioEngine {
   }
 
   play(name) {
-    if (!this.ctx || this.muted) return;
+    if (!this.ctx || this.muted || !this.sfxEnabled) return;
     const now = this.ctx.currentTime;
     const d = this.sfxG;
     switch (name) {
