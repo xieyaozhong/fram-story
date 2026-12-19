@@ -241,12 +241,15 @@ function showTip(ev, title, bodyHtml, badgeText = null, badgeColor = null) {
 }
 function moveTip(ev) {
   if (tipEl.classList.contains('hidden')) return;
-  const pad = 12, tw = 224, th = tipEl.offsetHeight || 110;
+  const pad = 12;
+  const tw = tipEl.offsetWidth || 224, th = tipEl.offsetHeight || 110;
   let x = ev.clientX + 16;
   let y = ev.clientY - 10;
   if (x + tw + pad > window.innerWidth) x = ev.clientX - tw - 16;
-  if (y + th + pad > window.innerHeight) y = window.innerHeight - th - pad;
-  if (y < pad) y = pad;
+  // Clamp inside the viewport: on a narrow phone the flipped position
+  // can go negative and push the tooltip off the left edge.
+  x = Math.max(pad, Math.min(x, window.innerWidth - tw - pad));
+  y = Math.max(pad, Math.min(y, window.innerHeight - th - pad));
   tipEl.style.left = `${x}px`;
   tipEl.style.top = `${y}px`;
 }
