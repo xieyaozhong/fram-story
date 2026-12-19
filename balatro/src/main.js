@@ -234,28 +234,42 @@ function findCardEl(uid) {
 
 // ===== Dynamic Tooltip =====
 const tipEl = $('tooltip');
+const phonePortrait = () => window.matchMedia('(max-width: 700px) and (orientation: portrait)').matches;
+let tipHideTimer = null;
 function showTip(ev, title, bodyHtml, badgeText = null, badgeColor = null) {
+  // On a phone, never pop a tooltip over the scoring animation, and
+  // auto-hide it: iOS fires mouseenter on tap but may never fire
+  // mouseleave, so a docked tooltip would otherwise stay forever.
+  if (busy && phonePortrait()) return;
   tipEl.innerHTML = `<div class="tt-name">${title}</div><div class="tt-body">${bodyHtml}</div>${badgeText ? `<span class="tt-badge" style="background:${badgeColor}">${badgeText}</span>` : ''}`;
   tipEl.classList.remove('hidden');
   moveTip(ev);
+  clearTimeout(tipHideTimer);
+  if (phonePortrait()) tipHideTimer = setTimeout(hideTip, 2600);
 }
 function moveTip(ev) {
   if (tipEl.classList.contains('hidden')) return;
   const pad = 12;
   const tw = tipEl.offsetWidth || 224, th = tipEl.offsetHeight || 110;
-  // Phone portrait: dock the tooltip in the empty stage area above the
-  // hand, centred, instead of following the finger over the hand cards
-  // and the play/sort/discard buttons.
-  if (window.matchMedia('(max-width: 700px) and (orientation: portrait)').matches) {
+  // Phone portrait: the tooltip NEVER follows the finger. It docks at a
+  // fixed spot directly below the joker/consumable trays (the empty
+  // stage area), horizontally centred. That band is structurally above
+  // the hand and the play/sort/discard controls in every phase, so it
+  // cannot overlap them; pointer-events:none means it also never
+  // intercepts a tap. (The previous version fell back to finger-relative
+  // positioning in shop/blind phases where the hand is hidden, which
+  // still covered cards and buttons.)
+  if (phonePortrait()) {
     const x = Math.max(pad, (window.innerWidth - tw) / 2);
-    let y = null;
-    for (const sel of ['.hand-wrap', '.pack-hand']) {
-      const el = document.querySelector(sel);
-      if (!el) continue;
-      const r = el.getBoundingClientRect();
-      if (r.height > 0 && r.top > th + 70) { y = r.top - th - 6; break; }
-    }
-    if (y === null) y = ev.clientY - th - 28;
+    let y = pad;
+    const trays = document.querySelector('.top-trays');
+    const tr = trays ? trays.getBoundingClientRect() : null;
+    if (tr && tr.height > 0) y = tr.bottom + 8;
+    // Hard guarantee: tooltip bottom stays above the hand (when the
+    // hand is on screen) and inside the viewport.
+    const hand = document.querySelector('.hand-wrap');
+    const hr = hand ? hand.getBoundingClientRect() : null;
+    if (hr && hr.height > 0) y = Math.min(y, hr.top - th - 12);
     y = Math.max(pad, Math.min(y, window.innerHeight - th - pad));
     tipEl.style.left = `${x}px`;
     tipEl.style.top = `${y}px`;
@@ -271,7 +285,7 @@ function moveTip(ev) {
   tipEl.style.left = `${x}px`;
   tipEl.style.top = `${y}px`;
 }
-function hideTip() { tipEl.classList.add('hidden'); }
+function hideTip() { clearTimeout(tipHideTimer); tipEl.classList.add('hidden'); }
 
 function attachTilt(cardEl) {
   cardEl.addEventListener('mousemove', (e) => {
@@ -787,7 +801,9 @@ function renderHandInto(container, cards, onToggle) {
     const el = buildPlayingCardEl(c);
     const mid = (n - 1) / 2;
     const rot = (i - mid) * (n > 8 ? 2.0 : 2.6);
-    const arc = Math.abs(i - mid) * Math.abs(i - mid) * 1.4;
+    // Phone: flatten the fan arc so edge cards don't sink down over
+    // the hand count / play-sort-discard controls.
+    const arc = Math.abs(i - mid) * Math.abs(i - mid) * (phonePortrait() ? 0.5 : 1.4);
     el.style.setProperty('--rot', `${rot.toFixed(1)}deg`);
     if (run.selectedUids.includes(c.uid)) el.classList.add('selected');
     else el.style.setProperty('--ty', `${arc.toFixed(1)}px`);
@@ -1087,6 +1103,7 @@ function renderPack() {
 
 // ===== MODALS =====
 function openModal(title, buildFn, closable = true) {
+  hideTip();
   $('modal-title').textContent = title;
   $('modal-close').classList.toggle('hidden', !closable);
   const body = $('modal-body');
@@ -1386,8 +1403,8 @@ $('btn-discard').onclick = () => {
   if (outcome === 'gameover') audio.play('lose');
   renderAll();
 };
-$('btn-sort-rank').onclick = () => { if (busy) return; audio.play('card'); run.sortHand('rank'); renderPlay(); };
-$('btn-sort-suit').onclick = () => { if (busy) return; audio.play('card'); run.sortHand('suit'); renderPlay(); };
+$('btn-sort-rank').onclick = () => { if (busy) return; hideTip(); audio.play('card'); run.sortHand('rank'); renderPlay(); };
+$('btn-sort-suit').onclick = () => { if (busy) return; hideTip(); audio.play('card'); run.sortHand('suit'); renderPlay(); };
 $('btn-cashout').onclick = () => { audio.play('coin'); run.claimCashout(); renderAll(); };
 $('btn-reroll').onclick = () => { if (run.rerollShop()) { audio.play('reroll'); renderAll(); } };
 $('btn-next-round').onclick = () => { audio.play('btn'); run.leaveShop(); activeTrayUid = null; renderAll(); };
@@ -1398,6 +1415,9 @@ document.addEventListener('click', () => {
 });
 
 window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
+// Phone: any new tap dismisses the previous tooltip immediately
+// (the tapped card's own tooltip re-shows on mouseenter after tap).
+window.addEventListener('pointerdown', () => { if (phonePortrait()) hideTip(); });
 window.addEventListener('keydown', () => audio.unlock(), { once: true });
 
 window.addEventListener('keydown', (e) => {
