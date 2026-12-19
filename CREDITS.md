@@ -44,4 +44,4 @@ The 32×32 / 64×64 world, animal, building, prop, and character pixel-art sprit
    - Contributors: Stephen Challener (Redshrike), Johannes Sjölund (Wulax), Matthew Krohn (makrohn), Lanea Zimmerman (Sharm), bluecarrot16, Benjamin K. Smith (BenCreating), ElizaWy, David Conway Jr. (JaidynReiman), Manuel Riecke (MrBeast), Thane Brimhall (pennomi), et al.
    - License: CC-BY-SA 3.0 / OGA-BY 3.0 / GPL 3.0+
 
-9. **Character Dialogue Portraits** (`assets/portraits/*.png`) — original AI-generated 16-bit retro farming-RPG style bust portraits created specifically for this project.
+9. **Character Dialogue Portraits** (`assets/portraits/*.png`) — original 16-bit retro farming-RPG style bust portraits created specifically for this project (including AI-generated portraits for the original cast and custom 4× supersampled cel-shaded anime portraits for Mary, Luna, Mina, and Sera).

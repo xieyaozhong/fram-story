@@ -7,7 +7,7 @@ import {
   TV_TIPS, ANIMAL_PRICES, SHOP_HOURS,
 } from './data.js';
 import { blitToCanvas, blitFrame } from './sprites.js';
-import { getNextHeartEvent, HEART_EVENT_THRESHOLDS } from './romance.js';
+import { ROMANCE_IDS, getNextHeartEvent, HEART_EVENT_THRESHOLDS } from './romance.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -785,7 +785,7 @@ export class UIController {
       if (!s.spouse && this.game.countItem('preserved_flower') === 0) {
         addBuyRow('preserved_flower');
       }
-      const anyHigh = ['vivi', 'elise', 'anzu', 'karena', 'kai'].some((id) => s.npcs[id].lp >= 400 || s.partner === id);
+      const anyHigh = ROMANCE_IDS.some((id) => (s.npcs[id]?.lp || 0) >= 400 || s.partner === id);
       if (anyHigh && !s.spouse && this.game.countItem('blue_feather') === 0) {
         addBuyRow('blue_feather');
       }
