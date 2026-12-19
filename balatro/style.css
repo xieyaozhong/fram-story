@@ -948,3 +948,76 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #10161c; f
   .hp-name { font-size: 15px; }
   .blind-target { font-size: 18px; }
 }
+
+/* ===== Boss portraits, stage rules, tower encounters ===== */
+.story-boss-art { position: relative; margin-bottom: 8px; }
+.story-boss-art .story-portrait { display: block; margin: 0; width: 208px; height: 260px; }
+.story-boss-art .story-chip {
+  position: absolute; right: -24px; bottom: -12px; margin: 0;
+  width: 64px !important; height: 64px !important; border-width: 4px; box-shadow: 0 4px 0 rgba(0,0,0,0.5);
+}
+.story-stage {
+  font-size: 13px; font-weight: 700; color: #e7f6c8; background: rgba(132, 204, 22, 0.14);
+  border: 1.5px solid rgba(132, 204, 22, 0.5); border-radius: 10px; padding: 6px 12px; width: 100%;
+}
+.story-choices { display: flex; flex-direction: column; gap: 8px; width: 100%; margin-top: 8px; }
+.story-choice {
+  display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 14px; border-radius: 12px;
+  border: 2px solid rgba(125, 211, 252, 0.6); background: rgba(14, 116, 144, 0.24); color: #fff;
+  font-family: inherit; cursor: pointer; box-shadow: 0 4px 0 rgba(0,0,0,0.45); transition: transform 0.08s, background 0.12s;
+}
+.story-choice:active:not(.off) { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,0.45); }
+.story-choice.off { opacity: 0.5; cursor: not-allowed; border-color: rgba(148, 163, 184, 0.4); background: rgba(51, 65, 85, 0.3); box-shadow: none; }
+.sc-label { font-size: 16px; font-weight: 900; display: flex; align-items: center; gap: 8px; }
+.sc-cost { font-size: 12px; font-weight: 900; background: var(--gold); color: #1b2028; border-radius: 999px; padding: 1px 8px; }
+.sc-hint { font-size: 12.5px; font-weight: 700; color: #cfe6f5; line-height: 1.4; }
+.story-card.event .story-line { text-align: center; }
+.story-card.event.result .story-line { font-weight: 900; color: #fff; font-size: 16px; }
+@media (hover: hover) { .story-choice:hover:not(.off) { background: rgba(14, 116, 144, 0.45); transform: translateY(-1px); } }
+
+.chapter-banner { border-radius: 18px; }
+.cb-rule { flex-basis: 100%; text-align: center; font-size: 12.5px; font-weight: 700; color: #e7f6c8; }
+.cb-rule b { color: #bef264; margin-right: 6px; }
+.cb-rule.harsh b { color: #fca5a5; }
+
+.blind-stage {
+  background: rgba(132, 204, 22, 0.14); border-top: 1.5px solid rgba(132, 204, 22, 0.45);
+  color: #e7f6c8; font-size: 11px; font-weight: 700; text-align: center; padding: 4px 6px; line-height: 1.35; cursor: help;
+}
+.blind-stage b { color: #bef264; margin: 0 5px; }
+.blind-stage.harsh { background: rgba(254, 95, 85, 0.14); border-top-color: rgba(254, 95, 85, 0.45); }
+.blind-stage.harsh b { color: #fca5a5; }
+.bs-tag { font-size: 9px; font-weight: 900; letter-spacing: 1px; background: #4d7c0f; color: #fff; border-radius: 4px; padding: 0 4px; }
+.blind-stage.harsh .bs-tag { background: #b91c1c; }
+.bs-desc { display: block; }
+.blind-chip-icon.clickable { cursor: pointer; }
+
+.blind-boss-art { position: relative; width: 116px; height: 116px; cursor: pointer; flex-shrink: 0; }
+.blind-boss-art > canvas { width: 100%; height: 100%; display: block; border-radius: 16px; border: 4px solid #fff; box-shadow: 0 5px 0 rgba(0,0,0,0.45); }
+.blind-boss-art .blind-chip-icon { position: absolute; right: -14px; bottom: -10px; width: 44px; height: 44px; border-width: 3px; margin: 0; }
+.target-mod { font-size: 11px; font-weight: 900; color: #fca5a5; }
+
+.boss-codex-art { position: relative; width: 104px; margin-bottom: 4px; }
+.boss-codex-art > canvas { width: 104px; height: 130px; display: block; border-radius: 10px; border: 3px solid rgba(255,255,255,0.75); }
+.boss-codex-art .blind-chip-icon { position: absolute; right: -10px; bottom: -8px; width: 36px; height: 36px; border-width: 3px; margin: 0; }
+.boss-item.met { cursor: pointer; }
+.boss-item:not(.met) .boss-codex-art > canvas { border-color: rgba(255,255,255,0.25); }
+.ch-rule { font-size: 12px; font-weight: 700; color: #e7f6c8; margin-top: 4px; }
+.ch-rule b { color: #bef264; margin-right: 6px; }
+.ch-rule.harsh b { color: #fca5a5; }
+
+@media (max-width: 700px) and (orientation: portrait) {
+  .story-card { padding: 16px 16px 14px; }
+  .story-boss-art .story-portrait { width: 152px; height: 190px; }
+  .story-boss-art .story-chip { width: 50px !important; height: 50px !important; right: -18px; bottom: -8px; }
+  .story-choice { padding: 8px 12px; }
+  .sc-label { font-size: 15px; }
+  .blind-stage { font-size: 10px; padding: 3px 5px; }
+  .bs-desc { display: none; }
+  .cb-rule { font-size: 11px; }
+  .blind-boss-art { width: 64px; height: 64px; }
+  .blind-boss-art > canvas { border-width: 3px; border-radius: 12px; }
+  .blind-boss-art .blind-chip-icon { width: 28px; height: 28px; right: -9px; bottom: -6px; border-width: 2px; }
+  .boss-codex-art { width: 84px; }
+  .boss-codex-art > canvas { width: 84px; height: 105px; }
+}

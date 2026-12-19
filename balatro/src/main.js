@@ -5,6 +5,7 @@ import {
   DECKS, SUITS, SUIT_INFO, RANKS, RANK_LABEL, RANK_CHIPS, HAND_ORDER, HANDS,
   ENHANCEMENTS, EDITIONS, SEALS, SKIP_TAGS, RARITY_INFO, JOKERS, JOKER_MAP,
   PLANET_MAP, TAROT_MAP, VOUCHER_MAP, PACK_MAP, BOSS_BLINDS, SPECTRAL_MAP, BOSS_MAP,
+  STAGE_RULES, stageRuleFor, EVENT_MAP,
 } from './data.js';
 import { SwirlBG } from './bg.js';
 import { AudioEngine, MUSIC_TRACKS } from './audio.js';
@@ -14,6 +15,7 @@ import {
   paintVoucherCard, paintPackCard, paintCardBack, paintBossIcon, paintSpectralCard,
 } from './art.js';
 import { paintCharacter } from './characters.js';
+import { paintBoss } from './bosses.js';
 import { BalatroRun, loadMeta, isDeckUnlocked, deckUnlockedByBoss } from './engine.js';
 
 const $ = (id) => document.getElementById(id);
@@ -61,10 +63,17 @@ function showStory(opts, onDone) {
   card.className = `story-card ${opts.kind || ''}`;
   card.innerHTML = '';
   if (opts.boss) {
+    // Boss portrait with its emblem pinned to the corner
+    const art = document.createElement('div');
+    art.className = 'story-boss-art';
+    const cv = document.createElement('canvas');
+    cv.className = 'story-portrait';
+    paintBoss(cv, opts.boss.id, false, 'full');
     const chip = document.createElement('div');
     chip.className = 'blind-chip-icon story-chip';
     setBlindChip(chip, { kind: 'boss', boss: opts.boss });
-    card.appendChild(chip);
+    art.append(cv, chip);
+    card.appendChild(art);
   }
   if (opts.portrait) {
     const cv = document.createElement('canvas');
@@ -79,26 +88,42 @@ function showStory(opts, onDone) {
   for (const ln of opts.lines || []) add('story-line', ln);
   add('story-quote', opts.quote);
   add('story-rule', opts.rule);
+  add('story-stage', opts.stage);
   const btn = document.createElement('button');
   btn.className = 'b-btn b-orange b-md story-btn';
   btn.textContent = opts.btn || '繼續';
-  card.appendChild(btn);
+  let finish = null;
+  if (opts.choices) {
+    // An encounter: the card stays up until one of the choices is taken.
+    const list = document.createElement('div');
+    list.className = 'story-choices';
+    opts.choices.forEach((c, i) => {
+      const b = document.createElement('button');
+      b.className = 'story-choice' + (c.ok ? '' : ' off');
+      b.disabled = !c.ok;
+      b.innerHTML = `<span class="sc-label">${c.label}${c.cost ? `<span class="sc-cost">$${c.cost}</span>` : ''}</span><span class="sc-hint">${c.ok ? c.hint : `${c.hint}（${c.why}）`}</span>`;
+      b.onclick = (e) => { e.stopPropagation(); finish(() => opts.onChoice(i)); };
+      list.appendChild(b);
+    });
+    card.appendChild(list);
+  } else card.appendChild(btn);
   if (opts.boss) card.style.setProperty('--story-accent', opts.boss.color === '#111827' ? '#e5e7eb' : opts.boss.color);
   else if (opts.accent) card.style.setProperty('--story-accent', opts.accent);
   else card.style.removeProperty('--story-accent');
   ov.classList.remove('hidden');
   storyOpen = true;
-  const close = (e) => {
-    if (e) e.stopPropagation();
+  finish = (then) => {
     if (!storyOpen) return;
     storyOpen = false;
     ov.classList.add('hidden');
     ov.onclick = null;
     audio.play('btn');
-    if (onDone) onDone();
+    if (then) then();
   };
+  const close = (e) => { if (e) e.stopPropagation(); finish(onDone); };
   btn.onclick = close;
-  ov.onclick = (e) => { if (e.target === ov) close(e); };
+  ov.onclick = opts.choices ? null : (e) => { if (e.target === ov) close(e); };
+  card.scrollTop = 0;
 }
 
 // Shows the prologue (new run) and the chapter intro the first time a floor is reached.
@@ -113,7 +138,8 @@ function maybeShowChapterStory() {
   const ch = chapterFor(ante);
   const showChapter = () => {
     audio.play('story');
-    showStory({ kind: 'chapter', kicker: `${ACT_NAMES[ch.act]}　${chapterLabel(ante)}`, title: ch.name, sub: ch.en, lines: [ch.intro], btn: '入座' });
+    const rule = stageRuleFor(ante);
+    showStory({ kind: 'chapter', kicker: `${ACT_NAMES[ch.act]}　${chapterLabel(ante)}`, title: ch.name, sub: ch.en, lines: [ch.intro], stage: rule ? `場地規則【${rule.name}】${stripTags(rule.desc)}` : null, btn: '入座' }, maybeShowEvent);
   };
   // A run with a partner's deck introduces that partner between the prologue and the first stage.
   const showPartner = () => {
@@ -127,6 +153,37 @@ function maybeShowChapterStory() {
     audio.play('story');
     showStory({ kind: 'prologue', kicker: 'JESTER DECK', title: PROLOGUE.title, lines: PROLOGUE.lines, btn: '走進霓虹塔' }, showPartner);
   } else showChapter();
+}
+
+// The floor's encounter: shown once the chapter intro is out of the way, and again after a reload
+// until a choice is made (the engine refuses to start a blind while it is pending).
+function maybeShowEvent() {
+  if (!run || run.phase !== 'blinds' || !run.pendingEvent || storyOpen || !$('modal-backdrop').classList.contains('hidden')) return;
+  const e = EVENT_MAP[run.pendingEvent.id];
+  if (!e) { run.pendingEvent = null; run.save(); return; }
+  audio.play('story');
+  showStory({
+    kind: 'event', accent: '#7dd3fc', kicker: `塔內奇遇　${chapterLabel(run.ante)}`, title: e.name, sub: e.who, lines: [e.text],
+    choices: run.eventChoices(),
+    onChoice: (i) => {
+      const res = run.resolveEvent(i);
+      if (!res) { renderAll(); return; }
+      audio.play(res.choice.ops.length ? 'coin' : 'btn');
+      renderAll();
+      showStory({ kind: 'event result', accent: '#7dd3fc', kicker: e.name, title: res.choice.label, lines: res.lines, btn: '繼續' }, renderAll);
+    },
+  });
+}
+
+// Look at a Boss's portrait and lore without starting anything.
+function showBossCard(boss, extra = {}) {
+  const lore = BOSS_LORE[boss.id] || { title: '', intro: '' };
+  audio.play('btn');
+  showStory({
+    kind: 'boss', boss, kicker: boss.special ? '最終 Boss' : boss.finisher ? '終局 Boss' : 'Boss 盲注',
+    title: boss.name, sub: lore.title, quote: lore.intro.startsWith('（') ? lore.intro : `「${lore.intro}」`,
+    rule: boss.desc.replace(/^(終局|最終) Boss：/, ''), btn: '關閉', ...extra,
+  });
 }
 
 function deckInfo(id) { return DECKS.find((d) => d.id === id) || DECKS[0]; }
@@ -542,6 +599,7 @@ function renderAll() {
   else if (run.phase === 'victory') openEndModal(true);
   else if (run.phase === 'gameover') openEndModal(false);
   maybeShowChapterStory();
+  maybeShowEvent();
   maybeShowUnlocks();
 }
 
@@ -559,9 +617,21 @@ function renderSidebar() {
   const bd = $('blind-boss-desc');
   if (b.kind === 'boss') { bd.textContent = run.bossDesc(b); bd.classList.remove('hidden'); }
   else bd.classList.add('hidden');
+  const chipEl = $('blind-chip-icon');
+  chipEl.classList.toggle('clickable', b.kind === 'boss');
+  chipEl.onclick = b.kind === 'boss' ? () => { if (!busy) showBossCard(b.boss, { rule: run.bossDesc(b).replace(/^(終局|最終) Boss：/, '') }); } : null;
+  const rule = stageRuleFor(run.ante);
+  const st = $('blind-stage');
+  st.classList.toggle('hidden', !rule);
+  if (rule) {
+    st.className = `blind-stage${rule.good ? '' : ' harsh'}`;
+    st.innerHTML = `<span class="bs-tag">場地</span><b>${rule.name}</b><span class="bs-desc">${rule.desc}</span>`;
+    st.onmouseenter = (e) => showTip(e, `場地規則：${rule.name}`, `${rule.desc}<br/><span style="color:#9fc0db">${chapterLabel(run.ante)}　${chapterFor(run.ante).name}　整關有效</span>`);
+    st.onmousemove = moveTip; st.onmouseleave = hideTip;
+  }
 
   $('round-score').textContent = fmtNum(run.roundScore);
-  $('stat-hands').textContent = run.phase === 'play' ? run.handsLeft : run.baseHands;
+  $('stat-hands').textContent = run.phase === 'play' ? run.handsLeft : run.getMaxHands();
   $('stat-discards').textContent = run.phase === 'play' ? run.discardsLeft : run.getMaxDiscards();
   $('stat-money').textContent = `$${run.money}`;
   $('stat-ante').textContent = run.ante;
@@ -738,6 +808,8 @@ function renderBlinds() {
   wrap.innerHTML = '';
   const ch = chapterFor(run.ante);
   $('chapter-banner').innerHTML = `<span class="cb-act">${ACT_NAMES[ch.act]}</span><span class="cb-name">${chapterLabel(run.ante)}　${ch.name}</span><span class="cb-en">${ch.en}</span>`;
+  const stageRule = stageRuleFor(run.ante);
+  if (stageRule) $('chapter-banner').insertAdjacentHTML('beforeend', `<span class="cb-rule${stageRule.good ? '' : ' harsh'}"><b>場地規則【${stageRule.name}】</b>${stageRule.desc}</span>`);
   run.anteBlinds.forEach((b) => {
     const col = document.createElement('div');
     col.className = `blind-col ${b.status}`;
@@ -755,6 +827,20 @@ function renderBlinds() {
       </div>
     `;
     setBlindChip(col.querySelector('.blind-chip-icon'), b);
+    if (b.kind === 'boss') {
+      // the Boss column shows who is waiting upstairs; tap the portrait for the full card
+      const chipEl = col.querySelector('.blind-chip-icon');
+      const art = document.createElement('div');
+      art.className = 'blind-boss-art';
+      const cv = document.createElement('canvas');
+      paintBoss(cv, b.boss.id, false, 'avatar');
+      chipEl.replaceWith(art);
+      art.append(cv, chipEl);
+      art.onclick = () => showBossCard(b.boss, { rule: run.bossDesc(b).replace(/^(終局|最終) Boss：/, '') });
+      if (b.targetMod && b.targetMod !== 1) col.querySelector('.blind-col-score').insertAdjacentHTML('afterend', `<div class="target-mod">奇遇影響 +${Math.round((b.targetMod - 1) * 100)}%</div>`);
+    } else if (b.targetMod && b.targetMod !== 1) {
+      col.querySelector('.blind-col-score').insertAdjacentHTML('afterend', `<div class="target-mod">奇遇影響 +${Math.round((b.targetMod - 1) * 100)}%</div>`);
+    }
     col.querySelector('.blind-col-btn').onclick = () => {
       audio.unlock();
       const go = () => { run.selectBlind(); activeTrayUid = null; renderAll(); };
@@ -965,8 +1051,9 @@ function renderCashout() {
 }
 
 function renderShop() {
-  $('reroll-cost').textContent = `$${run.rerollCost}`;
-  $('btn-reroll').disabled = run.money < run.rerollCost;
+  const rerollPrice = run.rerollPrice();
+  $('reroll-cost').textContent = rerollPrice === 0 ? '免費' : `$${rerollPrice}`;
+  $('btn-reroll').disabled = rerollPrice > 0 && run.money < rerollPrice;
   document.querySelector('.shop-sub-lbl').textContent = `ANTE ${run.ante} 優惠券`;
 
   const mt = $('shop-main-tray');
@@ -1190,10 +1277,16 @@ function openBossModal() {
       body.appendChild(h);
       const grid = document.createElement('div'); grid.className = 'coll-grid';
       for (const boss of list) {
-        const item = document.createElement('div'); item.className = 'coll-item boss-item';
-        const chip = document.createElement('div'); chip.className = 'blind-chip-icon blind-chip-lg';
+        const met = !!(codexMeta.bossesSeen?.[boss.id] || codexMeta.bossesDefeated?.[boss.id]);
+        const item = document.createElement('div'); item.className = 'coll-item boss-item' + (met ? ' met' : '');
+        const art = document.createElement('div'); art.className = 'boss-codex-art';
+        const cv = document.createElement('canvas');
+        paintBoss(cv, boss.id, !met, 'full', 0.7);
+        const chip = document.createElement('div'); chip.className = 'blind-chip-icon';
         setBlindChip(chip, { kind: 'boss', boss });
-        item.appendChild(chip);
+        art.append(cv, chip);
+        item.appendChild(art);
+        if (met) item.onclick = () => showBossCard(boss, { sub: `${lore.title}　｜　已擊敗 ${codexMeta.bossesDefeated?.[boss.id] || 0} 次` });
         const tag = boss.special ? '第 12 關' : boss.finisher ? '每 8 關登場' : `第 ${boss.minAnte || 1} 關起`;
         const target = boss.mult === 2 ? '' : ` · 目標 ${boss.mult}×`;
         const lore = BOSS_LORE[boss.id] || { title: '', intro: '' };
@@ -1205,6 +1298,10 @@ function openBossModal() {
       }
       body.appendChild(grid);
     };
+    const metN = BOSS_BLINDS.filter((b) => codexMeta.bossesSeen?.[b.id] || codexMeta.bossesDefeated?.[b.id]).length;
+    const note = document.createElement('div'); note.className = 'ch-foot'; note.style.margin = '0 0 4px';
+    note.textContent = `已遇見 ${metN} / ${BOSS_BLINDS.length} 位。遇過的 Boss 會顯示立繪，點一下可以放大看；還沒遇過的只有剪影。`;
+    body.appendChild(note);
     addSection(`一般 Boss（${regular.length} 種）— 依底注門檻隨機登場，全部出過才會重複`, regular);
     addSection(`終局 Boss・五件聖物（${finishers.length} 種）— 第 8、16、24… 關`, finishers);
     addSection('最終 Boss — 第二幕終點', finals);
@@ -1228,10 +1325,12 @@ function openChaptersModal() {
       const row = document.createElement('div'); row.className = 'chapter-row' + (open ? '' : ' locked');
       const sw = `linear-gradient(135deg, rgb(${ch.tint.c1.map((v) => Math.round(v * 255)).join(',')}), rgb(${ch.tint.c2.map((v) => Math.round(v * 255)).join(',')}))`;
       row.innerHTML = `<div class="ch-head"><span class="ch-swatch" style="background:${open ? sw : '#2a333d'}"></span><span class="ch-no">${chapterLabel(ch.ante)}</span><b>${open ? ch.name : '？？？'}</b><span class="ch-en">${open ? ch.en : 'LOCKED'}</span></div><div class="ch-text">${open ? ch.intro : `抵達第 ${ch.ante} 關後解鎖。`}</div>`;
+      const sr = STAGE_RULES[ch.ante];
+      if (sr) row.insertAdjacentHTML('beforeend', `<div class="ch-rule${sr.good ? '' : ' harsh'}"><b>場地規則【${open ? sr.name : '？？？'}】</b>${open ? sr.desc : '抵達這一關後揭曉'}</div>`);
       body.appendChild(row);
     }
     const tail = document.createElement('div'); tail.className = 'ch-foot';
-    tail.textContent = '第 12 關之後是沒有終點的「無盡迴廊」。';
+    tail.textContent = '每到新的一關，塔裡還會有一段隨機的「奇遇」等著你做選擇。第 12 關之後是沒有終點、也沒有場地規則的「無盡迴廊」。';
     body.appendChild(tail);
   });
 }

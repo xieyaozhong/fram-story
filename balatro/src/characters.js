@@ -529,3 +529,9 @@ export function paintCharacter(canvas, id, locked = false, mode = 'avatar') {
     ctx.drawImage(src, 58, 38, 284, 284, 0, 0, 256, 256);
   }
 }
+
+// Drawing kit shared with the Boss portraits (src/bosses.js).
+export const kit = {
+  W, H, INK, P, ell, paint, inside, shade, lin, rad, stroke, diamond, sparkle, zigzag, scallop, up,
+  neck, head, eye, closedEye, nose, FACE, FACE_ROUND, NECK, TORSO,
+};

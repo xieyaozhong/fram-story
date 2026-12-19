@@ -317,3 +317,108 @@ export const PACKS = [
   { id: 'jumbo_std', name: '巨型標準包', cost: 6, kind: 'card',   count: 5, choose: 1, color: '#b91c1c', desc: '從 5 張強化撲克牌中挑選 1 張加入牌組' },
 ];
 export const PACK_MAP = Object.fromEntries(PACKS.map(p => [p.id, p]));
+
+// ===== Stage rules: every floor of the tower bends the rules a little =====
+// The rule is active for the whole ante (all three blinds and their shops).
+export const STAGE_RULES = {
+  1:  { id: 'tip',     name: '後巷小費',   good: true,  desc: '每次過關額外獲得 <span class="kw-g">+$2</span>' },
+  2:  { id: 'round',   name: '招待一輪',   good: true,  desc: '每回合 <span class="kw-m">+1 次棄牌</span>' },
+  3:  { id: 'spin',    name: '免費一轉',   good: true,  desc: '每次進商店，第一次重擲 <span class="kw-g">免費</span>' },
+  4:  { id: 'mirror',  name: '鏡像',       good: true,  desc: '每手第一張計分牌 <span class="kw-o">額外觸發 1 次</span>' },
+  5:  { id: 'vip',     name: '貴賓禮遇',   good: true,  desc: '利息上限 <span class="kw-g">+$5</span>' },
+  6:  { id: 'bloom',   name: '花香',       good: true,  desc: '紅心 ♥ 與方塊 ♦ 計分時額外 <span class="kw-c">+20 籌碼</span>' },
+  7:  { id: 'deposit', name: '保管回饋',   good: true,  desc: '過關時每持有 1 張小丑牌獲得 <span class="kw-g">+$1</span>' },
+  8:  { id: 'allin',   name: '孤注一擲',   good: true,  desc: '每回合最後一次出牌 <span class="kw-x">×1.5 倍率</span>' },
+  9:  { id: 'pawn',    name: '高價收購',   good: true,  desc: '賣出小丑牌與消耗牌的價格 <span class="kw-g">+$3</span>' },
+  10: { id: 'heat',    name: '鍋爐餘熱',   good: true,  desc: '每次棄牌，本回合之後每一手 <span class="kw-m">+3 倍率</span>（可累積）' },
+  11: { id: 'record',  name: '預寫的紀錄', good: true,  desc: '所有牌型視為 <span class="kw-p">等級 +1</span>' },
+  12: { id: 'house',   name: '莊家的規矩', good: false, desc: '過關 <span class="kw-m">不發利息</span>，但每回合 <span class="kw-c">+1 次出牌</span>' },
+};
+export function stageRuleFor(ante) { return STAGE_RULES[ante] || null; }
+
+// ===== Tower encounters: one story event when you reach a new floor (from floor 2) =====
+// Each choice: label, optional cost ($), optional need ('cons' free consumable slot, 'joker' free
+// Joker slot, 'anyJoker', 'plainJoker', 'bossSwap'), and ops the engine carries out in order.
+export const EVENTS = [
+  { id: 'pawn_window', name: '當鋪的小窗', who: '掌櫃的學徒',
+    text: '樓梯轉角開著一扇小窗，裡頭的學徒頭也不抬：「押牌還是贖牌？一律現金。」',
+    choices: [
+      { label: '押兩張牌', hint: '隨機摧毀牌組 2 張牌，獲得 $8', ops: [['destroyRandom', 2], ['money', 8]] },
+      { label: '付錢鍍邊', cost: 5, hint: '隨機 2 張牌獲得增強效果', ops: [['enhanceRandom', 2]] },
+      { label: '路過', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'drunk_bet', name: '醉客的賭注', who: '吧台邊的醉客',
+    text: '一個醉客把硬幣立在桌上打轉：「正面我請你，反面你請我。敢不敢？」',
+    choices: [
+      { label: '跟他賭', cost: 5, hint: '一半機率拿回 $15，一半機率什麼都沒有', ops: [['gamble', 0.5, 15]] },
+      { label: '請他一杯', cost: 3, need: 'cons', hint: '他塞給你 1 張塔羅牌', ops: [['consumable', 'tarot', 1]] },
+      { label: '不賭', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'stargazer', name: '天台的占星攤', who: '擺攤的占星師',
+    text: '她把星圖攤在逃生梯上：「付錢的，我幫你看最熟的那顆星。不付錢的，我隨便指一顆，後果自負。」',
+    choices: [
+      { label: '付錢看星', cost: 6, hint: '最常打出的牌型 +1 級', ops: [['levelMost', 1]] },
+      { label: '隨便指一顆', hint: '隨機牌型 +2 級，但下一個盲注目標 +25%', ops: [['levelRandom', 2], ['targetMod', 'next', 1.25]] },
+      { label: '不信這個', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'smuggler', name: '風衣裡的貨', who: '走私販',
+    text: '男人拉開風衣，內襯縫滿了牌：「上面那排是星星，下面那排……別問來源。」',
+    choices: [
+      { label: '買下面那排', cost: 8, need: 'cons', hint: '獲得 1 張隨機幻靈牌', ops: [['consumable', 'spectral', 1]] },
+      { label: '買上面那排', cost: 4, need: 'cons', hint: '獲得 1 張隨機星球牌', ops: [['consumable', 'planet', 1]] },
+      { label: '搖頭', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'fountain', name: '許願池', who: '池底的硬幣',
+    text: '大廳中央的許願池裡沉著厚厚一層硬幣。告示牌寫著：「願望不退款。撈錢者，後果自負。」',
+    choices: [
+      { label: '投幣許願', cost: 8, need: 'plainJoker', hint: '隨機一張沒有版本的小丑牌獲得閃卡／全息／多彩', ops: [['jokerEdition']] },
+      { label: '捲起袖子撈', hint: '獲得 $7，但下一個盲注目標 +20%', ops: [['money', 7], ['targetMod', 'next', 1.2]] },
+      { label: '只是看看', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'cardsharp', name: '老千的最後一課', who: '退休的老千',
+    text: '老人坐在走廊的摺疊椅上洗牌，十根手指只剩七根：「我教你一招，就一招。要加，還是要減？」',
+    choices: [
+      { label: '加', hint: '牌組加入 2 張帶增強效果的 A', ops: [['addCards', 14, 2]] },
+      { label: '減', hint: '移除牌組裡最多 4 張 2', ops: [['removeRank', 2, 4]] },
+    ] },
+  { id: 'blackout', name: '跳電', who: '黑暗中的聲音',
+    text: '整層樓的霓虹忽然熄了。黑暗裡有人小聲說：「現在拿什麼都沒人看見。」',
+    choices: [
+      { label: '摸黑伸手', need: 'joker', hint: '獲得 1 張隨機小丑牌', ops: [['joker']] },
+      { label: '等燈亮', hint: '撿到別人掉的 $4', ops: [['money', 4]] },
+    ] },
+  { id: 'informant', name: '莊家的眼線', who: '穿制服的眼線',
+    text: '電梯裡的服務生壓低聲音：「這層的 Boss 可以換人——如果你出得起價。或者，你也可以收我的錢，讓他認真一點。」',
+    choices: [
+      { label: '花錢換人', cost: 5, need: 'bossSwap', hint: '本關的 Boss 換成另一位', ops: [['rerollBoss']] },
+      { label: '收下紅包', hint: '獲得 $10，但本關 Boss 目標 +50%', ops: [['money', 10], ['targetMod', 'boss', 1.5]] },
+      { label: '裝沒聽到', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'lost_found', name: '失物招領', who: '櫃檯的老太太',
+    text: '櫃檯後面堆著歷代輸家留下的東西。老太太推來一個紙盒：「挑一樣，反正他們不會回來拿了。」',
+    choices: [
+      { label: '一捲紅蠟', hint: '隨機 2 張牌獲得紅蠟封', ops: [['sealRandom', 2, 'red']] },
+      { label: '一袋零錢', hint: '獲得 $6', ops: [['money', 6]] },
+      { label: '一張舊票根', need: 'anyJoker', hint: '隨機一張小丑牌的賣價 +$6', ops: [['sellBonus', 6]] },
+    ] },
+  { id: 'mender', name: '修牌匠', who: '修牌匠',
+    text: '工作檯上夾著一張正在補角的黑桃 K。師傅頭也不回：「小修四塊，大修九塊，不講價。」',
+    choices: [
+      { label: '小修', cost: 4, hint: '隨機 3 張牌變成獎勵牌或倍率牌', ops: [['enhanceRandom', 3, ['bonus', 'mult']]] },
+      { label: '大修', cost: 9, hint: '隨機 1 張牌獲得多彩版本', ops: [['editionCard', 1, 'poly']] },
+      { label: '不修', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'coupon', name: '賭場的招待券', who: '發傳單的兔女郎',
+    text: '她把一疊招待券塞進你手裡：「商店今晚有活動喔！」背面用小字印著一堆你看不懂的條款。',
+    choices: [
+      { label: '收下招待券', hint: '獲得 3 次免費重擲商店', ops: [['freeRerolls', 3]] },
+      { label: '折現', hint: '獲得 $5', ops: [['money', 5]] },
+    ] },
+  { id: 'old_friend', name: '認得你的人', who: '角落的老荷官',
+    text: '角落的老荷官盯著你看了很久：「你以前的笑聲比較大。」他從袖子裡抽出兩樣東西。',
+    choices: [
+      { label: '兩張舊牌', need: 'cons', hint: '獲得最多 2 張隨機塔羅牌', ops: [['consumable', 'tarot', 2]] },
+      { label: '一句忠告', hint: '最常打出的牌型 +1 級', ops: [['levelMost', 1]] },
+    ] },
+];
+export const EVENT_MAP = Object.fromEntries(EVENTS.map((e) => [e.id, e]));
