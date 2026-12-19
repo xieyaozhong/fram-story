@@ -346,9 +346,9 @@ export function drawPet(ctx, id, t, opts = {}) {
       clyde: [56, 68], itchy: [84, 58],
       prego: [72, 54], zorf: [56, 62],
       vert: [72, 52], gumbo: [70, 58],
-      rufus: [70, 56], meryl: [72, 66], wadsworth: [92, 66], seymour: [72, 54],
-      shrapnel: [72, 54], blip: [82, 54], rhubarb: [66, 54], nimbus: [80, 56],
-      amp: [86, 54], gash: [92, 62], angie: [72, 64], presto: [56, 54],
+      rufus: [74, 60], meryl: [84, 66], wadsworth: [94, 64], seymour: [72, 54],
+      shrapnel: [76, 62], blip: [84, 56], rhubarb: [74, 56], nimbus: [84, 54],
+      amp: [86, 54], gash: [92, 62], angie: [78, 70], presto: [56, 54],
       brinkley: [74, 62], nostradamus: [72, 58], stanley: [74, 62], walter: [64, 68],
     };
     const [bw, bh] = PET_BOX[petKey] || [64, 56];
@@ -664,11 +664,21 @@ function drawPetAuraOverlay(ctx, effId, t, { flip = 1, singing, shelteredCount, 
   if (effId === 'meryl' && singing) {
     ctx.save();
     if (flip < 0) ctx.scale(-1, 1);
-    ctx.font = 'bold 18px sans-serif';
+    const glow = ctx.createRadialGradient(0, -4, 6, 0, -4, 46);
+    glow.addColorStop(0, 'rgba(255, 240, 175, 0.28)');
+    glow.addColorStop(0.6, 'rgba(130, 238, 255, 0.16)');
+    glow.addColorStop(1, 'rgba(130, 238, 255, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(0, -4, 46, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowColor = '#fff0a6'; ctx.shadowBlur = 8;
+    ctx.font = 'bold 19px sans-serif';
     ctx.fillStyle = '#ffe878';
-    ctx.fillText('♪', 20, -24 - (t * 20) % 14);
+    ctx.fillText('♪', 24, -22 - (t * 22) % 16);
     ctx.fillStyle = '#ff99d6';
-    ctx.fillText('♫', -24, -18 - ((t * 20 + 7) % 14));
+    ctx.fillText('♫', -26, -16 - ((t * 22 + 8) % 16));
+    ctx.fillStyle = '#a8f9ff';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.fillText('✦', 4, -34 - ((t * 18 + 4) % 12));
     ctx.restore();
   }
   if (effId === 'wadsworth' && shelteredCount > 0) {
@@ -718,6 +728,12 @@ export function drawBomb(ctx, b, t) {
   const pulse = 1 + Math.sin(t * 16) * 0.08;
   ctx.scale(pulse, pulse);
   ctx.shadowColor = '#ff595e'; ctx.shadowBlur = 14;
+  const bImg = getSprite('bomb');
+  if (bImg) {
+    drawImgFit(ctx, bImg, 36, 40);
+    ctx.restore();
+    return;
+  }
   glossyEllipse(ctx, 0, 2, 14, 14, '#6b7280', '#1f2937', '#090d14', '#ef4444', 2.4);
   ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.6;
   ctx.beginPath(); ctx.moveTo(2, -12); ctx.quadraticCurveTo(10, -22, 16, -16); ctx.stroke();

@@ -26,17 +26,17 @@ export const SPRITE_MANIFEST = [
   { key: 'zorf',        label: '佐夫（綠海馬）',     group: '寵物', bundled: true },
   { key: 'vert',        label: '維提（骨頭魚）',     group: '寵物', bundled: true },
   { key: 'gumbo',       label: '小乖（燈籠魚）',     group: '寵物', bundled: true },
-  { key: 'rufus',       label: '魯夫斯（招潮蟹）',   group: '寵物', bundled: false },
-  { key: 'meryl',       label: '梅莉爾（美人魚）',   group: '寵物', bundled: false },
-  { key: 'wadsworth',   label: '華茲華斯（藍鯨）',   group: '寵物', bundled: false },
+  { key: 'rufus',       label: '魯夫斯（招潮蟹）',   group: '寵物', bundled: true },
+  { key: 'meryl',       label: '梅莉爾（美人魚）',   group: '寵物', bundled: true },
+  { key: 'wadsworth',   label: '華茲華斯（藍鯨）',   group: '寵物', bundled: true },
   { key: 'seymour',     label: '西摩（海龜）',       group: '寵物', bundled: true },
-  { key: 'shrapnel',    label: '彈片（機械魚）',     group: '寵物', bundled: false },
-  { key: 'blip',        label: '布利普（海豚）',     group: '寵物', bundled: false },
-  { key: 'rhubarb',     label: '魯巴布（寄居蟹）',   group: '寵物', bundled: false },
-  { key: 'nimbus',      label: '尼布斯（魔鬼魚）',   group: '寵物', bundled: false },
+  { key: 'shrapnel',    label: '彈片（機械魚）',     group: '寵物', bundled: true },
+  { key: 'blip',        label: '布利普（海豚）',     group: '寵物', bundled: true },
+  { key: 'rhubarb',     label: '魯巴布（寄居蟹）',   group: '寵物', bundled: true },
+  { key: 'nimbus',      label: '尼布斯（魔鬼魚）',   group: '寵物', bundled: true },
   { key: 'amp',         label: '安普（電鰻）',       group: '寵物', bundled: true },
   { key: 'gash',        label: '蓋許（大白鯊）',     group: '寵物', bundled: true },
-  { key: 'angie',       label: '安琪（天使魚）',     group: '寵物', bundled: false },
+  { key: 'angie',       label: '安琪（天使魚）',     group: '寵物', bundled: true },
   { key: 'presto',      label: '普雷斯托（變形蝌蚪）', group: '寵物', bundled: true },
   { key: 'brinkley',    label: '布林克利（潛水象）', group: '寵物', bundled: true },
   { key: 'nostradamus', label: '諾查丹瑪斯（大鼻魚）', group: '寵物', bundled: true },
@@ -62,6 +62,7 @@ export const SPRITE_MANIFEST = [
   { key: 'egg_1',       label: '神秘蛋 2/3', group: '道具' },
   { key: 'egg_2',       label: '神秘蛋 3/3', group: '道具' },
   { key: 'laser_icon',  label: '雷射槍',     group: '道具' },
+  { key: 'bomb',        label: '機械炸彈',   group: '道具', bundled: true },
   // Tank Backdrops
   { key: 'tank1', label: '背景 1（珊瑚礁）',   group: '背景', isBg: true },
   { key: 'tank2', label: '背景 2（亞特蘭提斯）', group: '背景', isBg: true },
@@ -72,7 +73,7 @@ export const SPRITE_MANIFEST = [
 const VALID_KEYS = new Set([...SPRITE_MANIFEST.map((m) => m.key), 'big_pearl']);
 const DB_NAME = 'insaniquarium_custom_textures_v1';
 const STORE_NAME = 'blobs';
-const ASSET_VER = 'v2';
+const ASSET_VER = 'v3';
 
 const defaults = new Map();
 const overrides = new Map();
