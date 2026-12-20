@@ -5,7 +5,7 @@ import {
   DECKS, SUITS, SUIT_INFO, RANKS, RANK_LABEL, RANK_CHIPS, HAND_ORDER, HANDS,
   ENHANCEMENTS, EDITIONS, SEALS, SKIP_TAGS, RARITY_INFO, JOKERS, JOKER_MAP,
   PLANET_MAP, TAROT_MAP, VOUCHER_MAP, PACK_MAP, BOSS_BLINDS, SPECTRAL_MAP, BOSS_MAP,
-  STAGE_RULES, stageRuleFor, EVENT_MAP,
+  STAGE_RULES, stageRuleFor, EVENT_MAP, BUILDS, BUILD_MAP, JOKER_BUILDS,
 } from './data.js';
 import { SwirlBG } from './bg.js';
 import { AudioEngine, MUSIC_TRACKS } from './audio.js';
@@ -16,6 +16,7 @@ import {
 } from './art.js';
 import { paintCharacter } from './characters.js';
 import { paintBoss } from './bosses.js';
+import './partners.js'; // registers the four starting partners' portraits
 import { BalatroRun, loadMeta, isDeckUnlocked, deckUnlockedByBoss } from './engine.js';
 
 const $ = (id) => document.getElementById(id);
@@ -428,6 +429,23 @@ function buildPlayingCardEl(card, opts = {}) {
   return el;
 }
 
+// Builds a Joker belongs to, as coloured pills.
+function buildPills(id) {
+  return (JOKER_BUILDS[id] || []).map((b) => `<span class="build-pill" style="background:${BUILD_MAP[b].color}">${BUILD_MAP[b].name}</span>`).join('');
+}
+// How many Jokers you already hold share a build with this one (the Joker itself excluded).
+function buildMates(id, selfUid = null) {
+  const mine = JOKER_BUILDS[id] || [];
+  if (!run || !mine.length) return 0;
+  return run.jokers.filter((j) => j.uid !== selfUid && (JOKER_BUILDS[j.id] || []).some((b) => mine.includes(b))).length;
+}
+function buildLine(id, selfUid = null) {
+  const pills = buildPills(id);
+  if (!pills) return '';
+  const n = buildMates(id, selfUid);
+  return `<div class="tt-builds">${pills}${n > 0 ? `<span class="tt-fit">與你的 ${n} 張小丑同流派</span>` : ''}</div>`;
+}
+
 function buildJokerEl(jk, opts = {}) {
   const def = JOKER_MAP[jk.id];
   const cls = [opts.mini ? 'mini' : ''];
@@ -443,6 +461,7 @@ function buildJokerEl(jk, opts = {}) {
   if (frozen) html += '<br/><span class="kw-c">被寒霜凍結，本回合無法觸發！</span>';
   else if (run && run.disabledJokerUid === jk.uid) html += '<br/><span class="kw-m">本手被緋紅之心停用！</span>';
   if (jk.id === 'egg' || jk.state?.sellBonus) html += `<br/>目前售價 <span class="kw-g">$${run ? run.sellValue(jk) : 2}</span>`;
+  html += buildLine(jk.id, jk.uid);
   el.addEventListener('mouseenter', (e) => showTip(e, def.name, html, rInfo.name, rInfo.color));
   return el;
 }
@@ -1067,6 +1086,10 @@ function renderShop() {
     }
     const it = slot.item;
     const el = it.kind === 'joker' ? buildJokerEl(it) : buildConsumableEl(it);
+    if (it.kind === 'joker' && buildMates(it.id, it.uid) > 0) {
+      const fit = document.createElement('div'); fit.className = 'fit-tag'; fit.textContent = '同流派';
+      el.appendChild(fit);
+    }
     const can = run.money >= slot.price;
     const pt = document.createElement('div');
     pt.className = 'price-tag' + (can ? '' : ' cant');
@@ -1250,19 +1273,73 @@ function openDeckModal() {
   });
 }
 
-function openCollectionModal() {
+function openCollectionModal(startBuild = 'all') {
   openModal(`小丑牌圖鑑（共 ${JOKERS.length} 張）`, (body) => {
+    const bar = document.createElement('div'); bar.className = 'build-filter';
     const grid = document.createElement('div'); grid.className = 'coll-grid';
+    const apply = (id) => {
+      bar.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.build === id));
+      let shown = 0;
+      grid.querySelectorAll('.coll-item').forEach((it) => { const ok = id === 'all' || it.dataset.builds.split(',').includes(id); it.classList.toggle('hidden', !ok); if (ok) shown++; });
+      count.textContent = id === 'all' ? `全部 ${shown} 張` : `${BUILD_MAP[id].name}：${shown} 張 — ${BUILD_MAP[id].how}`;
+    };
+    for (const b of [{ id: 'all', name: '全部', color: '#475569' }, ...BUILDS]) {
+      const btn = document.createElement('button'); btn.className = 'build-chip'; btn.dataset.build = b.id; btn.textContent = b.name;
+      btn.style.setProperty('--bc', b.color);
+      btn.onclick = () => { audio.play('btn'); apply(b.id); };
+      bar.appendChild(btn);
+    }
+    const count = document.createElement('div'); count.className = 'build-count';
+    body.append(bar, count);
     for (const def of JOKERS) {
       const item = document.createElement('div'); item.className = 'coll-item';
+      item.dataset.builds = (JOKER_BUILDS[def.id] || []).join(',');
       const { el, cv } = makeCardShell(null);
       paintJokerCard(cv, def);
       item.appendChild(el);
       const ri = RARITY_INFO[def.rarity];
       item.insertAdjacentHTML('beforeend', `<b>${def.name}</b><span class="tt-badge" style="background:${ri.color};margin:0">${ri.name} · $${def.cost}</span><div class="coll-desc">${def.desc({ state: def.init || {} }, null)}</div>`);
+      const pills = buildPills(def.id);
+      if (pills) item.insertAdjacentHTML('beforeend', `<div class="coll-builds">${pills}</div>`);
       grid.appendChild(item);
     }
     body.appendChild(grid);
+    apply(BUILD_MAP[startBuild] ? startBuild : 'all');
+  });
+}
+
+// The build guide: ten ways to shape a run, each with the Jokers that carry it.
+function openBuildsModal() {
+  openModal(`流派指南（${BUILDS.length} 種打法）`, (body) => {
+    const intro = document.createElement('div'); intro.className = 'ch-foot'; intro.style.margin = '0 0 8px';
+    intro.textContent = '流派不是規定，是方向：商店裡看到同一排的小丑牌，效果會互相疊加。金框是核心牌，其餘是幫手。';
+    body.appendChild(intro);
+    for (const b of BUILDS) {
+      const row = document.createElement('div'); row.className = 'build-row'; row.style.setProperty('--bc', b.color);
+      const owned = run ? run.jokers.filter((j) => (JOKER_BUILDS[j.id] || []).includes(b.id)).length : 0;
+      row.innerHTML = `<div class="build-head"><span class="build-name">${b.name}</span>${owned ? `<span class="build-owned">你持有 ${owned} 張</span>` : ''}<span class="build-how">${b.how}</span></div>`;
+      const cards = document.createElement('div'); cards.className = 'build-cards';
+      const add = (id, core) => {
+        const def = JOKER_MAP[id];
+        const wrap = document.createElement('div'); wrap.className = 'build-card' + (core ? ' core' : '') + (run && run.jokers.some((j) => j.id === id) ? ' have' : '');
+        const { el, cv } = makeCardShell(null, 'mini');
+        paintJokerCard(cv, def);
+        const ri = RARITY_INFO[def.rarity];
+        el.addEventListener('mouseenter', (e) => showTip(e, def.name, def.desc({ state: def.init ? { ...def.init } : {} }, null) + `<div class="tt-builds">${buildPills(id)}</div>`, `${ri.name} · $${def.cost}`, ri.color));
+        el.addEventListener('mousemove', moveTip); el.addEventListener('mouseleave', hideTip);
+        wrap.appendChild(el);
+        wrap.insertAdjacentHTML('beforeend', `<span class="bc-name">${def.name}</span>`);
+        cards.appendChild(wrap);
+      };
+      b.core.forEach((id) => add(id, true));
+      b.support.forEach((id) => add(id, false));
+      row.appendChild(cards);
+      row.insertAdjacentHTML('beforeend', `<div class="build-tip">💡 ${b.tip}</div>`);
+      const more = document.createElement('button'); more.className = 'b-btn b-grey b-xs build-more'; more.textContent = '在圖鑑看這個流派';
+      more.onclick = () => { audio.play('btn'); openCollectionModal(b.id); };
+      row.appendChild(more);
+      body.appendChild(row);
+    }
   });
 }
 
@@ -1430,7 +1507,9 @@ function openOptionsModal() {
     btnNew.onclick = () => { closeModal(); startNewRun(); };
     const btnHome = document.createElement('button'); btnHome.className = 'b-btn b-dark b-md'; btnHome.textContent = '回主標題';
     btnHome.onclick = () => { closeModal(); renderTitle(); };
-    acts.append(btnMusic, btnColl, btnBoss, btnCh, btnNew, btnHome);
+    const btnBuilds = document.createElement('button'); btnBuilds.className = 'b-btn b-green b-md'; btnBuilds.textContent = '🧭 流派指南';
+    btnBuilds.onclick = () => openBuildsModal();
+    acts.append(btnMusic, btnColl, btnBuilds, btnBoss, btnCh, btnNew, btnHome);
     body.appendChild(acts);
   });
 }
@@ -1482,6 +1561,7 @@ $('btn-play-continue').onclick = () => {
 };
 $('btn-title-collection').onclick = () => { audio.unlock(); audio.play('btn'); openCollectionModal(); };
 $('btn-title-bosses').onclick = () => { audio.unlock(); audio.play('btn'); openBossModal(); };
+$('btn-title-builds').onclick = () => { audio.unlock(); audio.play('btn'); openBuildsModal(); };
 $('btn-title-chapters').onclick = () => { audio.unlock(); audio.play('btn'); openChaptersModal(); };
 $('btn-title-audio').onclick = () => { audio.unlock(); audio.play('btn'); openMusicModal(); };
 $('btn-bgm-toggle').onclick = () => { audio.unlock(); audio.toggleMute(); syncMusicBar(); };

@@ -1021,3 +1021,58 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #10161c; f
   .boss-codex-art { width: 84px; }
   .boss-codex-art > canvas { width: 84px; height: 105px; }
 }
+
+/* ===== Builds: guide, codex filter, tooltip pills, shop hint ===== */
+.build-pill {
+  display: inline-block; font-size: 10px; font-weight: 900; color: #fff; border-radius: 999px;
+  padding: 1px 7px; margin: 2px 3px 0 0; text-shadow: 0 1px 0 rgba(0,0,0,0.45); white-space: nowrap;
+}
+.tt-builds { margin-top: 5px; padding-top: 4px; border-top: 1px dashed rgba(0,0,0,0.22); line-height: 1.5; }
+.tt-fit { display: block; font-size: 10.5px; font-weight: 900; color: #3f6212; margin-top: 2px; }
+.fit-tag {
+  position: absolute; left: -6px; top: 8px; z-index: 3; pointer-events: none;
+  font-size: 10px; font-weight: 900; color: #1a2e05; background: #bef264; border: 2px solid #1b2028;
+  border-radius: 6px; padding: 1px 5px; transform: rotate(-8deg); box-shadow: 0 2px 0 rgba(0,0,0,0.45);
+}
+.build-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.build-chip {
+  font-family: inherit; font-size: 12px; font-weight: 900; color: #dbe7f2; cursor: pointer;
+  background: var(--panel-d); border: 2px solid var(--bc); border-radius: 999px; padding: 3px 11px;
+}
+.build-chip.on { background: var(--bc); color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,0.45); }
+.build-count { font-size: 12px; color: #9fc0db; font-weight: 700; margin-bottom: 8px; line-height: 1.4; }
+.coll-builds { line-height: 1.4; }
+.build-row {
+  background: var(--panel-d); border-radius: 12px; border-left: 6px solid var(--bc);
+  padding: 10px 12px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 8px;
+}
+.build-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.build-name { font-size: 18px; font-weight: 900; color: #fff; background: var(--bc); border-radius: 8px; padding: 1px 10px; text-shadow: 0 2px 0 rgba(0,0,0,0.4); }
+.build-owned { font-size: 11px; font-weight: 900; color: #1a2e05; background: #bef264; border-radius: 999px; padding: 1px 8px; }
+.build-how { font-size: 13px; color: #dbe7f2; line-height: 1.5; flex: 1 1 260px; }
+.build-cards { display: flex; flex-wrap: wrap; gap: 8px 10px; }
+.build-card { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 72px; }
+.build-card .g-card, .build-card .g-card.mini { width: 62px; height: 86px; margin: 0; }
+.build-card.core .g-card { box-shadow: 0 0 0 3px var(--gold), 0 5px 0 rgba(0,0,0,0.4); border-radius: 8px; }
+.build-card.have .bc-name { color: #bef264; }
+.bc-name { font-size: 10.5px; font-weight: 900; color: #c7d8e8; text-align: center; line-height: 1.2; }
+.build-tip { font-size: 12px; color: #fde68a; line-height: 1.5; }
+.build-more { align-self: flex-start; }
+@media (max-width: 700px) and (orientation: portrait) {
+  .build-chip { font-size: 11px; padding: 2px 9px; }
+  .build-card { width: 60px; }
+  .build-card .g-card, .build-card .g-card.mini { width: 52px; height: 72px; }
+  .build-name { font-size: 16px; }
+  .build-how { font-size: 12px; flex-basis: 100%; }
+  .fit-tag { font-size: 9px; left: -4px; top: 5px; }
+}
+
+/* ===== Eleven partners: keep the title panel inside the screen ===== */
+.title-inner { max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.deck-picker { gap: 7px; }
+.deck-opt { width: 82px; padding: 6px 3px; }
+@media (max-width: 700px) and (orientation: portrait) {
+  .title-inner { max-height: calc(100dvh - 16px); }
+  .deck-opt { width: 62px; padding: 5px 2px; }
+  .deck-opt-name { font-size: 11px; }
+}

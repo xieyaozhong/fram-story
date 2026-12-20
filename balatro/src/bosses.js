@@ -1171,3 +1171,6 @@ export function paintBoss(canvas, id, unseen = false, mode = 'full', scale = 1) 
     ctx.drawImage(src, 40, 40, 320, 320, 0, 0, 256, 256);
   }
 }
+
+// The figure parts, for the partners drawn with the same assembler (src/partners.js).
+export const figureKit = { human, fist, glasses, monocle, beard, pip, rr, at, metal, gold };

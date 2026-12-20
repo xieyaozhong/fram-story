@@ -535,3 +535,6 @@ export const kit = {
   W, H, INK, P, ell, paint, inside, shade, lin, rad, stroke, diamond, sparkle, zigzag, scallop, up,
   neck, head, eye, closedEye, nose, FACE, FACE_ROUND, NECK, TORSO,
 };
+
+// Lets other modules add partners (see src/partners.js): portrait painter + theme colour.
+export function registerCharacter(id, color, draw) { ART[id] = draw; CHAR_COLORS[id] = color; cache.clear(); }
