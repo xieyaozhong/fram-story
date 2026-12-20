@@ -1,5 +1,4 @@
-// The four partners who are available from the very first run. They are drawn with the same
-// figure assembler as the Bosses (src/bosses.js) and registered into the partner portrait set.
+// Vector silhouettes and fallback art for the four partners unlocked by clearing stages.
 
 import { kit, registerCharacter } from './characters.js';
 import { figureKit } from './bosses.js';

@@ -16,7 +16,7 @@ import {
 } from './art.js';
 import { paintCharacter } from './characters.js';
 import { paintBoss } from './bosses.js';
-import './partners.js'; // registers the four starting partners' portraits
+import './partners.js'; // vector silhouettes for the four stage-unlocked partners
 import { BalatroRun, loadMeta, isDeckUnlocked, deckUnlockedByBoss, decksUnlockedByStage } from './engine.js';
 
 const $ = (id) => document.getElementById(id);
@@ -82,14 +82,19 @@ function showStory(opts, onDone) {
     paintCharacter(cv, opts.portrait, false, 'full');
     card.appendChild(cv);
   }
-  const add = (cls, text) => { if (!text) return; const d = document.createElement('div'); d.className = cls; d.textContent = text; card.appendChild(d); };
+  const body = opts.boss || opts.portrait ? document.createElement('div') : card;
+  if (body !== card) {
+    body.className = 'story-details';
+    card.appendChild(body);
+  }
+  const add = (cls, text) => { if (!text) return; const d = document.createElement('div'); d.className = cls; d.textContent = text; body.appendChild(d); };
   add('story-kicker', opts.kicker);
   add('story-title', opts.title);
   add('story-sub', opts.sub);
   for (const ln of opts.lines || []) add('story-line', ln);
   add('story-quote', opts.quote);
   add('story-rule', opts.rule);
-  if (opts.weak) { const w = document.createElement('div'); w.className = 'story-weak'; w.innerHTML = opts.weak; card.appendChild(w); }
+  if (opts.weak) { const w = document.createElement('div'); w.className = 'story-weak'; w.innerHTML = opts.weak; body.appendChild(w); }
   add('story-stage', opts.stage);
   const btn = document.createElement('button');
   btn.className = 'b-btn b-orange b-md story-btn';
@@ -107,8 +112,8 @@ function showStory(opts, onDone) {
       b.onclick = (e) => { e.stopPropagation(); finish(() => opts.onChoice(i)); };
       list.appendChild(b);
     });
-    card.appendChild(list);
-  } else card.appendChild(btn);
+    body.appendChild(list);
+  } else body.appendChild(btn);
   if (opts.boss) card.style.setProperty('--story-accent', opts.boss.color === '#111827' ? '#e5e7eb' : opts.boss.color);
   else if (opts.accent) card.style.setProperty('--story-accent', opts.accent);
   else card.style.removeProperty('--story-accent');
@@ -125,6 +130,10 @@ function showStory(opts, onDone) {
   const close = (e) => { if (e) e.stopPropagation(); finish(onDone); };
   btn.onclick = close;
   ov.onclick = opts.choices ? null : (e) => { if (e.target === ov) close(e); };
+  if (opts.preview) {
+    btn.focus({ preventScroll: true });
+    btn.onkeydown = (e) => { if (e.key === 'Escape') close(e); };
+  }
   card.scrollTop = 0;
 }
 
@@ -184,8 +193,18 @@ function showBossCard(boss, extra = {}) {
   showStory({
     kind: 'boss', boss, kicker: boss.special ? '最終 Boss' : boss.finisher ? '終局 Boss' : 'Boss 盲注',
     title: boss.name, sub: lore.title, quote: lore.intro.startsWith('（') ? lore.intro : `「${lore.intro}」`,
-    rule: boss.desc.replace(/^(終局|最終) Boss：/, ''), weak: weakHtml(boss), btn: '關閉', ...extra,
+    rule: boss.desc.replace(/^(終局|最終) Boss：/, ''), weak: weakHtml(boss), btn: '關閉', preview: true, ...extra,
   });
+}
+
+function showPartnerCard(deck, opener) {
+  const pc = CHARACTERS[deck.id];
+  audio.play('btn');
+  showStory({
+    kind: 'partner', portrait: deck.id, accent: deck.color, kicker: '搭檔檔案',
+    title: pc.name, sub: pc.title, lines: [pc.bio], quote: pc.quote,
+    rule: `${deck.name}：${stripTags(deck.desc)}`, btn: '關閉', preview: true,
+  }, () => opener.focus({ preventScroll: true }));
 }
 
 function deckInfo(id) { return DECKS.find((d) => d.id === id) || DECKS[0]; }
@@ -386,13 +405,18 @@ function makeCardShell(uid, extraCls = '') {
   return { el, face, cv };
 }
 
-// Round blind chip: SB / BB text, or the Boss's own emblem.
-function setBlindChip(el, b) {
+// Keep the emblem on portrait corners, and use the face on the live scoreboard.
+function setBlindChip(el, b, portrait = false) {
+  if (portrait && b.boss && el.dataset.portrait === b.boss.id) return;
+  delete el.dataset.portrait;
   el.innerHTML = '';
   if (b.kind === 'boss' && b.boss) {
     const cv = document.createElement('canvas');
     cv.className = 'boss-icon-canvas';
-    paintBossIcon(cv, b.boss);
+    if (portrait) {
+      el.dataset.portrait = b.boss.id;
+      paintBoss(cv, b.boss.id, false, 'avatar');
+    } else paintBossIcon(cv, b.boss);
     el.appendChild(cv);
     el.style.background = b.boss.color;
     el.classList.toggle('finisher', !!b.boss.finisher);
@@ -525,7 +549,7 @@ function renderTitle() {
   const hero = $('title-hero-card');
   hero.innerHTML = '';
   const { el, cv } = makeCardShell(null, 'ed-poly');
-  el.style.width = '78px'; el.style.height = '108px'; el.style.pointerEvents = 'none';
+  el.style.width = '100%'; el.style.height = '100%'; el.style.pointerEvents = 'none';
   paintJokerCard(cv, JOKER_MAP.joker);
   hero.appendChild(el);
 
@@ -573,7 +597,17 @@ function renderTitle() {
   const big = document.createElement('canvas'); big.className = 'pc-portrait';
   big.style.borderColor = curOpen ? cur.color : '#4a5562';
   paintCharacter(big, cur.id, !curOpen, 'full');
-  descEl.append(big, textWrap);
+  if (curOpen) {
+    const zoom = document.createElement('button');
+    zoom.type = 'button';
+    zoom.className = 'portrait-zoom';
+    zoom.title = `放大查看${curPc.name}的立繪`;
+    zoom.setAttribute('aria-label', zoom.title);
+    zoom.onclick = () => showPartnerCard(cur, zoom);
+    zoom.appendChild(big);
+    descEl.appendChild(zoom);
+  } else descEl.appendChild(big);
+  descEl.appendChild(textWrap);
   const unlockedCount = DECKS.filter((d) => isDeckUnlocked(d.id, profile)).length;
   $('deck-picker-label').textContent = `選擇搭檔與牌組（已解鎖 ${unlockedCount} / ${DECKS.length}）`;
 
@@ -649,7 +683,7 @@ function renderSidebar() {
   box.className = `blind-box ${b.kind}${tamed ? ' tamed' : ''}`;
   $('blind-name').textContent = b.kind === 'boss' ? `Boss：${b.name}` : b.name;
   $('blind-name').style.background = b.kind === 'boss' ? b.boss.color : '';
-  setBlindChip($('blind-chip-icon'), b);
+  setBlindChip($('blind-chip-icon'), b, true);
   $('blind-target').textContent = fmtNum(run.phase === 'play' ? run.targetScore : run.blindTarget(b));
   $('blind-reward').textContent = `獎勵 ${'$'.repeat(b.reward)}`;
   const bd = $('blind-boss-desc');
@@ -659,6 +693,7 @@ function renderSidebar() {
   bw.classList.toggle('hidden', !wk);
   if (wk) { bw.innerHTML = weakHtml(b.boss); bw.classList.toggle('lit', !!wk.on); }
   const chipEl = $('blind-chip-icon');
+  chipEl.classList.toggle('awakened', wk?.kind === 'phase2' && wk.on && !tamed);
   chipEl.classList.toggle('clickable', b.kind === 'boss');
   chipEl.onclick = b.kind === 'boss' ? () => { if (!busy) showBossCard(b.boss, { rule: run.bossDesc(b).replace(/^(終局|最終) Boss：/, '') }); } : null;
   const rule = stageRuleFor(run.ante);

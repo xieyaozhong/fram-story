@@ -4,6 +4,7 @@
 // each; the plant, the pillar, the bull, the five relics and the House are drawn from scratch.
 
 import { kit } from './characters.js';
+import { paintPortrait } from './portraits.js';
 import { BOSS_MAP } from './data.js';
 import { paintBossIcon } from './art.js';
 
@@ -1159,17 +1160,8 @@ export const BOSS_ART_IDS = Object.keys(ART);
 export function hasBossArt(id) { return !!ART[id]; }
 // mode 'full': whole 400×500 portrait. mode 'avatar': square crop around the face / the relic.
 export function paintBoss(canvas, id, unseen = false, mode = 'full', scale = 1) {
-  const src = master(id, unseen ? 'unseen' : 'full');
-  const ctx = canvas.getContext('2d');
-  if (mode === 'full') {
-    canvas.width = Math.round(W * scale); canvas.height = Math.round(H * scale);
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
-  } else {
-    canvas.width = 256; canvas.height = 256;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(src, 40, 40, 320, 320, 0, 0, 256, 256);
-  }
+  paintPortrait(canvas, unseen ? null : id, mode, scale,
+    () => master(id, unseen ? 'unseen' : 'full'), [200, 200, 320]);
 }
 
 // The figure parts, for the partners drawn with the same assembler (src/partners.js).

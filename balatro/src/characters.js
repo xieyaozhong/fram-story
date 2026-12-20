@@ -1,8 +1,6 @@
 // Partner character art for 小丑牌：霓虹賭局.
-// Each partner is drawn once as a 400×500 half-body portrait (cel-shaded vector art built from
-// SVG path strings), cached, and then reused everywhere: the full portrait for story cut-ins and
-// the title card, and a face crop of the same art for round avatars. Locked partners show the
-// silhouette of their real portrait.
+// The vector figures supply the locked silhouettes, icon generator and offline fallback.
+import { paintPortrait } from './portraits.js';
 
 const W = 400, H = 500;
 const INK = '#1b2028';
@@ -518,16 +516,8 @@ export function characterFigure(id) { return master(id, 'figure'); }
 
 // mode 'avatar' (default): square face crop for round badges. mode 'full': the whole half-body portrait.
 export function paintCharacter(canvas, id, locked = false, mode = 'avatar') {
-  const src = master(id, locked ? 'locked' : 'full');
-  const ctx = canvas.getContext('2d');
-  if (mode === 'full') {
-    canvas.width = W; canvas.height = H;
-    ctx.drawImage(src, 0, 0);
-  } else {
-    canvas.width = 256; canvas.height = 256;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(src, 58, 38, 284, 284, 0, 0, 256, 256);
-  }
+  paintPortrait(canvas, locked ? null : id, mode, 1,
+    () => master(id, locked ? 'locked' : 'full'), [200, 180, 284]);
 }
 
 // Drawing kit shared with the Boss portraits (src/bosses.js).
