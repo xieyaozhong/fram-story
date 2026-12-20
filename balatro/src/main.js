@@ -333,7 +333,14 @@ function showTip(ev, title, bodyHtml, badgeText = null, badgeColor = null) {
   tipEl.classList.remove('hidden');
   moveTip(ev);
   clearTimeout(tipHideTimer);
-  if (phonePortrait()) tipHideTimer = setTimeout(hideTip, 2600);
+  if (phonePortrait()) {
+    // Stay long enough to read: 6 s plus 60 ms per character, up to 15 s. A thin bar shows the time
+    // left; tapping anywhere else still closes it at once.
+    const life = Math.min(15000, 6000 + tipEl.textContent.length * 60);
+    tipEl.style.setProperty('--tip-life', `${life}ms`);
+    tipEl.classList.remove('timed'); void tipEl.offsetWidth; tipEl.classList.add('timed');
+    tipHideTimer = setTimeout(hideTip, life);
+  }
 }
 function moveTip(ev) {
   if (tipEl.classList.contains('hidden')) return;
