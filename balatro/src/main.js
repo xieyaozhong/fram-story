@@ -89,6 +89,7 @@ function showStory(opts, onDone) {
   for (const ln of opts.lines || []) add('story-line', ln);
   add('story-quote', opts.quote);
   add('story-rule', opts.rule);
+  if (opts.weak) { const w = document.createElement('div'); w.className = 'story-weak'; w.innerHTML = opts.weak; card.appendChild(w); }
   add('story-stage', opts.stage);
   const btn = document.createElement('button');
   btn.className = 'b-btn b-orange b-md story-btn';
@@ -183,11 +184,19 @@ function showBossCard(boss, extra = {}) {
   showStory({
     kind: 'boss', boss, kicker: boss.special ? '最終 Boss' : boss.finisher ? '終局 Boss' : 'Boss 盲注',
     title: boss.name, sub: lore.title, quote: lore.intro.startsWith('（') ? lore.intro : `「${lore.intro}」`,
-    rule: boss.desc.replace(/^(終局|最終) Boss：/, ''), btn: '關閉', ...extra,
+    rule: boss.desc.replace(/^(終局|最終) Boss：/, ''), weak: weakHtml(boss), btn: '關閉', ...extra,
   });
 }
 
 function deckInfo(id) { return DECKS.find((d) => d.id === id) || DECKS[0]; }
+// The weak point (破綻) or second phase of a Boss, as a line of HTML.
+function weakHtml(boss, live = null) {
+  if (live === false) return '';
+  if (boss.weak) return `<span class="weak-tag">破綻</span>${boss.weak}`;
+  if (boss.phase2) return `<span class="weak-tag p2">過半</span>${boss.phase2}`;
+  return '';
+}
+function weakOf(b) { const w = run ? run.bossWeak(b) : null; return w ? weakHtml(b.boss) : ''; }
 // Would beating this Boss blind bring a new partner in (by Boss or by clearing the floor)?
 function unlockAhead(b) { return !!deckUnlockedByBoss(b.boss.id) || decksUnlockedByStage(run.ante).length > 0; }
 function stripTags(html) { return String(html).replace(/<[^>]+>/g, ''); }
@@ -411,7 +420,10 @@ function buildPlayingCardEl(card, opts = {}) {
   if (card.enh) cls.push(`enh-${card.enh}`);
   if (card.ed) cls.push(`ed-${card.ed}`);
   if (run && run.isCardDebuffed(card)) cls.push('debuffed');
+  const mark = run && !opts.mini ? run.bossMarkFor(card) : null;
+  if (mark) cls.push('boss-mark');
   const { el, face, cv } = makeCardShell(card.uid, cls.join(' '));
+  if (mark) { const m = document.createElement('div'); m.className = 'card-boss-mark'; m.textContent = mark; face.appendChild(m); }
   paintPlayingCard(cv, card, highContrast);
   if (card.seal) {
     const s = document.createElement('div');
@@ -427,6 +439,8 @@ function buildPlayingCardEl(card, opts = {}) {
   if (card.seal) lines.push(`<b>${SEALS[card.seal].name}</b>：${SEALS[card.seal].desc}`);
   if (run && run.isCardDebuffed(card)) lines.push('<span class="kw-m">已受 Boss 盲注削弱，不會計分！</span>');
   if (run && run.phase === 'play' && run.forcedUid === card.uid) lines.push('<span class="kw-c">蒼藍之鐘：此牌被強制選取</span>');
+  if (mark === '🪝') lines.push('<span class="kw-m">收帳人盯上了這張：出牌後若還在手上就會被勾走</span>');
+  if (mark === '🔑') lines.push('<span class="kw-o">鑰匙藏在這張牌裡：打出它，紅心鎖就開了</span>');
   el.addEventListener('mouseenter', (e) => showTip(e, isStoneCard ? '石頭牌' : `${si.name} ${RANK_LABEL[card.rank]}`, lines.join('<br/>')));
   return el;
 }
@@ -454,14 +468,14 @@ function buildJokerEl(jk, opts = {}) {
   if (jk.ed) cls.push(`ed-${jk.ed}`);
   const frozen = !!run && (run.frozenJokerUids || []).includes(jk.uid);
   if (frozen) cls.push('frozen');
-  else if (run && run.disabledJokerUid === jk.uid) cls.push('debuffed');
+  else if (run && (run.disabledJokerUid === jk.uid || run.disabledJokerUid2 === jk.uid)) cls.push('debuffed');
   const { el, cv } = makeCardShell(jk.uid, cls.join(' '));
   paintJokerCard(cv, def);
   const rInfo = RARITY_INFO[def.rarity];
   let html = def.desc(jk, run);
   if (jk.ed) html += `<br/><b>${EDITIONS[jk.ed].name}</b>：${EDITIONS[jk.ed].desc}`;
   if (frozen) html += '<br/><span class="kw-c">被寒霜凍結，本回合無法觸發！</span>';
-  else if (run && run.disabledJokerUid === jk.uid) html += '<br/><span class="kw-m">本手被緋紅之心停用！</span>';
+  else if (run && (run.disabledJokerUid === jk.uid || run.disabledJokerUid2 === jk.uid)) html += '<br/><span class="kw-m">本手被緋紅之心停用！</span>';
   if (jk.id === 'egg' || jk.state?.sellBonus) html += `<br/>目前售價 <span class="kw-g">$${run ? run.sellValue(jk) : 2}</span>`;
   html += buildLine(jk.id, jk.uid);
   el.addEventListener('mouseenter', (e) => showTip(e, def.name, html, rInfo.name, rInfo.color));
@@ -641,6 +655,9 @@ function renderSidebar() {
   const bd = $('blind-boss-desc');
   if (b.kind === 'boss') { bd.textContent = run.bossDesc(b); bd.classList.remove('hidden'); }
   else bd.classList.add('hidden');
+  const bw = $('blind-boss-weak'), wk = b.kind === 'boss' ? run.bossWeak(b) : null;
+  bw.classList.toggle('hidden', !wk);
+  if (wk) { bw.innerHTML = weakHtml(b.boss); bw.classList.toggle('lit', !!wk.on); }
   const chipEl = $('blind-chip-icon');
   chipEl.classList.toggle('clickable', b.kind === 'boss');
   chipEl.onclick = b.kind === 'boss' ? () => { if (!busy) showBossCard(b.boss, { rule: run.bossDesc(b).replace(/^(終局|最終) Boss：/, '') }); } : null;
@@ -802,6 +819,7 @@ function renderTopTrays() {
           if (!res.ok) { spawnPop(el, res.reason || '無法使用', 'pop-mult'); return; }
           audio.play(res.outcome === 'gameover' ? 'lose' : consumableSfx(res));
           spawnPop(el, res.msg, 'pop-info');
+          const brk = run.takeNote(); if (brk) showBanner(brk, 2800);
           activeTrayUid = null; renderAll();
         };
         const sell = document.createElement('button'); sell.className = 'card-act-btn cab-sell'; sell.textContent = `賣 $${run.sellValue(it)}`;
@@ -809,6 +827,7 @@ function renderTopTrays() {
           e.stopPropagation(); hideTip();
           const v = run.sellConsumable(it.uid);
           audio.play('coin'); spawnPop(el, `+$${v}`, 'pop-gold');
+          const brk = run.takeNote(); if (brk) showBanner(brk, 2600);
           activeTrayUid = null; renderAll();
         };
         bar.append(use, sell);
@@ -844,7 +863,7 @@ function renderBlinds() {
       <div class="blind-col-hdr" style="background:${hdrCol}">${b.name}</div>
       <div class="blind-chip-icon blind-chip-lg" style="background:${hdrCol}"></div>
       <div class="blind-col-desc">
-        ${b.kind === 'boss' ? `${b.boss.special ? '<div class="finisher-tag">最終 Boss</div>' : b.boss.finisher ? '<div class="finisher-tag">終局 Boss</div>' : ''}<div class="boss-role">${BOSS_LORE[b.boss.id]?.title || ''}</div><div style="color:#ffd0cc;font-weight:900;margin-bottom:4px">${run.bossDesc(b).replace(/^(終局|最終) Boss：/, '')}</div>${unlockAhead(b) ? '<div class="unlock-tag">擊敗可解鎖新搭檔</div>' : ''}` : ''}
+        ${b.kind === 'boss' ? `${b.boss.special ? '<div class="finisher-tag">最終 Boss</div>' : b.boss.finisher ? '<div class="finisher-tag">終局 Boss</div>' : ''}<div class="boss-role">${BOSS_LORE[b.boss.id]?.title || ''}</div><div style="color:#ffd0cc;font-weight:900;margin-bottom:4px">${run.bossDesc(b).replace(/^(終局|最終) Boss：/, '')}</div>${weakOf(b) ? `<div class="boss-weak">${weakOf(b)}</div>` : ''}${unlockAhead(b) ? '<div class="unlock-tag">擊敗可解鎖新搭檔</div>' : ''}` : ''}
         <div>至少獲得</div>
         <div class="blind-col-score">${fmtNum(run.blindTarget(b))}</div>
         <div class="blind-col-rew">獎勵：${'$'.repeat(b.reward)}</div>
@@ -875,7 +894,7 @@ function renderBlinds() {
           kind: 'boss', boss: b.boss,
           kicker: b.boss.special ? '最終 Boss' : b.boss.finisher ? '終局 Boss' : 'Boss 盲注',
           title: b.name, sub: lore.title, quote: lore.intro.startsWith('（') ? lore.intro : `「${lore.intro}」`,
-          rule: run.bossDesc(b).replace(/^(終局|最終) Boss：/, '') + (unlockAhead(b) ? '　｜　擊敗可解鎖新搭檔' : ''), btn: '應戰',
+          rule: run.bossDesc(b).replace(/^(終局|最終) Boss：/, '') + (unlockAhead(b) ? '　｜　擊敗可解鎖新搭檔' : ''), weak: weakOf(b), btn: '應戰',
         }, go);
       } else { audio.play('btn'); go(); }
     };
@@ -1375,7 +1394,7 @@ function openBossModal() {
         const quote = lore.intro.startsWith('（') ? lore.intro : `「${lore.intro}」`;
         const freed = DECKS.find((d) => d.unlock && d.unlock.boss === boss.id);
         const freedHtml = freed ? `<div class="unlock-tag">${isDeckUnlocked(freed.id, codexMeta) ? `已解鎖搭檔：${CHARACTERS[freed.id].name}` : `擊敗可解鎖搭檔（${chapterLabel(freed.unlock.ante)}必定登場）`}</div>` : '';
-        item.insertAdjacentHTML('beforeend', `<b>${boss.name}</b><div class="boss-role">${lore.title}</div><span class="tt-badge" style="background:${boss.color};margin:0">${tag}${target}</span><div class="coll-desc">${boss.desc.replace(/^(終局|最終) Boss：/, '')}</div><div class="boss-quote">${quote}</div>${freedHtml}`);
+        item.insertAdjacentHTML('beforeend', `<b>${boss.name}</b><div class="boss-role">${lore.title}</div><span class="tt-badge" style="background:${boss.color};margin:0">${tag}${target}</span>${weakHtml(boss) ? `<div class="coll-weak">${weakHtml(boss)}</div>` : ''}<div class="coll-desc">${boss.desc.replace(/^(終局|最終) Boss：/, '')}</div><div class="boss-quote">${quote}</div>${freedHtml}`);
         grid.appendChild(item);
       }
       body.appendChild(grid);
@@ -1586,6 +1605,7 @@ $('btn-discard').onclick = () => {
   audio.unlock(); audio.play('card'); hideTip();
   const { events, outcome } = run.discardSelected();
   for (const ev of events) spawnPop(findCardEl(ev.uid), ev.text, 'pop-info');
+  const brk = run.takeNote(); if (brk) { audio.play('legend'); showBanner(brk, 2800); }
   if (outcome === 'gameover') audio.play('lose');
   renderAll();
 };

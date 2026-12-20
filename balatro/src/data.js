@@ -62,11 +62,11 @@ export const HANDS = {
 };
 
 // Base Small Blind score for Ante 1..8 (Endless scales exponentially beyond 8)
-export const ANTE_BASE = [0, 300, 800, 2000, 5000, 11000, 20000, 35000, 50000];
+export const ANTE_BASE = [0, 300, 850, 2200, 5500, 12000, 22000, 38000, 55000];
 export function getAnteBase(ante) {
   if (ante <= 8) return ANTE_BASE[ante] || 300;
   const extra = ante - 8;
-  return Math.round(50000 * Math.pow(2.4 + extra * 0.45, extra) / 1000) * 1000;
+  return Math.round(55000 * Math.pow(2.4 + extra * 0.45, extra) / 1000) * 1000;
 }
 
 export const ENHANCEMENTS = {
@@ -100,40 +100,40 @@ export const SEALS = {
 
 // 31 Boss blinds: 25 regular (gated by minAnte) + 5 finishers (every 8th ante) + the House (Ante 12).
 export const BOSS_BLINDS = [
-  { id: 'hook',    name: '勾爪',   mult: 2, color: '#a84a2a', desc: '每次出牌後隨機棄掉 2 張手牌' },
-  { id: 'water',   name: '水牢',   mult: 2, color: '#2b7a9b', minAnte: 2, desc: '本回合開局 0 次棄牌' },
-  { id: 'needle',  name: '針尖',   mult: 1, color: '#3b6e4c', minAnte: 2, desc: '本回合僅能出 1 次牌（目標降為 1×）' },
-  { id: 'wall',    name: '高牆',   mult: 4, color: '#6b4c9a', minAnte: 2, desc: '超厚目標分數（4× 基準）' },
-  { id: 'club',    name: '梅花棒', mult: 2, color: '#2d6a4f', desc: '所有梅花 ♣ 牌失效' },
-  { id: 'goad',    name: '黑桃刺', mult: 2, color: '#374151', desc: '所有黑桃 ♠ 牌失效' },
-  { id: 'head',    name: '紅心鎖', mult: 2, color: '#b91c1c', desc: '所有紅心 ♥ 牌失效' },
-  { id: 'window',  name: '方塊窗', mult: 2, color: '#c2410c', desc: '所有方塊 ♦ 牌失效' },
-  { id: 'eye',     name: '靈視眼', mult: 2, color: '#4338ca', desc: '本回合不可重複打出相同牌型' },
-  { id: 'plant',   name: '食人花', mult: 2, color: '#4d7c0f', desc: '所有人頭牌（J、Q、K）失效' },
+  { id: 'hook',    name: '勾爪',   mult: 2, color: '#a84a2a', desc: '每次出牌後，勾走手中點數最高的 2 張牌（被盯上的牌標著 🪝）' , weak: '一手打出 5 張全部計分的牌（順子、同花、葫蘆…），勾爪卡進牌堆' },
+  { id: 'water',   name: '水牢',   mult: 2, color: '#2b7a9b', minAnte: 2, desc: '開局 0 次棄牌；每出一手牌水位就上漲，手牌上限 −1（最少 7 張）' , weak: '打出含三條的牌型（三條、葫蘆、四條…），水門打開' },
+  { id: 'needle',  name: '針尖',   mult: 1, color: '#3b6e4c', minAnte: 2, desc: '只能出 1 手牌（目標 1×）；她先量好一種牌型，用那個牌型出手得分 ×2' },
+  { id: 'wall',    name: '高牆',   mult: 4, color: '#6b4c9a', minAnte: 2, desc: '超厚目標分數（4× 基準）' , weak: '單手得分達到目標的 1/4，牆被打穿（目標降為 2×）' },
+  { id: 'club',    name: '梅花棒', mult: 2, color: '#2d6a4f', desc: '所有梅花 ♣ 牌失效' , weak: '一次棄掉 3 張以上梅花，草就拔乾淨了' },
+  { id: 'goad',    name: '黑桃刺', mult: 2, color: '#374151', desc: '所有黑桃 ♠ 牌失效，每打出 1 張黑桃 −$1' , weak: '一手打出 3 張以上黑桃，馬鞭被扯斷' },
+  { id: 'head',    name: '紅心鎖', mult: 2, color: '#b91c1c', desc: '所有紅心 ♥ 牌失效；鑰匙藏在你手中某一張紅心牌裡（標著 🔑）' , weak: '把藏著鑰匙的那張牌單獨打出，鎖就開了' },
+  { id: 'window',  name: '方塊窗', mult: 2, color: '#c2410c', desc: '所有方塊 ♦ 牌失效' , weak: '回合中使用 1 張塔羅牌或幻靈牌，窗戶應聲碎裂' },
+  { id: 'eye',     name: '靈視眼', mult: 2, color: '#4338ca', desc: '本回合不可重複打出相同牌型' , weak: '一次棄掉 5 張牌，擋住他的視線' },
+  { id: 'plant',   name: '食人花', mult: 2, color: '#4d7c0f', desc: '所有人頭牌（J、Q、K）失效' , weak: '一次棄掉 2 張以上人頭牌餵牠，牠吃飽就睡了' },
   // --- New regular bosses ---
-  { id: 'manacle', name: '鐐銬',   mult: 2, color: '#57534e', desc: '本回合手牌上限 −1' },
-  { id: 'psychic', name: '讀心者', mult: 2, color: '#b45309', desc: '每手必須剛好打出 5 張牌，否則得分為 0' },
-  { id: 'pillar',  name: '回音柱', mult: 2, color: '#78716c', desc: '本底注已經打出過的牌失效' },
-  { id: 'curtain', name: '黑幕',   mult: 2, color: '#1f2937', desc: '開局的手牌全部蓋牌' },
-  { id: 'serpent', name: '蛇信',   mult: 2, color: '#65a30d', desc: '出牌或棄牌後最多只補 3 張牌' },
-  { id: 'mouth',   name: '巨口',   mult: 2, color: '#be185d', minAnte: 2, desc: '本回合只有第一手打出的牌型能得分' },
-  { id: 'flint',   name: '燧石',   mult: 2, color: '#ea580c', minAnte: 2, desc: '牌型的基礎籌碼與倍率減半' },
-  { id: 'arm',     name: '重拳',   mult: 2, color: '#1d4ed8', minAnte: 2, desc: '打出的牌型等級 −1（最低 Lv.1）' },
-  { id: 'hourglass', name: '沙漏', mult: 2, color: '#a16207', minAnte: 2, desc: '每次出牌後，目標分數提高 10%' },
-  { id: 'mask',    name: '假面',   mult: 2, color: '#7e22ce', minAnte: 2, desc: '人頭牌以蓋牌狀態抽出' },
-  { id: 'taxman',  name: '稅吏',   mult: 2, color: '#047857', minAnte: 2, desc: '過關時不發利息與剩餘出牌獎金' },
-  { id: 'tooth',   name: '利齒',   mult: 2, color: '#991b1b', minAnte: 3, desc: '每打出 1 張牌損失 $1' },
-  { id: 'ox',      name: '蠻牛',   mult: 2, color: '#9a3412', minAnte: 3, desc: '打出本局最常用的牌型時，金錢歸零' },
-  { id: 'magnet',  name: '磁暴',   mult: 2, color: '#0e7490', minAnte: 3, desc: '所有帶增強效果的牌失效' },
-  { id: 'frost',   name: '寒霜',   mult: 2, color: '#0ea5e9', minAnte: 4, desc: '每次出牌後，凍結最左側的小丑牌直到回合結束' },
+  { id: 'manacle', name: '鐐銬',   mult: 2, color: '#57534e', desc: '手牌上限 −3；每打出一手，鐐銬鬆開一節（+1）' , weak: '打出兩對，鐐銬應聲斷裂' },
+  { id: 'psychic', name: '讀心者', mult: 2, color: '#b45309', desc: '每手必須剛好打出 5 張牌，否則得分為 0；她每手都會預言一種牌型' , weak: '打出她預言的牌型，預言應驗後讀心術失效' },
+  { id: 'pillar',  name: '回音柱', mult: 2, color: '#78716c', desc: '本底注已經打出過的牌失效' , weak: '一手打出 5 張已經失效的牌，回音太吵，石柱自己裂了' },
+  { id: 'curtain', name: '黑幕',   mult: 2, color: '#1f2937', desc: '開局的手牌全部蓋牌' , weak: '一手打出 2 張以上全部蓋著的牌（盲打），幕就拉開了' },
+  { id: 'serpent', name: '蛇信',   mult: 2, color: '#65a30d', desc: '出牌或棄牌後最多只補 3 張牌' , weak: '打出含有 7 的牌——打蛇打七寸' },
+  { id: 'mouth',   name: '巨口',   mult: 2, color: '#be185d', minAnte: 2, desc: '只有第一手打出的牌型能得分；同一口味每再吃一次，倍率 +5' , weak: '打出葫蘆（滿桌菜），他就吃撐了' },
+  { id: 'flint',   name: '燧石',   mult: 2, color: '#ea580c', minAnte: 2, desc: '牌型的基礎籌碼與倍率減半' , weak: '本回合累計棄掉 6 張牌，火石就磨鈍了' },
+  { id: 'arm',     name: '重拳',   mult: 2, color: '#1d4ed8', minAnte: 2, desc: '他記得你出過的招：同一種牌型本回合第二次打出起，等級 −1（過關後還你）' , weak: '連續 3 手、每一手都打出比上一手更大的牌型，他就跟不上你（等級立刻還你）' },
+  { id: 'hourglass', name: '沙漏', mult: 2, color: '#a16207', minAnte: 2, desc: '每次出牌後目標提高 10%；每次棄牌讓沙漏倒轉，目標降低 10%（最多降到原目標的 80%）' },
+  { id: 'mask',    name: '假面',   mult: 2, color: '#7e22ce', minAnte: 2, desc: '人頭牌以蓋牌狀態抽出' , weak: '一手打出 2 張以上蓋著的牌，面具就被揭穿' },
+  { id: 'taxman',  name: '稅吏',   mult: 2, color: '#047857', minAnte: 2, desc: '過關時不發利息與剩餘出牌獎金' , weak: '第一手就過關，稅單還來不及開' },
+  { id: 'tooth',   name: '利齒',   mult: 2, color: '#991b1b', minAnte: 3, desc: '每打出 1 張牌付 $1；付不出錢的那幾張不計分' , weak: '一手只打出 1 張牌，鉗子夾不住（之後不再扣錢）' },
+  { id: 'ox',      name: '蠻牛',   mult: 2, color: '#9a3412', minAnte: 3, desc: '打出本局最常用的牌型時，金錢歸零' , weak: '打出本局從沒打過的牌型，晃過蠻牛' },
+  { id: 'magnet',  name: '磁暴',   mult: 2, color: '#0e7490', minAnte: 3, desc: '所有帶增強效果的牌失效' , weak: '一手打出 3 張以上增強牌，電路過載短路' },
+  { id: 'frost',   name: '寒霜',   mult: 2, color: '#0ea5e9', minAnte: 4, desc: '每次出牌後，凍結最左側的小丑牌直到回合結束' , weak: '一手打出 4 張以上紅色牌（♥ ♦），冰霜融化，全部解凍' },
   // --- Finisher bosses (Ante 8, 16, 24…) ---
-  { id: 'heart',   name: '緋紅之心', mult: 2, color: '#9f1239', finisher: true, desc: '終局 Boss：每次出牌隨機停用 1 張小丑牌' },
-  { id: 'leaf',    name: '翠綠之葉', mult: 2, color: '#15803d', finisher: true, desc: '終局 Boss：所有牌失效，直到賣出 1 張小丑牌' },
-  { id: 'vessel',  name: '紫晶聖杯', mult: 6, color: '#7c3aed', finisher: true, desc: '終局 Boss：超巨大目標分數（6× 基準）' },
-  { id: 'acorn',   name: '琥珀橡實', mult: 2, color: '#d97706', finisher: true, desc: '終局 Boss：開局打亂小丑牌順序，本回合無法調整' },
-  { id: 'bell',    name: '蒼藍之鐘', mult: 2, color: '#0369a1', finisher: true, desc: '終局 Boss：每手強制選取 1 張手牌，無法取消' },
+  { id: 'heart',   name: '緋紅之心', mult: 2, color: '#9f1239', finisher: true, desc: '終局 Boss：每次出牌隨機停用 1 張小丑牌' , phase2: '心跳加速：每手停用 2 張小丑牌' },
+  { id: 'leaf',    name: '翠綠之葉', mult: 2, color: '#15803d', finisher: true, desc: '終局 Boss：所有牌失效，直到賣出 1 張小丑牌' , phase2: '新葉長出：所有牌再次失效，直到再賣出 1 張小丑牌或消耗牌' },
+  { id: 'vessel',  name: '紫晶聖杯', mult: 5, color: '#7c3aed', finisher: true, desc: '終局 Boss：超巨大目標分數（5× 基準）' , phase2: '聖杯開始吸取：之後每手得分 −25%' },
+  { id: 'acorn',   name: '琥珀橡實', mult: 2, color: '#d97706', finisher: true, desc: '終局 Boss：開局打亂小丑牌順序，本回合無法調整' , phase2: '滾動不停：每手出牌後再打亂一次' },
+  { id: 'bell',    name: '蒼藍之鐘', mult: 2, color: '#0369a1', finisher: true, desc: '終局 Boss：每手強制選取 1 張手牌，無法取消' , phase2: '鐘聲震耳：手牌上限 −2' },
   // --- Act II true final boss (Ante 12 only) ---
-  { id: 'house',   name: '莊家', mult: 3, color: '#111827', special: true, desc: '最終 Boss：每一手都有一種隨機花色失效（3× 基準）' },
+  { id: 'house',   name: '莊家', mult: 3, color: '#111827', special: true, desc: '最終 Boss：每一手都有一種隨機花色失效（3× 基準）' , phase2: '莊家認真了：每一手有兩種花色失效' },
 ];
 export const BOSS_MAP = Object.fromEntries(BOSS_BLINDS.map(b => [b.id, b]));
 
@@ -568,3 +568,7 @@ export const JOKER_BUILDS = (() => {
   for (const b of BUILDS) for (const id of b.support) if (!(m[id] || []).includes(b.id)) (m[id] = m[id] || []).push(b.id);
   return m;
 })();
+
+// Hand types the Seamstress can measure and the Psychic can foretell (all reachable with five cards).
+export const BOSS_CALL_HANDS = ['pair', 'two_pair', 'three_of_a_kind', 'straight', 'flush'];
+export const BOSS_PROPHECY_HANDS = ['three_of_a_kind', 'straight', 'flush'];
