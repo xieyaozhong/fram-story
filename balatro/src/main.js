@@ -17,7 +17,7 @@ import {
 import { paintCharacter } from './characters.js';
 import { paintBoss } from './bosses.js';
 import './partners.js'; // registers the four starting partners' portraits
-import { BalatroRun, loadMeta, isDeckUnlocked, deckUnlockedByBoss } from './engine.js';
+import { BalatroRun, loadMeta, isDeckUnlocked, deckUnlockedByBoss, decksUnlockedByStage } from './engine.js';
 
 const $ = (id) => document.getElementById(id);
 const bg = new SwirlBG($('bg-canvas'));
@@ -188,6 +188,8 @@ function showBossCard(boss, extra = {}) {
 }
 
 function deckInfo(id) { return DECKS.find((d) => d.id === id) || DECKS[0]; }
+// Would beating this Boss blind bring a new partner in (by Boss or by clearing the floor)?
+function unlockAhead(b) { return !!deckUnlockedByBoss(b.boss.id) || decksUnlockedByStage(run.ante).length > 0; }
 function stripTags(html) { return String(html).replace(/<[^>]+>/g, ''); }
 
 // Cut-in for partners unlocked by the Boss that was just beaten.
@@ -544,8 +546,11 @@ function renderTitle() {
   if (curOpen) {
     $('deck-desc').innerHTML = `<div class="pc-head"><b>${curPc.name}</b><span class="pc-title">${curPc.title}</span></div><div class="pc-bio">${curPc.bio}</div><div class="pc-quote">${curPc.quote}</div><div class="pc-perk"><span class="pc-deck" style="background:${cur.color}">${cur.name}</span>${cur.desc}</div>`;
   } else {
-    const ub = BOSS_MAP[cur.unlock.boss];
-    $('deck-desc').innerHTML = `<div class="pc-head"><b>？？？</b><span class="pc-title">尚未加入的搭檔</span></div><div class="pc-lock">🔒 擊敗 <b>${chapterLabel(cur.unlock.ante)}</b> 的 Boss「<b style="color:#ffd0cc">${ub.name}</b>」（${BOSS_LORE[ub.id]?.title || ''}）即可解鎖。解鎖之前，${ub.name}一定會在${chapterLabel(cur.unlock.ante)}登場。</div><div class="pc-perk"><span class="pc-deck" style="background:#4a5562">${cur.name}</span>${cur.desc}</div>`;
+    const ub = cur.unlock.boss ? BOSS_MAP[cur.unlock.boss] : null;
+    const how = ub
+      ? `🔒 擊敗 <b>${chapterLabel(cur.unlock.ante)}</b> 的 Boss「<b style="color:#ffd0cc">${ub.name}</b>」（${BOSS_LORE[ub.id]?.title || ''}）即可解鎖。解鎖之前，${ub.name}一定會在${chapterLabel(cur.unlock.ante)}登場。`
+      : `🔒 通過 <b>${chapterLabel(cur.unlock.stage)}「${chapterFor(cur.unlock.stage).name}」</b>（擊敗該關的 Boss 盲注）即可解鎖。${cur.unlock.stage > 8 ? '這一關在第二幕，要先登上塔頂再往下走。' : ''}`;
+    $('deck-desc').innerHTML = `<div class="pc-head"><b>？？？</b><span class="pc-title">尚未加入的搭檔</span></div><div class="pc-lock">${how}</div><div class="pc-perk"><span class="pc-deck" style="background:#4a5562">${cur.name}</span>${cur.desc}</div>`;
   }
   // wrap the text and put the half-body portrait on its left
   const descEl = $('deck-desc');
@@ -839,7 +844,7 @@ function renderBlinds() {
       <div class="blind-col-hdr" style="background:${hdrCol}">${b.name}</div>
       <div class="blind-chip-icon blind-chip-lg" style="background:${hdrCol}"></div>
       <div class="blind-col-desc">
-        ${b.kind === 'boss' ? `${b.boss.special ? '<div class="finisher-tag">最終 Boss</div>' : b.boss.finisher ? '<div class="finisher-tag">終局 Boss</div>' : ''}<div class="boss-role">${BOSS_LORE[b.boss.id]?.title || ''}</div><div style="color:#ffd0cc;font-weight:900;margin-bottom:4px">${run.bossDesc(b).replace(/^(終局|最終) Boss：/, '')}</div>${deckUnlockedByBoss(b.boss.id) ? '<div class="unlock-tag">擊敗可解鎖新搭檔</div>' : ''}` : ''}
+        ${b.kind === 'boss' ? `${b.boss.special ? '<div class="finisher-tag">最終 Boss</div>' : b.boss.finisher ? '<div class="finisher-tag">終局 Boss</div>' : ''}<div class="boss-role">${BOSS_LORE[b.boss.id]?.title || ''}</div><div style="color:#ffd0cc;font-weight:900;margin-bottom:4px">${run.bossDesc(b).replace(/^(終局|最終) Boss：/, '')}</div>${unlockAhead(b) ? '<div class="unlock-tag">擊敗可解鎖新搭檔</div>' : ''}` : ''}
         <div>至少獲得</div>
         <div class="blind-col-score">${fmtNum(run.blindTarget(b))}</div>
         <div class="blind-col-rew">獎勵：${'$'.repeat(b.reward)}</div>
@@ -870,7 +875,7 @@ function renderBlinds() {
           kind: 'boss', boss: b.boss,
           kicker: b.boss.special ? '最終 Boss' : b.boss.finisher ? '終局 Boss' : 'Boss 盲注',
           title: b.name, sub: lore.title, quote: lore.intro.startsWith('（') ? lore.intro : `「${lore.intro}」`,
-          rule: run.bossDesc(b).replace(/^(終局|最終) Boss：/, '') + (deckUnlockedByBoss(b.boss.id) ? '　｜　擊敗可解鎖新搭檔' : ''), btn: '應戰',
+          rule: run.bossDesc(b).replace(/^(終局|最終) Boss：/, '') + (unlockAhead(b) ? '　｜　擊敗可解鎖新搭檔' : ''), btn: '應戰',
         }, go);
       } else { audio.play('btn'); go(); }
     };
@@ -1403,6 +1408,8 @@ function openChaptersModal() {
       const sw = `linear-gradient(135deg, rgb(${ch.tint.c1.map((v) => Math.round(v * 255)).join(',')}), rgb(${ch.tint.c2.map((v) => Math.round(v * 255)).join(',')}))`;
       row.innerHTML = `<div class="ch-head"><span class="ch-swatch" style="background:${open ? sw : '#2a333d'}"></span><span class="ch-no">${chapterLabel(ch.ante)}</span><b>${open ? ch.name : '？？？'}</b><span class="ch-en">${open ? ch.en : 'LOCKED'}</span></div><div class="ch-text">${open ? ch.intro : `抵達第 ${ch.ante} 關後解鎖。`}</div>`;
       const sr = STAGE_RULES[ch.ante];
+      const joinHere = DECKS.filter((d) => d.unlock && d.unlock.stage === ch.ante);
+      for (const d of joinHere) row.insertAdjacentHTML('beforeend', `<div class="ch-rule"><b>搭檔</b>${isDeckUnlocked(d.id) ? `${CHARACTERS[d.id].name}（${d.name}）已經從這一關加入` : '第一次通過這一關，會有一位新搭檔加入'}</div>`);
       if (sr) row.insertAdjacentHTML('beforeend', `<div class="ch-rule${sr.good ? '' : ' harsh'}"><b>場地規則【${open ? sr.name : '？？？'}】</b>${open ? sr.desc : '抵達這一關後揭曉'}</div>`);
       body.appendChild(row);
     }
