@@ -331,6 +331,9 @@ function spawnPop(el, text, cls = 'pop-chip') {
   d.style.left = `${x}px`;
   d.style.top = `${y}px`;
   layer.appendChild(d);
+  // keep the whole label on screen (it is centred on x)
+  const half = d.offsetWidth / 2 + 6;
+  if (half > 6) d.style.left = `${Math.max(half, Math.min(window.innerWidth - half, x))}px`;
   setTimeout(() => d.remove(), 650);
 }
 
@@ -492,6 +495,8 @@ function buildPlayingCardEl(card, opts = {}) {
   if (run && run.phase === 'play' && run.forcedUid === card.uid) lines.push('<span class="kw-c">蒼藍之鐘：此牌被強制選取</span>');
   if (mark === '🪝') lines.push('<span class="kw-m">收帳人盯上了這張：出牌後若還在手上就會被勾走</span>');
   if (mark === '🔑') lines.push('<span class="kw-o">鑰匙藏在這張牌裡：打出它，紅心鎖就開了</span>');
+  if (mark === '🧵') lines.push('<span class="kw-m">提線師綁住了這張：這手沒打出它，得分減半；讓它組進牌型就能扯斷絲線</span>');
+  if (mark === '🕸') lines.push('<span class="kw-m">被蛛網黏住：本回合不能打出也不能棄掉（仍算留在手上）</span>');
   el.addEventListener('mouseenter', (e) => showTip(e, isStoneCard ? '石頭牌' : `${si.name} ${RANK_LABEL[card.rank]}`, lines.join('<br/>')));
   return el;
 }
@@ -1021,6 +1026,7 @@ function renderPlay() {
     const res = run.toggleSelect(c.uid);
     if (res === null) {
       if (run.forcedUid === c.uid) { audio.play('debuff'); spawnPop(el, '強制選取！', 'pop-mult'); }
+      else if (run.isStuck(c.uid)) { audio.play('debuff'); spawnPop(el, '被蛛網黏住了！', 'pop-mult'); }
       return;
     }
     audio.play(res ? 'select' : 'deselect');
@@ -1695,11 +1701,13 @@ document.addEventListener('click', () => {
   if (activeTrayUid && run) { activeTrayUid = null; renderTopTrays(); }
 });
 
-window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
+// Every tap re-checks the audio: iOS can pause it at any time (a call, the lock screen, another
+// app), and it may only be resumed from inside a tap. unlock() is a no-op while it is running.
+for (const type of ['pointerdown', 'touchend', 'click']) window.addEventListener(type, () => audio.unlock(), { passive: true });
 // Phone: any new tap dismisses the previous tooltip immediately
 // (the tapped card's own tooltip re-shows on mouseenter after tap).
 window.addEventListener('pointerdown', () => { if (phonePortrait()) hideTip(); });
-window.addEventListener('keydown', () => audio.unlock(), { once: true });
+window.addEventListener('keydown', () => audio.unlock());
 
 window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') {

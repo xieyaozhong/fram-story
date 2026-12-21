@@ -460,6 +460,14 @@ export const BGM_LEVELS = [
   { label: '關', val: 0 },
 ];
 
+// Scheduling: notes are queued this far ahead on the audio clock, so a busy frame on a slow phone
+// (painting cards, the scoring cascade) can't make the music stutter.
+const LOOKAHEAD = 0.4;   // seconds queued ahead
+const TICK_MS = 40;      // how often the queue is topped up
+const LATE_DROP = 0.03;  // a note this late is skipped instead of being played out of time
+const FADE_OUT = 0.6;    // scene change: the old piece fades out over this long…
+const FADE_IN = 0.7;     // …and the new one starts from its first bar and swells in
+
 export class AudioEngine {
   constructor() {
     this.ctx = null;
@@ -473,6 +481,9 @@ export class AudioEngine {
     this.nextTime = 0;
     this.pitchStep = 0;
     this._noiseBuf = null;
+    this.bus = null;          // gain node the current piece plays through (one per piece, for crossfades)
+    this._playing = null;     // id of the piece being scheduled
+    this._autoPaused = false; // suspended by us because the page went to the background
     this._loadPrefs();
   }
 
@@ -532,7 +543,12 @@ export class AudioEngine {
 
   unlock() {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      // 'suspended' (autoplay rules, or we paused it) and 'interrupted' (iOS: a call, Siri, the
+      // lock screen) both need a resume from inside a tap. Never resume while the page is hidden.
+      if (this.ctx.state !== 'running' && this.ctx.state !== 'closed' && !document.hidden) {
+        this._autoPaused = false;
+        this.ctx.resume().catch(() => {});
+      }
       return;
     }
     if (typeof window === 'undefined') return;
@@ -580,6 +596,17 @@ export class AudioEngine {
     this.sfxG.gain.value = (this.muted || !this.sfxEnabled) ? 0 : 0.72;
     this.sfxG.connect(this.comp);
 
+    this.bus = this._makeBus(1);
+
+    // iOS Safari only really opens the audio path once something plays inside the tap itself.
+    try {
+      const warm = this.ctx.createBufferSource();
+      warm.buffer = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
+      warm.connect(this.ctx.destination); warm.start(0);
+    } catch {}
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+    this._bindLifecycle();
+
     // Pre-generate shared noise buffer for brushed drums & card rustles
     const len = Math.floor(this.ctx.sampleRate * 0.5);
     this._noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
@@ -587,6 +614,34 @@ export class AudioEngine {
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
 
     this._startBGM();
+  }
+
+  // One gain node per piece, so a scene change can fade one out while the next comes in.
+  _makeBus(level) {
+    const g = this.ctx.createGain();
+    g.gain.value = level;
+    g.connect(this.bgmG);
+    return g;
+  }
+
+  // Pause the music when the game goes to the background (another tab, home screen, phone locked)
+  // and pick it up again on return. Without this, throttled timers make background music stutter.
+  _bindLifecycle() {
+    if (this._lifecycleBound || typeof document === 'undefined') return;
+    this._lifecycleBound = true;
+    const sync = () => {
+      if (!this.ctx || this.ctx.state === 'closed') return;
+      if (document.hidden) {
+        if (this.ctx.state === 'running') { this._autoPaused = true; this.ctx.suspend().catch(() => {}); }
+      } else if (this._autoPaused || this.ctx.state === 'interrupted') {
+        this._autoPaused = false;
+        this.ctx.resume().catch(() => {}); // may need a tap on iOS; unlock() on the next tap covers it
+      }
+    };
+    document.addEventListener('visibilitychange', sync);
+    window.addEventListener('pagehide', sync);
+    window.addEventListener('pageshow', sync);
+    window.addEventListener('focus', sync);
   }
 
   toggleMute() {
@@ -613,8 +668,7 @@ export class AudioEngine {
 
   setTrackOverride(trackId) {
     if (trackId === 'auto' || TRACK_DATA[trackId]) {
-      this.trackOverride = trackId;
-      this.step = 0;
+      this.trackOverride = trackId; // the scheduler crossfades to it
       this._savePrefs();
     }
   }
@@ -632,33 +686,41 @@ export class AudioEngine {
     this.nextTime = this.ctx.currentTime + 0.06;
     const schedule = () => {
       if (!this.ctx) return;
-      if (this.ctx.state !== 'running') {
-        this.nextTime = this.ctx.currentTime + 0.06;
-        return;
-      }
-      if (this.nextTime < this.ctx.currentTime - 0.15) {
-        this.nextTime = this.ctx.currentTime + 0.05;
-      }
-      while (this.nextTime < this.ctx.currentTime + 0.14) {
-        const trackId = this.getActiveTrackId();
-        const tr = TRACK_DATA[trackId] || TRACK_DATA.lounge;
-        // Tracks with a different bar/loop shape always start from their first bar.
-        if (trackId !== this._lastTrackId) {
-          const prev = TRACK_DATA[this._lastTrackId];
-          if (!prev || (prev.barLen || 14) !== (tr.barLen || 14) || (prev.loopLen || 56) !== (tr.loopLen || 56)) this.step = 0;
-          this._lastTrackId = trackId;
-        }
+      const now = this.ctx.currentTime;
+      if (this.ctx.state !== 'running') { this.nextTime = now + 0.06; return; }
+      if (this.nextTime < now - 0.25) this.nextTime = now + 0.05; // woke up from a long stall: rejoin the beat
+      const want = this.getActiveTrackId();
+      if (want !== this._playing) this._switchTo(want, now);
+      const tr = TRACK_DATA[this._playing] || TRACK_DATA.lounge;
+      while (this.nextTime < now + LOOKAHEAD) {
         if (this.step >= (tr.loopLen || 56)) this.step = 0;
-        if (this.isBgmPlaying()) {
-          this._scheduleStep(tr, this.step, this.nextTime);
-        }
+        if (this.isBgmPlaying() && this.nextTime >= now - LATE_DROP) this._scheduleStep(tr, this.step, this.nextTime);
         // Subtle jazz swing on odd 8th notes
         const swing = (this.step % 2 === 0) ? 1.07 : 0.93;
         this.nextTime += tr.stepSec * swing;
         this.step = (this.step + 1) % (tr.loopLen || 56);
       }
     };
-    this.timer = setInterval(schedule, 30);
+    this.timer = setInterval(schedule, TICK_MS);
+  }
+
+  // Scene change: the piece that is playing fades out, and the new one starts from its first bar on a
+  // fresh bus that swells in, instead of cutting over mid-phrase.
+  _switchTo(id, now) {
+    const first = this._playing == null;
+    this._playing = id;
+    this.step = 0;
+    if (first || !this.isBgmPlaying()) return; // nothing audible to fade
+    const old = this.bus;
+    old.gain.cancelScheduledValues(now);
+    old.gain.setValueAtTime(old.gain.value, now);
+    old.gain.linearRampToValueAtTime(0.0001, now + FADE_OUT);
+    setTimeout(() => { try { old.disconnect(); } catch {} }, (FADE_OUT + 4) * 1000); // after the last tails
+    const start = Math.max(this.nextTime, now + FADE_OUT * 0.75);
+    this.bus = this._makeBus(0.0001);
+    this.bus.gain.setValueAtTime(0.25, start);
+    this.bus.gain.linearRampToValueAtTime(1, start + FADE_IN);
+    this.nextTime = start;
   }
 
   _scheduleStep(tr, step, time) {
@@ -728,7 +790,7 @@ export class AudioEngine {
 
     o1.connect(gMain); o2.connect(gMain); oBell.connect(gBell);
     gMain.connect(fl); gBell.connect(fl);
-    fl.connect(this.bgmG);
+    fl.connect(this.bus);
     fl.connect(this.echoIn);
 
     o1.start(start); o2.start(start); oBell.start(start);
@@ -753,7 +815,7 @@ export class AudioEngine {
     g.gain.exponentialRampToValueAtTime(0.001, start + dur);
 
     sub.connect(g); body.connect(fl); fl.connect(g);
-    g.connect(this.bgmG);
+    g.connect(this.bus);
     sub.start(start); body.start(start);
     sub.stop(start + dur + 0.03); body.stop(start + dur + 0.03);
   }
@@ -783,7 +845,7 @@ export class AudioEngine {
     g.gain.exponentialRampToValueAtTime(0.001, start + dur);
 
     o1.connect(fl); o2.connect(fl); fl.connect(g);
-    g.connect(this.bgmG); g.connect(this.echoIn);
+    g.connect(this.bus); g.connect(this.echoIn);
 
     lfo.start(start); o1.start(start); o2.start(start);
     lfo.stop(start + dur + 0.03); o1.stop(start + dur + 0.03); o2.stop(start + dur + 0.03);
@@ -797,7 +859,7 @@ export class AudioEngine {
     g.gain.setValueAtTime(0.0008, start);
     g.gain.linearRampToValueAtTime(vol, start + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0008, start + dur);
-    o.connect(g); g.connect(this.bgmG); g.connect(this.echoIn);
+    o.connect(g); g.connect(this.bus); g.connect(this.echoIn);
     o.start(start); o.stop(start + dur + 0.02);
   }
 
@@ -810,7 +872,7 @@ export class AudioEngine {
     const g = ctx.createGain();
     g.gain.setValueAtTime(vol, start);
     g.gain.exponentialRampToValueAtTime(0.001, start + 0.14);
-    o.connect(g); g.connect(this.bgmG);
+    o.connect(g); g.connect(this.bus);
     o.start(start); o.stop(start + 0.15);
   }
 
@@ -824,7 +886,7 @@ export class AudioEngine {
     const g = ctx.createGain();
     g.gain.setValueAtTime(vol, start);
     g.gain.exponentialRampToValueAtTime(0.001, start + 0.10);
-    src.connect(bp); bp.connect(g); g.connect(this.bgmG);
+    src.connect(bp); bp.connect(g); g.connect(this.bus);
     src.start(start, Math.random() * 0.25, 0.11);
   }
 
@@ -838,7 +900,7 @@ export class AudioEngine {
     const g = ctx.createGain();
     g.gain.setValueAtTime(vol, start);
     g.gain.exponentialRampToValueAtTime(0.001, start + 0.042);
-    src.connect(hp); hp.connect(g); g.connect(this.bgmG);
+    src.connect(hp); hp.connect(g); g.connect(this.bus);
     src.start(start, Math.random() * 0.3, 0.05);
   }
 
@@ -862,19 +924,17 @@ export class AudioEngine {
 
   _noise(start, dur, vol, hp = 1200) {
     if (!this.ctx || !this.sfxG) return;
-    const len = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
-    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    // reuse the shared noise buffer (the gain envelope does the fade) instead of building one per sound
     const src = this.ctx.createBufferSource();
-    src.buffer = buf;
+    src.buffer = this._noiseBuf;
     const fl = this.ctx.createBiquadFilter();
     fl.type = 'highpass'; fl.frequency.value = hp;
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(vol, start);
     g.gain.exponentialRampToValueAtTime(0.001, start + dur);
     src.connect(fl); fl.connect(g); g.connect(this.sfxG);
-    src.start(start);
+    const span = Math.min(dur + 0.02, this._noiseBuf.duration);
+    src.start(start, Math.random() * (this._noiseBuf.duration - span), span);
   }
 
   play(name) {

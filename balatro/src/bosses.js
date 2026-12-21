@@ -1005,6 +1005,171 @@ const ART = {
     relicEye(ctx, 200, 222, 26, '#fde047');
   },
 
+  // 擲骰手 — the croupier who lets the dice decide.
+  craps(ctx) {
+    human(ctx, {
+      sk: 'tan', shape: 'sharp', hair: { style: 'slick', c: '#2e1065', hi: 'rgba(216,180,254,0.35)' },
+      outfit: { kind: 'vest', c: '#86198f', shirt: '#fdf4ff' },
+      face: { brows: 'sly', eyes: 'narrow', iris: '#a21caf', mouth: 'smirk', nose: 'button' },
+      collar(c) { paint(c, P('M200 338 L172 324 L172 352 Z M200 338 L228 324 L228 352 Z'), '#fde047', 3.5); paint(c, ell(200, 338, 7, 7), '#a16207', 3); },
+      mid(c) {
+        // green dealer's visor
+        const v = P('M120 168 C150 140 250 140 280 168 L292 186 C240 168 160 168 108 186 Z');
+        c.fillStyle = 'rgba(34,197,94,0.55)'; c.fill(v); paint(c, v, null, 4);
+        stroke(c, 'M126 160 C160 120 240 120 274 160', '#14532d', 7);
+      },
+      front(c, S) {
+        const die = (x, y, r, n, sc = 1) => at(c, x, y, r, () => {
+          paint(c, rr(-22, -22, 44, 44, 9), lin(c, -22, -22, 22, 22, [[0, '#ffffff'], [1, '#e2e8f0']]), 4.5);
+          const pts = { 3: [[-11, -11], [0, 0], [11, 11]], 5: [[-11, -11], [11, -11], [0, 0], [-11, 11], [11, 11]], 6: [[-11, -12], [11, -12], [-11, 0], [11, 0], [-11, 12], [11, 12]] }[n];
+          for (const [px, py] of pts) { c.fillStyle = n === 6 ? '#c026d3' : INK; c.fill(ell(px, py, 4.5, 4.5)); }
+        }, sc);
+        fist(c, 312, 440, S, 0.85, -0.2);
+        die(306, 392, 0.3, 5); die(346, 300, -0.5, 6, 0.9); die(92, 420, -0.2, 3, 0.8);
+        stroke(c, 'M318 366 C330 344 338 330 342 322', 'rgba(255,255,255,0.65)', 3);
+        sparkle(c, 362, 270, 12, '#f0abfc');
+      },
+    });
+  },
+  // 燈塔看守 — the old keeper who times every hand to the tide.
+  tide(ctx) {
+    human(ctx, {
+      sk: 'brown', shape: 'square', hair: { style: 'sides', c: '#e5e7eb' },
+      outfit: { kind: 'coat', c: '#facc15', d: '#ca8a04', a: '#0f766e' },
+      hat: { kind: 'wide', c: '#facc15', a: '#a16207' },
+      face: { brows: 'thick', browC: '#e5e7eb', eyes: 'narrow', iris: '#0f766e', mouth: 'flat', beard: 'full', beardC: '#f1f5f9', nose: 'broad', age: true },
+      front(c, S) {
+        // a storm lantern
+        stroke(c, 'M98 300 C98 270 130 270 130 300', INK, 6);
+        paint(c, rr(90, 300, 48, 12, 4), '#1f2937', 3.5);
+        const glass = rr(94, 312, 40, 56, 8);
+        paint(c, glass, rad(c, 114, 340, 2, 40, [[0, '#fffbeb'], [0.5, '#fde047'], [1, '#f59e0b']]), 4);
+        for (const x of [104, 124]) stroke(c, `M${x} 314 V366`, '#1f2937', 3);
+        paint(c, rr(90, 366, 48, 12, 4), '#1f2937', 3.5);
+        c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = rad(c, 114, 340, 4, 110, [[0, 'rgba(253,224,71,0.45)'], [1, 'rgba(253,224,71,0)']]); c.fillRect(0, 230, 240, 220); c.restore();
+        fist(c, 114, 410, S, 0.8, 0.1);
+        // the tide coming in
+        const w = P('M0 452 Q25 436 50 452 T100 452 T150 452 T200 452 T250 452 T300 452 T350 452 T400 452 V500 H0 Z');
+        c.fillStyle = 'rgba(20,184,166,0.62)'; c.fill(w); stroke(c, 'M0 452 Q25 436 50 452 T100 452 T150 452 T200 452 T250 452 T300 452 T350 452 T400 452', '#ccfbf1', 4);
+        stroke(c, 'M260 120 L300 60 L340 120', '#99f6e4', 4, 0.5);
+      },
+    });
+  },
+  // 提線師 — every card you hold might be on one of his strings.
+  puppet(ctx) {
+    human(ctx, {
+      sk: 'pale', shape: 'long', hair: { style: 'curly', c: '#3b0764' },
+      outfit: { kind: 'suit', c: '#4a044e', d: '#2e0230', a: '#9d174d', shirt: '#fdf2f8' },
+      hat: { kind: 'bowler', c: '#1f0320', a: '#9d174d' },
+      face: { brows: 'arch', eyes: 'slit', mouth: 'grin', nose: 'button' },
+      back(c) {
+        // strings from the control bar down past him
+        for (const x of [70, 130, 270, 330]) stroke(c, `M${x} 0 V500`, 'rgba(244,114,182,0.45)', 2);
+      },
+      front(c, S) {
+        at(c, 300, 300, -0.25, () => {
+          paint(c, rr(-70, -8, 140, 16, 6), lin(c, -70, 0, 70, 0, [[0, '#a16207'], [0.5, '#d97706'], [1, '#78350f']]), 4);
+          paint(c, rr(-8, -60, 16, 110, 6), lin(c, -8, 0, 8, 0, [[0, '#a16207'], [1, '#78350f']]), 4);
+          for (const [x, y] of [[-66, 0], [66, 0], [0, -56], [0, 46]]) { paint(c, ell(x, y, 6, 6), '#fde047', 3); stroke(c, `M${x} ${y} L${x * 0.4 - 10} 240`, '#f9a8d4', 2.5); }
+        });
+        fist(c, 300, 380, S, 0.85, -0.25);
+        // a little card puppet dangling
+        at(c, 236, 470, 0.15, () => { paint(c, rr(-22, -32, 44, 62, 6), '#fffdf5', 4); pip(c, 'H', 0, 0, 12, '#dc2626'); });
+      },
+    });
+  },
+  // 骨牌師 — an old man who has never let a chain break.
+  domino(ctx) {
+    human(ctx, {
+      sk: 'deep', shape: 'square', hair: { style: 'bald' },
+      outfit: { kind: 'turtle', c: '#334155' },
+      face: { brows: 'thick', browC: '#e5e7eb', eyes: 'normal', iris: '#1e293b', mouth: 'smile', beard: 'mustache', beardC: '#e5e7eb', nose: 'broad', age: true },
+      mid(c) { glasses(c, false, '#e2e8f0'); },
+      back(c) {
+        // a long row of falling tiles behind him
+        for (let i = 0; i < 8; i++) at(c, 20 + i * 52, 330, -0.08 * i, () => { paint(c, rr(-14, -90, 28, 90, 5), i % 2 ? '#f8fafc' : '#e2e8f0', 3.5); stroke(c, 'M-14 -45 H14', INK, 3); c.fillStyle = INK; c.fill(ell(0, -66, 3.5, 3.5)); c.fill(ell(0, -22, 3.5, 3.5)); });
+      },
+      front(c, S) {
+        at(c, 316, 360, 0.2, () => {
+          paint(c, rr(-24, -50, 48, 96, 8), '#f8fafc', 4.5); stroke(c, 'M-24 -2 H24', INK, 4);
+          for (const [x, y] of [[-10, -36], [10, -36], [0, -24], [-10, 14], [10, 14], [-10, 32], [10, 32]]) { c.fillStyle = INK; c.fill(ell(x, y, 4, 4)); }
+        });
+        fist(c, 316, 420, S, 0.85, 0.15);
+      },
+    });
+  },
+  // 指揮家 — louder, every bar.
+  metronome(ctx) {
+    human(ctx, {
+      sk: 'fair', shape: 'sharp', hair: { style: 'wild', c: '#f8fafc' },
+      outfit: { kind: 'suit', c: '#111827', d: '#030712', a: '#92400e', shirt: '#f8fafc' },
+      face: { brows: 'angry', browC: '#cbd5e1', eyes: 'closed', mouth: 'teeth', nose: 'hook', age: true },
+      collar(c) { paint(c, P('M200 336 L170 322 L170 350 Z M200 336 L230 322 L230 350 Z'), '#111827', 3.5); },
+      back(c) {
+        // the metronome on the stand behind him
+        at(c, 74, 340, 0, () => {
+          paint(c, P('M-40 120 L-20 -80 L20 -80 L40 120 Z'), lin(c, -40, 0, 40, 0, [[0, '#b45309'], [0.5, '#d97706'], [1, '#78350f']]), 4.5);
+          stroke(c, 'M0 90 L44 -110', INK, 8); stroke(c, 'M0 90 L44 -110', '#e2e8f0', 4);
+          paint(c, rr(16, -40, 22, 16, 4), '#fde047', 3.5);
+        });
+      },
+      front(c, S) {
+        stroke(c, 'M318 360 L380 190', INK, 9); stroke(c, 'M318 360 L380 190', '#fffdf5', 5);
+        fist(c, 316, 390, S, 0.8, 0.35);
+        for (const [x, y, sc] of [[340, 140, 1], [300, 92, 0.8]]) at(c, x, y, 0.1, () => { c.fillStyle = '#fde68a'; c.fill(ell(0, 0, 10, 7, -0.4)); stroke(c, 'M9 -2 V-40', '#fde68a', 4); stroke(c, 'M9 -40 q14 6 12 22', '#fde68a', 4); }, sc);
+      },
+    });
+  },
+  // 織網人 — she only wants you to stay a little longer.
+  spider(ctx) {
+    human(ctx, {
+      sk: 'cold', shape: 'sharp', hair: { style: 'long', c: '#1e1b4b' },
+      outfit: { kind: 'robe', c: '#4c1d95', a: '#a78bfa' },
+      face: { brows: 'sly', eyes: 'slit', mouth: 'lips', nose: false },
+      back(c) {
+        for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; stroke(c, `M200 200 L${200 + Math.cos(a) * 320} ${200 + Math.sin(a) * 320}`, 'rgba(221,214,254,0.35)', 2); }
+        for (const r of [70, 130, 190, 250]) { let d = ''; for (let i = 0; i <= 10; i++) { const a = (i / 10) * Math.PI * 2; d += `${i ? 'L' : 'M'}${200 + Math.cos(a) * r} ${200 + Math.sin(a) * r} `; } stroke(c, d, 'rgba(221,214,254,0.3)', 2); }
+      },
+      mid(c) { for (const x of [150, 250]) { c.fillStyle = '#c4b5fd'; c.fill(ell(x, 172, 3, 3)); } },
+      front(c, S) {
+        // a spider on its thread, and a card caught in the web
+        stroke(c, 'M330 0 V230', '#e9d5ff', 2);
+        at(c, 330, 244, 0, () => {
+          for (const s of [-1, 1]) for (let k = 0; k < 4; k++) stroke(c, `M0 ${-6 + k * 5} q${s * 18} ${-10 + k * 6} ${s * 26} ${4 + k * 8}`, INK, 3);
+          paint(c, ell(0, 0, 13, 15), '#1e1b4b', 3.5); paint(c, ell(0, -16, 8, 8), '#1e1b4b', 3.5);
+          c.fillStyle = '#f43f5e'; c.fill(ell(-3, -17, 2, 2)); c.fill(ell(3, -17, 2, 2));
+        });
+        at(c, 92, 420, -0.3, () => { paint(c, rr(-28, -40, 56, 80, 7), '#fffdf5', 4); pip(c, 'S', 0, 0, 14, '#1b2028'); for (const d of ['M-34 -30 L34 30', 'M-34 20 L30 -36', 'M-20 -46 L-14 46']) stroke(c, d, 'rgba(233,213,255,0.85)', 2.5); });
+        fist(c, 300, 440, S, 0.8, -0.15);
+      },
+    });
+  },
+  crown(ctx) {
+    relicStage(ctx);
+    const c = P('M92 360 L74 170 L140 250 L200 130 L260 250 L326 170 L308 360 Z');
+    paint(ctx, c, lin(ctx, 74, 130, 326, 360, [[0, '#fef9c3'], [0.4, '#facc15'], [1, '#854d0e']]), 6);
+    inside(ctx, c, () => { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fill(P('M92 360 L74 170 L140 250 L120 360 Z')); ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(250, 120, 90, 260); });
+    paint(ctx, rr(84, 330, 232, 34, 8), gold(ctx, 84, 330, 316, 364), 5);
+    for (const [x, y, col] of [[74, 170, '#e11d48'], [200, 130, '#0ea5e9'], [326, 170, '#22c55e']]) paint(ctx, ell(x, y, 15, 15), rad(ctx, x - 4, y - 4, 2, 16, [[0, '#fff'], [1, col]]), 4);
+    for (const x of [130, 200, 270]) paint(ctx, diamond(x, 347, 9), '#e11d48', 3);
+    relicEye(ctx, 200, 270, 26, '#fde047');
+  },
+  looking_glass(ctx) {
+    relicStage(ctx);
+    const frame = ell(200, 236, 110, 150);
+    paint(ctx, frame, gold(ctx, 90, 86, 310, 386), 6);
+    const glass = ell(200, 236, 88, 128);
+    paint(ctx, glass, lin(ctx, 112, 108, 288, 364, [[0, '#ecfeff'], [0.45, '#67e8f9'], [1, '#155e75']]), 5);
+    inside(ctx, glass, () => {
+      ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fill(P('M120 150 L170 110 L140 230 Z'));
+      // your own jester, half of it
+      ctx.globalAlpha = 0.55; ctx.fillStyle = '#0e7490'; ctx.fill(ell(200, 250, 44, 50)); ctx.fill(P('M156 220 L134 160 L180 206 Z M244 220 L266 160 L220 206 Z')); ctx.globalAlpha = 1;
+      for (const d of ['M150 120 L206 236 L176 350', 'M206 236 L280 200', 'M206 236 L262 318', 'M206 236 L130 268']) stroke(ctx, d, 'rgba(255,255,255,0.85)', 3);
+    });
+    for (const a of [0, 1, 2, 3, 4, 5]) { const ang = a * Math.PI / 3; paint(ctx, diamond(200 + Math.cos(ang) * 112, 236 + Math.sin(ang) * 152, 9), '#22d3ee', 3); }
+    relicEye(ctx, 200, 178, 22, '#a5f3fc');
+  },
+
   // 莊家 — he is wearing your face.
   house(ctx) {
     human(ctx, {
@@ -1062,7 +1227,7 @@ function relicGlow(ctx, glow) {
   ctx.restore();
   ctx.fillStyle = rad(ctx, 200, 240, 20, 220, [[0, glow + 'bb'], [1, glow + '00']]); ctx.fillRect(0, 0, W, H);
 }
-const RELIC_GLOW = { heart: '#f43f5e', leaf: '#22c55e', vessel: '#a855f7', acorn: '#f59e0b', bell: '#38bdf8' };
+const RELIC_GLOW = { heart: '#f43f5e', leaf: '#22c55e', vessel: '#a855f7', acorn: '#f59e0b', bell: '#38bdf8', crown: '#facc15', looking_glass: '#22d3ee' };
 function relicStage(ctx) {
   paint(ctx, P('M96 440 H304 L322 500 H78 Z'), lin(ctx, 78, 0, 322, 0, [[0, '#57534e'], [0.4, '#a8a29e'], [1, '#44403c']]));
   paint(ctx, rr(84, 424, 232, 24, 6), '#d6d3d1');
