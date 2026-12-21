@@ -515,9 +515,9 @@ function master(id, kind) {
 export function characterFigure(id) { return master(id, 'figure'); }
 
 // mode 'avatar' (default): square face crop for round badges. mode 'full': the whole half-body portrait.
-export function paintCharacter(canvas, id, locked = false, mode = 'avatar') {
+export function paintCharacter(canvas, id, locked = false, mode = 'avatar', duel = false) {
   paintPortrait(canvas, locked ? null : id, mode, 1,
-    () => master(id, locked ? 'locked' : 'full'), [200, 180, 284]);
+    () => master(id, locked ? 'locked' : 'full'), [200, 180, 284], duel);
 }
 
 // Drawing kit shared with the Boss portraits (src/bosses.js).

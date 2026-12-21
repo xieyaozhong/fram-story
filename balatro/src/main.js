@@ -63,26 +63,46 @@ function showStory(opts, onDone) {
   const card = $('story-card');
   card.className = `story-card ${opts.kind || ''}`;
   card.innerHTML = '';
-  if (opts.boss) {
-    // Boss portrait with its emblem pinned to the corner
-    const art = document.createElement('div');
-    art.className = 'story-boss-art';
+  if (opts.boss || opts.portrait) {
+    const art = document.createElement(opts.preview ? 'button' : 'div');
+    if (opts.boss) art.className = 'story-boss-art';
     const cv = document.createElement('canvas');
     cv.className = 'story-portrait';
-    paintBoss(cv, opts.boss.id, false, 'full');
-    const chip = document.createElement('div');
-    chip.className = 'blind-chip-icon story-chip';
-    setBlindChip(chip, { kind: 'boss', boss: opts.boss });
-    art.append(cv, chip);
+    art.appendChild(cv);
+    if (opts.boss) {
+      const chip = document.createElement('div');
+      chip.className = 'blind-chip-icon story-chip';
+      setBlindChip(chip, { kind: 'boss', boss: opts.boss });
+      art.appendChild(chip);
+    }
+    let duel = !!opts.duel;
+    function renderPortrait() {
+      if (opts.boss) paintBoss(cv, opts.boss.id, false, 'full', 1, duel);
+      else paintCharacter(cv, opts.portrait, false, 'full', duel);
+      if (opts.preview) {
+        const label = duel ? '查看原立繪' : opts.boss?.phase2 ? '查看第二階段' : '查看對戰立繪';
+        art.dataset.label = label;
+        art.setAttribute('aria-label', label);
+      }
+    }
+    if (opts.preview) {
+      art.classList.add('stance-toggle');
+      art.onclick = () => {
+        art.focus({ preventScroll: true });
+        duel = !duel;
+        renderPortrait();
+      };
+    }
+    renderPortrait();
     card.appendChild(art);
   }
-  if (opts.portrait) {
+  if (opts.joker) {
     const cv = document.createElement('canvas');
     cv.className = 'story-portrait';
-    paintCharacter(cv, opts.portrait, false, 'full');
+    paintJokerCard(cv, opts.joker);
     card.appendChild(cv);
   }
-  const body = opts.boss || opts.portrait ? document.createElement('div') : card;
+  const body = opts.boss || opts.portrait || opts.joker ? document.createElement('div') : card;
   if (body !== card) {
     body.className = 'story-details';
     card.appendChild(body);
@@ -130,10 +150,8 @@ function showStory(opts, onDone) {
   const close = (e) => { if (e) e.stopPropagation(); finish(onDone); };
   btn.onclick = close;
   ov.onclick = opts.choices ? null : (e) => { if (e.target === ov) close(e); };
-  if (opts.preview) {
-    btn.focus({ preventScroll: true });
-    btn.onkeydown = (e) => { if (e.key === 'Escape') close(e); };
-  }
+  card.onkeydown = opts.preview ? (e) => { if (e.key === 'Escape') close(e); } : null;
+  if (opts.preview) btn.focus({ preventScroll: true });
   card.scrollTop = 0;
 }
 
@@ -158,7 +176,7 @@ function maybeShowChapterStory() {
     const pc = CHARACTERS[run.deckId];
     if (!pc || run.deckId === 'red') { showChapter(); return; }
     audio.play('story');
-    showStory({ kind: 'partner', portrait: run.deckId, accent: deck.color, kicker: '本局搭檔', title: pc.name, sub: pc.title, quote: pc.quote, rule: `${deck.name}：${stripTags(deck.desc)}`, btn: '一起上樓' }, showChapter);
+    showStory({ kind: 'partner', portrait: run.deckId, duel: true, accent: deck.color, kicker: '本局搭檔', title: pc.name, sub: pc.title, quote: pc.quote, rule: `${deck.name}：${stripTags(deck.desc)}`, btn: '一起上樓' }, showChapter);
   };
   if (fresh) {
     audio.play('story');
@@ -413,16 +431,18 @@ function makeCardShell(uid, extraCls = '') {
 }
 
 // Keep the emblem on portrait corners, and use the face on the live scoreboard.
-function setBlindChip(el, b, portrait = false) {
-  if (portrait && b.boss && el.dataset.portrait === b.boss.id) return;
+function setBlindChip(el, b, portrait = false, duel = false) {
+  if (portrait && b.boss && el.dataset.portrait === b.boss.id && el.dataset.duel === String(duel)) return;
   delete el.dataset.portrait;
+  delete el.dataset.duel;
   el.innerHTML = '';
   if (b.kind === 'boss' && b.boss) {
     const cv = document.createElement('canvas');
     cv.className = 'boss-icon-canvas';
     if (portrait) {
       el.dataset.portrait = b.boss.id;
-      paintBoss(cv, b.boss.id, false, 'avatar');
+      el.dataset.duel = String(duel);
+      paintBoss(cv, b.boss.id, false, 'avatar', 1, duel);
     } else paintBossIcon(cv, b.boss);
     el.appendChild(cv);
     el.style.background = b.boss.color;
@@ -690,7 +710,8 @@ function renderSidebar() {
   box.className = `blind-box ${b.kind}${tamed ? ' tamed' : ''}`;
   $('blind-name').textContent = b.kind === 'boss' ? `Boss：${b.name}` : b.name;
   $('blind-name').style.background = b.kind === 'boss' ? b.boss.color : '';
-  setBlindChip($('blind-chip-icon'), b, true);
+  const duel = b.kind === 'boss' && run.phase === 'play' && !tamed && (!b.boss.phase2 || run.bossPhase2);
+  setBlindChip($('blind-chip-icon'), b, true, duel);
   $('blind-target').textContent = fmtNum(run.phase === 'play' ? run.targetScore : run.blindTarget(b));
   $('blind-reward').textContent = `獎勵 ${'$'.repeat(b.reward)}`;
   const bd = $('blind-boss-desc');
@@ -702,7 +723,7 @@ function renderSidebar() {
   const chipEl = $('blind-chip-icon');
   chipEl.classList.toggle('awakened', wk?.kind === 'phase2' && wk.on && !tamed);
   chipEl.classList.toggle('clickable', b.kind === 'boss');
-  chipEl.onclick = b.kind === 'boss' ? () => { if (!busy) showBossCard(b.boss, { rule: run.bossDesc(b).replace(/^(終局|最終) Boss：/, '') }); } : null;
+  chipEl.onclick = b.kind === 'boss' ? () => { if (!busy) showBossCard(b.boss, { duel, rule: run.bossDesc(b).replace(/^(終局|最終) Boss：/, '') }); } : null;
   const rule = stageRuleFor(run.ante);
   const st = $('blind-stage');
   st.classList.toggle('hidden', !rule);
@@ -750,7 +771,7 @@ function renderSidebar() {
     const deck = deckInfo(run.deckId);
     const pc = CHARACTERS[deck.id];
     pBox.dataset.deck = run.deckId;
-    paintCharacter($('partner-portrait'), deck.id);
+    paintCharacter($('partner-portrait'), deck.id, false, 'avatar', true);
     $('partner-portrait').style.borderColor = deck.color;
     $('partner-name').textContent = pc.name;
     $('partner-deck').textContent = deck.name;
@@ -883,7 +904,11 @@ function renderTopTrays() {
 function renderDeckStack() {
   const deckBtn = $('btn-deck-stack');
   const dInfo = DECKS.find((d) => d.id === run.deckId) || DECKS[0];
-  deckBtn.querySelector('.deck-card-back').style.background = `repeating-linear-gradient(45deg, ${dInfo.color} 0 6px, rgba(0,0,0,0.35) 6px 12px), ${dInfo.color}`;
+  const back = deckBtn.querySelector('.deck-card-back');
+  if (back.dataset.color !== dInfo.color) {
+    paintCardBack(back, dInfo.color);
+    back.dataset.color = dInfo.color;
+  }
   const rem = run.phase === 'play' ? run.drawPile.length : run.deck.length;
   $('deck-count-lbl').textContent = `${rem}/${run.deck.length}`;
 }
@@ -933,7 +958,7 @@ function renderBlinds() {
       if (lore && storyOn) {
         audio.play('boss_in');
         showStory({
-          kind: 'boss', boss: b.boss,
+          kind: 'boss', boss: b.boss, duel: !b.boss.phase2 && !run.isBossTamed(b),
           kicker: b.boss.special ? '最終 Boss' : b.boss.finisher ? '終局 Boss' : 'Boss 盲注',
           title: b.name, sub: lore.title, quote: lore.intro.startsWith('（') ? lore.intro : `「${lore.intro}」`,
           rule: run.bossDesc(b).replace(/^(終局|最終) Boss：/, '') + (unlockAhead(b) ? '　｜　擊敗可解鎖新搭檔' : ''), weak: weakOf(b), btn: '應戰',
@@ -1358,7 +1383,7 @@ function openCollectionModal(startBuild = 'all') {
     const count = document.createElement('div'); count.className = 'build-count';
     body.append(bar, count);
     for (const def of JOKERS) {
-      const item = document.createElement('div'); item.className = 'coll-item';
+      const item = document.createElement('button'); item.className = 'coll-item';
       item.dataset.builds = (JOKER_BUILDS[def.id] || []).join(',');
       const { el, cv } = makeCardShell(null);
       paintJokerCard(cv, def);
@@ -1367,6 +1392,14 @@ function openCollectionModal(startBuild = 'all') {
       item.insertAdjacentHTML('beforeend', `<b>${def.name}</b><span class="tt-badge" style="background:${ri.color};margin:0">${ri.name} · $${def.cost}</span><div class="coll-desc">${def.desc({ state: def.init || {} }, null)}</div>`);
       const pills = buildPills(def.id);
       if (pills) item.insertAdjacentHTML('beforeend', `<div class="coll-builds">${pills}</div>`);
+      item.onclick = () => {
+        audio.play('btn');
+        showStory({
+          kind: 'joker', joker: def, accent: ri.color, title: def.name,
+          kicker: `小丑牌　·　${ri.name}　·　$${def.cost}`,
+          lines: [item.querySelector('.coll-desc').textContent], btn: '關閉', preview: true,
+        }, () => item.focus({ preventScroll: true }));
+      };
       grid.appendChild(item);
     }
     body.appendChild(grid);

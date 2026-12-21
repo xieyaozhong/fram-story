@@ -1,3 +1,5 @@
+import { paintWhenReady } from './illustrations.js';
+
 // Avatar squares in the 448 × 560 artwork, specified as [centre X, centre Y, side].
 // A tight crop keeps expressions readable at 34–60 px. Relics need their full silhouette.
 const FOCUS = {
@@ -18,22 +20,23 @@ const FOCUS = {
   acorn: [224, 252, 448], bell: [224, 227, 448],
 };
 
-// Reuse one source for the picker, expanded card and scoreboard. Retry failed loads
-// on the next visit, without disturbing the vector fallback already on the canvas.
-const images = new Map();
-function source(id) {
-  if (images.has(id)) return images.get(id);
-  const img = new Image();
-  images.set(id, img);
-  img.onerror = () => images.delete(id);
-  img.src = new URL(`../portraits/${id}.webp`, import.meta.url);
-  return img;
-}
+const DUEL_FOCUS = {
+  red: [232, 225, 380], blue: [204, 184, 340], yellow: [193, 194, 362],
+  checkered: [210, 169, 338], abandoned: [157, 156, 300], nebula: [215, 157, 310],
+  painted: [217, 181, 346], green: [211, 163, 320], ghost: [245, 166, 332],
+  magic: [292, 180, 304], black: [190, 156, 310], house: [235, 193, 370],
+  hook: [241, 195, 374], water: [265, 162, 320], needle: [214, 157, 312],
+  wall: [268, 170, 335], club: [192, 150, 298], goad: [188, 178, 352],
+  head: [222, 158, 315], window: [246, 148, 295], eye: [227, 179, 357],
+  plant: [218, 207, 414], manacle: [218, 141, 282], psychic: [216, 166, 332],
+  pillar: [172, 220, 344], curtain: [197, 173, 346], serpent: [169, 190, 334],
+  mouth: [199, 145, 290], flint: [218, 126, 252], arm: [190, 134, 268],
+  hourglass: [156, 149, 294], mask: [224, 134, 268], taxman: [268, 149, 298],
+  tooth: [244, 174, 344], ox: [227, 205, 410], magnet: [199, 153, 306],
+  frost: [208, 172, 344],
+};
 
-// Canvas elements in the sidebar can be reused while an earlier request is in flight.
-const pending = new WeakMap();
-
-export function paintPortrait(canvas, id, mode, scale, fallback, fallbackCrop) {
+export function paintPortrait(canvas, id, mode, scale, fallback, fallbackCrop, duel = false) {
   const full = mode === 'full';
   canvas.width = full ? Math.round(400 * scale) : 256;
   canvas.height = full ? Math.round(500 * scale) : 256;
@@ -48,21 +51,8 @@ export function paintPortrait(canvas, id, mode, scale, fallback, fallbackCrop) {
     }
   }
 
-  pending.delete(canvas);
   // Locked entries and custom characters use only the local vector renderer.
-  if (id && Object.hasOwn(FOCUS, id)) {
-    const img = source(id);
-    if (img.complete && img.naturalWidth) {
-      draw(img, FOCUS[id]);
-      return;
-    }
-    pending.set(canvas, draw);
-    img.addEventListener('load', () => {
-      if (pending.get(canvas) !== draw) return;
-      pending.delete(canvas);
-      draw(img, FOCUS[id]);
-    }, { once: true });
-  }
-  // Keep the synchronous canvas API, including when the network is slow or unavailable.
-  draw(fallback(), fallbackCrop);
+  const path = id && Object.hasOwn(FOCUS, id) && `../portraits/${duel ? 'duel/' : ''}${id}.webp`;
+  const crop = duel ? DUEL_FOCUS[id] || [224, 230, 448] : FOCUS[id];
+  if (!paintWhenReady(canvas, path, img => draw(img, crop))) draw(fallback(), fallbackCrop);
 }

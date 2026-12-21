@@ -1,8 +1,7 @@
-// Crisp original procedural Canvas card illustrations (rendered at 2x 176x244):
-// Playing cards (with authentic pip layouts & stylized J/Q/K court portraits),
-// 63 distinct Joker illustrations, 30 Boss emblems, card backs, Planet cards, Tarot cards, Vouchers & Booster Packs.
+// Playing-card typography, suit pips, Boss emblems and vector fallbacks.
 
 import { RANK_LABEL, SUIT_INFO, HANDS, RARITY_INFO } from './data.js';
+import { paintIllustratedCard, paintIllustratedBack, withTile } from './cardArt.js';
 
 const W = 176, H = 244;
 
@@ -128,35 +127,68 @@ const PIP_POS = {
 };
 
 export function paintPlayingCard(canvas, card, highContrast = false) {
-  canvas.width = W; canvas.height = H;
+  const key = card.enh === 'stone' ? 'stone' : card.rank >= 11 ? card.suit + card.rank : null;
+  if (!withTile(canvas, key, blit => drawPlayingCard(canvas, card, highContrast, blit))) {
+    drawPlayingCard(canvas, card, highContrast);
+  }
+}
+
+function drawPlayingCard(canvas, card, highContrast, blit) {
+  canvas.width = W * 1.5; canvas.height = H * 1.5;
   const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, W, H);
-  if (card.enh === 'stone') { paintStoneFace(ctx); return; }
+  ctx.scale(1.5, 1.5);
+  ctx.imageSmoothingQuality = 'high';
+  if (card.enh === 'stone') {
+    if (!blit) return paintStoneFace(ctx);
+    ctx.fillStyle = '#102332'; ctx.fillRect(0, 0, W, H);
+    blit(ctx, 0, 26, W, W);
+    ctx.strokeStyle = '#8cd5cf'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(7, 7, W - 14, H - 14, 10); ctx.stroke();
+    label(ctx, '+50', W / 2, 217, 29, '#acffea');
+    return;
+  }
   const col = getSuitColor(card.suit, highContrast);
   const lbl = RANK_LABEL[card.rank];
 
-  // Subtle decorative inner border
-  ctx.strokeStyle = 'rgba(36, 42, 56, 0.14)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(10, 10, W - 20, H - 20);
+  // Keep the stock transparent for the enhancement and edition finishes.
+  ctx.strokeStyle = '#a5713266'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(6, 6, W - 12, H - 12, 11); ctx.stroke();
+  for (const y of [22, H - 22]) {
+    ctx.fillStyle = '#ae7c3f99'; ctx.fillRect(54, y - 1, 22, 2); ctx.fillRect(100, y - 1, 22, 2);
+    drawSuit(ctx, 'D', 88, y, 7, '#bc8f49');
+  }
 
   // Corner rank & suit (top-left & bottom-right)
   ctx.fillStyle = col;
-  ctx.font = `900 ${card.rank === 10 ? 32 : 36}px "Fredoka", sans-serif`;
+  ctx.font = `900 ${card.rank === 10 ? 32 : 38}px "Fredoka", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  ctx.fillText(lbl, 27, 12);
-  drawSuit(ctx, card.suit, 27, 60, 11, col);
+  ctx.fillText(lbl, 26, 11, 37);
+  drawSuit(ctx, card.suit, 26, 63, 14, col);
 
   ctx.save();
-  ctx.translate(W - 27, H - 12);
+  ctx.translate(W - 26, H - 11);
   ctx.rotate(Math.PI);
-  ctx.fillText(lbl, 0, 0);
-  drawSuit(ctx, card.suit, 0, 48, 11, col);
+  ctx.fillText(lbl, 0, 0, 37);
+  drawSuit(ctx, card.suit, 0, 52, 14, col);
   ctx.restore();
 
   // Center illustration
-  if (card.rank === 14) {
+  if (blit) {
+    // Recess both corners of the image to keep the index clear, even in a fan.
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(46, 41); ctx.lineTo(154, 41); ctx.quadraticCurveTo(164, 41, 164, 51);
+    ctx.lineTo(164, 164); ctx.lineTo(147, 164); ctx.quadraticCurveTo(130, 164, 130, 181);
+    ctx.lineTo(130, 203); ctx.lineTo(22, 203); ctx.quadraticCurveTo(12, 203, 12, 193);
+    ctx.lineTo(12, 80); ctx.lineTo(29, 80); ctx.quadraticCurveTo(46, 80, 46, 63);
+    ctx.closePath();
+    ctx.strokeStyle = col; ctx.lineWidth = 6; ctx.stroke();
+    ctx.clip();
+    blit(ctx, 12, 41, 152, 162);
+    ctx.strokeStyle = '#ffe09b'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.restore();
+  } else if (card.rank === 14) {
     // Ornate Ace emblem
     ctx.save();
     ctx.strokeStyle = col; ctx.globalAlpha = 0.22; ctx.lineWidth = 4;
@@ -210,9 +242,12 @@ export function paintPlayingCard(canvas, card, highContrast = false) {
     const r = card.rank >= 9 ? 15 : card.rank >= 6 ? 17 : 19;
     for (const [nx, ny] of pts) {
       ctx.save();
-      ctx.translate(nx * W, ny * H);
+      ctx.translate(W / 2 + (nx - 0.5) * (W - 16), ny * H);
       if (ny > 0.58) ctx.rotate(Math.PI);
-      drawSuit(ctx, card.suit, 0, 0, r, col);
+      drawSuit(ctx, card.suit, 0, 1.8, r, '#40231755');
+      const ink = ctx.createLinearGradient(0, -r, 0, r);
+      ink.addColorStop(0, col); ink.addColorStop(1, col + 'cf');
+      drawSuit(ctx, card.suit, 0, 0, r, ink);
       ctx.restore();
     }
   }
@@ -223,13 +258,14 @@ export function paintPlayingCard(canvas, card, highContrast = false) {
     const bcol = { bonus:'#009dff', mult:'#fe5f55', wild:'#9b5de5', glass:'#0284c7', steel:'#475569', gold:'#ca8a04', lucky:'#16a34a' }[card.enh];
     ctx.fillStyle = bcol; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.roundRect(W - 46, 12, 34, 22, 6); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#fff'; ctx.font = '900 13px "Fredoka", sans-serif';
+    ctx.fillStyle = '#fff'; ctx.font = '900 16px "Fredoka", sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(badge, W - 29, 23);
+    ctx.fillText(badge, W - 29, 23, 30);
   }
 }
 
 export function paintJokerCard(canvas, def) {
+  if (paintIllustratedCard(canvas, 'joker', def)) return;
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = def.bg || '#f5f0e1';
@@ -357,6 +393,7 @@ export function paintJokerCard(canvas, def) {
 }
 
 export function paintPlanetCard(canvas, def) {
+  if (paintIllustratedCard(canvas, 'planet', def)) return;
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, 0, H);
@@ -391,6 +428,7 @@ export function paintPlanetCard(canvas, def) {
 }
 
 export function paintTarotCard(canvas, def) {
+  if (paintIllustratedCard(canvas, 'tarot', def)) return;
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, 0, H);
@@ -412,6 +450,7 @@ export function paintTarotCard(canvas, def) {
 }
 
 export function paintVoucherCard(canvas, def) {
+  if (paintIllustratedCard(canvas, 'voucher', def)) return;
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = def.color; ctx.fillRect(0, 0, W, H);
@@ -429,6 +468,7 @@ export function paintVoucherCard(canvas, def) {
 }
 
 export function paintPackCard(canvas, def) {
+  if (paintIllustratedCard(canvas, 'pack', def)) return;
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, W, H);
@@ -1331,6 +1371,7 @@ const JOKER_ART = {
 
 // ===== Card back (face-down cards from Boss effects) =====
 export function paintCardBack(canvas, color = '#fe5f55') {
+  if (paintIllustratedBack(canvas, color)) return;
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = color; ctx.fillRect(0, 0, W, H);
@@ -1415,6 +1456,7 @@ function paintStoneFace(ctx) {
 }
 
 export function paintSpectralCard(canvas, def) {
+  if (paintIllustratedCard(canvas, 'spectral', def)) return;
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, W, H);
