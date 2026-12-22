@@ -60,5 +60,13 @@ export function paintPortrait(canvas, id, mode, scale, fallback, fallbackCrop, d
   // Locked entries and custom characters use only the local vector renderer.
   const path = id && Object.hasOwn(FOCUS, id) && `../portraits/${duel ? 'duel/' : ''}${id}.webp`;
   const crop = duel ? DUEL_FOCUS[id] || [224, 230, 448] : FOCUS[id];
-  if (!paintWhenReady(canvas, path, img => draw(img, crop))) draw(fallback(), fallbackCrop);
+  // While the painting downloads, show a dim stage light instead of the old vector portrait;
+  // the vector one is only used if the painting can't be loaded at all.
+  const placeholder = () => {
+    const w = canvas.width, h = canvas.height;
+    const g = ctx.createRadialGradient(w / 2, h * 0.42, 4, w / 2, h * 0.42, Math.max(w, h) * 0.7);
+    g.addColorStop(0, '#2b2f55'); g.addColorStop(1, '#0b0d1c');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  };
+  if (!paintWhenReady(canvas, path, img => draw(img, crop), { placeholder, fallback: () => draw(fallback(), fallbackCrop) })) draw(fallback(), fallbackCrop);
 }

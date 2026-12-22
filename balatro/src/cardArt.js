@@ -1,5 +1,5 @@
 import { HANDS, RARITY_INFO } from './data.js';
-import { paintWhenReady } from './illustrations.js';
+import { paintWhenReady, preloadImages } from './illustrations.js';
 
 // 240 px tiles in row order, keyed by permanent IDs so changing the shop
 // order cannot change a card's artwork. The title only needs the small table sheet.
@@ -27,14 +27,38 @@ for (const [name, keys] of Object.entries(sheets)) {
   keys.split(' ').forEach((key, index) => tiles.set(key, { name, index }));
 }
 
-export function withTile(canvas, key, render) {
+// While a sheet is still downloading the card is drawn in its final layout
+// with this dim panel where the picture goes, instead of the old vector art.
+function loadingBlit(ctx, dx, dy, w, h) {
+  const g = ctx.createLinearGradient(0, dy, 0, dy + h);
+  g.addColorStop(0, '#262b4d'); g.addColorStop(1, '#0d1022');
+  ctx.fillStyle = g; ctx.fillRect(dx, dy, w, h);
+  const r = ctx.createRadialGradient(dx + w / 2, dy + h * 0.45, 4, dx + w / 2, dy + h * 0.45, Math.max(w, h) * 0.55);
+  r.addColorStop(0, 'rgba(255,236,190,0.12)'); r.addColorStop(1, 'rgba(255,236,190,0)');
+  ctx.fillStyle = r; ctx.fillRect(dx, dy, w, h);
+}
+
+// The old vector art is only used when an illustration really can't be loaded.
+let vectorOnly = false;
+export function asVector(paint) {
+  vectorOnly = true;
+  try { paint(); } finally { vectorOnly = false; }
+}
+
+export function withTile(canvas, key, render, fallback) {
+  if (vectorOnly) return false;
   const tile = tiles.get(key);
   return paintWhenReady(canvas, tile && '../cards/' + tile.name + '.webp', img => {
     const cols = img.naturalWidth / 240;
     const x = tile.index % cols * 240, y = Math.floor(tile.index / cols) * 240;
     // Inset the sample to avoid picking up adjacent faces when scaling down.
     render((ctx, dx, dy, w, h) => ctx.drawImage(img, x + 1, y + 1, 238, 238, dx, dy, w, h));
-  });
+  }, fallback ? { placeholder: () => render(loadingBlit), fallback } : {});
+}
+
+// Fetch every card sheet in the background so cards show their art at once.
+export function preloadCardSheets() {
+  preloadImages(Object.keys(sheets).map((name) => '../cards/' + name + '.webp')); // same keys withTile uses
 }
 
 const W = 176, H = 244;
@@ -77,7 +101,7 @@ function title(ctx, str, y, size, color = '#fff8e8') {
   ctx.fillText(str, W / 2, y, W - 30);
 }
 
-export function paintIllustratedCard(canvas, kind, def) {
+export function paintIllustratedCard(canvas, kind, def, fallback) {
   return withTile(canvas, def.id, blit => {
     const ctx = surface(canvas);
     const rarity = RARITY_INFO[def.rarity];
@@ -122,10 +146,10 @@ export function paintIllustratedCard(canvas, kind, def) {
         ctx.fillStyle = '#fff3c3a8'; ctx.fillRect(x, 4, 3, 9); ctx.fillRect(x, H - 13, 3, 9);
       }
     }
-  });
+  }, fallback);
 }
 
-export function paintIllustratedBack(canvas, color) {
+export function paintIllustratedBack(canvas, color, fallback) {
   return withTile(canvas, 'back', blit => {
     const ctx = surface(canvas);
     ctx.fillStyle = gradient(ctx, [color, '#0c1225', color]); ctx.fillRect(0, 0, W, H);
@@ -134,5 +158,5 @@ export function paintIllustratedBack(canvas, color) {
       for (let x = 28; x <= 148; x += 20) jewel(ctx, x, y, x === 88 ? '#ffdf80' : '#242238');
     }
     rim(ctx, '#f3c36e');
-  });
+  }, fallback);
 }

@@ -18,6 +18,7 @@ import { paintCharacter } from './characters.js';
 import { paintBoss } from './bosses.js';
 import './partners.js'; // vector silhouettes for the four stage-unlocked partners
 import { BalatroRun, loadMeta, isDeckUnlocked, deckUnlockedByBoss, decksUnlockedByStage } from './engine.js';
+import { preloadCardSheets } from './cardArt.js';
 
 const $ = (id) => document.getElementById(id);
 const bg = new SwirlBG($('bg-canvas'));
@@ -1706,6 +1707,12 @@ document.addEventListener('click', () => {
 // Every tap re-checks the audio: iOS can pause it at any time (a call, the lock screen, another
 // app), and it may only be resumed from inside a tap. unlock() is a no-op while it is running.
 for (const type of ['pointerdown', 'touchend', 'click']) window.addEventListener(type, () => audio.unlock(), { passive: true });
+
+// Download every card illustration sheet in the background once the title is up, so cards in the
+// shop, packs and the codex already have their art instead of showing a loading frame.
+const warmCards = () => { try { preloadCardSheets(); } catch {} };
+if ('requestIdleCallback' in window) requestIdleCallback(warmCards, { timeout: 2500 });
+else setTimeout(warmCards, 1200);
 // Phone: any new tap dismisses the previous tooltip immediately
 // (the tapped card's own tooltip re-shows on mouseenter after tap).
 window.addEventListener('pointerdown', () => { if (phonePortrait()) hideTip(); });

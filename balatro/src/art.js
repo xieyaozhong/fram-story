@@ -1,7 +1,7 @@
 // Playing-card typography, suit pips, Boss emblems and vector fallbacks.
 
 import { RANK_LABEL, SUIT_INFO, HANDS, RARITY_INFO } from './data.js';
-import { paintIllustratedCard, paintIllustratedBack, withTile } from './cardArt.js';
+import { paintIllustratedCard, paintIllustratedBack, withTile, asVector } from './cardArt.js';
 
 const W = 176, H = 244;
 
@@ -128,7 +128,7 @@ const PIP_POS = {
 
 export function paintPlayingCard(canvas, card, highContrast = false) {
   const key = card.enh === 'stone' ? 'stone' : card.rank >= 11 ? card.suit + card.rank : null;
-  if (!withTile(canvas, key, blit => drawPlayingCard(canvas, card, highContrast, blit))) {
+  if (!withTile(canvas, key, blit => drawPlayingCard(canvas, card, highContrast, blit), () => drawPlayingCard(canvas, card, highContrast))) {
     drawPlayingCard(canvas, card, highContrast);
   }
 }
@@ -265,7 +265,7 @@ function drawPlayingCard(canvas, card, highContrast, blit) {
 }
 
 export function paintJokerCard(canvas, def) {
-  if (paintIllustratedCard(canvas, 'joker', def)) return;
+  if (paintIllustratedCard(canvas, 'joker', def, () => asVector(() => paintJokerCard(canvas, def)))) return;
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = def.bg || '#f5f0e1';
@@ -393,7 +393,7 @@ export function paintJokerCard(canvas, def) {
 }
 
 export function paintPlanetCard(canvas, def) {
-  if (paintIllustratedCard(canvas, 'planet', def)) return;
+  if (paintIllustratedCard(canvas, 'planet', def, () => asVector(() => paintPlanetCard(canvas, def)))) return;
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, 0, H);
@@ -428,7 +428,7 @@ export function paintPlanetCard(canvas, def) {
 }
 
 export function paintTarotCard(canvas, def) {
-  if (paintIllustratedCard(canvas, 'tarot', def)) return;
+  if (paintIllustratedCard(canvas, 'tarot', def, () => asVector(() => paintTarotCard(canvas, def)))) return;
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, 0, H);
@@ -450,7 +450,7 @@ export function paintTarotCard(canvas, def) {
 }
 
 export function paintVoucherCard(canvas, def) {
-  if (paintIllustratedCard(canvas, 'voucher', def)) return;
+  if (paintIllustratedCard(canvas, 'voucher', def, () => asVector(() => paintVoucherCard(canvas, def)))) return;
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = def.color; ctx.fillRect(0, 0, W, H);
@@ -468,7 +468,7 @@ export function paintVoucherCard(canvas, def) {
 }
 
 export function paintPackCard(canvas, def) {
-  if (paintIllustratedCard(canvas, 'pack', def)) return;
+  if (paintIllustratedCard(canvas, 'pack', def, () => asVector(() => paintPackCard(canvas, def)))) return;
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, W, H);
@@ -1371,7 +1371,7 @@ const JOKER_ART = {
 
 // ===== Card back (face-down cards from Boss effects) =====
 export function paintCardBack(canvas, color = '#fe5f55') {
-  if (paintIllustratedBack(canvas, color)) return;
+  if (paintIllustratedBack(canvas, color, () => asVector(() => paintCardBack(canvas, color)))) return;
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = color; ctx.fillRect(0, 0, W, H);
@@ -1456,7 +1456,7 @@ function paintStoneFace(ctx) {
 }
 
 export function paintSpectralCard(canvas, def) {
-  if (paintIllustratedCard(canvas, 'spectral', def)) return;
+  if (paintIllustratedCard(canvas, 'spectral', def, () => asVector(() => paintSpectralCard(canvas, def)))) return;
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, W, H);
