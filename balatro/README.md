@@ -3,7 +3,7 @@
 致敬經典撲克肉鴿遊戲《Balatro》的純前端原創網頁版，零依賴 ES Modules，直接以瀏覽器開啟即可遊玩。
 
 - 👉 **線上遊玩**：https://xieyaozhong.github.io/fram-story/balatro/
-- 🃏 **專屬 PWA 圖示**：以遊戲內「無名小丑」立繪製作，`icons/` 含一般圖示 72–512px、maskable 192／512、單色（monochrome）192／512、apple-touch-icon 與 16／32／48 favicon，搭配 `manifest.webmanifest` 可安裝到手機主畫面或桌面（不含離線快取）
+- 🃏 **專屬 PWA 圖示**採用「無名小丑」與紅金牌背的方形特寫。`icons/` 提供 72–512 px 一般圖示、192 和 512 px 的 maskable 與單色圖示，以及 180 px 的 Apple Touch Icon。16、32、48 px 分頁圖示使用紅藍底白色小丑標誌。可安裝到手機主畫面或桌面，遊戲未提供離線快取。
 - 🌱 **同專案姊妹作**：[牧場物語](../) ｜ [怪怪水族館](../insaniquarium/)
 
 ## 核心特色
