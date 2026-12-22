@@ -474,7 +474,7 @@ function buildPlayingCardEl(card, opts = {}) {
   if (card.enh) cls.push(`enh-${card.enh}`);
   if (card.ed) cls.push(`ed-${card.ed}`);
   if (run && run.isCardDebuffed(card)) cls.push('debuffed');
-  const mark = run && !opts.mini ? run.bossMarkFor(card) : null;
+  const mark = run && !opts.mini ? (run.bossMarkFor(card) || (card.egg ? '🥚' : null)) : null;
   if (mark) cls.push('boss-mark');
   const { el, face, cv } = makeCardShell(card.uid, cls.join(' '));
   if (mark) { const m = document.createElement('div'); m.className = 'card-boss-mark'; m.textContent = mark; face.appendChild(m); }
@@ -495,6 +495,7 @@ function buildPlayingCardEl(card, opts = {}) {
   if (run && run.phase === 'play' && run.forcedUid === card.uid) lines.push('<span class="kw-c">蒼藍之鐘：此牌被強制選取</span>');
   if (mark === '🪝') lines.push('<span class="kw-m">收帳人盯上了這張：出牌後若還在手上就會被勾走</span>');
   if (mark === '🔑') lines.push('<span class="kw-o">鑰匙藏在這張牌裡：打出它，紅心鎖就開了</span>');
+  if (card.egg) lines.push('<span class="kw-p">布穀鳥的蛋：只存在這一回合，回合結束就不見了</span>');
   if (mark === '🧵') lines.push('<span class="kw-m">提線師綁住了這張：這手沒打出它，得分減半；讓它組進牌型就能扯斷絲線</span>');
   if (mark === '🕸') lines.push('<span class="kw-m">被蛛網黏住：本回合不能打出也不能棄掉（仍算留在手上）</span>');
   el.addEventListener('mouseenter', (e) => showTip(e, isStoneCard ? '石頭牌' : `${si.name} ${RANK_LABEL[card.rank]}`, lines.join('<br/>')));
@@ -845,6 +846,7 @@ function renderTopTrays() {
         sell.onclick = (e) => {
           e.stopPropagation(); hideTip();
           const v = run.sellJoker(jk.uid);
+          if (!v && run.jokers.some((x) => x.uid === jk.uid)) { audio.play('debuff'); const n = run.takeNote(); if (n) showBanner(n, 2600); return; }
           audio.play('coin'); spawnPop(el, `+$${v}`, 'pop-gold');
           const note = run.takeNote();
           activeTrayUid = null; renderAll();

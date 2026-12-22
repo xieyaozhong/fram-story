@@ -1782,6 +1782,332 @@ Object.assign(JOKER_ART, {
   },
 });
 
+// ----- Fifth wave -----
+Object.assign(JOKER_ART, {
+  echo_chamber(ctx, cx, cy, d) {
+    ink(ctx, 4.5);
+    for (const [r, a] of [[60, 0.25], [46, 0.45], [32, 0.7]]) { ctx.strokeStyle = `rgba(14,116,144,${a})`; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(cx + 8, cy, r, -0.9, 0.9); ctx.stroke(); }
+    ink(ctx, 4.5); poly(ctx, [[cx - 46, cy - 16], [cx - 28, cy - 16], [cx - 4, cy - 40], [cx - 4, cy + 40], [cx - 28, cy + 16], [cx - 46, cy + 16]], d.ac2);
+    label(ctx, '+25%', cx, cy + 66, 18, d.ac);
+  },
+  pinata(ctx, cx, cy, d) {
+    ink(ctx, 4); line(ctx, [[cx, cy - 80], [cx, cy - 50]]);
+    const cols = ['#f472b6', '#facc15', '#38bdf8', '#4ade80', '#fb923c'];
+    ctx.save(); ctx.beginPath(); ctx.ellipse(cx, cy, 44, 34, 0, 0, Math.PI * 2); ctx.clip();
+    cols.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(cx - 50, cy - 36 + i * 15, 100, 15); }); ctx.restore();
+    ink(ctx, 4); ctx.beginPath(); ctx.ellipse(cx, cy, 44, 34, 0, 0, Math.PI * 2); ctx.stroke();
+    oval(ctx, cx + 40, cy - 30, 16, 14, '#f472b6');
+    poly(ctx, [[cx + 32, cy - 42], [cx + 34, cy - 62], [cx + 42, cy - 44]], '#facc15');
+    disc(ctx, cx + 46, cy - 32, 3, '#1b2028', false);
+    for (const x of [cx - 26, cx - 8, cx + 10, cx + 26]) { ink(ctx, 4); line(ctx, [[x, cy + 30], [x, cy + 52]]); }
+    ctx.save(); ctx.translate(cx - 54, cy - 46); ctx.rotate(-0.6); box(ctx, -5, -34, 10, 46, 4, '#92400e'); ctx.restore();
+    for (const [x, y, c] of [[cx - 30, cy + 70, '#facc15'], [cx + 34, cy + 66, '#38bdf8'], [cx + 2, cy + 74, '#f472b6']]) box(ctx, x - 4, y - 4, 8, 8, 1, c);
+  },
+  time_capsule(ctx, cx, cy, d) {
+    ink(ctx, 4.5);
+    box(ctx, cx - 30, cy - 62, 60, 120, 28, '#e2e8f0');
+    ctx.fillStyle = d.ac; ctx.fillRect(cx - 30, cy - 6, 60, 12); ctx.strokeRect(cx - 30, cy - 6, 60, 12);
+    ctx.save(); ctx.beginPath(); ctx.roundRect(cx - 24, cy - 54, 48, 42, 20); ctx.clip(); ctx.fillStyle = 'rgba(34,211,238,0.35)'; ctx.fillRect(cx - 30, cy - 60, 60, 50); ctx.restore();
+    label(ctx, '?', cx, cy - 32, 30, d.ac);
+    for (let i = 0; i < 3; i++) disc(ctx, cx - 14 + i * 14, cy + 30, 5, d.ac2);
+    ink(ctx, 3); ctx.beginPath(); ctx.arc(cx + 48, cy - 54, 14, 0, Math.PI * 2); ctx.fillStyle = '#fef3c7'; ctx.fill(); ctx.stroke(); line(ctx, [[cx + 48, cy - 54], [cx + 48, cy - 64]]); line(ctx, [[cx + 48, cy - 54], [cx + 56, cy - 52]]);
+  },
+  magnet(ctx, cx, cy, d) {
+    const my = cy - 18;
+    ink(ctx, 5);
+    ctx.lineWidth = 24; ctx.strokeStyle = '#1b2028'; ctx.beginPath(); ctx.arc(cx, my - 6, 32, Math.PI, 0); ctx.lineTo(cx + 32, my + 30); ctx.moveTo(cx - 32, my - 6); ctx.lineTo(cx - 32, my + 30); ctx.stroke();
+    ctx.lineWidth = 16; ctx.strokeStyle = d.ac; ctx.beginPath(); ctx.arc(cx, my - 6, 32, Math.PI, 0); ctx.lineTo(cx + 32, my + 18); ctx.moveTo(cx - 32, my - 6); ctx.lineTo(cx - 32, my + 18); ctx.stroke();
+    ctx.lineWidth = 16; ctx.strokeStyle = '#e2e8f0'; for (const x of [cx - 32, cx + 32]) line(ctx, [[x, my + 20], [x, my + 32]]);
+    ctx.strokeStyle = 'rgba(100,116,139,0.85)'; ctx.lineWidth = 3; for (const k of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(cx + k * 14, my + 30); ctx.lineTo(cx + k * 18, my + 40); ctx.stroke(); }
+    ink(ctx, 4); for (const [x, r] of [[cx - 20, -0.18], [cx + 20, 0.18]]) { ctx.save(); ctx.translate(x, cy + 50); ctx.rotate(r); box(ctx, -16, -22, 32, 44, 5, '#fffdf5'); label(ctx, 'K', 0, -4, 18, '#1b2028'); drawSuit(ctx, x < cx ? 'S' : 'H', 0, 12, 6, x < cx ? '#1b2028' : '#dc2626'); ctx.restore(); }
+  },
+  curtain_call(ctx, cx, cy, d) {
+    ink(ctx, 4);
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + s * 70, cy - 76); ctx.lineTo(cx + s * 20, cy - 76); ctx.quadraticCurveTo(cx + s * 30, cy, cx + s * 62, cy + 70); ctx.lineTo(cx + s * 70, cy + 70); ctx.closePath(); ctx.fillStyle = '#b91c1c'; ctx.fill(); ctx.stroke(); }
+    box(ctx, cx - 70, cy - 80, 140, 12, 3, d.ac2);
+    for (let i = 0; i < 3; i++) { ctx.save(); ctx.translate(cx - 22 + i * 22, cy + 26); ctx.rotate(-0.15 + i * 0.15); box(ctx, -11, -16, 22, 32, 3, '#fffdf5'); drawSuit(ctx, ['S', 'H', 'D'][i], 0, 0, 7, i ? '#dc2626' : '#1b2028'); ctx.restore(); }
+    const g = ctx.createRadialGradient(cx, cy + 20, 4, cx, cy + 20, 60); g.addColorStop(0, 'rgba(253,224,71,0.45)'); g.addColorStop(1, 'rgba(253,224,71,0)'); ctx.fillStyle = g; ctx.fillRect(cx - 60, cy - 40, 120, 110);
+  },
+  paper_crane(ctx, cx, cy, d) {
+    ink(ctx, 4);
+    poly(ctx, [[cx - 60, cy + 10], [cx - 4, cy - 2], [cx + 8, cy + 30]], '#fecdd3');
+    poly(ctx, [[cx - 4, cy - 2], [cx + 30, cy - 66], [cx + 8, cy + 30]], '#fda4af');
+    poly(ctx, [[cx - 4, cy - 2], [cx - 30, cy - 58], [cx + 8, cy + 30]], '#fff1f2');
+    poly(ctx, [[cx + 8, cy + 30], [cx + 60, cy - 10], [cx + 66, cy - 26], [cx + 54, cy - 2]], '#fecdd3');
+    poly(ctx, [[cx - 60, cy + 10], [cx - 72, cy - 10], [cx - 50, cy + 4]], '#fda4af');
+    label(ctx, '8', cx - 40, cy + 60, 26, d.ac);
+    for (const [x, y] of [[cx + 30, cy + 56], [cx + 50, cy + 44]]) { ctx.save(); ctx.translate(x, y); ctx.scale(0.35, 0.35); poly(ctx, [[-60, 10], [-4, -2], [8, 30]], '#fecdd3'); poly(ctx, [[-4, -2], [30, -66], [8, 30]], '#fda4af'); ctx.restore(); }
+  },
+  blackjack(ctx, cx, cy, d) {
+    ink(ctx, 4);
+    for (const [x, r, lab, su] of [[cx - 22, -0.2, 'A', 'S'], [cx + 22, 0.2, 'K', 'H']]) { ctx.save(); ctx.translate(x, cy - 4); ctx.rotate(r); box(ctx, -30, -44, 60, 88, 7, '#fffdf5'); label(ctx, lab, 0, -10, 30, su === 'H' ? '#dc2626' : '#1b2028'); drawSuit(ctx, su, 0, 22, 12, su === 'H' ? '#dc2626' : '#1b2028'); ctx.restore(); }
+    disc(ctx, cx, cy + 62, 20, d.ac); label(ctx, '21', cx, cy + 63, 18, '#064e3b');
+  },
+  black_cat(ctx, cx, cy, d) {
+    ink(ctx, 4.5);
+    ctx.beginPath(); ctx.moveTo(cx - 34, cy + 66); ctx.quadraticCurveTo(cx - 46, cy + 10, cx - 20, cy - 10); ctx.lineTo(cx + 20, cy - 10); ctx.quadraticCurveTo(cx + 46, cy + 10, cx + 34, cy + 66); ctx.closePath(); ctx.fillStyle = '#09090b'; ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx - 34, cy - 14); ctx.lineTo(cx - 36, cy - 66); ctx.lineTo(cx - 12, cy - 46); ctx.lineTo(cx + 12, cy - 46); ctx.lineTo(cx + 36, cy - 66); ctx.lineTo(cx + 34, cy - 14); ctx.quadraticCurveTo(cx, cy + 6, cx - 34, cy - 14); ctx.fillStyle = '#09090b'; ctx.fill(); ctx.stroke();
+    for (const x of [cx - 14, cx + 14]) { oval(ctx, x, cy - 28, 7, 9, d.ac, false); ctx.fillStyle = '#09090b'; ctx.fillRect(x - 1.5, cy - 36, 3, 16); }
+    ctx.strokeStyle = '#09090b'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(cx + 30, cy + 60); ctx.bezierCurveTo(cx + 70, cy + 56, cx + 70, cy + 10, cx + 54, cy - 4); ctx.stroke();
+    label(ctx, '13', cx, cy + 30, 20, d.ac2);
+  },
+  shapeshifter(ctx, cx, cy, d) {
+    ink(ctx, 4.5);
+    ctx.beginPath(); ctx.moveTo(cx, cy - 64);
+    for (let i = 1; i <= 12; i++) { const a = -Math.PI / 2 + (i / 12) * Math.PI * 2; const r = i % 2 ? 46 : 62; ctx.quadraticCurveTo(cx + Math.cos(a - 0.26) * (r + 10), cy + Math.sin(a - 0.26) * (r + 10), cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
+    const g = ctx.createLinearGradient(cx - 60, cy - 60, cx + 60, cy + 60); g.addColorStop(0, '#a78bfa'); g.addColorStop(0.5, '#34d399'); g.addColorStop(1, '#f472b6');
+    ctx.fillStyle = g; ctx.fill(); ctx.stroke();
+    disc(ctx, cx - 16, cy - 8, 11, '#fff'); disc(ctx, cx + 18, cy - 2, 8, '#fff'); disc(ctx, cx - 14, cy - 6, 5, '#1b2028', false); disc(ctx, cx + 19, cy - 1, 4, '#1b2028', false);
+    ctx.beginPath(); ctx.arc(cx, cy + 18, 16, 0.2, Math.PI - 0.2); ctx.stroke();
+    label(ctx, '?', cx + 48, cy - 56, 24, d.ac2);
+  },
+  stamp_album(ctx, cx, cy, d) {
+    ink(ctx, 4.5); box(ctx, cx - 56, cy - 62, 112, 124, 6, '#78350f');
+    box(ctx, cx - 48, cy - 54, 96, 108, 3, '#fef3c7');
+    const su = ['S', 'H', 'C', 'D'];
+    for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) {
+      const x = cx - 30 + k * 30, y = cy - 34 + r * 34, filled = (r * 3 + k) % 4 !== 3;
+      ctx.setLineDash(filled ? [] : [3, 3]); box(ctx, x - 11, y - 13, 22, 26, 2, filled ? '#fff' : null); ctx.setLineDash([]);
+      if (filled) drawSuit(ctx, su[(r + k) % 4], x, y, 7, (r + k) % 2 ? '#dc2626' : '#1b2028');
+    }
+  },
+  vending(ctx, cx, cy, d) {
+    ink(ctx, 4.5); box(ctx, cx - 48, cy - 72, 96, 146, 8, d.ac);
+    box(ctx, cx - 38, cy - 62, 54, 92, 4, '#e0f2fe');
+    for (let r = 0; r < 3; r++) for (let k = 0; k < 2; k++) box(ctx, cx - 32 + k * 24, cy - 56 + r * 30, 18, 24, 3, ['#7c3aed', '#0284c7', '#f97316'][(r + k) % 3]);
+    box(ctx, cx + 22, cy - 50, 18, 30, 3, '#cbd5e1'); disc(ctx, cx + 31, cy - 8, 6, '#facc15');
+    box(ctx, cx - 38, cy + 40, 76, 22, 4, '#1b2028');
+    label(ctx, '$3', cx + 31, cy + 14, 12, '#fff');
+  },
+  disco(ctx, cx, cy, d) {
+    ink(ctx, 3); line(ctx, [[cx, cy - 80], [cx, cy - 56]]);
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy - 6, 50, 0, Math.PI * 2); ctx.clip();
+    for (let y = -56; y < 50; y += 12) for (let x = -56; x < 56; x += 12) { const l = 50 + ((x * 7 + y * 13) % 40 + 40) % 40; ctx.fillStyle = `hsl(${(x + y + 200) % 360},40%,${l}%)`; ctx.fillRect(cx + x, cy - 6 + y, 11, 11); }
+    ctx.restore(); ink(ctx, 4); ctx.beginPath(); ctx.arc(cx, cy - 6, 50, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = d.ac2; ctx.lineWidth = 3; for (const [a, l] of [[-2.6, 22], [-0.55, 22], [3.05, 20], [0.1, 20]]) line(ctx, [[cx + Math.cos(a) * 56, cy - 6 + Math.sin(a) * 56], [cx + Math.cos(a) * (56 + l), cy - 6 + Math.sin(a) * (56 + l)]]);
+    label(ctx, '+1+2+3', cx, cy + 70, 15, d.ac2);
+  },
+  boomerang(ctx, cx, cy, d) {
+    ink(ctx, 5);
+    ctx.beginPath(); ctx.moveTo(cx - 54, cy + 24); ctx.quadraticCurveTo(cx - 10, cy - 70, cx + 52, cy - 40); ctx.quadraticCurveTo(cx + 54, cy - 24, cx + 40, cy - 22); ctx.quadraticCurveTo(cx - 6, cy - 40, cx - 34, cy + 32); ctx.quadraticCurveTo(cx - 46, cy + 40, cx - 54, cy + 24); ctx.fillStyle = d.ac; ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = d.ac2; ctx.lineWidth = 4; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.arc(cx, cy + 20, 54, 0.3, Math.PI * 0.9); ctx.stroke(); ctx.setLineDash([]);
+    poly(ctx, [[cx - 40, cy + 64], [cx - 52, cy + 54], [cx - 34, cy + 50]], d.ac2);
+    ctx.save(); ctx.translate(cx + 38, cy + 48); ctx.rotate(0.3); box(ctx, -14, -19, 28, 38, 4, '#fffdf5'); drawSuit(ctx, 'H', 0, 0, 9, '#dc2626'); ctx.restore();
+  },
+  chain_letter(ctx, cx, cy, d) {
+    ink(ctx, 4);
+    for (let i = 0; i < 3; i++) { ctx.save(); ctx.translate(cx - 30 + i * 30, cy - 30 + i * 26); ctx.rotate(-0.1 + i * 0.06); box(ctx, -32, -22, 64, 44, 4, '#fff'); line(ctx, [[-32, -22], [0, 4], [32, -22]]); ctx.restore(); }
+    ctx.strokeStyle = d.ac2; ctx.lineWidth = 5; for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.ellipse(cx - 14 + i * 30, cy - 14 + i * 26, 9, 14, -0.6, 0, Math.PI * 2); ctx.stroke(); }
+    disc(ctx, cx + 48, cy + 64, 14, '#fde047'); label(ctx, '$', cx + 48, cy + 65, 16, '#a16207');
+  },
+  hot_potato(ctx, cx, cy, d) {
+    for (const [x, h] of [[cx - 30, 34], [cx, 46], [cx + 30, 30]]) { ctx.fillStyle = 'rgba(253,186,116,0.55)'; ctx.beginPath(); ctx.moveTo(x - 12, cy - 30); ctx.quadraticCurveTo(x, cy - 30 - h * 1.6, x + 12, cy - 30); ctx.fill(); }
+    ink(ctx, 4.5);
+    ctx.beginPath(); ctx.ellipse(cx, cy + 8, 56, 42, -0.2, 0, Math.PI * 2); ctx.fillStyle = '#b45309'; ctx.fill(); ctx.stroke();
+    for (const [x, y] of [[cx - 24, cy - 6], [cx + 18, cy + 20], [cx + 30, cy - 10], [cx - 10, cy + 26]]) disc(ctx, x, y, 3.5, '#78350f', false);
+    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 4; for (const [x, y] of [[cx - 66, cy + 40], [cx + 64, cy + 46]]) { line(ctx, [[x, y - 10], [x - 6, y + 2]]); line(ctx, [[x + 8, y - 8], [x + 4, y + 6]]); }
+    label(ctx, '×3', cx + 50, cy - 64, 22, d.ac2);
+  },
+  jack_box(ctx, cx, cy, d) {
+    ink(ctx, 4.5); box(ctx, cx - 44, cy + 10, 88, 60, 6, d.ac);
+    ctx.save(); ctx.translate(cx - 44, cy + 10); ctx.rotate(-0.5); box(ctx, 0, -8, 88, 10, 3, '#a16207'); ctx.restore();
+    ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 4; ctx.beginPath(); for (let i = 0; i < 6; i++) { ctx.moveTo(cx - 12, cy + 8 - i * 9); ctx.quadraticCurveTo(cx + 14, cy + 4 - i * 9, cx - 12, cy - i * 9); } ctx.stroke();
+    drawJesterFace(ctx, cx, cy - 54, 0.42, d.ac2, '#38bdf8', 'grin');
+    label(ctx, '+30', cx, cy + 42, 22, '#fff');
+  },
+  sundial(ctx, cx, cy, d) {
+    ink(ctx, 4.5); oval(ctx, cx, cy + 20, 62, 30, '#e7e5e4');
+    ctx.strokeStyle = '#a8a29e'; ctx.lineWidth = 2; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; line(ctx, [[cx + Math.cos(a) * 44, cy + 20 + Math.sin(a) * 20], [cx + Math.cos(a) * 56, cy + 20 + Math.sin(a) * 26]]); }
+    ink(ctx, 4); poly(ctx, [[cx, cy + 20], [cx + 4, cy - 30], [cx + 30, cy + 20]], '#57534e');
+    ctx.fillStyle = 'rgba(30,58,138,0.35)'; ctx.beginPath(); ctx.moveTo(cx, cy + 20); ctx.lineTo(cx - 44, cy + 34); ctx.lineTo(cx - 40, cy + 40); ctx.closePath(); ctx.fill();
+    disc(ctx, cx - 40, cy - 52, 16, '#fbbf24');
+    ctx.fillStyle = d.ac2; ctx.beginPath(); ctx.arc(cx + 44, cy - 52, 14, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = d.bg; ctx.beginPath(); ctx.arc(cx + 50, cy - 56, 12, 0, Math.PI * 2); ctx.fill();
+  },
+  tightrope(ctx, cx, cy, d) {
+    ink(ctx, 3); line(ctx, [[cx - 76, cy + 30], [cx + 76, cy + 26]]);
+    ink(ctx, 4); line(ctx, [[cx, cy + 28], [cx, cy - 10]]); line(ctx, [[cx, cy + 28], [cx - 10, cy + 6]]);
+    disc(ctx, cx, cy - 22, 12, '#fde68a');
+    ctx.strokeStyle = '#1b2028'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx - 64, cy - 14); ctx.quadraticCurveTo(cx, cy - 2, cx + 64, cy - 18); ctx.stroke();
+    poly(ctx, [[cx - 10, cy - 34], [cx, cy - 56], [cx + 10, cy - 34]], d.ac2);
+    for (const x of [cx - 64, cx + 64]) disc(ctx, x, cy - 14 + (x > cx ? -4 : 0), 6, d.ac2);
+    label(ctx, '≤$10', cx, cy + 66, 18, d.ac);
+  },
+  last_will(ctx, cx, cy, d) {
+    ink(ctx, 4);
+    ctx.beginPath(); ctx.moveTo(cx - 44, cy - 60); ctx.lineTo(cx + 40, cy - 60); ctx.quadraticCurveTo(cx + 52, cy - 60, cx + 52, cy - 48); ctx.lineTo(cx + 52, cy + 50); ctx.lineTo(cx - 36, cy + 50); ctx.quadraticCurveTo(cx - 52, cy + 50, cx - 52, cy + 34); ctx.lineTo(cx - 52, cy - 50); ctx.closePath(); ctx.fillStyle = '#fef3c7'; ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#a8a29e'; ctx.lineWidth = 3; for (let i = 0; i < 4; i++) line(ctx, [[cx - 36, cy - 34 + i * 16], [cx + 36, cy - 34 + i * 16]]);
+    disc(ctx, cx + 30, cy + 40, 15, '#b91c1c'); label(ctx, '▲2', cx + 30, cy + 41, 12, '#fff');
+  },
+  gacha(ctx, cx, cy, d) {
+    ink(ctx, 4.5);
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy - 22, 46, 0, Math.PI * 2); ctx.fillStyle = 'rgba(224,242,254,0.9)'; ctx.fill(); ctx.clip();
+    for (const [x, y, c] of [[-22, -4, '#f472b6'], [8, 8, '#38bdf8'], [24, -18, '#facc15'], [-6, -30, '#a78bfa'], [-28, 22, '#4ade80'], [20, 24, '#fb923c']]) { disc(ctx, cx + x, cy - 22 + y, 12, c); }
+    ctx.restore(); ctx.beginPath(); ctx.arc(cx, cy - 22, 46, 0, Math.PI * 2); ctx.stroke();
+    box(ctx, cx - 40, cy + 20, 80, 52, 8, d.ac);
+    disc(ctx, cx, cy + 42, 12, '#f8fafc'); line(ctx, [[cx - 8, cy + 42], [cx + 8, cy + 42]]);
+    disc(ctx, cx + 54, cy + 60, 12, d.ac2); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; line(ctx, [[cx + 42, cy + 60], [cx + 66, cy + 60]]);
+  },
+});
+
+// ----- Sixth wave -----
+Object.assign(JOKER_ART, {
+  jenga(ctx, cx, cy, d) {
+    ink(ctx, 3.5);
+    for (let r = 0; r < 7; r++) {
+      const y = cy + 52 - r * 17, tilt = r > 4 ? (r - 4) * 0.06 : 0;
+      ctx.save(); ctx.translate(cx + (r > 4 ? (r - 4) * 5 : 0), y); ctx.rotate(tilt);
+      if (r % 2 === 0) for (let k = 0; k < 3; k++) { if (r === 2 && k === 1) continue; box(ctx, -36 + k * 24, -8, 22, 16, 2, k % 2 ? '#d97706' : '#fbbf24'); }
+      else box(ctx, -36, -8, 70, 16, 2, '#f59e0b');
+      ctx.restore();
+    }
+    box(ctx, cx - 52, cy + 60, 104, 8, 2, d.ac);
+  },
+  cuckoo(ctx, cx, cy, d) {
+    ink(ctx, 4.5);
+    poly(ctx, [[cx - 50, cy + 40], [cx + 50, cy + 40], [cx + 38, cy + 66], [cx - 38, cy + 66]], '#a16207');
+    ctx.strokeStyle = '#78350f'; ctx.lineWidth = 2; for (let i = 0; i < 6; i++) line(ctx, [[cx - 44 + i * 16, cy + 42], [cx - 36 + i * 16, cy + 64]]);
+    ink(ctx, 4); oval(ctx, cx - 12, cy + 24, 15, 20, '#fffbeb'); oval(ctx, cx + 16, cy + 22, 15, 20, '#e0f2fe');
+    ctx.save(); ctx.beginPath(); ctx.ellipse(cx + 16, cy + 22, 13, 18, 0, 0, Math.PI * 2); ctx.clip(); ['S', 'H', 'C', 'D'].forEach((su, i) => drawSuit(ctx, su, cx + 9 + (i % 2) * 14, cy + 14 + Math.floor(i / 2) * 16, 5, i % 2 ? '#dc2626' : '#1b2028')); ctx.restore();
+    oval(ctx, cx - 10, cy - 34, 26, 20, '#65a30d'); disc(ctx, cx + 10, cy - 50, 14, '#65a30d');
+    poly(ctx, [[cx + 22, cy - 52], [cx + 40, cy - 48], [cx + 22, cy - 44]], d.ac2);
+    disc(ctx, cx + 12, cy - 54, 3.5, '#1b2028', false);
+    poly(ctx, [[cx - 34, cy - 34], [cx - 62, cy - 26], [cx - 34, cy - 24]], '#4d7c0f');
+  },
+  loan_shark(ctx, cx, cy, d) {
+    ink(ctx, 4.5);
+    ctx.beginPath(); ctx.moveTo(cx - 64, cy + 10); ctx.quadraticCurveTo(cx - 10, cy - 48, cx + 52, cy - 6); ctx.quadraticCurveTo(cx + 66, cy + 10, cx + 46, cy + 22); ctx.quadraticCurveTo(cx - 10, cy + 40, cx - 64, cy + 10); ctx.fillStyle = '#64748b'; ctx.fill(); ctx.stroke();
+    poly(ctx, [[cx - 6, cy - 26], [cx + 6, cy - 64], [cx + 18, cy - 22]], '#64748b');
+    poly(ctx, [[cx - 64, cy + 10], [cx - 80, cy - 12], [cx - 74, cy + 12], [cx - 80, cy + 34]], '#64748b');
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(cx + 24, cy + 16); for (let i = 0; i < 5; i++) { ctx.lineTo(cx + 28 + i * 5, cy + 8 + (i % 2) * 8); } ctx.lineTo(cx + 50, cy + 16); ctx.fill();
+    disc(ctx, cx + 30, cy - 4, 4, '#1b2028', false);
+    box(ctx, cx - 34, cy + 46, 68, 26, 4, '#fef9c3'); label(ctx, '$15→20', cx, cy + 59, 13, '#14532d');
+  },
+  odd_one(ctx, cx, cy, d) {
+    ink(ctx, 4);
+    for (let i = 0; i < 4; i++) { ctx.save(); ctx.translate(cx - 48 + i * 32, cy - 16); box(ctx, -14, -20, 28, 40, 4, '#fffdf5'); drawSuit(ctx, i === 2 ? 'H' : 'S', 0, 0, 10, i === 2 ? '#dc2626' : '#1b2028'); ctx.restore(); }
+    ctx.strokeStyle = d.ac2; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx + 16, cy - 16, 28, 0, Math.PI * 2); ctx.stroke();
+    label(ctx, '×2.5', cx, cy + 50, 24, d.ac);
+  },
+  staircase(ctx, cx, cy, d) {
+    ink(ctx, 4);
+    for (let i = 0; i < 5; i++) { box(ctx, cx - 60 + i * 24, cy + 52 - (i + 1) * 22, 24, (i + 1) * 22, 2, i % 2 ? '#cbd5e1' : '#e2e8f0'); label(ctx, String(4 + i), cx - 48 + i * 24, cy + 40 - i * 22, 13, d.ac); }
+    ink(ctx, 4); disc(ctx, cx + 40, cy - 72, 9, '#fde68a'); line(ctx, [[cx + 40, cy - 62], [cx + 40, cy - 44]]); line(ctx, [[cx + 40, cy - 44], [cx + 32, cy - 34]]); line(ctx, [[cx + 40, cy - 44], [cx + 50, cy - 36]]);
+  },
+  gambler_fallacy(ctx, cx, cy, d) {
+    ink(ctx, 4.5);
+    ctx.save(); ctx.translate(cx - 22, cy + 10); ctx.rotate(-0.25); box(ctx, -26, -26, 52, 52, 9, '#fafaf9'); disc(ctx, 0, 0, 6, '#1b2028', false); ctx.restore();
+    ctx.save(); ctx.translate(cx + 26, cy - 14); ctx.rotate(0.3); box(ctx, -22, -22, 44, 44, 8, '#fafaf9'); for (const [x, y] of [[-10, -10], [10, 10]]) disc(ctx, x, y, 5, '#1b2028', false); ctx.restore();
+    label(ctx, '下次一定中', cx, cy - 62, 15, d.ac);
+    label(ctx, '+1', cx + 40, cy + 54, 22, d.ac2);
+  },
+  symphony(ctx, cx, cy, d) {
+    ink(ctx, 3); for (let i = 0; i < 5; i++) line(ctx, [[cx - 64, cy - 30 + i * 12], [cx + 64, cy - 30 + i * 12]]);
+    const notes = [[-44, 18], [-16, 0], [12, -18], [40, -30]];
+    for (const [x, y] of notes) { ink(ctx, 3.5); oval(ctx, cx + x, cy + y, 9, 7, '#1b2028', true, -0.4); line(ctx, [[cx + x + 8, cy + y - 2], [cx + x + 8, cy + y - 36]]); }
+    ctx.strokeStyle = d.ac2; ctx.lineWidth = 5; line(ctx, [[cx - 36, cy - 18], [cx + 48, cy - 66]]);
+    label(ctx, '♪ ≠ ♪ ≠ ♪', cx, cy + 56, 16, d.ac);
+  },
+  understudy(ctx, cx, cy, d) {
+    drawJesterFace(ctx, cx + 22, cy - 18, 0.5, '#94a3b8', '#cbd5e1', 'smug');
+    ctx.save(); ctx.globalAlpha = 0.9; drawJesterFace(ctx, cx - 22, cy + 6, 0.5, d.ac, d.ac2, 'grin'); ctx.restore();
+    ctx.strokeStyle = '#1b2028'; ctx.lineWidth = 3; ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.moveTo(cx + 10, cy + 54); ctx.quadraticCurveTo(cx - 10, cy + 70, cx - 40, cy + 58); ctx.stroke(); ctx.setLineDash([]);
+  },
+  hydra(ctx, cx, cy, d) {
+    ink(ctx, 4.5);
+    oval(ctx, cx, cy + 48, 44, 22, '#059669');
+    for (const [x, y, a] of [[-40, -40, -0.5], [0, -60, 0], [40, -40, 0.5]]) {
+      ctx.strokeStyle = '#1b2028'; ctx.lineWidth = 16; ctx.beginPath(); ctx.moveTo(cx + x * 0.3, cy + 36); ctx.quadraticCurveTo(cx + x * 0.9, cy + 10, cx + x, cy + y + 14); ctx.stroke();
+      ctx.strokeStyle = '#10b981'; ctx.lineWidth = 10; ctx.stroke();
+      ctx.save(); ctx.translate(cx + x, cy + y); ctx.rotate(a); oval(ctx, 0, 0, 15, 12, '#10b981'); disc(ctx, 5, -3, 3, d.ac2, false); poly(ctx, [[10, 4], [18, 6], [10, 8]], '#fff'); ctx.restore();
+    }
+  },
+  magnifier(ctx, cx, cy, d) {
+    ctx.save(); ctx.translate(cx - 30, cy + 30); ctx.rotate(-0.1); ink(ctx, 3.5); box(ctx, -16, -22, 32, 44, 4, '#fffdf5'); label(ctx, '2', 0, -4, 16, '#1b2028'); drawSuit(ctx, 'C', 0, 12, 6, '#1b2028'); ctx.restore();
+    ink(ctx, 9); line(ctx, [[cx + 26, cy + 10], [cx + 56, cy + 52]]); ctx.strokeStyle = d.ac2; ctx.lineWidth = 5; line(ctx, [[cx + 26, cy + 10], [cx + 56, cy + 52]]);
+    ink(ctx, 5); disc(ctx, cx + 4, cy - 22, 38, 'rgba(186,230,253,0.85)');
+    label(ctx, '2', cx + 4, cy - 26, 40, '#1b2028');
+    label(ctx, '×5', cx - 46, cy - 62, 20, d.ac);
+  },
+  yo_yo(ctx, cx, cy, d) {
+    ink(ctx, 3); ctx.beginPath(); ctx.moveTo(cx - 40, cy - 80); ctx.quadraticCurveTo(cx - 10, cy - 30, cx + 8, cy + 6); ctx.stroke();
+    ink(ctx, 4.5); disc(ctx, cx + 14, cy + 20, 40, d.ac); disc(ctx, cx + 14, cy + 20, 26, '#fca5a5'); disc(ctx, cx + 14, cy + 20, 8, '#fff');
+    ctx.strokeStyle = d.ac2; ctx.lineWidth = 3; ctx.setLineDash([4, 5]); ctx.beginPath(); ctx.arc(cx + 14, cy + 20, 54, -2.2, -0.9); ctx.stroke(); ctx.setLineDash([]);
+    label(ctx, '+4', cx - 44, cy + 10, 18, d.ac2); label(ctx, '+24', cx + 52, cy - 46, 18, d.ac);
+  },
+  lottery(ctx, cx, cy, d) {
+    ink(ctx, 4);
+    ctx.save(); ctx.translate(cx, cy - 6); ctx.rotate(-0.08); box(ctx, -58, -36, 116, 72, 6, '#fef9c3');
+    ctx.setLineDash([5, 5]); line(ctx, [[30, -36], [30, 36]]); ctx.setLineDash([]);
+    for (let i = 0; i < 5; i++) { disc(ctx, -40 + i * 15, -10, 7, i === 2 ? d.ac2 : '#fde047'); label(ctx, String((i * 7 + 3) % 10), -40 + i * 15, -9, 9, '#1b2028'); }
+    label(ctx, '1/20', -10, 18, 15, d.ac); label(ctx, '$40', 44, 0, 14, d.ac2); ctx.restore();
+  },
+  stock(ctx, cx, cy, d) {
+    ink(ctx, 3); box(ctx, cx - 60, cy - 56, 120, 112, 6, '#f8fafc');
+    ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2; for (let i = 1; i < 4; i++) line(ctx, [[cx - 56, cy - 56 + i * 28], [cx + 56, cy - 56 + i * 28]]);
+    const pts = [[-50, 30], [-30, 10], [-14, 24], [4, -14], [20, 2], [36, -34], [50, -20]];
+    ctx.lineWidth = 5; for (let i = 1; i < pts.length; i++) { ctx.strokeStyle = pts[i][1] < pts[i - 1][1] ? '#16a34a' : '#dc2626'; line(ctx, [[cx + pts[i - 1][0], cy + pts[i - 1][1]], [cx + pts[i][0], cy + pts[i][1]]]); }
+    label(ctx, '$', cx + 46, cy + 40, 22, d.ac);
+  },
+  butterfly(ctx, cx, cy, d) {
+    ink(ctx, 4);
+    for (const s of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(cx, cy - 10); ctx.bezierCurveTo(cx + s * 30, cy - 80, cx + s * 80, cy - 50, cx + s * 54, cy - 4); ctx.closePath(); ctx.fillStyle = s < 0 ? '#7dd3fc' : '#f9a8d4'; ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.bezierCurveTo(cx + s * 50, cy + 10, cx + s * 50, cy + 56, cx + s * 14, cy + 40); ctx.closePath(); ctx.fillStyle = s < 0 ? '#38bdf8' : '#f472b6'; ctx.fill(); ctx.stroke();
+    }
+    oval(ctx, cx, cy + 4, 6, 34, '#1b2028');
+    label(ctx, '7', cx - 34, cy - 30, 16, '#0c4a6e'); label(ctx, '8', cx + 34, cy - 30, 16, '#831843');
+    ink(ctx, 2.5); line(ctx, [[cx - 2, cy - 28], [cx - 14, cy - 48]]); line(ctx, [[cx + 2, cy - 28], [cx + 14, cy - 48]]);
+  },
+  nesting_doll(ctx, cx, cy, d) {
+    ink(ctx, 4);
+    for (const [x, sc] of [[-42, 0.55], [-8, 0.75], [34, 1]]) {
+      ctx.save(); ctx.translate(cx + x, cy + 20); ctx.scale(sc, sc);
+      oval(ctx, 0, 14, 30, 38, d.ac); disc(ctx, 0, -28, 24, d.ac);
+      disc(ctx, 0, -26, 16, '#fde68a'); disc(ctx, -6, -28, 2.5, '#1b2028', false); disc(ctx, 6, -28, 2.5, '#1b2028', false);
+      oval(ctx, -9, -21, 4, 3, '#f87171', false); oval(ctx, 9, -21, 4, 3, '#f87171', false);
+      oval(ctx, 0, 20, 16, 18, d.ac2); drawSuit(ctx, 'H', 0, 20, 7, d.ac);
+      ctx.restore();
+    }
+  },
+  compass(ctx, cx, cy, d) {
+    ink(ctx, 5); disc(ctx, cx, cy - 4, 56, '#fef3c7'); disc(ctx, cx, cy - 4, 46, '#fffbeb');
+    poly(ctx, [[cx, cy - 46], [cx + 10, cy - 4], [cx, cy + 38], [cx - 10, cy - 4]], null);
+    poly(ctx, [[cx, cy - 46], [cx + 10, cy - 4], [cx - 10, cy - 4]], d.ac2); poly(ctx, [[cx, cy + 38], [cx + 10, cy - 4], [cx - 10, cy - 4]], '#64748b');
+    disc(ctx, cx, cy - 4, 5, '#1b2028', false);
+    for (const [su, x, y] of [['S', 0, -66], ['H', 64, -4], ['C', 0, 58], ['D', -64, -4]]) drawSuit(ctx, su, cx + x, cy + y, 8, su === 'H' || su === 'D' ? '#dc2626' : '#1b2028');
+  },
+  vampire(ctx, cx, cy, d) {
+    ink(ctx, 4.5);
+    poly(ctx, [[cx - 70, cy - 10], [cx - 30, cy - 50], [cx + 30, cy - 50], [cx + 70, cy - 10], [cx + 50, cy + 66], [cx - 50, cy + 66]], '#1b2028');
+    ctx.fillStyle = d.ac2; ctx.beginPath(); ctx.moveTo(cx - 40, cy - 30); ctx.lineTo(cx - 64, cy - 6); ctx.lineTo(cx - 44, cy + 60); ctx.lineTo(cx - 28, cy + 60); ctx.closePath(); ctx.fill();
+    disc(ctx, cx, cy - 16, 30, '#fee2e2');
+    ctx.fillStyle = '#1b2028'; ctx.beginPath(); ctx.moveTo(cx - 30, cy - 22); ctx.lineTo(cx, cy - 38); ctx.lineTo(cx + 30, cy - 22); ctx.lineTo(cx + 26, cy - 46); ctx.lineTo(cx - 26, cy - 46); ctx.closePath(); ctx.fill();
+    for (const x of [cx - 11, cx + 11]) disc(ctx, x, cy - 14, 4, d.ac2, false);
+    poly(ctx, [[cx - 8, cy + 2], [cx - 5, cy + 12], [cx - 2, cy + 2]], '#fff'); poly(ctx, [[cx + 2, cy + 2], [cx + 5, cy + 12], [cx + 8, cy + 2]], '#fff');
+    disc(ctx, cx + 4, cy + 18, 3, d.ac2, false);
+  },
+  ladder(ctx, cx, cy, d) {
+    ink(ctx, 5); line(ctx, [[cx - 40, cy + 70], [cx - 10, cy - 72]]); line(ctx, [[cx + 10, cy + 70], [cx + 40, cy - 72]]);
+    for (let i = 0; i < 6; i++) { const t = i / 6 + 0.06; line(ctx, [[cx - 40 + 30 * t, cy + 70 - 142 * t], [cx + 10 + 30 * t, cy + 70 - 142 * t]]); }
+    const labs = ['高', '對', '三', '同', '葫']; labs.forEach((l, i) => label(ctx, l, cx + 54, cy + 50 - i * 26, 13, i === 4 ? d.ac : '#64748b'));
+    poly(ctx, [[cx + 44, cy - 64], [cx + 54, cy - 80], [cx + 64, cy - 64]], d.ac2);
+  },
+  prophet(ctx, cx, cy, d) {
+    ink(ctx, 4.5);
+    ctx.beginPath(); ctx.moveTo(cx - 54, cy + 66); ctx.quadraticCurveTo(cx - 50, cy - 30, cx, cy - 40); ctx.quadraticCurveTo(cx + 50, cy - 30, cx + 54, cy + 66); ctx.closePath(); ctx.fillStyle = d.ac; ctx.fill(); ctx.stroke();
+    disc(ctx, cx, cy - 46, 22, '#fde68a'); ctx.fillStyle = d.ac; ctx.beginPath(); ctx.arc(cx, cy - 50, 24, Math.PI, 0); ctx.fill();
+    ctx.strokeStyle = d.ac2; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(cx, cy - 46, 30, 8, 0, 0, Math.PI * 2); ctx.stroke();
+    disc(ctx, cx, cy + 22, 22, 'rgba(165,180,252,0.9)'); label(ctx, '▲1', cx, cy + 23, 13, '#1e1b4b');
+  },
+  parasite(ctx, cx, cy, d) {
+    ctx.save(); ctx.translate(cx + 26, cy - 6); ctx.rotate(0.12); ink(ctx, 4); box(ctx, -32, -46, 64, 92, 7, '#fffdf5'); label(ctx, '$', 0, 0, 28, '#a16207'); ctx.restore();
+    ink(ctx, 4);
+    ctx.beginPath(); ctx.moveTo(cx - 64, cy + 40); for (let i = 0; i < 5; i++) ctx.quadraticCurveTo(cx - 54 + i * 14, cy + (i % 2 ? 18 : 54), cx - 44 + i * 14, cy + 36 - i * 6); ctx.lineWidth = 18; ctx.strokeStyle = '#1b2028'; ctx.stroke(); ctx.lineWidth = 12; ctx.strokeStyle = '#84cc16'; ctx.stroke();
+    disc(ctx, cx + 14, cy + 12, 11, '#84cc16'); disc(ctx, cx + 18, cy + 9, 3, d.ac2, false);
+    label(ctx, '+3', cx - 44, cy - 50, 20, d.ac2);
+  },
+});
+
 BOSS_GLYPH.house = (c) => {
   // a blank face under a three-pronged jester cap
   for (const [x, y, qx, qy] of [[18, 34, 26, 4], [78, 34, 70, 4]]) { c.beginPath(); c.moveTo(34, 40); c.quadraticCurveTo(qx, qy, x, y); c.quadraticCurveTo(qx, 30, 62, 40); c.stroke(); }
