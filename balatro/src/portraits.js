@@ -16,8 +16,11 @@ const FOCUS = {
   hourglass: [199, 178, 344], mask: [229, 177, 354], taxman: [222, 179, 358],
   tooth: [210, 191, 374], ox: [224, 224, 448], magnet: [218, 184, 368],
   frost: [224, 213, 416], house: [221, 207, 368],
+  craps: [198, 168, 334], tide: [222, 181, 360], puppet: [226, 166, 330],
+  domino: [185, 166, 322], metronome: [224, 158, 312], spider: [231, 164, 320],
   heart: [224, 236, 448], leaf: [224, 234, 448], vessel: [224, 246, 448],
   acorn: [224, 252, 448], bell: [224, 227, 448],
+  crown: [224, 224, 448], looking_glass: [224, 224, 448],
 };
 
 const DUEL_FOCUS = {
@@ -34,6 +37,9 @@ const DUEL_FOCUS = {
   hourglass: [156, 149, 294], mask: [224, 134, 268], taxman: [268, 149, 298],
   tooth: [244, 174, 344], ox: [227, 205, 410], magnet: [199, 153, 306],
   frost: [208, 172, 344],
+  craps: [259, 159, 295], tide: [169, 178, 316], puppet: [285, 157, 302],
+  domino: [253, 137, 270], metronome: [234, 150, 284], spider: [278, 159, 298],
+  crown: [224, 224, 448], looking_glass: [224, 224, 448],
 };
 
 export function paintPortrait(canvas, id, mode, scale, fallback, fallbackCrop, duel = false) {

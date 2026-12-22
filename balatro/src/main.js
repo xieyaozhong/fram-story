@@ -1487,7 +1487,7 @@ function openBossModal() {
     note.textContent = `已遇見 ${metN} / ${BOSS_BLINDS.length} 位。遇過的 Boss 會顯示立繪，點一下可以放大看；還沒遇過的只有剪影。`;
     body.appendChild(note);
     addSection(`一般 Boss（${regular.length} 種）— 依底注門檻隨機登場，全部出過才會重複`, regular);
-    addSection(`終局 Boss・五件聖物（${finishers.length} 種）— 第 8、16、24… 關`, finishers);
+    addSection(`終局 Boss・聖物（${finishers.length} 種）— 第 8、16、24… 關`, finishers);
     addSection('最終 Boss — 第二幕終點', finals);
   });
 }
