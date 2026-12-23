@@ -22,6 +22,7 @@
           </div>
         </div>
         <div class="header-actions">
+          <button id="btn-lobby-track" class="g-btn g-btn-sm track-btn" title="切換哥德配樂曲目">♪ 導都圓舞曲</button>
           <button id="btn-lobby-mute" class="g-btn g-btn-sm" title="切換音樂與音效">🔊 音樂</button>
           <button id="btn-lobby-rules" class="g-btn g-btn-sm">📖 玩法教學</button>
           <nav class="portal-nav" aria-label="遊戲傳送門">
@@ -85,6 +86,7 @@
         </div>
 
         <div class="tb-right">
+          <button id="btn-duel-track" class="g-btn g-btn-sm track-btn" title="切換配樂曲目">♪ 猩紅奏鳴曲</button>
           <button id="btn-duel-mute" class="g-btn g-btn-sm">🔊 音樂</button>
           <button id="btn-duel-rules" class="g-btn g-btn-sm">📖 規則</button>
           <button id="btn-duel-exit" class="g-btn g-btn-sm g-btn-ghost">🏰 返館</button>
@@ -220,6 +222,22 @@
         </div>
       </div>
     </section>
+
+    <!-- Collectible Character Tarot Card & Lore Flip Modal -->
+    <div class="modal-backdrop hidden" id="card-modal">
+      <div class="card-viewer-shell">
+        <div class="tarot-scene">
+          <div class="tarot-card-3d" id="tarot-card-3d">
+            <div class="tarot-face tarot-front" id="tarot-front"></div>
+            <div class="tarot-face tarot-back" id="tarot-back"></div>
+          </div>
+        </div>
+        <div class="tarot-controls">
+          <button id="btn-tarot-flip" class="g-btn g-btn-gold">🔄 翻看卡背故事 (LORE)</button>
+          <button id="btn-tarot-close" class="g-btn g-btn-crimson">✕ 關閉鑑賞</button>
+        </div>
+      </div>
+    </div>
 
     <!-- Rules Modal -->
     <div class="modal-backdrop hidden" id="rules-modal">

@@ -212,48 +212,84 @@ html, body {
   padding-right: 2px;
 }
 
+.track-btn {
+  border-color: rgba(255, 224, 140, 0.55);
+  color: #ffe8a8;
+  background: linear-gradient(180deg, #322146, #191026);
+  max-width: 170px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .roster-card {
   position: relative;
-  border-radius: 6px;
+  border-radius: 7px;
   overflow: hidden;
-  border: 2px solid rgba(214, 178, 103, 0.35);
+  border: 2px solid #9e7d3c;
   background: #141020;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  transition: transform 0.1s ease, border-color 0.14s ease, box-shadow 0.14s ease;
-  min-height: 148px;
+  transition: transform 0.12s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+  min-height: 152px;
+  box-shadow: inset 0 0 0 1px rgba(255, 232, 168, 0.25), 0 6px 14px rgba(0, 0, 0, 0.72);
 }
-.roster-card:hover { transform: translateY(-2px); border-color: var(--gold-bright); }
+.roster-card::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1px solid rgba(255, 224, 146, 0.34);
+  border-radius: 4px;
+  pointer-events: none;
+}
+.roster-card:hover { transform: translateY(-3px); border-color: var(--gold-bright); box-shadow: 0 10px 20px rgba(0,0,0,0.85), 0 0 14px rgba(255,214,118,0.35); }
 .roster-card.selected {
   border-color: var(--gold-bright);
-  box-shadow: 0 0 16px rgba(255, 214, 118, 0.45);
+  box-shadow: 0 0 18px rgba(255, 214, 118, 0.55), inset 0 0 16px rgba(255, 214, 118, 0.25);
 }
 .roster-card img {
   width: 100%;
   flex: 1;
   min-height: 0;
   object-fit: cover;
-  object-position: center 18%;
+  object-position: center 16%;
   display: block;
 }
 .roster-badge {
   position: absolute;
-  top: 4px;
-  left: 4px;
+  top: 5px;
+  left: 5px;
   font-family: 'Cinzel', serif;
   font-size: 10px;
   font-weight: 900;
-  padding: 1px 5px;
+  padding: 2px 6px;
   border-radius: 3px;
-  background: rgba(12, 8, 20, 0.86);
-  border: 1px solid var(--gold);
+  background: linear-gradient(180deg, #3c1624, #140812);
+  border: 1px solid var(--gold-bright);
   color: var(--gold-bright);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+  z-index: 2;
+}
+.roster-hp-gem {
+  position: absolute;
+  bottom: 42px;
+  right: 5px;
+  font-family: 'Cinzel', serif;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #a6162a, #540610);
+  border: 1px solid #ffd88a;
+  color: #fff3dd;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+  z-index: 2;
 }
 .roster-order {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: 5px;
+  right: 5px;
   width: 22px;
   height: 22px;
   border-radius: 50%;
@@ -266,11 +302,13 @@ html, body {
   align-items: center;
   justify-content: center;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+  z-index: 2;
 }
 .roster-foot {
-  background: linear-gradient(180deg, rgba(16, 12, 26, 0.92), rgba(10, 7, 18, 0.98));
+  background: linear-gradient(180deg, rgba(24, 17, 36, 0.94), rgba(10, 7, 18, 0.99));
   padding: 4px 6px;
-  border-top: 1px solid rgba(214, 178, 103, 0.32);
+  border-top: 1px solid var(--gold);
+  z-index: 1;
 }
 .roster-name { font-size: 12px; font-weight: 900; color: #fff4dd; display: flex; justify-content: space-between; }
 .roster-stats { font-size: 10px; color: var(--gold); font-family: 'Cinzel', serif; }
@@ -429,27 +467,51 @@ html, body {
 }
 .fighter-portrait-box {
   position: relative;
-  width: 78px;
-  height: 102px;
-  border-radius: 5px;
+  width: 82px;
+  height: 110px;
+  border-radius: 6px;
   overflow: hidden;
   border: 2px solid var(--gold);
   flex-shrink: 0;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(255, 232, 168, 0.3), 0 5px 14px rgba(0, 0, 0, 0.75);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
-.fighter-portrait-box img { width: 100%; height: 100%; object-fit: cover; object-position: center 15%; }
+.fighter-portrait-box:hover { transform: scale(1.03); box-shadow: 0 0 16px rgba(255, 214, 112, 0.55); }
+.fighter-portrait-box::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border: 1px solid rgba(255, 226, 150, 0.4);
+  border-radius: 3px;
+  pointer-events: none;
+}
+.fighter-portrait-box img { width: 100%; height: 100%; object-fit: cover; object-position: center 14%; }
 .fighter-lv {
   position: absolute;
-  top: 2px;
-  left: 2px;
+  top: 3px;
+  left: 3px;
   font-family: 'Cinzel', serif;
   font-size: 9.5px;
   font-weight: 900;
-  background: rgba(12, 8, 20, 0.88);
+  background: linear-gradient(180deg, #4a1426, #140812);
   color: var(--gold-bright);
-  padding: 1px 4px;
-  border: 1px solid var(--gold);
+  padding: 1px 5px;
+  border: 1px solid var(--gold-bright);
   border-radius: 3px;
+  z-index: 2;
+}
+.fighter-zoom-hint {
+  position: absolute;
+  bottom: 2px;
+  right: 3px;
+  font-size: 9px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(10, 7, 18, 0.8);
+  color: var(--gold-bright);
+  border: 1px solid var(--gold-dim);
+  z-index: 2;
 }
 .fighter-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
 .f-name { font-size: 14px; font-weight: 900; color: #fff7e4; line-height: 1.15; }
@@ -524,11 +586,43 @@ html, body {
   border-color: var(--gold-bright);
   box-shadow: 0 0 12px rgba(255, 214, 102, 0.5);
 }
-.sk-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+.sk-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; flex-wrap: wrap; }
 .sk-name { font-size: 11.5px; font-weight: 900; color: #fff2d2; }
 .skill-row.ready .sk-name::before { content: '★ '; color: #ffe878; }
-.sk-req { font-size: 9.5px; color: #9ad8ff; font-weight: 700; white-space: nowrap; }
-.sk-desc { font-size: 10px; color: #cfc3af; line-height: 1.25; margin-top: 1px; }
+.sk-req { display: inline-flex; align-items: center; gap: 3px; flex-wrap: wrap; }
+.ph-badge {
+  font-size: 9px;
+  font-weight: 900;
+  padding: 0 4px;
+  border-radius: 3px;
+  color: #fff;
+}
+.ph-move { background: #6b2d8a; border: 1px solid #d29cff; }
+.ph-atk  { background: #a81c2c; border: 1px solid #ff94a0; }
+.ph-def  { background: #186e4c; border: 1px solid #7ef2ba; }
+.rng-pip {
+  font-size: 9px;
+  font-weight: 900;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(214, 178, 103, 0.2);
+  color: var(--gold-bright);
+  border: 1px solid var(--gold-dim);
+}
+.req-pip {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 0 4px 0 2px;
+  border-radius: 3px;
+  background: rgba(238, 228, 204, 0.92);
+  border: 1px solid #8a6c34;
+  color: #1f140a;
+  font-size: 9.5px;
+  font-weight: 900;
+}
+.req-pip .sym-svg { width: 12px; height: 12px; display: block; }
+.sk-desc { font-size: 10px; color: #cfc3af; line-height: 1.25; margin-top: 2px; }
 
 .combat-log {
   height: 92px;
@@ -748,12 +842,12 @@ html, body {
 }
 .cmd-right { display: flex; gap: 6px; margin-left: auto; }
 
-/* ==================== DOUBLE-SIDED ACTION CARDS ==================== */
+/* ==================== AUTHENTIC IVORY-PARCHMENT DOUBLE-SIDED UNLIGHT ACTION CARDS ==================== */
 .hand-dock {
-  height: 150px;
+  height: 158px;
   background: linear-gradient(180deg, rgba(16, 11, 28, 0.94), rgba(8, 6, 14, 0.98));
   border-top: 1px solid var(--gold-dim);
-  padding: 6px 16px 8px;
+  padding: 5px 16px 7px;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
@@ -768,50 +862,64 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
+  gap: 10px;
   overflow-x: auto;
-  padding: 2px 4px;
+  padding: 3px 4px;
 }
 
 .action-card {
   position: relative;
-  width: 78px;
-  height: 108px;
+  width: 82px;
+  height: 116px;
   border-radius: 7px;
-  background: linear-gradient(180deg, #271e38, #140f20);
-  border: 2px solid rgba(214, 178, 103, 0.55);
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.72);
+  background:
+    radial-gradient(circle at 50% 40%, #f5eedb 0%, #e4d6b5 68%, #c9b489 100%);
+  border: 2px solid #8c6a32;
+  box-shadow: inset 0 0 0 2px #f6edd6, inset 0 0 0 3px rgba(138, 102, 42, 0.55), 0 7px 16px rgba(0, 0, 0, 0.78);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   cursor: pointer;
   flex-shrink: 0;
-  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+  transition: transform 0.16s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
-.action-card:hover { transform: translateY(-7px); border-color: var(--gold-bright); box-shadow: 0 10px 20px rgba(0, 0, 0, 0.85), 0 0 14px rgba(255, 214, 112, 0.35); }
-.action-card.useful { border-color: var(--gold-bright); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.78), 0 0 10px rgba(255, 214, 112, 0.3); }
-.action-card.mini { width: 58px; height: 68px; }
+.action-card:hover {
+  transform: translateY(-8px);
+  border-color: var(--gold-bright);
+  box-shadow: inset 0 0 0 2px #fff8e4, 0 12px 22px rgba(0, 0, 0, 0.88), 0 0 16px rgba(255, 214, 112, 0.48);
+}
+.action-card.useful {
+  border-color: #ffe28c;
+  box-shadow: inset 0 0 0 2px #fff7df, 0 6px 16px rgba(0, 0, 0, 0.8), 0 0 14px rgba(255, 208, 92, 0.5);
+}
+.action-card.spin-flip { animation: cardSpin180 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes cardSpin180 {
+  0% { transform: rotate(180deg) scale(0.92); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+.action-card.mini { width: 62px; height: 74px; }
 .action-card.mini:hover { transform: translateY(-3px); }
 
 .ac-top {
-  flex: 1.25;
+  flex: 1.22;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 2px;
+  gap: 3px;
+  padding: 4px 5px 1px;
 }
-.ac-icon { font-size: 16px; line-height: 1; }
-.ac-val { font-family: 'Cinzel', serif; font-size: 19px; font-weight: 900; line-height: 1.05; color: #fff; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8); }
-.ac-type { font-size: 9.5px; font-weight: 900; letter-spacing: 1px; }
-.action-card.mini .ac-icon { font-size: 12px; }
-.action-card.mini .ac-val { font-size: 14px; }
+.ac-top .sym-svg { width: 28px; height: 28px; flex-shrink: 0; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35)); }
+.ac-num-col { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.ac-val { font-family: 'Cinzel', serif; font-size: 21px; font-weight: 900; line-height: 1; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7); }
+.ac-type { font-size: 9px; font-weight: 900; letter-spacing: 0.5px; margin-top: 1px; }
+.action-card.mini .ac-top .sym-svg { width: 20px; height: 20px; }
+.action-card.mini .ac-val { font-size: 16px; }
 
 .ac-mid {
-  height: 18px;
-  background: rgba(10, 7, 16, 0.92);
-  border-top: 1px solid rgba(214, 178, 103, 0.35);
-  border-bottom: 1px solid rgba(214, 178, 103, 0.35);
+  height: 19px;
+  background: linear-gradient(90deg, #5e441c, #b58d46 50%, #5e441c);
+  border-top: 1px solid #3c280c;
+  border-bottom: 1px solid #3c280c;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -821,38 +929,183 @@ html, body {
   height: 100%;
   border: none;
   background: transparent;
-  color: var(--gold-bright);
-  font-size: 10px;
+  color: #fff9e6;
+  font-size: 9.5px;
   font-weight: 900;
+  text-shadow: 0 1px 2px #1c1004;
   cursor: pointer;
 }
-.flip-btn:hover { background: rgba(214, 178, 103, 0.25); }
+.flip-btn:hover { background: rgba(255, 240, 185, 0.28); }
 
+/* Authentic Inverted Bottom Half (Upside-Down Tarot Symmetry!) */
 .ac-bot {
-  flex: 0.78;
+  flex: 0.92;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 3px;
-  font-size: 10.5px;
-  font-weight: 900;
-  opacity: 0.8;
-  background: rgba(8, 6, 14, 0.65);
+  padding: 1px 5px 4px;
+  opacity: 0.88;
+  background: rgba(164, 138, 92, 0.22);
+  transform: rotate(180deg);
 }
+.ac-bot .sym-svg { width: 19px; height: 19px; flex-shrink: 0; }
+.ac-bot-val { font-family: 'Cinzel', serif; font-size: 15px; font-weight: 900; }
+.ac-bot-lbl { font-size: 8.5px; font-weight: 900; }
 .action-card.mini .ac-bot { display: none; }
 
 .enemy-back-card {
-  width: 44px;
-  height: 60px;
+  width: 48px;
+  height: 66px;
   border-radius: 5px;
-  background: linear-gradient(135deg, #3c1222, #180914);
-  border: 1px solid var(--gold-dim);
+  background: linear-gradient(145deg, #341124, #140712);
+  border: 1px solid var(--gold);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--gold);
-  font-size: 18px;
+  overflow: hidden;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.72);
 }
+.card-back-svg { width: 100%; height: 100%; display: block; }
+
+.die-svg { width: 20px; height: 20px; display: block; }
+
+/* ==================== COLLECTIBLE FULL-ART TAROT CHARACTER CARD MODAL ==================== */
+.card-viewer-shell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.tarot-scene {
+  width: 310px;
+  height: 460px;
+  perspective: 1100px;
+}
+.tarot-card-3d {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tarot-card-3d.flipped { transform: rotateY(180deg); }
+.tarot-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  border-radius: 12px;
+  border: 3px solid var(--gold-bright);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.92), 0 0 32px rgba(214, 178, 103, 0.38);
+  overflow: hidden;
+}
+.tarot-front {
+  background: #120d1d;
+  display: flex;
+  flex-direction: column;
+}
+.tf-art {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.tf-art img { width: 100%; height: 100%; object-fit: cover; object-position: center 14%; }
+.tf-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10,6,18,0.45) 0%, transparent 22%, transparent 62%, rgba(10,6,18,0.96) 100%);
+  pointer-events: none;
+}
+.tf-top-bar {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 2;
+}
+.tf-crest {
+  font-family: 'Cinzel', serif;
+  font-size: 13px;
+  font-weight: 900;
+  padding: 3px 9px;
+  background: linear-gradient(180deg, #54142a, #1a0812);
+  border: 1px solid var(--gold-bright);
+  color: var(--gold-bright);
+  border-radius: 4px;
+}
+.tf-hp-gem {
+  font-family: 'Cinzel', serif;
+  font-size: 13px;
+  font-weight: 900;
+  padding: 3px 10px;
+  background: linear-gradient(180deg, #b81a30, #5e0814);
+  border: 1px solid #ffe09a;
+  color: #fff6e6;
+  border-radius: 999px;
+}
+.tf-name-overlay {
+  position: absolute;
+  bottom: 8px;
+  left: 12px;
+  right: 12px;
+  z-index: 2;
+}
+.tf-en { font-family: 'Cinzel', serif; font-size: 11px; letter-spacing: 3px; color: var(--gold-bright); }
+.tf-zh { font-size: 22px; font-weight: 900; color: #fff8ea; text-shadow: 0 2px 8px #000; }
+.tf-sub { font-size: 11px; color: #dacdb8; }
+
+.tf-plaque {
+  background: linear-gradient(180deg, #1d152e, #0d0916);
+  border-top: 2px solid var(--gold);
+  padding: 8px 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tf-stats-row {
+  display: flex;
+  justify-content: space-around;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--gold-dim);
+  font-family: 'Cinzel', serif;
+  font-size: 13px;
+  font-weight: 900;
+}
+.tf-skills-mini { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 8px; }
+.tf-sk-pill { font-size: 10.5px; color: #f2e6cf; }
+.tf-sk-pill strong { color: var(--gold-bright); }
+
+.tarot-back {
+  transform: rotateY(180deg);
+  background:
+    radial-gradient(circle at 50% 25%, rgba(92, 30, 62, 0.45), rgba(14, 9, 24, 0.98) 72%);
+  padding: 18px 18px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: left;
+}
+.tb-ornament { text-align: center; font-size: 26px; color: var(--gold-bright); margin-bottom: 4px; }
+.tb-era { text-align: center; font-size: 11px; color: var(--gold); letter-spacing: 1px; margin-bottom: 8px; }
+.tb-lore {
+  font-size: 12px;
+  line-height: 1.65;
+  color: #efe4ce;
+  background: rgba(8, 5, 14, 0.7);
+  border: 1px solid var(--gold-dim);
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+.tb-skill-list { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; }
+.tb-sk-item { font-size: 10.5px; line-height: 1.35; color: #d8ccb8; }
+.tb-sk-item strong { color: var(--gold-bright); }
+.tb-quote { text-align: center; font-size: 11.5px; color: var(--gold-bright); font-style: italic; margin-top: 8px; }
+.tarot-controls { display: flex; gap: 10px; }
 
 /* ==================== DICE CLASH OVERLAY ==================== */
 .dice-overlay {

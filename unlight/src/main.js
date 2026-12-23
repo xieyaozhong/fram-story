@@ -1,6 +1,15 @@
 import { CARD_TYPES, CHARACTERS, CHAR_MAP, QUESTS, RANGES, SQUAD_PRESETS, STATUS_INFO } from './data.js';
 import { UnlightEngine, activeFace } from './engine.js';
 import { UnlightAudio } from './audio.js';
+import { SYMBOL_SVG, CARD_BACK_SVG, DIE_ATK_SVG, DIE_DEF_SVG, CHARACTER_LORE, renderReqPips } from './cardArt.js';
+
+const PARCHMENT_INK = {
+  sword:   '#9e1422',
+  gun:     '#124f94',
+  shield:  '#126b44',
+  move:    '#5d2182',
+  special: '#9c620a',
+};
 
 const SAVE_KEY = 'unlight_tribute_save_v1';
 
@@ -28,6 +37,7 @@ function persistSave() {
 let inspectedId = save.deck[0] || 'albert';
 let animating = false;
 let switchModalMode = null; // 'move_intent' | 'ko_replace'
+let lastFlippedUid = null;
 
 // DOM Elements
 const $ = (id) => document.getElementById(id);
@@ -99,13 +109,73 @@ const resultStats = $('result-stats');
 const btnResultNext = $('btn-result-next');
 
 const rulesModal = $('rules-modal');
+const cardModal = $('card-modal');
+const tarotCard3d = $('tarot-card-3d');
+const tarotFront = $('tarot-front');
+const tarotBack = $('tarot-back');
 
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
-function syncMuteButtons() {
+function syncAudioUI() {
   const txt = audio.muted ? '🔇 靜音' : '🔊 音樂';
   $('btn-lobby-mute').textContent = txt;
   $('btn-duel-mute').textContent = txt;
+  const tr = audio.getTrackMeta();
+  const shortTitle = `♪ ${tr.title.split(' · ')[0]}`;
+  $('btn-lobby-track').textContent = shortTitle;
+  $('btn-duel-track').textContent = shortTitle;
+}
+
+function ensureLobbyMusic() {
+  audio.unlock();
+  if (!lobbyScreen.classList.contains('hidden') && !audio.playing) {
+    audio.playTrack('lobby');
+    syncAudioUI();
+  }
+}
+
+function openTarotCardModal(charId, levelOverride = null) {
+  const ch = CHAR_MAP[charId] || CHARACTERS[0];
+  const lore = CHARACTER_LORE[ch.id] || { era: '星幽界', archetype: ch.title, lore: ch.quote };
+  const lv = levelOverride || ch.level;
+  tarotCard3d.classList.remove('flipped');
+  tarotFront.innerHTML = `
+    <div class="tf-art">
+      <img src="${ch.portrait}" alt="${ch.name}" />
+      <div class="tf-top-bar">
+        <span class="tf-crest">⚜ ${lv}</span>
+        <span class="tf-hp-gem">♥ HP ${ch.maxHp}</span>
+      </div>
+      <div class="tf-name-overlay">
+        <div class="tf-en">${ch.enName}</div>
+        <div class="tf-zh">${ch.name}</div>
+        <div class="tf-sub">${ch.title} · ${lore.archetype}</div>
+      </div>
+    </div>
+    <div class="tf-plaque">
+      <div class="tf-stats-row">
+        <span style="color:#ff9ba3">⚔ ATK ${ch.atk}</span>
+        <span style="color:#8cd8ff">⛨ DEF ${ch.def}</span>
+      </div>
+      <div class="tf-skills-mini">
+        ${ch.skills.map((sk) => `<div class="tf-sk-pill"><strong>【${sk.name}】</strong> ${sk.reqLabel}</div>`).join('')}
+      </div>
+    </div>`;
+
+  tarotBack.innerHTML = `
+    <div>
+      <div class="tb-ornament">⚜ ${ch.enName} ⚜</div>
+      <div class="tb-era">${lore.era}</div>
+      <div class="tb-lore">${lore.lore}</div>
+      <div class="tb-skill-list">
+        ${ch.skills.map((sk) => `<div class="tb-sk-item"><strong>【${sk.name}】</strong>(${sk.reqLabel})：${sk.desc}</div>`).join('')}
+      </div>
+    </div>
+    <div class="tb-quote">${ch.quote}</div>`;
+
+  audio.unlock();
+  audio.sfx('card_flip');
+  cardModal.classList.remove('hidden');
 }
 
 // ==================== LOBBY RENDERING ====================
@@ -158,14 +228,15 @@ function renderLobby() {
     card.innerHTML = `
       <span class="roster-badge">${ch.level}</span>
       ${selIdx >= 0 ? `<span class="roster-order">${selIdx + 1}</span>` : ''}
+      <span class="roster-hp-gem">♥ ${ch.maxHp}</span>
       <img src="${ch.portrait}" alt="${ch.name}" />
       <div class="roster-foot">
         <div class="roster-name"><span>${ch.name}</span><span class="roster-stats">${ch.enName}</span></div>
-        <div class="roster-stats">HP ${ch.maxHp} · ATK ${ch.atk} · DEF ${ch.def}</div>
+        <div class="roster-stats">ATK ${ch.atk} · DEF ${ch.def}</div>
       </div>`;
     card.onmouseenter = () => { inspectedId = ch.id; renderInspector(); };
     card.onclick = () => {
-      audio.unlock();
+      ensureLobbyMusic();
       audio.sfx('card_place');
       inspectedId = ch.id;
       const idx = save.deck.indexOf(ch.id);
@@ -191,11 +262,13 @@ function renderInspector() {
   charInspector.innerHTML = `
     <div class="insp-head">
       <div class="insp-name">⚜ ${ch.name}（${ch.title}）— HP ${ch.maxHp} / ATK ${ch.atk} / DEF ${ch.def}</div>
-      <div class="insp-quote">${ch.quote}</div>
+      <button type="button" class="preset-btn" id="btn-inspect-card">📖 鑑賞卡面與故事</button>
     </div>
     <div class="insp-skills">
       ${ch.skills.map((sk) => `<div class="insp-sk"><strong>【${sk.name}】</strong><em>${sk.reqLabel}</em>：${sk.desc}</div>`).join('')}
     </div>`;
+  const btn = $('btn-inspect-card');
+  if (btn) btn.onclick = () => { ensureLobbyMusic(); openTarotCardModal(ch.id); };
 }
 
 function renderQuests() {
@@ -234,7 +307,9 @@ function renderQuests() {
 // ==================== DUEL LAUNCH & RENDERING ====================
 function startDuel(questId = save.questId) {
   audio.unlock();
-  audio.startBGM();
+  const isBossQuest = questId === 'q4' || questId === 'q5';
+  audio.playTrack(isBossQuest ? 'boss' : 'duel');
+  syncAudioUI();
   audio.sfx('skill_cutin');
   save.questId = questId;
   persistSave();
@@ -338,7 +413,7 @@ function renderFighterPanel(el, side, readySkillIds) {
     <div class="skill-row ${readySet.has(sk.id) ? 'ready' : ''}">
       <div class="sk-top">
         <span class="sk-name">${sk.name}</span>
-        <span class="sk-req">${sk.reqLabel}</span>
+        <span class="sk-req">${renderReqPips(sk)}</span>
       </div>
       <div class="sk-desc">${sk.desc}</div>
     </div>`).join('');
@@ -350,8 +425,9 @@ function renderFighterPanel(el, side, readySkillIds) {
 
   el.innerHTML = `
     <div class="fighter-card-top">
-      <div class="fighter-portrait-box">
+      <div class="fighter-portrait-box" title="點擊鑑賞完整角色卡面與故事" data-zoom-char="${ch.id}" data-zoom-lv="${ch.level}">
         <span class="fighter-lv">${ch.level}</span>
+        <span class="fighter-zoom-hint">📖</span>
         <img src="${ch.portrait}" alt="${ch.name}" />
       </div>
       <div class="fighter-meta">
@@ -360,7 +436,7 @@ function renderFighterPanel(el, side, readySkillIds) {
           <div class="f-title">${ch.title}</div>
         </div>
         <div class="hp-bar-wrap">
-          <div class="hp-row"><span>HP</span><span>${ch.hp} / ${ch.maxHp}</span></div>
+          <div class="hp-row"><span>♥ HP</span><span>${ch.hp} / ${ch.maxHp}</span></div>
           <div class="hp-track"><div class="hp-fill" style="width:${hpPct}%"></div></div>
         </div>
         <div class="stat-badges">
@@ -373,6 +449,9 @@ function renderFighterPanel(el, side, readySkillIds) {
     <div class="bench-row">${benchHtml}</div>
     <div class="skills-box">${skillsHtml}</div>
     ${logHtml}`;
+
+  const zBox = el.querySelector('.fighter-portrait-box');
+  if (zBox) zBox.onclick = () => openTarotCardModal(zBox.dataset.zoomChar, zBox.dataset.zoomLv);
 }
 
 function makeActionCardEl(card, mini = false) {
@@ -380,44 +459,43 @@ function makeActionCardEl(card, mini = false) {
   const bot = card.flipped ? card.top : card.bottom;
   const ti = CARD_TYPES[top.type];
   const bi = CARD_TYPES[bot.type];
+  const tInk = PARCHMENT_INK[top.type] || '#2c180c';
+  const bInk = PARCHMENT_INK[bot.type] || '#2c180c';
 
   const el = document.createElement('div');
-  el.className = 'action-card' + (mini ? ' mini' : '');
+  el.className = 'action-card' + (mini ? ' mini' : '') + (lastFlippedUid === card.uid ? ' spin-flip' : '');
   el.dataset.uid = String(card.uid);
 
-  // Subtle glow if top face directly matches current phase
   const ph = engine.phase;
   const want = ph === 'move' ? 'move' : ph === 'atk' ? RANGES[engine.range].weapon : ph === 'def' ? 'shield' : '';
   if (!mini && (top.type === want || top.type === 'special')) el.classList.add('useful');
 
   el.innerHTML = `
-    <div class="ac-top" style="background:linear-gradient(180deg, ${ti.bg}, rgba(14,10,24,0.92));color:${ti.color}">
-      <span class="ac-icon">${ti.icon}</span>
-      <span class="ac-val">${top.val}</span>
-      <span class="ac-type">${ti.name}</span>
+    <div class="ac-top" style="color:${tInk}">
+      ${SYMBOL_SVG[top.type]}
+      <div class="ac-num-col">
+        <span class="ac-val">${top.val}</span>
+        <span class="ac-type">${ti.name}</span>
+      </div>
     </div>
-    <div class="ac-mid"><button type="button" class="flip-btn" title="翻轉上下兩面">🔄 翻轉</button></div>
-    <div class="ac-bot" style="color:${bi.color}">
-      <span>${bi.icon}${bi.name} ${bot.val}</span>
+    <div class="ac-mid"><button type="button" class="flip-btn" title="180° 翻轉雙面牌">🔄 翻轉</button></div>
+    <div class="ac-bot" style="color:${bInk}">
+      ${SYMBOL_SVG[bot.type]}
+      <span class="ac-bot-val">${bot.val}</span>
+      <span class="ac-bot-lbl">${bi.name}</span>
     </div>`;
 
-  const flipBtn = el.querySelector('.flip-btn');
-  flipBtn.onclick = (ev) => {
-    ev.stopPropagation();
+  const doFlip = () => {
     if (animating) return;
     audio.unlock();
     audio.sfx('card_flip');
+    lastFlippedUid = card.uid;
     engine.flipCard(card.uid);
     renderDuel();
+    lastFlippedUid = null;
   };
-  el.oncontextmenu = (ev) => {
-    ev.preventDefault();
-    if (animating) return;
-    audio.unlock();
-    audio.sfx('card_flip');
-    engine.flipCard(card.uid);
-    renderDuel();
-  };
+  el.querySelector('.flip-btn').onclick = (ev) => { ev.stopPropagation(); doFlip(); };
+  el.oncontextmenu = (ev) => { ev.preventDefault(); doFlip(); };
   el.onclick = () => {
     if (animating) return;
     audio.unlock();
@@ -458,7 +536,7 @@ function renderTable(pPrev) {
     for (let i = 0; i < es.table.length; i++) {
       const bk = document.createElement('div');
       bk.className = 'enemy-back-card';
-      bk.textContent = '⚜';
+      bk.innerHTML = CARD_BACK_SVG;
       enemyTableCards.appendChild(bk);
     }
   } else if (engine.phase === 'move') {
@@ -655,14 +733,14 @@ async function handleCommitCombat() {
       const el = document.createElement('div');
       el.className = 'die ' + (d.success ? 'hit-atk' : 'miss');
       el.style.animationDelay = `${Math.min(0.45, idx * 0.025)}s`;
-      el.textContent = d.success ? '⚔' : '·';
+      el.innerHTML = d.success ? DIE_ATK_SVG : '·';
       diceAtkTray.appendChild(el);
     });
     res.defDice.forEach((d, idx) => {
       const el = document.createElement('div');
       el.className = 'die ' + (d.success ? 'hit-def' : 'miss');
       el.style.animationDelay = `${Math.min(0.45, idx * 0.025)}s`;
-      el.textContent = d.success ? '⛨' : '·';
+      el.innerHTML = d.success ? DIE_DEF_SVG : '·';
       diceDefTray.appendChild(el);
     });
     diceAtkTally.textContent = `⚔ ${res.atkHits} 命中`;
@@ -716,6 +794,13 @@ btnDiceNext.onclick = () => {
   audio.sfx('card_draw');
   diceOverlay.classList.add('hidden');
   engine.advanceAfterClash();
+  // Escalate BGM dynamically to Boss Requiem when either team is down to its final survivor!
+  const pAlive = engine.sides.player.team.filter((c) => c.alive).length;
+  const eAlive = engine.sides.enemy.team.filter((c) => c.alive).length;
+  if (engine.phase !== 'ended' && (pAlive === 1 || eAlive === 1) && audio.currentTrack !== 'boss') {
+    audio.playTrack('boss');
+    syncAudioUI();
+  }
   renderDuel();
 };
 
@@ -794,26 +879,44 @@ function showResultModal() {
 $('btn-start-duel').onclick = () => startDuel(save.questId);
 $('btn-result-rematch').onclick = () => startDuel(save.questId);
 $('btn-result-lobby').onclick = () => {
-  audio.stopBGM();
   resultModal.classList.add('hidden');
   duelScreen.classList.add('hidden');
   lobbyScreen.classList.remove('hidden');
+  audio.playTrack('lobby');
+  syncAudioUI();
   renderLobby();
 };
 $('btn-duel-exit').onclick = () => {
-  audio.stopBGM();
   duelScreen.classList.add('hidden');
   lobbyScreen.classList.remove('hidden');
+  audio.playTrack('lobby');
+  syncAudioUI();
   renderLobby();
 };
 
-const toggleMute = () => { audio.unlock(); audio.toggleMute(); syncMuteButtons(); };
+const toggleMute = () => { audio.unlock(); audio.toggleMute(); syncAudioUI(); };
 $('btn-lobby-mute').onclick = toggleMute;
 $('btn-duel-mute').onclick = toggleMute;
+
+const cycleTrack = () => {
+  audio.unlock();
+  audio.cycleTrack();
+  syncAudioUI();
+};
+$('btn-lobby-track').onclick = cycleTrack;
+$('btn-duel-track').onclick = cycleTrack;
+
+$('btn-tarot-flip').onclick = () => {
+  audio.unlock();
+  audio.sfx('card_flip');
+  tarotCard3d.classList.toggle('flipped');
+};
+$('btn-tarot-close').onclick = () => cardModal.classList.add('hidden');
+cardModal.onclick = (e) => { if (e.target === cardModal) cardModal.classList.add('hidden'); };
 
 $('btn-lobby-rules').onclick = () => rulesModal.classList.remove('hidden');
 $('btn-duel-rules').onclick = () => rulesModal.classList.remove('hidden');
 $('btn-rules-close').onclick = () => rulesModal.classList.add('hidden');
 
-syncMuteButtons();
+syncAudioUI();
 renderLobby();
