@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>UNLIGHT · 黑暗聖域（哥德卡牌擲骰對決復刻版）</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Noto+Serif+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- ==================== LOBBY / DECK BUILDER & QUEST HALL ==================== -->
+    <section id="lobby-screen" class="screen">
+      <header class="gothic-header">
+        <div class="brand-wrap">
+          <span class="crest-sigil">⚜</span>
+          <div>
+            <h1 class="brand-title">UNLIGHT</h1>
+            <div class="brand-sub">黑暗聖域 · 哥德人偶雙面卡牌擲骰對決</div>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button id="btn-lobby-mute" class="g-btn g-btn-sm" title="切換音樂與音效">🔊 音樂</button>
+          <button id="btn-lobby-rules" class="g-btn g-btn-sm">📖 玩法教學</button>
+          <nav class="portal-nav" aria-label="遊戲傳送門">
+            <a class="p-pill p-farm" href="../" target="_blank" rel="noopener noreferrer">🌱 牧場物語</a>
+            <a class="p-pill p-aqua" href="../insaniquarium/" target="_blank" rel="noopener noreferrer">🐠 水族館</a>
+            <a class="p-pill p-joker" href="../balatro/" target="_blank" rel="noopener noreferrer">🃏 小丑牌</a>
+            <a class="p-pill p-mario" href="../mario/" target="_blank" rel="noopener noreferrer">🍄 馬力歐</a>
+            <a class="p-pill p-raiden" href="../raiden/" target="_blank" rel="noopener noreferrer">⚡ 雷電</a>
+          </nav>
+        </div>
+      </header>
+
+      <main class="lobby-grid">
+        <!-- Left: 3-Character Gothic Deck Builder -->
+        <section class="panel deck-panel">
+          <div class="panel-head">
+            <h2><span class="gold-accent">✦</span> 編成 3 人人偶出戰牌組</h2>
+            <div class="preset-row" id="preset-row"></div>
+          </div>
+
+          <div class="selected-strip" id="selected-strip"></div>
+
+          <div class="roster-grid" id="roster-grid"></div>
+
+          <div class="char-inspector" id="char-inspector"></div>
+        </section>
+
+        <!-- Right: 5 Gothic Quest Stages + Launch -->
+        <section class="panel quest-panel">
+          <div class="panel-head">
+            <h2><span class="gold-accent">⚜</span> 選擇聖域決鬥任務</h2>
+            <span class="clear-counter" id="clear-counter">通關 0 / 5</span>
+          </div>
+
+          <div class="quest-list" id="quest-list"></div>
+
+          <div class="launch-footer">
+            <div class="launch-tip">💡 戰鬥中可點擊手牌 <strong>🔄 翻轉</strong>（或右鍵）切換雙面數值，湊齊條件即自動觸發華麗必殺技！</div>
+            <button id="btn-start-duel" class="g-btn g-btn-crimson">⚔ 展開聖域決鬥 (START DUEL)</button>
+          </div>
+        </section>
+      </main>
+    </section>
+
+    <!-- ==================== LIVE DUEL ARENA ==================== -->
+    <section id="duel-screen" class="screen hidden">
+      <!-- Top Duel Bar -->
+      <header class="duel-topbar">
+        <div class="tb-left">
+          <span class="tb-quest" id="duel-quest-name">霧影古堡前庭</span>
+          <span class="tb-pill" id="duel-turn">TURN 1 / 18</span>
+          <span class="tb-pill" id="duel-deck">🂠 牌堆 42</span>
+        </div>
+
+        <div class="range-track" id="range-track" title="戰鬥距離決定有效攻擊卡">
+          <span class="rng-node" data-range="close">◀ 近距離<em>劍有效</em></span>
+          <span class="rng-sep">━</span>
+          <span class="rng-node" data-range="mid">● 中距離<em>槍有效</em></span>
+          <span class="rng-sep">━</span>
+          <span class="rng-node" data-range="long">▶ 遠距離<em>槍有效</em></span>
+        </div>
+
+        <div class="tb-right">
+          <button id="btn-duel-mute" class="g-btn g-btn-sm">🔊 音樂</button>
+          <button id="btn-duel-rules" class="g-btn g-btn-sm">📖 規則</button>
+          <button id="btn-duel-exit" class="g-btn g-btn-sm g-btn-ghost">🏰 返館</button>
+        </div>
+      </header>
+
+      <!-- Main 3-Column Gothic Battlefield -->
+      <div class="duel-main">
+        <!-- Left: Player Character Card + 4 Skills -->
+        <aside class="fighter-col fighter-player" id="player-panel"></aside>
+
+        <!-- Center: Moonlit Cathedral Stage, Standees, Action Table, Dice Clash -->
+        <section class="arena-center" id="arena-center">
+          <!-- Atmospheric Moonlit Standees Stage -->
+          <div class="standee-stage" id="standee-stage">
+            <div class="stage-phase-banner" id="stage-phase-banner">
+              <span class="phase-tag" id="phase-tag">MOVE PHASE</span>
+              <span class="phase-hint" id="phase-hint">選擇移動方向並打出「移／特」卡搶奪先攻！</span>
+            </div>
+
+            <div class="standee-floor range-mid" id="standee-floor">
+              <div class="standee standee-player" id="standee-player">
+                <div class="standee-crown hidden" id="crown-player">👑 先攻</div>
+                <div class="standee-frame"><img id="standee-player-img" alt="我方角色" /></div>
+                <div class="standee-float" id="float-player"></div>
+              </div>
+
+              <div class="vs-distance-badge" id="vs-distance-badge">中距離</div>
+
+              <div class="standee standee-enemy" id="standee-enemy">
+                <div class="standee-crown hidden" id="crown-enemy">👑 先攻</div>
+                <div class="standee-frame"><img id="standee-enemy-img" alt="敵方角色" /></div>
+                <div class="standee-float" id="float-enemy"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Center Table & Phase Command Deck -->
+          <div class="table-console">
+            <div class="table-row">
+              <div class="table-box">
+                <div class="table-head">
+                  <span>我方出牌區</span>
+                  <strong class="stat-live" id="player-stat-live">MOV 0</strong>
+                </div>
+                <div class="table-cards" id="player-table-cards"></div>
+              </div>
+
+              <div class="table-box table-box-enemy">
+                <div class="table-head">
+                  <span>敵方出牌區</span>
+                  <strong class="stat-live stat-enemy" id="enemy-stat-live">待揭示</strong>
+                </div>
+                <div class="table-cards" id="enemy-table-cards"></div>
+              </div>
+            </div>
+
+            <!-- Command Bar -->
+            <div class="cmd-bar" id="cmd-bar"></div>
+          </div>
+
+          <!-- Dice Clash Overlay (Inside Center Arena) -->
+          <div class="dice-overlay hidden" id="dice-overlay">
+            <div class="dice-modal">
+              <div class="dice-header" id="dice-header">⚔ 攻防擲骰對決 ⛨</div>
+              <div class="dice-sides">
+                <div class="dice-block dice-atk">
+                  <div class="dice-label" id="dice-atk-label">ATK 14</div>
+                  <div class="dice-tray" id="dice-atk-tray"></div>
+                  <div class="dice-tally" id="dice-atk-tally">⚔ 0 命中</div>
+                </div>
+                <div class="dice-vs">VS</div>
+                <div class="dice-block dice-def">
+                  <div class="dice-label" id="dice-def-label">DEF 9</div>
+                  <div class="dice-tray" id="dice-def-tray"></div>
+                  <div class="dice-tally" id="dice-def-tally">⛨ 0 防禦</div>
+                </div>
+              </div>
+              <div class="dice-result" id="dice-result">計算傷害中…</div>
+              <div class="dice-notes" id="dice-notes"></div>
+              <button id="btn-dice-next" class="g-btn g-btn-crimson">▶ 繼續下一步</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right: Enemy Character Card + 4 Skills + Combat Log -->
+        <aside class="fighter-col fighter-enemy" id="enemy-panel"></aside>
+      </div>
+
+      <!-- Bottom Hand Dock (Double-Sided Action Cards) -->
+      <footer class="hand-dock">
+        <div class="hand-meta">
+          <span class="hand-title">⚜ 我方雙面行動手牌 <em id="hand-count">(5/8)</em></span>
+          <span class="hand-guide">左鍵：打出／收回 ｜ 點擊 <strong>🔄</strong> 或 <strong>右鍵</strong>：上下翻轉 180°</span>
+        </div>
+        <div class="hand-cards" id="player-hand"></div>
+      </footer>
+
+      <!-- Dramatic Gothic Skill Cut-In Overlay -->
+      <div class="skill-cutin hidden" id="skill-cutin">
+        <div class="cutin-band">
+          <img id="cutin-img" class="cutin-portrait" alt="技能特寫" />
+          <div class="cutin-text">
+            <div class="cutin-char" id="cutin-char">VALDE · 瓦爾德</div>
+            <div class="cutin-name" id="cutin-name">【精神力吸收】</div>
+            <div class="cutin-desc" id="cutin-desc">ATK+9，造成傷害的一半轉化為自身 HP</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Character Switch / KO Replacement Modal -->
+      <div class="modal-backdrop hidden" id="switch-modal">
+        <div class="gothic-modal">
+          <h3 id="switch-modal-title">選擇替補上場的人偶</h3>
+          <p class="modal-sub" id="switch-modal-sub">請點選一名存活的後備角色投入戰場：</p>
+          <div class="switch-choices" id="switch-choices"></div>
+          <button id="btn-switch-cancel" class="g-btn g-btn-ghost hidden">取消</button>
+        </div>
+      </div>
+
+      <!-- Victory / Defeat Result Modal -->
+      <div class="modal-backdrop hidden" id="result-modal">
+        <div class="gothic-modal result-card">
+          <div class="result-crest" id="result-crest">⚜</div>
+          <h2 class="result-title" id="result-title">VICTORY</h2>
+          <p class="result-sub" id="result-sub">你擊潰了聖域中的所有敵方人偶！</p>
+          <div class="result-stats" id="result-stats"></div>
+          <div class="result-actions">
+            <button id="btn-result-rematch" class="g-btn g-btn-crimson">⚔ 再次決鬥</button>
+            <button id="btn-result-next" class="g-btn g-btn-gold hidden">✦ 挑戰下一聖域</button>
+            <button id="btn-result-lobby" class="g-btn">🏰 返回編成大廳</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Rules Modal -->
+    <div class="modal-backdrop hidden" id="rules-modal">
+      <div class="gothic-modal rules-card">
+        <h3>⚜ UNLIGHT 核心對決規則</h3>
+        <ul class="rules-list">
+          <li><strong>雙面行動卡（核心精髓）</strong>：每張牌都有<strong>正面（上）</strong>與<strong>反面（下）</strong>。點擊牌中央的 <strong>🔄</strong> 或<strong>右鍵</strong>可 180° 翻轉，靈活切換 ⚔劍／✦槍／⛨盾／❖移／★特！</li>
+          <li><strong>移動階段（Move）</strong>：出「❖移」牌比拚移動值，高者奪得<strong>👑 先攻權</strong>並決定拉近／拉遠距離；也可選擇「⇄ 換人」切換後備人偶。</li>
+          <li><strong>三距離與攻防規則</strong>：<strong>近距離</strong>只有 ⚔劍卡計入攻擊；<strong>中／遠距離</strong>只有 ✦槍卡計入攻擊；防禦階段則是 ⛨盾卡計入防禦。</li>
+          <li><strong>角色必殺技自動發動</strong>：當你放上桌的牌滿足角色技能的距離與點數條件（例如「近・劍3↑ 移1↑」），該技能欄會亮起<strong>金色光芒</strong>，按下 OK 即觸發華麗特寫！</li>
+          <li><strong>攻防擲骰對決（Dice Clash）</strong>：總 ATK 與總 DEF 化為等量 6 面骰同時擲出（攻擊骰 1/2 命中⚔、防禦骰 1/3 格擋⛨），相抵後的淨命中數即為造成的實際傷害！</li>
+        </ul>
+        <button id="btn-rules-close" class="g-btn g-btn-crimson">瞭解，投入決鬥！</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

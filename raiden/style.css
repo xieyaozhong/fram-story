@@ -385,7 +385,8 @@ html, body {
 .p-farm  { background: linear-gradient(180deg, #43a84a, #246c2a); }
 .p-aqua  { background: linear-gradient(180deg, #1b99c4, #0f5680); }
 .p-joker { background: linear-gradient(180deg, #8b3dd4, #4e1984); }
-.p-mario { background: linear-gradient(180deg, #f29a24, #c4440e); }
+.p-mario   { background: linear-gradient(180deg, #f29a24, #c4440e); }
+.p-unlight { background: linear-gradient(180deg, #5e2a74, #291038); border-color: #d6b267; }
 
 #pause-overlay, #end-overlay {
   justify-content: center;
