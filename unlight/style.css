@@ -202,12 +202,14 @@ html, body {
 
 .roster-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding-right: 2px;
+  padding: 2px 4px 2px 2px;
+  scrollbar-width: thin;
+  scrollbar-color: #8c6a32 #120c1c;
 }
 .roster-card {
   position: relative;
@@ -219,8 +221,12 @@ html, body {
   display: flex;
   flex-direction: column;
   transition: transform 0.12s ease, border-color 0.14s ease, box-shadow 0.14s ease;
-  min-height: 152px;
+  min-height: 138px;
   box-shadow: inset 0 0 0 1px rgba(255, 232, 168, 0.25), 0 6px 14px rgba(0, 0, 0, 0.72);
+}
+.roster-card.stacia-featured {
+  border-color: #ff4a68;
+  box-shadow: 0 0 14px rgba(255, 58, 92, 0.55), inset 0 0 0 1px rgba(255, 224, 152, 0.45);
 }
 .roster-card::after {
   content: '';
@@ -495,14 +501,14 @@ html, body {
 .ul-char-wing {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   min-height: 0;
   z-index: 3;
 }
 
 .ul-full-card {
   position: relative;
-  height: 214px;
+  height: 194px;
   border-radius: 8px;
   overflow: hidden;
   border: 2px solid var(--brass);
@@ -596,7 +602,7 @@ html, body {
 .st-atk { background: rgba(136, 20, 36, 0.78); color: #ffbab6; }
 .st-def { background: rgba(20, 76, 114, 0.78); color: #a4ecff; }
 
-.status-row { display: flex; flex-wrap: wrap; gap: 4px; min-height: 18px; flex-shrink: 0; }
+.status-row { display: flex; flex-wrap: wrap; gap: 4px; min-height: 16px; flex-shrink: 0; }
 .status-chip {
   font-size: 10px;
   font-weight: 900;
@@ -612,15 +618,15 @@ html, body {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: 1px 4px 1px 1px;
+  padding: 1px 3px 1px 1px;
   scrollbar-width: thin;
   scrollbar-color: #8c6a32 #120c1c;
 }
 .skill-row {
-  padding: 4px 7px;
+  padding: 3px 6px;
   border-radius: 4px;
   background: linear-gradient(90deg, rgba(24, 16, 36, 0.92), rgba(14, 10, 24, 0.88));
   border: 1px solid rgba(201, 164, 92, 0.32);
@@ -658,7 +664,7 @@ html, body {
   font-weight: 900;
 }
 .req-pip .sym-svg { width: 11px; height: 11px; display: block; }
-.sk-desc { font-size: 9.5px; color: #d2c6b0; line-height: 1.25; margin-top: 2px; }
+.sk-desc { font-size: 9px; color: #d2c6b0; line-height: 1.2; margin-top: 1px; }
 
 /* ==================== CENTER CATHEDRAL BRIDGE & FLOATING CARD TABLE ==================== */
 .ul-bridge-center {

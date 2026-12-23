@@ -214,10 +214,10 @@ function renderLobby() {
   for (const ch of CHARACTERS) {
     const selIdx = save.deck.indexOf(ch.id);
     const card = document.createElement('div');
-    card.className = 'roster-card' + (selIdx >= 0 ? ' selected' : '');
+    card.className = 'roster-card' + (selIdx >= 0 ? ' selected' : '') + (ch.id === 'stacia' ? ' stacia-featured' : '');
     card.dataset.charId = ch.id;
     card.innerHTML = `
-      <span class="roster-badge">${ch.level}</span>
+      <span class="roster-badge">${ch.id === 'stacia' ? '★ NEW' : ch.level}</span>
       ${selIdx >= 0 ? `<span class="roster-order">${selIdx + 1}</span>` : ''}
       <span class="roster-hp-gem">♥ ${ch.maxHp}</span>
       <img src="${ch.portrait}" alt="${ch.name}" />
@@ -298,7 +298,7 @@ function renderQuests() {
 // ==================== DUEL LAUNCH & RENDERING ====================
 function startDuel(questId = save.questId) {
   audio.unlock();
-  const isBossQuest = questId === 'q4' || questId === 'q5';
+  const isBossQuest = questId === 'q4' || questId === 'q5' || questId === 'q6';
   audio.playTrack(isBossQuest ? 'boss' : 'duel');
   syncAudioUI();
   audio.sfx('skill_cutin');

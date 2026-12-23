@@ -280,9 +280,9 @@ export class UnlightEngine {
     const ctx = {
       self, enemy, counts,
       atkBonus: 0, defBonus: 0, movBonus: 0, enemyDefBonus: 0,
-      forceInit: false, forceRange: null,
-      lifesteal: 0, thornCounter: 0, alwaysCounter: 0,
-      directDmgOut: 0,
+      forceInit: false, forceRange: null, pushBackAfterDef: false,
+      lifesteal: 0, thornCounter: 0, thornHeal: 0, alwaysCounter: 0,
+      directDmgOut: 0, directAllOut: 0,
       events,
       drawCards: (n) => {
         if (dryRun) return;
@@ -307,12 +307,32 @@ export class UnlightEngine {
         const diff = self.hp - before;
         if (diff > 0) events.push(`${self.name} 回復了 ${diff} HP`);
       },
+      healTeam: (n) => {
+        if (dryRun) return;
+        let total = 0;
+        for (const m of this.sides[side].team) {
+          if (!m.alive) continue;
+          const b = m.hp;
+          m.hp = Math.min(m.maxHp, m.hp + n);
+          total += m.hp - b;
+        }
+        if (total > 0) events.push(`全隊縫合回復共 ${total} HP！`);
+      },
       cleanseSelf: () => {
         if (dryRun) return;
         for (const k of Object.keys(self.statuses)) {
           if (!STATUS_INFO[k]?.good) delete self.statuses[k];
         }
         events.push(`${self.name} 淨化了所有負面狀態`);
+      },
+      stripEnemyDefBuff: () => {
+        if (dryRun || !enemy) return false;
+        if (enemy.statuses.defUp) {
+          delete enemy.statuses.defUp;
+          events.push(`破除了 ${enemy.name} 的防禦強化！`);
+          return true;
+        }
+        return false;
       },
       selfDamage: (n, nonLethal = true) => {
         if (dryRun || !self.alive) return;
@@ -326,6 +346,11 @@ export class UnlightEngine {
         ctx.directDmgOut += n;
         if (dryRun) return;
         events.push(`直傷貫穿 ${n} 點！`);
+      },
+      directDamageAll: (n) => {
+        ctx.directAllOut += n;
+        if (dryRun) return;
+        events.push(`全體貫穿直傷 ${n} 點！`);
       },
       addSelfStatus: (k, turns, val = 1) => {
         if (dryRun) return;
@@ -341,6 +366,12 @@ export class UnlightEngine {
         if (!enemy) return false;
         return Object.keys(enemy.statuses).some((k) => !STATUS_INFO[k]?.good && enemy.statuses[k].turns > 0);
       },
+      selfHasBuff: () => {
+        if (!self) return false;
+        return Object.keys(self.statuses).some((k) => STATUS_INFO[k]?.good && self.statuses[k].turns > 0);
+      },
+      selfStatusCount: () => Object.values(self?.statuses || {}).filter((v) => v && v.turns > 0).length,
+      enemyHandCount: () => this.sides[opp].hand.length,
     };
     return ctx;
   }
@@ -384,6 +415,14 @@ export class UnlightEngine {
     const eCtx = this._makeSkillCtx('enemy', eSum.counts, false);
     for (const sk of pSkills) sk.apply(pCtx);
     for (const sk of eSkills) sk.apply(eCtx);
+
+    // Apply any Move-Phase direct or AoE damage (e.g. Bella's Soul-Melt Rain, Margaret's Hell Bell)
+    const applyMoveDmg = (ctx, targetSide) => {
+      if (ctx.directDmgOut > 0) this._applyDamage(targetSide, ctx.directDmgOut, '移動技直傷');
+      if (ctx.directAllOut > 0) this._applyTeamDirectDamage(targetSide, ctx.directAllOut, '全體直傷');
+    };
+    applyMoveDmg(pCtx, 'enemy');
+    applyMoveDmg(eCtx, 'player');
 
     const pMov = pSwitched ? 0 : Math.max(0, pSum.sums.move + (pAct.statuses.movUp?.val || 0) - (pAct.statuses.paralyze ? 2 : 0) + pCtx.movBonus);
     const eMov = eSwitched ? 0 : Math.max(0, eSum.sums.move + (eAct.statuses.movUp?.val || 0) - (eAct.statuses.paralyze ? 2 : 0) + eCtx.movBonus);
@@ -434,6 +473,21 @@ export class UnlightEngine {
     for (const sk of pSkills) this._log(`★ 我方發動移動技【${sk.name}】！`, 'skill');
     for (const sk of eSkills) this._log(`★ 敵方發動移動技【${sk.name}】！`, 'skill');
 
+    // Handle any KO caused by Move-Phase AoE/direct damage before entering Combat!
+    if (this._checkTeamWipe()) {
+      void pChar; void eChar;
+      return moveRes;
+    }
+    if (!this.activeChar('enemy')?.alive) {
+      const nIdx = this.sides.enemy.team.findIndex((c) => c.alive);
+      if (nIdx >= 0) this.sides.enemy.activeIdx = nIdx;
+    }
+    if (!this.activeChar('player')?.alive) {
+      const alive = this.sides.player.team.map((c, i) => (c.alive ? i : -1)).filter((i) => i >= 0);
+      if (alive.length === 1) this.sides.player.activeIdx = alive[0];
+      else if (alive.length > 1) { this.phase = 'need_switch'; void pChar; void eChar; return moveRes; }
+    }
+
     // Enter Half 1 of Combat!
     this.half = 1;
     this._enterCombatHalf();
@@ -481,6 +535,21 @@ export class UnlightEngine {
       dice.push({ face, success });
     }
     return { dice, hits };
+  }
+
+  _applyTeamDirectDamage(side, amount, cause = '全體直傷') {
+    if (amount <= 0) return;
+    const s = this.sides[side];
+    for (const ch of s.team) {
+      if (!ch.alive) continue;
+      let next = ch.hp - amount;
+      if (next <= 0 && ch.statuses.undying && ch.statuses.undying.turns > 0) next = 1;
+      ch.hp = Math.max(0, next);
+      if (ch.hp <= 0) {
+        ch.alive = false;
+        this._log(`☠ ${ch.name} 受到 ${cause} 陣亡！`, 'ko');
+      }
+    }
   }
 
   _applyDamage(side, amount, cause = '攻擊') {
@@ -571,12 +640,27 @@ export class UnlightEngine {
           lifestealHeal = atkChar.hp - b4;
         }
       }
-      // Counter-damage skills (Albert's Thorn Forest on full block / Cain's Counter)
-      const counterAmt = (rawNet === 0 ? dCtx.thornCounter : 0) + dCtx.alwaysCounter;
+      // Counter-damage skills (Albert's Thorn Forest / Cain's Counter / Stacia's End of Fate!)
+      const fullBlock = rawNet === 0;
+      const counterAmt = (fullBlock ? dCtx.thornCounter : 0) + dCtx.alwaysCounter;
       if (counterAmt > 0 && atkChar.alive) {
         const rc = this._applyDamage(atkSide, counterAmt, '防禦反擊');
         counterDmg = rc.dealt;
         atkKo = rc.ko;
+      }
+      if (fullBlock && dCtx.thornHeal > 0 && defChar.alive) {
+        defChar.hp = Math.min(defChar.maxHp, defChar.hp + dCtx.thornHeal);
+      }
+      if (dCtx.pushBackAfterDef && defChar.alive) {
+        const ri = RANGE_ORDER.indexOf(this.range);
+        if (ri < 2) {
+          this.range = RANGE_ORDER[ri + 1];
+          dCtx.events.push(`防禦翻滾拉開至 ${RANGES[this.range].label}！`);
+        }
+      }
+      if (dCtx.forceRange && defChar.alive) {
+        this.range = dCtx.forceRange;
+        dCtx.events.push(`強制切換距離至 ${RANGES[this.range].label}！`);
       }
     }
 

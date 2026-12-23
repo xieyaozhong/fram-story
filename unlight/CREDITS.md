@@ -4,7 +4,7 @@ All character portraits and arena artwork in `unlight/assets/` are **100% origin
 
 | Files | Source |
 | --- | --- |
-| `assets/portraits/albert.jpg`, `valde.jpg`, `cain.jpg`, `lilith.jpg`, `silas.jpg`, `fenrir.jpg`, `raine.jpg`, `chrono.jpg` | Original dark-Victorian gothic anime character card portraits generated with Nano Banana and sliced/optimized via Python/PIL. |
+| `assets/portraits/*.jpg` (20 characters: `albert`..`stacia`) | 20 original dark-Victorian gothic anime character card portraits generated with Nano Banana and sliced/optimized via Python/PIL. |
 | `assets/bg/arena_moonlit.jpg` | Original 16:9 dark-Victorian moonlit gothic cathedral courtyard duel backdrop generated with Nano Banana. |
 
 Audio synthesis (`src/audio.js`) is 100% procedural WebAudio (harpsichord, cello, dice, and UI effects).
