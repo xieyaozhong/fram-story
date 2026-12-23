@@ -1,11 +1,13 @@
 // Unlight Tribute — Original Gothic-Doll Character Cards, 32 Skills, Bosses, Quests & Double-Sided Action Deck
 
+// Authentic Original Unlight 5-Color Action Card Palette:
+// Red = Sword (劍), Green = Gun (槍), Blue = Shield (盾), Purple = Move (移), Gold = Special (特)!
 export const CARD_TYPES = {
-  sword:   { id: 'sword',   name: '劍', icon: '⚔', color: '#e64949', bg: '#4a141c', desc: '近距離攻擊值' },
-  gun:     { id: 'gun',     name: '槍', icon: '✦', color: '#4fb8ff', bg: '#132d4a', desc: '中／遠距離攻擊值' },
-  shield:  { id: 'shield',  name: '盾', icon: '⛨', color: '#5be09e', bg: '#123d2d', desc: '防禦階段防禦值' },
-  move:    { id: 'move',    name: '移', icon: '❖', color: '#c48aff', bg: '#2f194a', desc: '移動值與搶先攻權' },
-  special: { id: 'special', name: '特', icon: '★', color: '#ffd966', bg: '#4a3812', desc: '發動角色必殺技' },
+  sword:   { id: 'sword',   name: '劍', icon: '⚔', color: '#c62432', bg: '#4a141c', desc: '近距離攻擊值（紅劍）' },
+  gun:     { id: 'gun',     name: '槍', icon: '✦', color: '#1f8c54', bg: '#123d2a', desc: '中／遠距離攻擊值（綠槍）' },
+  shield:  { id: 'shield',  name: '盾', icon: '⛨', color: '#1e62b8', bg: '#132d4a', desc: '防禦階段防禦值（藍盾）' },
+  move:    { id: 'move',    name: '移', icon: '❖', color: '#7d38ad', bg: '#2f194a', desc: '移動值與搶先攻權（紫移）' },
+  special: { id: 'special', name: '特', icon: '★', color: '#d49616', bg: '#4a3812', desc: '發動角色必殺技（金特）' },
 };
 
 export const RANGES = {

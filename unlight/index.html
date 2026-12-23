@@ -154,26 +154,19 @@
               </div>
             </div>
 
-            <!-- In-Arena Floating Cobblestone Dice Clash Stage (Characters & Side Cards Stay Visible!) -->
-            <div class="dice-overlay hidden" id="dice-overlay">
-              <div class="dice-modal">
-                <div class="dice-header" id="dice-header">⚔ 攻防擲骰對決 ⛨</div>
-                <div class="dice-sides">
-                  <div class="dice-block dice-atk">
-                    <div class="dice-label" id="dice-atk-label">ATK 14</div>
-                    <div class="dice-tray" id="dice-atk-tray"></div>
-                    <div class="dice-tally" id="dice-atk-tally">⚔ 0 命中</div>
-                  </div>
-                  <div class="dice-vs">VS</div>
-                  <div class="dice-block dice-def">
-                    <div class="dice-label" id="dice-def-label">DEF 9</div>
-                    <div class="dice-tray" id="dice-def-tray"></div>
-                    <div class="dice-tally" id="dice-def-tally">⛨ 0 防禦</div>
-                  </div>
+            <!-- Authentic Unlight 3D Physical Tumbling White/Black Dice Directly on the Moonlit Cobblestones! -->
+            <div class="dice-stage-overlay hidden" id="dice-overlay">
+              <canvas id="dice-canvas" class="dice-3d-canvas"></canvas>
+              <div class="dice-ribbon" id="dice-ribbon">
+                <div class="dr-top">
+                  <span class="dr-side dr-atk" id="dice-atk-label">⬜ ATK 14 · ⚔ 0</span>
+                  <strong class="dr-verdict" id="dice-result">3D 白骰與黑骰翻滾結算中…</strong>
+                  <span class="dr-side dr-def" id="dice-def-label">⬛ DEF 9 · ⛨ 0</span>
                 </div>
-                <div class="dice-result" id="dice-result">結算傷害中…</div>
-                <div class="dice-notes" id="dice-notes"></div>
-                <button id="btn-dice-next" class="g-btn g-btn-crimson">▶ 繼續下一步</button>
+                <div class="dr-bottom">
+                  <span class="dr-notes" id="dice-notes"></span>
+                  <button id="btn-dice-next" class="g-btn g-btn-sm g-btn-crimson">▶ 繼續下一步</button>
+                </div>
               </div>
             </div>
           </div>

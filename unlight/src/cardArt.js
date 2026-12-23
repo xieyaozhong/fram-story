@@ -14,30 +14,30 @@ export const SYMBOL_SVG = {
     <circle cx="8" cy="40" r="2.6" fill="#ffd978" stroke="#2e1d08" stroke-width="1.2"/>
   </svg>`,
 
-  // Ornate Victorian Flintlock Pistol (Prussian Blue)
+  // Ornate Victorian Flintlock Pistol (Authentic Unlight EMERALD GREEN!)
   gun: `<svg viewBox="0 0 48 48" class="sym-svg sym-gun" aria-hidden="true">
     <defs>
       <linearGradient id="gGn" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#9fe0ff"/><stop offset="50%" stop-color="#1e68b8"/><stop offset="100%" stop-color="#0b284d"/>
+        <stop offset="0%" stop-color="#8affc4"/><stop offset="48%" stop-color="#1c8c52"/><stop offset="100%" stop-color="#083820"/>
       </linearGradient>
     </defs>
-    <path d="M8 17H39L41 21H26L23 26H16L13 36C12 39 8 40 7 37L10 25L8 22Z" fill="url(#gGn)" stroke="#07182e" stroke-width="1.6" stroke-linejoin="round"/>
-    <path d="M13 19H38" stroke="#d4f2ff" stroke-width="1.2" opacity="0.75"/>
+    <path d="M8 17H39L41 21H26L23 26H16L13 36C12 39 8 40 7 37L10 25L8 22Z" fill="url(#gGn)" stroke="#062414" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M13 19H38" stroke="#d4ffe8" stroke-width="1.2" opacity="0.82"/>
     <path d="M17 26C19 29 22 29 23 26" fill="none" stroke="#d8b05c" stroke-width="1.8"/>
     <circle cx="38" cy="14" r="2.2" fill="#ffe285"/>
     <path d="M38 9V11M43 14H41M41.5 10.5L40 12" stroke="#ffe285" stroke-width="1.4" stroke-linecap="round"/>
   </svg>`,
 
-  // Heraldic Gothic Kite Shield (Emerald)
+  // Heraldic Gothic Kite Shield (Authentic Unlight ROYAL SAPPHIRE BLUE!)
   shield: `<svg viewBox="0 0 48 48" class="sym-svg sym-shield" aria-hidden="true">
     <defs>
       <linearGradient id="gSh" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#9bffcc"/><stop offset="50%" stop-color="#1e8e5c"/><stop offset="100%" stop-color="#0a3b26"/>
+        <stop offset="0%" stop-color="#9fe0ff"/><stop offset="48%" stop-color="#1e66bd"/><stop offset="100%" stop-color="#092550"/>
       </linearGradient>
     </defs>
-    <path d="M24 5L39 11V24C39 34 32 40 24 44C16 40 9 34 9 24V11L24 5Z" fill="url(#gSh)" stroke="#082417" stroke-width="1.8"/>
+    <path d="M24 5L39 11V24C39 34 32 40 24 44C16 40 9 34 9 24V11L24 5Z" fill="url(#gSh)" stroke="#061936" stroke-width="1.8"/>
     <path d="M24 9L35 13.5V23.5C35 31 30 36 24 39.5C18 36 13 31 13 23.5V13.5L24 9Z" fill="none" stroke="#e2c275" stroke-width="1.4"/>
-    <path d="M24 12V36M15 21H33" stroke="#d6ffe9" stroke-width="2" opacity="0.85"/>
+    <path d="M24 12V36M15 21H33" stroke="#d8f2ff" stroke-width="2" opacity="0.9"/>
   </svg>`,
 
   // Winged Compass / Boot Emblem for Move (Amethyst)

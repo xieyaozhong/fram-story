@@ -1,16 +1,10 @@
 import { CARD_TYPES, CHARACTERS, CHAR_MAP, QUESTS, RANGES, SQUAD_PRESETS, STATUS_INFO } from './data.js';
 import { UnlightEngine, activeFace } from './engine.js';
 import { UnlightAudio } from './audio.js';
-import { SYMBOL_SVG, CARD_BACK_SVG, DIE_ATK_SVG, DIE_DEF_SVG, CHARACTER_LORE, renderReqPips } from './cardArt.js';
+import { SYMBOL_SVG, CARD_BACK_SVG, CHARACTER_LORE, renderReqPips } from './cardArt.js';
+import { UnlightDice3D } from './dice3d.js';
 
 const SAVE_KEY = 'unlight_tribute_save_v1';
-const PARCHMENT_INK = {
-  sword:   '#9e1422',
-  gun:     '#124f94',
-  shield:  '#126b44',
-  move:    '#5d2182',
-  special: '#9c620a',
-};
 
 const audio = new UnlightAudio();
 const engine = new UnlightEngine();
@@ -79,16 +73,14 @@ const deckStackCount = $('deck-stack-count');
 const combatLogEl = $('combat-log');
 
 const diceOverlay = $('dice-overlay');
-const diceHeader = $('dice-header');
+const diceCanvas = $('dice-canvas');
 const diceAtkLabel = $('dice-atk-label');
 const diceDefLabel = $('dice-def-label');
-const diceAtkTray = $('dice-atk-tray');
-const diceDefTray = $('dice-def-tray');
-const diceAtkTally = $('dice-atk-tally');
-const diceDefTally = $('dice-def-tally');
 const diceResult = $('dice-result');
 const diceNotes = $('dice-notes');
 const btnDiceNext = $('btn-dice-next');
+const dice3d = new UnlightDice3D(diceCanvas);
+window.addEventListener('resize', () => dice3d.resize());
 
 const skillCutin = $('skill-cutin');
 const cutinImg = $('cutin-img');
@@ -317,6 +309,7 @@ function startDuel(questId = save.questId) {
   engine.startMatch(save.deck, arg);
   lobbyScreen.classList.add('hidden');
   duelScreen.classList.remove('hidden');
+  dice3d.stop();
   diceOverlay.classList.add('hidden');
   resultModal.classList.add('hidden');
   switchModal.classList.add('hidden');
@@ -448,36 +441,37 @@ function renderFighterWing(el, side, readySkillIds) {
   if (cardBox) cardBox.onclick = () => openTarotCardModal(cardBox.dataset.zoomChar, cardBox.dataset.zoomLv);
 }
 
-function makeActionCardEl(card, mini = false) {
-  const top = activeFace(card);
-  const bot = card.flipped ? card.top : card.bottom;
+function makeActionCardEl(card, mini = false, revealedOnly = false) {
+  const top = revealedOnly ? card : activeFace(card);
+  const bot = revealedOnly ? null : (card.flipped ? card.top : card.bottom);
   const ti = CARD_TYPES[top.type];
-  const bi = CARD_TYPES[bot.type];
-  const tInk = PARCHMENT_INK[top.type] || '#2c180c';
-  const bInk = PARCHMENT_INK[bot.type] || '#2c180c';
+  const bi = bot ? CARD_TYPES[bot.type] : null;
 
   const el = document.createElement('div');
-  el.className = 'action-card' + (mini ? ' mini' : '') + (lastFlippedUid === card.uid ? ' spin-flip' : '');
-  el.dataset.uid = String(card.uid);
+  el.className = 'action-card'
+    + (mini ? ' mini' : '')
+    + (revealedOnly ? ' revealed-enemy' : '')
+    + (!revealedOnly && lastFlippedUid === card.uid ? ' spin-flip' : '');
+  if (card.uid) el.dataset.uid = String(card.uid);
 
   const ph = engine.phase;
   const want = ph === 'move' ? 'move' : ph === 'atk' ? RANGES[engine.range].weapon : ph === 'def' ? 'shield' : '';
-  if (!mini && (top.type === want || top.type === 'special')) el.classList.add('useful');
+  if (!mini && !revealedOnly && (top.type === want || top.type === 'special')) el.classList.add('useful');
 
   el.innerHTML = `
-    <div class="ac-top" style="color:${tInk}">
+    <div class="ac-top ac-half-${top.type}">
+      <span class="ac-corner-num">${top.val}</span>
+      <span class="ac-corner-tag">${ti.name}</span>
       ${SYMBOL_SVG[top.type]}
-      <div class="ac-num-col">
-        <span class="ac-val">${top.val}</span>
-        <span class="ac-type">${ti.name}</span>
-      </div>
     </div>
-    <div class="ac-mid"><button type="button" class="flip-btn" title="180° 翻轉雙面牌">🔄 翻轉</button></div>
-    <div class="ac-bot" style="color:${bInk}">
+    <div class="ac-mid">${revealedOnly ? '' : '<button type="button" class="flip-btn" title="180° 旋轉翻面">↻</button>'}</div>
+    ${bot ? `<div class="ac-bot ac-half-${bot.type}">
+      <span class="ac-corner-num">${bot.val}</span>
+      <span class="ac-corner-tag">${bi.name}</span>
       ${SYMBOL_SVG[bot.type]}
-      <span class="ac-bot-val">${bot.val}</span>
-      <span class="ac-bot-lbl">${bi.name}</span>
-    </div>`;
+    </div>` : ''}`;
+
+  if (revealedOnly) return el;
 
   const doFlip = () => {
     if (animating) return;
@@ -699,6 +693,18 @@ async function handleCommitCombat() {
 
   if (res.triggeredSkills.length) await playSkillCutins(res.triggeredSkills);
 
+  // Reveal BOTH Player's and Enemy's exact played parchment cards face-up on the duel table!
+  const pUsed = res.atkSide === 'player' ? res.atkUsed : res.defUsed;
+  const eUsed = res.atkSide === 'enemy' ? res.atkUsed : res.defUsed;
+  playerTableCards.innerHTML = '';
+  enemyTableCards.innerHTML = '';
+  if (pUsed.length) pUsed.forEach((f) => playerTableCards.appendChild(makeActionCardEl(f, true, true)));
+  else playerTableCards.innerHTML = '<span class="table-empty">未出牌</span>';
+  if (eUsed.length) eUsed.forEach((f) => enemyTableCards.appendChild(makeActionCardEl(f, true, true)));
+  else enemyTableCards.innerHTML = '<span class="table-empty">未出牌</span>';
+  playerStatLive.textContent = res.atkSide === 'player' ? `⚔ ATK ${res.atkTotal}` : `⛨ DEF ${res.defTotal}`;
+  enemyStatLive.textContent = res.atkSide === 'enemy' ? `⚔ ATK ${res.atkTotal}` : `⛨ DEF ${res.defTotal}`;
+
   const atkEl = res.atkSide === 'player' ? standeePlayer : standeeEnemy;
   const defEl = res.defSide === 'player' ? standeePlayer : standeeEnemy;
   if (res.attackActive) {
@@ -706,81 +712,74 @@ async function handleCommitCombat() {
     setTimeout(() => atkEl.classList.remove('lunge-right', 'lunge-left'), 420);
   }
 
-  diceHeader.textContent = `${res.atkChar.name} ⚔ 攻防擲骰對決 ⛨ ${res.defChar.name}`;
-  diceAtkLabel.textContent = `${res.atkChar.name} · ATK ${res.atkTotal}`;
-  diceDefLabel.textContent = `${res.defChar.name} · DEF ${res.defTotal}`;
-  diceAtkTray.innerHTML = '';
-  diceDefTray.innerHTML = '';
-
-  if (!res.attackActive) {
-    diceAtkTray.innerHTML = '<span class="table-empty">放棄攻擊（0 骰）</span>';
-    diceDefTray.innerHTML = '<span class="table-empty">無需防禦</span>';
-    diceAtkTally.textContent = '⚔ 0 命中';
-    diceDefTally.textContent = '⛨ 0 防禦';
-    diceResult.textContent = `${res.atkChar.name} 本回放棄攻擊！`;
-  } else {
-    audio.sfx('dice_roll');
-    res.atkDice.forEach((d, idx) => {
-      const el = document.createElement('div');
-      el.className = 'die ' + (d.success ? 'hit-atk' : 'miss');
-      el.style.animationDelay = `${Math.min(0.42, idx * 0.024)}s`;
-      el.innerHTML = d.success ? DIE_ATK_SVG : '·';
-      diceAtkTray.appendChild(el);
-    });
-    res.defDice.forEach((d, idx) => {
-      const el = document.createElement('div');
-      el.className = 'die ' + (d.success ? 'hit-def' : 'miss');
-      el.style.animationDelay = `${Math.min(0.42, idx * 0.024)}s`;
-      el.innerHTML = d.success ? DIE_DEF_SVG : '·';
-      diceDefTray.appendChild(el);
-    });
-    diceAtkTally.textContent = `⚔ ${res.atkHits} 命中`;
-    diceDefTally.textContent = `⛨ ${res.defBlocks} 防禦`;
-    diceResult.textContent = res.totalDmgToDef > 0
-      ? `⚔ 命中 ${res.atkHits} － 防禦 ${res.defBlocks}${res.directDealt ? ` ＋ 直傷 ${res.directDealt}` : ''} ⇒ 造成 ${res.totalDmgToDef} 點傷害！`
-      : `⛨ 完美格擋！（命中 ${res.atkHits} vs 防禦 ${res.defBlocks}，0 傷害）`;
-  }
-
-  const extra = [];
-  if (res.lifestealHeal > 0) extra.push(`♥ ${res.atkChar.name} 吸血回復 +${res.lifestealHeal} HP`);
-  if (res.counterDmg > 0) extra.push(`⚡ ${res.defChar.name} 反擊造成 ${res.counterDmg} 點直傷`);
-  if (res.defKo) extra.push(`☠ ${res.defChar.name} 遭到擊倒！`);
-  if (res.atkKo) extra.push(`☠ ${res.atkChar.name} 反傷陣亡！`);
-  diceNotes.textContent = [...extra, ...res.notes].slice(0, 4).join(' ｜ ');
-
+  diceAtkLabel.textContent = `⬜ ${res.atkChar.name} ATK ${res.atkTotal}`;
+  diceDefLabel.textContent = `⬛ ${res.defChar.name} DEF ${res.defTotal}`;
   diceOverlay.classList.remove('hidden');
   btnDiceNext.disabled = true;
-  await sleep(420);
 
-  if (res.totalDmgToDef > 0) {
-    audio.sfx(res.defKo ? 'char_ko' : 'dice_hit');
-    defEl.classList.add('hit-shake');
-    showStandeeFloat(res.defSide, `-${res.totalDmgToDef}`);
-    setTimeout(() => defEl.classList.remove('hit-shake'), 450);
-  } else if (res.attackActive) {
-    audio.sfx('dice_block');
-    showStandeeFloat(res.defSide, 'BLOCK', 'block');
+  const extra = [];
+  if (res.lifestealHeal > 0) extra.push(`♥ ${res.atkChar.name} 吸血 +${res.lifestealHeal} HP`);
+  if (res.counterDmg > 0) extra.push(`⚡ ${res.defChar.name} 反擊 ${res.counterDmg} 點直傷`);
+  if (res.defKo) extra.push(`☠ ${res.defChar.name} 陣亡！`);
+  if (res.atkKo) extra.push(`☠ ${res.atkChar.name} 反傷陣亡！`);
+  diceNotes.textContent = [...extra, ...res.notes].slice(0, 3).join(' ｜ ');
+
+  if (!res.attackActive) {
+    dice3d.stop();
+    diceResult.textContent = `${res.atkChar.name} 本回放棄攻擊（0 白骰）`;
+    btnDiceNext.disabled = false;
+    animating = false;
+    return;
   }
-  if (res.lifestealHeal > 0) {
-    audio.sfx('heal');
-    showStandeeFloat(res.atkSide, `+${res.lifestealHeal}`, 'heal');
-  }
-  if (res.counterDmg > 0) showStandeeFloat(res.atkSide, `-${res.counterDmg}`);
 
-  renderTopMedallions(topTeamPlayer, 'player');
-  renderTopMedallions(topTeamEnemy, 'enemy');
-  renderFighterWing(playerPanel, 'player', []);
-  renderFighterWing(enemyPanel, 'enemy', []);
-  renderCombatLog();
+  diceResult.textContent = '⬜ 白骰（攻）與 ⬛ 黑骰（防）翻滾對決中…';
+  audio.sfx('dice_roll');
 
-  btnDiceNext.disabled = false;
-  animating = false;
+  // Launch Authentic 3D Physical Tumbling White & Black Dice directly onto the Moonlit Cobblestones!
+  dice3d.roll({
+    atkSide: res.atkSide,
+    atkDice: res.atkDice,
+    defDice: res.defDice,
+    onClashImpact: () => {
+      diceAtkLabel.textContent = `⬜ ${res.atkChar.name} ATK ${res.atkTotal} → ⚔ ${res.atkHits} 命中`;
+      diceDefLabel.textContent = `⬛ ${res.defChar.name} DEF ${res.defTotal} → ⛨ ${res.defBlocks} 防禦`;
+      diceResult.textContent = res.totalDmgToDef > 0
+        ? `⚔ 命中 ${res.atkHits} － ⛨ 防禦 ${res.defBlocks}${res.directDealt ? ` ＋ 直傷 ${res.directDealt}` : ''} ⇒ 造成 ${res.totalDmgToDef} 點傷害！`
+        : `⛨ 完美格擋！（命中 ${res.atkHits} vs 防禦 ${res.defBlocks}，0 傷害）`;
+
+      if (res.totalDmgToDef > 0) {
+        audio.sfx(res.defKo ? 'char_ko' : 'dice_hit');
+        defEl.classList.add('hit-shake');
+        showStandeeFloat(res.defSide, `-${res.totalDmgToDef}`);
+        setTimeout(() => defEl.classList.remove('hit-shake'), 450);
+      } else {
+        audio.sfx('dice_block');
+        showStandeeFloat(res.defSide, 'BLOCK', 'block');
+      }
+      if (res.lifestealHeal > 0) {
+        audio.sfx('heal');
+        showStandeeFloat(res.atkSide, `+${res.lifestealHeal}`, 'heal');
+      }
+      if (res.counterDmg > 0) showStandeeFloat(res.atkSide, `-${res.counterDmg}`);
+
+      renderTopMedallions(topTeamPlayer, 'player');
+      renderTopMedallions(topTeamEnemy, 'enemy');
+      renderFighterWing(playerPanel, 'player', []);
+      renderFighterWing(enemyPanel, 'enemy', []);
+      renderCombatLog();
+    },
+    onSettled: () => {
+      btnDiceNext.disabled = false;
+      animating = false;
+    },
+  });
 }
 
 btnDiceNext.onclick = () => {
   if (animating) return;
   audio.unlock();
   audio.sfx('card_draw');
+  dice3d.stop();
   diceOverlay.classList.add('hidden');
   engine.advanceAfterClash();
   const pAlive = engine.sides.player.team.filter((c) => c.alive).length;
@@ -870,6 +869,7 @@ $('btn-result-lobby').onclick = () => {
   renderLobby();
 };
 $('btn-duel-exit').onclick = () => {
+  dice3d.stop();
   duelScreen.classList.add('hidden');
   lobbyScreen.classList.remove('hidden');
   audio.playTrack('lobby');
