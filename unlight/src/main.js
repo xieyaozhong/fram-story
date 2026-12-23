@@ -3,6 +3,7 @@ import { UnlightEngine, activeFace } from './engine.js';
 import { UnlightAudio } from './audio.js';
 import { SYMBOL_SVG, CARD_BACK_SVG, DIE_ATK_SVG, DIE_DEF_SVG, CHARACTER_LORE, renderReqPips } from './cardArt.js';
 
+const SAVE_KEY = 'unlight_tribute_save_v1';
 const PARCHMENT_INK = {
   sword:   '#9e1422',
   gun:     '#124f94',
@@ -11,12 +12,9 @@ const PARCHMENT_INK = {
   special: '#9c620a',
 };
 
-const SAVE_KEY = 'unlight_tribute_save_v1';
-
 const audio = new UnlightAudio();
 const engine = new UnlightEngine();
 
-// Persistent quest clear record & selected deck
 let save = loadSave();
 function loadSave() {
   try {
@@ -36,10 +34,8 @@ function persistSave() {
 
 let inspectedId = save.deck[0] || 'albert';
 let animating = false;
-let switchModalMode = null; // 'move_intent' | 'ko_replace'
 let lastFlippedUid = null;
 
-// DOM Elements
 const $ = (id) => document.getElementById(id);
 const lobbyScreen = $('lobby-screen');
 const duelScreen = $('duel-screen');
@@ -53,6 +49,8 @@ const clearCounter = $('clear-counter');
 const duelQuestName = $('duel-quest-name');
 const duelTurn = $('duel-turn');
 const duelDeck = $('duel-deck');
+const topTeamPlayer = $('top-team-player');
+const topTeamEnemy = $('top-team-enemy');
 const rangeTrack = $('range-track');
 const playerPanel = $('player-panel');
 const enemyPanel = $('enemy-panel');
@@ -76,6 +74,9 @@ const enemyTableCards = $('enemy-table-cards');
 const cmdBar = $('cmd-bar');
 const playerHand = $('player-hand');
 const handCount = $('hand-count');
+const deckStackVisual = $('deck-stack-visual');
+const deckStackCount = $('deck-stack-count');
+const combatLogEl = $('combat-log');
 
 const diceOverlay = $('dice-overlay');
 const diceHeader = $('dice-header');
@@ -114,12 +115,13 @@ const tarotCard3d = $('tarot-card-3d');
 const tarotFront = $('tarot-front');
 const tarotBack = $('tarot-back');
 
+deckStackVisual.innerHTML = CARD_BACK_SVG;
+
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
 function syncAudioUI() {
-  const txt = audio.muted ? '🔇 靜音' : '🔊 音樂';
-  $('btn-lobby-mute').textContent = txt;
-  $('btn-duel-mute').textContent = txt;
+  $('btn-lobby-mute').textContent = audio.muted ? '🔇 靜音' : '🔊 音樂';
+  $('btn-duel-mute').textContent = audio.muted ? '🔇' : '🔊';
   const tr = audio.getTrackMeta();
   const shortTitle = `♪ ${tr.title.split(' · ')[0]}`;
   $('btn-lobby-track').textContent = shortTitle;
@@ -180,7 +182,6 @@ function openTarotCardModal(charId, levelOverride = null) {
 
 // ==================== LOBBY RENDERING ====================
 function renderLobby() {
-  // Preset Squads
   presetRow.innerHTML = '';
   for (const pre of SQUAD_PRESETS) {
     const b = document.createElement('button');
@@ -188,7 +189,7 @@ function renderLobby() {
     b.textContent = pre.name;
     b.title = pre.desc;
     b.onclick = () => {
-      audio.unlock();
+      ensureLobbyMusic();
       audio.sfx('card_place');
       save.deck = [...pre.ids];
       inspectedId = pre.ids[0];
@@ -198,7 +199,6 @@ function renderLobby() {
     presetRow.appendChild(b);
   }
 
-  // Selected 3-Slot Strip
   selectedStrip.innerHTML = '';
   for (let i = 0; i < 3; i++) {
     const cid = save.deck[i];
@@ -218,7 +218,6 @@ function renderLobby() {
     selectedStrip.appendChild(slot);
   }
 
-  // 8-Character Gothic Roster Grid
   rosterGrid.innerHTML = '';
   for (const ch of CHARACTERS) {
     const selIdx = save.deck.indexOf(ch.id);
@@ -294,7 +293,7 @@ function renderQuests() {
         ${q.enemies.map((eid) => `<img src="${CHAR_MAP[eid].portrait}" alt="${CHAR_MAP[eid].name}" />`).join('')}
       </div>`;
     item.onclick = () => {
-      audio.unlock();
+      ensureLobbyMusic();
       audio.sfx('card_flip');
       save.questId = q.id;
       persistSave();
@@ -325,13 +324,25 @@ function startDuel(questId = save.questId) {
   renderDuel();
 }
 
+function renderTopMedallions(el, side) {
+  const s = engine.sides[side];
+  el.innerHTML = s.team.map((m, i) => `
+    <div class="ul-med ${i === s.activeIdx ? 'active' : ''} ${!m.alive ? 'ko' : ''}" title="${m.name} HP ${m.hp}/${m.maxHp}">
+      <img src="${m.portrait}" alt="${m.name}" />
+      <span class="ul-med-hp">${m.alive ? `${m.hp}` : 'KO'}</span>
+    </div>`).join('');
+}
+
 function renderDuel() {
   const snap = engine.getSnapshot();
   duelQuestName.textContent = snap.quest ? `${snap.quest.num}. ${snap.quest.name}` : '聖域決鬥';
-  duelTurn.textContent = `TURN ${snap.turn} / ${snap.maxTurns}`;
-  duelDeck.textContent = `🂠 牌堆 ${snap.deckCount}`;
+  duelTurn.textContent = `${String(snap.turn).padStart(2, '0')}/${snap.maxTurns}`;
+  duelDeck.textContent = `DECK ${snap.deckCount}`;
+  deckStackCount.textContent = String(snap.deckCount);
 
-  // Range track & standee spacing!
+  renderTopMedallions(topTeamPlayer, 'player');
+  renderTopMedallions(topTeamEnemy, 'enemy');
+
   rangeTrack.querySelectorAll('.rng-node').forEach((n) => n.classList.toggle('active', n.dataset.range === snap.range));
   standeeFloor.className = `standee-floor range-${snap.range}`;
   vsDistanceBadge.textContent = `${RANGES[snap.range].label}（${RANGES[snap.range].weapon === 'sword' ? '⚔ 劍有效' : '✦ 槍有效'}）`;
@@ -341,52 +352,50 @@ function renderDuel() {
   if (pAct) standeePlayerImg.src = pAct.portrait;
   if (eAct) standeeEnemyImg.src = eAct.portrait;
 
-  // Initiative Crowns (visible after Move Phase resolves)
   const showCrown = snap.phase === 'atk' || snap.phase === 'def' || snap.phase === 'clash';
   crownPlayer.classList.toggle('hidden', !showCrown || snap.firstSide !== 'player');
   crownEnemy.classList.toggle('hidden', !showCrown || snap.firstSide !== 'enemy');
 
-  // Phase Banner
   if (snap.phase === 'move') {
     phaseTag.textContent = 'MOVE PHASE';
-    phaseHint.textContent = '選擇「前進／待機／後退／換人」，並打出 ❖移／★特 卡搶奪先攻權！';
+    phaseHint.textContent = '選擇左下進退方向並打出 ❖移／★特 卡，按下圓形 OK 搶奪先攻！';
   } else if (snap.phase === 'atk') {
     const wName = RANGES[snap.range].weapon === 'sword' ? '⚔ 劍' : '✦ 槍';
     phaseTag.textContent = 'ATTACK PHASE';
-    phaseHint.textContent = `我方進攻（${RANGES[snap.range].label}）！請打出「${wName}」與技能卡（雙面牌可點 🔄 翻轉）`;
+    phaseHint.textContent = `我方進攻（${RANGES[snap.range].label}）！打出「${wName}」與技能卡後按圓形 OK 發動攻擊！`;
   } else if (snap.phase === 'def') {
     phaseTag.textContent = 'DEFENSE PHASE';
-    phaseHint.textContent = `敵方出牌 ${engine.sides.enemy.table.length} 張發起進攻！請打出「⛨ 盾」與防禦技減免傷害！`;
+    phaseHint.textContent = `敵方出牌 ${engine.sides.enemy.table.length} 張來襲！請配置「⛨ 盾」與防禦技後按 OK！`;
   } else if (snap.phase === 'clash') {
     phaseTag.textContent = 'DICE CLASH';
-    phaseHint.textContent = '攻防擲骰對決！';
+    phaseHint.textContent = '攻防立體雕花骰對決！';
   } else if (snap.phase === 'need_switch') {
     phaseTag.textContent = 'CHANGE';
-    phaseHint.textContent = '請選擇下一名替補人偶投入戰場！';
+    phaseHint.textContent = '請選擇下一名替補人偶登場！';
   } else if (snap.phase === 'ended') {
     phaseTag.textContent = snap.winner === 'player' ? 'VICTORY' : 'DEFEAT';
-    phaseHint.textContent = snap.winner === 'player' ? '聖域對決獲勝！' : '我方人偶全數倒下……';
+    phaseHint.textContent = snap.winner === 'player' ? '聖域決鬥制霸！' : '我方人偶全數倒下……';
   }
 
-  // Render Fighter Panels (with live highlighted triggerable skills!)
   const pPrev = engine.previewSide('player');
-  renderFighterPanel(playerPanel, 'player', pPrev.triggered.map((s) => s.id));
-  renderFighterPanel(enemyPanel, 'enemy', []);
-
-  // Render Table Cards & Live Stat Readouts
+  renderFighterWing(playerPanel, 'player', pPrev.triggered.map((s) => s.id));
+  renderFighterWing(enemyPanel, 'enemy', []);
+  renderCombatLog();
   renderTable(pPrev);
   renderCommands();
   renderHand();
 
-  if (snap.phase === 'need_switch') {
-    openSwitchModal('ko_replace');
-  } else if (snap.phase === 'ended') {
-    showResultModal();
-  }
+  if (snap.phase === 'need_switch') openSwitchModal('ko_replace');
+  else if (snap.phase === 'ended') showResultModal();
 }
 
-function renderFighterPanel(el, side, readySkillIds) {
-  const s = engine.sides[side];
+function renderCombatLog() {
+  combatLogEl.innerHTML = engine.log.slice(0, 16)
+    .map((l) => `<div class="log-line ${l.tone}">[T${l.turn}] ${l.msg}</div>`)
+    .join('');
+}
+
+function renderFighterWing(el, side, readySkillIds) {
   const ch = engine.activeChar(side);
   if (!ch) return;
   const hpPct = Math.max(0, Math.round((ch.hp / ch.maxHp) * 100));
@@ -400,17 +409,8 @@ function renderFighterPanel(el, side, readySkillIds) {
     })
     .join('');
 
-  const benchHtml = s.team.map((m, i) => `
-    <div class="bench-mini ${i === s.activeIdx ? 'active' : ''} ${!m.alive ? 'ko' : ''}" title="${m.name} HP ${m.hp}/${m.maxHp}">
-      <img src="${m.portrait}" alt="${m.name}" />
-      <div>
-        <div>${m.name.slice(0, 3)}</div>
-        <div class="bench-mini-hp">${m.alive ? `${m.hp}/${m.maxHp}` : 'KO'}</div>
-      </div>
-    </div>`).join('');
-
   const skillsHtml = ch.skills.map((sk) => `
-    <div class="skill-row ${readySet.has(sk.id) ? 'ready' : ''}">
+    <div class="skill-row ${readySet.has(sk.id) ? 'ready' : ''}" title="${sk.desc}">
       <div class="sk-top">
         <span class="sk-name">${sk.name}</span>
         <span class="sk-req">${renderReqPips(sk)}</span>
@@ -418,22 +418,18 @@ function renderFighterPanel(el, side, readySkillIds) {
       <div class="sk-desc">${sk.desc}</div>
     </div>`).join('');
 
-  const logHtml = side === 'enemy' ? `
-    <div class="combat-log">
-      ${engine.log.slice(0, 14).map((l) => `<div class="log-line ${l.tone}">[T${l.turn}] ${l.msg}</div>`).join('')}
-    </div>` : '';
-
   el.innerHTML = `
-    <div class="fighter-card-top">
-      <div class="fighter-portrait-box" title="點擊鑑賞完整角色卡面與故事" data-zoom-char="${ch.id}" data-zoom-lv="${ch.level}">
-        <span class="fighter-lv">${ch.level}</span>
-        <span class="fighter-zoom-hint">📖</span>
-        <img src="${ch.portrait}" alt="${ch.name}" />
+    <div class="ul-full-card" title="點擊鑑賞全幅塔羅角色卡與故事" data-zoom-char="${ch.id}" data-zoom-lv="${ch.level}">
+      <img src="${ch.portrait}" alt="${ch.name}" />
+      <div class="ul-card-vignette"></div>
+      <div class="ul-card-top-badges">
+        <span class="fighter-lv">⚜ ${ch.level}</span>
+        <span class="ul-lore-tag">📖 卡面</span>
       </div>
-      <div class="fighter-meta">
-        <div>
-          <div class="f-name">${ch.name}</div>
-          <div class="f-title">${ch.title}</div>
+      <div class="ul-card-bottom-plaque">
+        <div class="ul-card-name-row">
+          <span class="f-name">${ch.name}</span>
+          <span class="f-en">${ch.enName}</span>
         </div>
         <div class="hp-bar-wrap">
           <div class="hp-row"><span>♥ HP</span><span>${ch.hp} / ${ch.maxHp}</span></div>
@@ -445,13 +441,11 @@ function renderFighterPanel(el, side, readySkillIds) {
         </div>
       </div>
     </div>
-    <div class="status-row">${statusHtml || '<span style="font-size:10px;color:rgba(182,171,154,0.45)">狀態正常</span>'}</div>
-    <div class="bench-row">${benchHtml}</div>
-    <div class="skills-box">${skillsHtml}</div>
-    ${logHtml}`;
+    <div class="status-row">${statusHtml || '<span style="font-size:10px;color:rgba(196,184,164,0.5)">狀態正常</span>'}</div>
+    <div class="skills-box">${skillsHtml}</div>`;
 
-  const zBox = el.querySelector('.fighter-portrait-box');
-  if (zBox) zBox.onclick = () => openTarotCardModal(zBox.dataset.zoomChar, zBox.dataset.zoomLv);
+  const cardBox = el.querySelector('.ul-full-card');
+  if (cardBox) cardBox.onclick = () => openTarotCardModal(cardBox.dataset.zoomChar, cardBox.dataset.zoomLv);
 }
 
 function makeActionCardEl(card, mini = false) {
@@ -516,7 +510,7 @@ function renderTable(pPrev) {
   } else if (engine.phase === 'atk') {
     playerStatLive.textContent = pPrev.active
       ? `ATK ${pPrev.total}（基礎${pPrev.base}+牌${pPrev.cardSum}${pPrev.skillBonus ? `+技${pPrev.skillBonus}` : ''}）`
-      : 'ATK 0（請出有效攻擊卡或放棄）';
+      : 'ATK 0（未出有效攻擊卡）';
   } else if (engine.phase === 'def') {
     playerStatLive.textContent = `DEF ${pPrev.total}（基礎${pPrev.base}+盾${pPrev.cardSum}${pPrev.skillBonus ? `+技${pPrev.skillBonus}` : ''}）`;
   } else {
@@ -525,7 +519,7 @@ function renderTable(pPrev) {
 
   playerTableCards.innerHTML = '';
   if (ps.table.length === 0) {
-    playerTableCards.innerHTML = '<span class="table-empty">點選下方手牌放置於此（可點 🔄 翻面）</span>';
+    playerTableCards.innerHTML = '<span class="table-empty">點選下方羊皮紙手牌置於桌面</span>';
   } else {
     for (const c of ps.table) playerTableCards.appendChild(makeActionCardEl(c, true));
   }
@@ -540,8 +534,8 @@ function renderTable(pPrev) {
       enemyTableCards.appendChild(bk);
     }
   } else if (engine.phase === 'move') {
-    enemyStatLive.textContent = `手牌 ${es.hand.length} 張・思考移動中`;
-    enemyTableCards.innerHTML = '<span class="table-empty">決定後同時翻開移動牌</span>';
+    enemyStatLive.textContent = `手牌 ${es.hand.length} 張・移動思考中`;
+    enemyTableCards.innerHTML = '<span class="table-empty">雙方同時揭示移動牌</span>';
   } else {
     enemyStatLive.textContent = `手牌 ${es.hand.length} 張`;
     enemyTableCards.innerHTML = '<span class="table-empty">等待交鋒揭示</span>';
@@ -551,14 +545,17 @@ function renderTable(pPrev) {
 function renderCommands() {
   cmdBar.innerHTML = '';
   const ph = engine.phase;
+  const col = document.createElement('div');
+  col.className = 'dash-btn-col';
+
   if (ph === 'move') {
-    const grp = document.createElement('div');
-    grp.className = 'intent-group';
+    const grid = document.createElement('div');
+    grid.className = 'intent-grid';
     const hasReserve = engine.sides.player.team.some((c, i) => i !== engine.sides.player.activeIdx && c.alive);
     const intents = [
-      ['forward', '◀ 前進 (拉近)'],
+      ['forward', '◀ 前進'],
+      ['back', '▶ 後退'],
       ['stay', '● 待機'],
-      ['back', '▶ 後退 (拉遠)'],
       ['switch', '⇄ 換人'],
     ];
     for (const [id, label] of intents) {
@@ -571,39 +568,41 @@ function renderCommands() {
         if (animating) return;
         audio.unlock();
         audio.sfx('card_flip');
-        if (id === 'switch') {
-          openSwitchModal('move_intent');
-        } else {
-          engine.setMoveIntent(id, null);
-          renderDuel();
-        }
+        if (id === 'switch') openSwitchModal('move_intent');
+        else { engine.setMoveIntent(id, null); renderDuel(); }
       };
-      grp.appendChild(b);
+      grid.appendChild(b);
     }
-    cmdBar.appendChild(grp);
+    col.appendChild(grid);
 
-    const right = document.createElement('div');
-    right.className = 'cmd-right';
-    right.appendChild(makeMiniBtn('⚡ 自動選移', () => autoPickPlayerCards()));
-    right.appendChild(makeMiniBtn('↩ 收牌', () => { engine.clearTable(); renderDuel(); }));
+    const util = document.createElement('div');
+    util.className = 'dash-util-row';
+    util.appendChild(makeMiniBtn('⚡ 自動移', () => autoPickPlayerCards()));
+    util.appendChild(makeMiniBtn('↩ 收牌', () => { engine.clearTable(); renderDuel(); }));
+    col.appendChild(util);
+    cmdBar.appendChild(col);
+
     const ok = document.createElement('button');
     ok.id = 'btn-commit';
-    ok.className = 'g-btn g-btn-crimson';
-    ok.textContent = '✦ OK 決定移動';
+    ok.className = 'ul-ok-orb';
+    ok.innerHTML = '<span class="ok-big">OK</span><span class="ok-sub">決定移動</span>';
     ok.onclick = () => handleCommitMove();
-    right.appendChild(ok);
-    cmdBar.appendChild(right);
+    cmdBar.appendChild(ok);
   } else if (ph === 'atk' || ph === 'def') {
-    const left = document.createElement('div');
-    left.className = 'intent-group';
-    left.appendChild(makeMiniBtn(ph === 'atk' ? '⚡ 一鍵推薦出牌' : '⚡ 一鍵推薦防禦', () => autoPickPlayerCards()));
-    left.appendChild(makeMiniBtn('↩ 清空出牌', () => { engine.clearTable(); renderDuel(); }));
-    cmdBar.appendChild(left);
+    const util = document.createElement('div');
+    util.className = 'dash-util-row';
+    util.style.flexDirection = 'column';
+    util.appendChild(makeMiniBtn(ph === 'atk' ? '⚡ 一鍵推薦出牌' : '⚡ 一鍵推薦防禦', () => autoPickPlayerCards()));
+    util.appendChild(makeMiniBtn('↩ 清空出牌', () => { engine.clearTable(); renderDuel(); }));
+    col.appendChild(util);
+    cmdBar.appendChild(col);
 
     const ok = document.createElement('button');
     ok.id = 'btn-commit';
-    ok.className = 'g-btn g-btn-crimson';
-    ok.textContent = ph === 'atk' ? '⚔ 發動攻擊 (OK)' : '⛨ 確定防禦 (OK)';
+    ok.className = 'ul-ok-orb';
+    ok.innerHTML = ph === 'atk'
+      ? '<span class="ok-big">OK</span><span class="ok-sub">⚔ 攻擊</span>'
+      : '<span class="ok-big">OK</span><span class="ok-sub">⛨ 防禦</span>';
     ok.onclick = () => handleCommitCombat();
     cmdBar.appendChild(ok);
   }
@@ -627,7 +626,6 @@ function autoPickPlayerCards() {
   else if (ph === 'atk') want.add(RANGES[engine.range].weapon);
   else if (ph === 'def') want.add('shield');
 
-  // Also include skill-needed symbols for this phase & range!
   for (const sk of ch.skills) {
     if (sk.phase === ph && sk.ranges.includes(engine.range)) {
       for (const k of Object.keys(sk.req)) want.add(k);
@@ -652,12 +650,10 @@ function renderHand() {
   const hand = engine.sides.player.hand;
   handCount.textContent = `(${hand.length}/8)`;
   playerHand.innerHTML = '';
-  for (const card of hand) {
-    playerHand.appendChild(makeActionCardEl(card, false));
-  }
+  for (const card of hand) playerHand.appendChild(makeActionCardEl(card, false));
 }
 
-// ==================== CINEMATIC SKILL CUT-IN & DICE CLASH ====================
+// ==================== CINEMATIC SKILL CUT-IN & IN-ARENA DICE CLASH ====================
 async function playSkillCutins(list) {
   for (const item of list) {
     audio.sfx('skill_cutin');
@@ -701,12 +697,8 @@ async function handleCommitCombat() {
   const res = engine.commitCombat();
   if (!res) { animating = false; return; }
 
-  // 1. Play dramatic skill cut-ins if any skills activated!
-  if (res.triggeredSkills.length) {
-    await playSkillCutins(res.triggeredSkills);
-  }
+  if (res.triggeredSkills.length) await playSkillCutins(res.triggeredSkills);
 
-  // 2. Standee attack lunge & direct damage visual
   const atkEl = res.atkSide === 'player' ? standeePlayer : standeeEnemy;
   const defEl = res.defSide === 'player' ? standeePlayer : standeeEnemy;
   if (res.attackActive) {
@@ -714,7 +706,6 @@ async function handleCommitCombat() {
     setTimeout(() => atkEl.classList.remove('lunge-right', 'lunge-left'), 420);
   }
 
-  // 3. Populate & animate iconic Unlight Dice Clash Overlay!
   diceHeader.textContent = `${res.atkChar.name} ⚔ 攻防擲骰對決 ⛨ ${res.defChar.name}`;
   diceAtkLabel.textContent = `${res.atkChar.name} · ATK ${res.atkTotal}`;
   diceDefLabel.textContent = `${res.defChar.name} · DEF ${res.defTotal}`;
@@ -732,24 +723,22 @@ async function handleCommitCombat() {
     res.atkDice.forEach((d, idx) => {
       const el = document.createElement('div');
       el.className = 'die ' + (d.success ? 'hit-atk' : 'miss');
-      el.style.animationDelay = `${Math.min(0.45, idx * 0.025)}s`;
+      el.style.animationDelay = `${Math.min(0.42, idx * 0.024)}s`;
       el.innerHTML = d.success ? DIE_ATK_SVG : '·';
       diceAtkTray.appendChild(el);
     });
     res.defDice.forEach((d, idx) => {
       const el = document.createElement('div');
       el.className = 'die ' + (d.success ? 'hit-def' : 'miss');
-      el.style.animationDelay = `${Math.min(0.45, idx * 0.025)}s`;
+      el.style.animationDelay = `${Math.min(0.42, idx * 0.024)}s`;
       el.innerHTML = d.success ? DIE_DEF_SVG : '·';
       diceDefTray.appendChild(el);
     });
     diceAtkTally.textContent = `⚔ ${res.atkHits} 命中`;
     diceDefTally.textContent = `⛨ ${res.defBlocks} 防禦`;
-
-    const netTxt = res.totalDmgToDef > 0
+    diceResult.textContent = res.totalDmgToDef > 0
       ? `⚔ 命中 ${res.atkHits} － 防禦 ${res.defBlocks}${res.directDealt ? ` ＋ 直傷 ${res.directDealt}` : ''} ⇒ 造成 ${res.totalDmgToDef} 點傷害！`
       : `⛨ 完美格擋！（命中 ${res.atkHits} vs 防禦 ${res.defBlocks}，0 傷害）`;
-    diceResult.textContent = netTxt;
   }
 
   const extra = [];
@@ -776,13 +765,13 @@ async function handleCommitCombat() {
     audio.sfx('heal');
     showStandeeFloat(res.atkSide, `+${res.lifestealHeal}`, 'heal');
   }
-  if (res.counterDmg > 0) {
-    showStandeeFloat(res.atkSide, `-${res.counterDmg}`);
-  }
+  if (res.counterDmg > 0) showStandeeFloat(res.atkSide, `-${res.counterDmg}`);
 
-  // Update HP bars right behind the dice overlay so players immediately see the HP drop
-  renderFighterPanel(playerPanel, 'player', []);
-  renderFighterPanel(enemyPanel, 'enemy', []);
+  renderTopMedallions(topTeamPlayer, 'player');
+  renderTopMedallions(topTeamEnemy, 'enemy');
+  renderFighterWing(playerPanel, 'player', []);
+  renderFighterWing(enemyPanel, 'enemy', []);
+  renderCombatLog();
 
   btnDiceNext.disabled = false;
   animating = false;
@@ -794,7 +783,6 @@ btnDiceNext.onclick = () => {
   audio.sfx('card_draw');
   diceOverlay.classList.add('hidden');
   engine.advanceAfterClash();
-  // Escalate BGM dynamically to Boss Requiem when either team is down to its final survivor!
   const pAlive = engine.sides.player.team.filter((c) => c.alive).length;
   const eAlive = engine.sides.enemy.team.filter((c) => c.alive).length;
   if (engine.phase !== 'ended' && (pAlive === 1 || eAlive === 1) && audio.currentTrack !== 'boss') {
@@ -806,7 +794,6 @@ btnDiceNext.onclick = () => {
 
 // ==================== SWITCH & RESULT MODALS ====================
 function openSwitchModal(mode) {
-  switchModalMode = mode;
   const s = engine.sides.player;
   switchModalTitle.textContent = mode === 'ko_replace' ? '角色陣亡 — 選擇替補人偶' : '移動階段 — 切換後備角色';
   switchModalSub.textContent = mode === 'ko_replace'
@@ -829,11 +816,8 @@ function openSwitchModal(mode) {
       audio.unlock();
       audio.sfx('card_place');
       switchModal.classList.add('hidden');
-      if (mode === 'ko_replace') {
-        engine.chooseReplacement(idx);
-      } else {
-        engine.setMoveIntent('switch', idx);
-      }
+      if (mode === 'ko_replace') engine.chooseReplacement(idx);
+      else engine.setMoveIntent('switch', idx);
       renderDuel();
     };
     switchChoices.appendChild(card);
@@ -864,7 +848,6 @@ function showResultModal() {
   const eRem = engine.sides.enemy.team.filter((c) => c.alive).length;
   resultStats.textContent = `經過回合：${engine.turn} 回合 ｜ 我方存活：${pRem}/3 ｜ 敵方存活：${eRem}/3`;
 
-  // Offer Next Quest button if cleared Q1..Q4
   const qIdx = QUESTS.findIndex((x) => x.id === q?.id);
   const nextQ = win && qIdx >= 0 && qIdx + 1 < QUESTS.length ? QUESTS[qIdx + 1] : null;
   btnResultNext.classList.toggle('hidden', !nextQ);
@@ -898,11 +881,7 @@ const toggleMute = () => { audio.unlock(); audio.toggleMute(); syncAudioUI(); };
 $('btn-lobby-mute').onclick = toggleMute;
 $('btn-duel-mute').onclick = toggleMute;
 
-const cycleTrack = () => {
-  audio.unlock();
-  audio.cycleTrack();
-  syncAudioUI();
-};
+const cycleTrack = () => { audio.unlock(); audio.cycleTrack(); syncAudioUI(); };
 $('btn-lobby-track').onclick = cycleTrack;
 $('btn-duel-track').onclick = cycleTrack;
 
