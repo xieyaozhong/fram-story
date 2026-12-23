@@ -528,13 +528,14 @@ const ASSET_VER = 'v1';
 export const PNG_KEYS = [
   'player', 'supply', 'scout_red', 'scout_blue', 'scout_gold', 'gunship', 'bomber',
   'frigate', 'tank_base', 'bunker_base', 'turret',
-  'boss1', 'boss2', 'boss3', 'boss4',
+  'boss1', 'boss2', 'boss3', 'boss4', 'boss5', 'boss6', 'boss7', 'boss8',
   'exp_0', 'exp_1', 'exp_2', 'exp_3', 'exp_4', 'exp_5', 'exp_6', 'exp_7',
   'shockwave', 'muzzle_star', 'flare_glow',
 ];
 const SILHOUETTE_KEYS = new Set([
   'player', 'supply', 'scout_red', 'scout_blue', 'scout_gold', 'gunship', 'bomber',
-  'frigate', 'tank_base', 'bunker_base', 'turret', 'boss1', 'boss2', 'boss3', 'boss4',
+  'frigate', 'tank_base', 'bunker_base', 'turret',
+  'boss1', 'boss2', 'boss3', 'boss4', 'boss5', 'boss6', 'boss7', 'boss8',
 ]);
 
 function makeTinted(img, color) {
@@ -555,6 +556,10 @@ const BG_FILES = {
   stage3: 'bg_stage3.jpg',
   stage4Space: 'bg_stage4_space.jpg',
   stage4Deck: 'bg_stage4_deck.png',
+  stage5: 'bg_stage5.jpg',
+  stage6: 'bg_stage6.jpg',
+  stage7: 'bg_stage7.jpg',
+  stage8: 'bg_stage8.jpg',
 };
 
 function loadPngBank(bank) {

@@ -1,5 +1,5 @@
 // Raiden Arcade Tribute Engine — 3 Iconic Weapons (Vulcan / Laser / Plasma),
-// 2 Sub-Missiles (Nuclear / Homing), Screen-Clearing Nuclear Bomb, 4 Stages & Bosses!
+// 2 Sub-Missiles (Nuclear / Homing), Screen-Clearing Nuclear Bomb, 8 Stages, 4 Difficulties & Multi-Phase Bosses!
 
 export const W = 360;
 export const H = 480;
@@ -8,17 +8,41 @@ const HI_SCORE_KEY = 'raiden90_hiscore_v1';
 const WEAPON_CYCLE = ['vulcan', 'laser', 'plasma'];
 
 export const STAGES = [
-  { id: 0, code: 'STAGE 1', name: '翠綠草原防線', bgm: 'stage1', bossName: '雙足重裝步行機甲', bossHp: 420 },
-  { id: 1, code: 'STAGE 2', name: '碧藍海岸要塞', bgm: 'stage2', bossName: '雙體空中堡壘戰艦', bossHp: 560 },
-  { id: 2, code: 'STAGE 3', name: '黃昏工業基地', bgm: 'stage3', bossName: '六核心重裝要塞',   bossHp: 700 },
-  { id: 3, code: 'STAGE 4', name: '軌道宇宙戰艦', bgm: 'stage2', bossName: '終極赤紅核心母艦', bossHp: 880 },
+  { id: 0, code: 'STAGE 1', name: '翠綠草原防線', bgm: 'stage1', ground: 'tank',    bossName: '雙足重裝步行機甲', bossHp: 520,
+    phases: [['fanWing', 'ring', 'burst'], ['spiral', 'fanWing', 'laser', 'ring2'], ['laser', 'spiral4', 'missiles', 'flower']] },
+  { id: 1, code: 'STAGE 2', name: '碧藍海岸要塞', bgm: 'stage2', ground: 'frigate', bossName: '雙體空中堡壘戰艦', bossHp: 680,
+    phases: [['fanWing', 'laser', 'ring'], ['laserSweep', 'missiles', 'wall', 'ring2'], ['laser', 'spiral4', 'missiles', 'summon', 'flower']] },
+  { id: 2, code: 'STAGE 3', name: '黃昏工業基地', bgm: 'stage3', ground: 'tank',    bossName: '六核心重裝要塞', bossHp: 840,
+    phases: [['ring', 'ring2', 'burst'], ['spiral4', 'flower', 'laser'], ['spiral4', 'laserSweep', 'wall', 'flower']] },
+  { id: 3, code: 'STAGE 4', name: '軌道宇宙戰艦', bgm: 'stage2', ground: 'bunker',  bossName: '終極赤紅核心母艦', bossHp: 1000,
+    phases: [['fanWing', 'spiral', 'missiles'], ['laserSweep', 'flower', 'summon', 'ring2'], ['cross', 'spiral4', 'missiles', 'wall', 'rain']] },
+  { id: 4, code: 'STAGE 5', name: '沙暴峽谷戰線', bgm: 'stage1', ground: 'tank',    bossName: '沙暴六角砲台要塞', bossHp: 1200,
+    phases: [['ring2', 'burst', 'wall'], ['spiral4', 'missiles', 'flower', 'laser'], ['rain', 'spiral4', 'laserSweep', 'ring2', 'missiles']] },
+  { id: 5, code: 'STAGE 6', name: '極地冰原基地', bgm: 'stage3', ground: 'tank',    bossName: '極地冰甲蜘蛛機甲', bossHp: 1380,
+    phases: [['fanWing', 'laser', 'ring2'], ['cross', 'burst', 'wall', 'spiral'], ['laserSweep', 'spiral4', 'summon', 'flower', 'missiles']] },
+  { id: 6, code: 'STAGE 7', name: '熔岩煉獄火山', bgm: 'stage1', ground: 'bunker',  bossName: '熔岩雙體煉獄戰艦', bossHp: 1580,
+    phases: [['laser', 'flower', 'burst'], ['laserSweep', 'rain', 'missiles', 'ring2'], ['cross', 'spiral4', 'wall', 'missiles', 'flower']] },
+  { id: 7, code: 'STAGE 8', name: '虛空異星核心', bgm: 'stage2', ground: 'bunker',  bossName: '虛空帝王終焉母艦', bossHp: 1950,
+    phases: [['fanWing', 'spiral', 'laser', 'ring2'], ['laserSweep', 'flower', 'summon', 'missiles'], ['cross', 'spiral4', 'wall', 'rain'], ['cross', 'spiral4', 'laserSweep', 'flower', 'missiles', 'rain']] },
 ];
 
+// Difficulty presets: bullet speed, enemy fire-cooldown multiplier, enemy/boss HP, starting stock, score multiplier.
+export const DIFFICULTIES = {
+  easy:   { id: 'easy',   label: '簡單', tag: 'EASY',   color: '#7eff9e', bulletSpd: 0.8,  fireCd: 1.3,  enemyHp: 0.8, bossHp: 0.7,  bossCd: 1.25, lives: 5, bombs: 4, score: 0.6, extraWaves: false, revenge: false },
+  normal: { id: 'normal', label: '普通', tag: 'NORMAL', color: '#7ee8ff', bulletSpd: 1.0,  fireCd: 1.0,  enemyHp: 1.0, bossHp: 1.0,  bossCd: 1.0,  lives: 3, bombs: 3, score: 1.0, extraWaves: false, revenge: false },
+  hard:   { id: 'hard',   label: '困難', tag: 'HARD',   color: '#ffb347', bulletSpd: 1.18, fireCd: 0.8,  enemyHp: 1.3, bossHp: 1.35, bossCd: 0.85, lives: 3, bombs: 2, score: 1.6, extraWaves: true,  revenge: false },
+  hell:   { id: 'hell',   label: '地獄', tag: 'HELL',   color: '#ff4a4a', bulletSpd: 1.35, fireCd: 0.65, enemyHp: 1.6, bossHp: 1.8,  bossCd: 0.72, lives: 2, bombs: 2, score: 2.5, extraWaves: true,  revenge: true },
+};
+const DIFF_KEY = 'raiden90_difficulty_v1';
+
 // Draw widths (logical px) for the pre-rendered metallic PNG sprites; height follows the image aspect.
-const ENEMY_DRAW = { scout: 30, supply: 50, gunship: 54, bomber: 96, tank: 30, bunker: 38, frigate: 27 };
-const BOSS_DRAW = [164, 170, 156, 176];
+const ENEMY_DRAW = { scout: 30, diver: 30, supply: 50, gunship: 54, bomber: 96, tank: 30, bunker: 38, frigate: 27 };
+const BOSS_DRAW = [164, 170, 156, 176, 160, 172, 174, 190];
+const BOSS_SIZES = [[136, 92], [150, 100], [140, 120], [156, 110], [144, 124], [142, 96], [152, 100], [170, 118]];
 // Reactor core position (normalized within each boss image) + glow tint
-const BOSS_CORE = [[0.5, 0.40, '#ff8a1c'], [0.495, 0.42, '#38d8ff'], [0.5, 0.5, '#ffc21c'], [0.505, 0.37, '#c06cff']];
+const BOSS_CORE = [[0.5, 0.40, '#ff8a1c'], [0.495, 0.42, '#38d8ff'], [0.5, 0.5, '#ffc21c'], [0.505, 0.37, '#c06cff'],
+  [0.5, 0.5, '#e6ff3a'], [0.5, 0.40, '#ff9a2a'], [0.495, 0.42, '#ff4a4a'], [0.505, 0.37, '#4aff9a']];
+const STAGE_SCROLL = [42, 42, 42, 72, 46, 40, 44, 64];
 
 function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
 function dist(ax, ay, bx, by) { return Math.hypot(ax - bx, ay - by); }
@@ -47,6 +71,9 @@ export class RaidenGame {
     this.medals = 0;
     this.stageIdx = 0;
     this.loopNum = 1;
+    this.difficulty = this._loadDifficulty();
+    this.diff = DIFFICULTIES[this.difficulty];
+    this.bossLasers = [];
 
     this.scrollY = 0;
     this.spaceScrollY = 0;
@@ -101,6 +128,21 @@ export class RaidenGame {
     } catch { return 0; }
   }
 
+  _loadDifficulty() {
+    try {
+      const v = localStorage.getItem(DIFF_KEY);
+      return DIFFICULTIES[v] ? v : 'normal';
+    } catch { return 'normal'; }
+  }
+
+  setDifficulty(id) {
+    if (!DIFFICULTIES[id]) return this.difficulty;
+    this.difficulty = id;
+    this.diff = DIFFICULTIES[id];
+    try { localStorage.setItem(DIFF_KEY, id); } catch {}
+    return id;
+  }
+
   _saveHiScore() {
     if (this.score > this.hiScore) {
       this.hiScore = this.score;
@@ -110,6 +152,7 @@ export class RaidenGame {
   }
 
   addScore(pts, fxX = null, fxY = null, col = '#ffffff') {
+    pts = Math.round(pts * (this.diff ? this.diff.score : 1));
     this.score += pts;
     this._saveHiScore();
     if (this.score >= this.nextExtend) {
@@ -135,8 +178,8 @@ export class RaidenGame {
       x: W / 2,
       y: H - 68,
       bank: 0, // -2..+2
-      lives: 3,
-      bombs: 3,
+      lives: this.diff.lives,
+      bombs: this.diff.bombs,
       weapon: 'vulcan', // vulcan | laser | plasma
       weaponLv: 1,      // 1..8
       subWeapon: null,  // null | nuclear | homing
@@ -160,8 +203,8 @@ export class RaidenGame {
     this.player.x = W / 2;
     this.player.y = H - 68;
     this.player.alive = true;
-    this.player.lives = Math.max(3, this.player.lives);
-    this.player.bombs = Math.max(3, this.player.bombs);
+    this.player.lives = Math.max(this.diff.lives, this.player.lives);
+    this.player.bombs = Math.max(this.diff.bombs, this.player.bombs);
     this.player.invuln = 2.2;
     this._initStage(this.stageIdx, false);
     this.mode = 'playing';
@@ -215,6 +258,7 @@ export class RaidenGame {
     this.floats = [];
     this.smokes = [];
     this.flares = [];
+    this.bossLasers = [];
     this.stageScript = this._buildStageScript(idx);
     if (!isPreview) {
       const st = STAGES[idx];
@@ -224,29 +268,99 @@ export class RaidenGame {
   }
 
   _buildStageScript(idx) {
-    // Rich 34-second arcade wave choreography -> Boss Warning -> Boss Fight!
-    const groundKind = idx === 1 ? 'frigate' : (idx === 3 ? 'bunker' : 'tank');
-    return [
+    // ~35-second arcade wave choreography -> Boss Warning -> Multi-phase Boss Fight!
+    const g = STAGES[idx].ground;
+    const ev = [
       { t: 0.8,  fn: () => this._spawnScoutWave('red', 5, 'left') },
-      { t: 3.0,  fn: () => this._spawnGroundUnit(groundKind, 84) },
+      { t: 3.0,  fn: () => this._spawnGroundUnit(g, 84) },
       { t: 3.4,  fn: () => this._spawnSupply('weapon', 110) },
       { t: 5.2,  fn: () => this._spawnScoutWave('blue', 5, 'right') },
       { t: 7.4,  fn: () => { this._spawnGroundUnit('bunker', 265); this._spawnGunship(180); } },
       { t: 9.8,  fn: () => this._spawnSupply('missile', 250) },
-      { t: 11.4, fn: () => { this._spawnScoutWave('gold', 6, 'v'); this._spawnGroundUnit(groundKind, 140); } },
+      { t: 11.4, fn: () => { this._spawnScoutWave('gold', 6, 'v'); this._spawnGroundUnit(g, 140); } },
       { t: 14.2, fn: () => { this._spawnGunship(95); this._spawnGunship(265); } },
       { t: 16.5, fn: () => this._spawnSupply('weapon', 180) },
-      // Mid-boss heavy airborne bomber!
       { t: 18.2, fn: () => this._spawnBomber(180) },
       { t: 21.5, fn: () => { this._spawnGroundUnit('bunker', 70); this._spawnGroundUnit('bunker', 290); } },
       { t: 23.4, fn: () => this._spawnSupply('bomb', 120) },
       { t: 25.0, fn: () => { this._spawnScoutWave('red', 6, 'left'); this._spawnScoutWave('blue', 6, 'right'); } },
-      { t: 28.0, fn: () => { this._spawnGunship(120); this._spawnGunship(240); this._spawnGroundUnit(groundKind, 180); } },
+      { t: 28.0, fn: () => { this._spawnGunship(120); this._spawnGunship(240); this._spawnGroundUnit(g, 180); } },
       { t: 30.2, fn: () => this._spawnSupply('weapon', 235) },
       { t: 32.0, fn: () => this._spawnScoutWave('gold', 6, 'v') },
-      // Boss arrival!
       { t: 35.0, fn: () => this._triggerBossWarning() },
     ];
+    if (idx >= 1) ev.push({ t: 20.4, fn: () => this._spawnDivers('blue', 2 + Math.min(3, idx)) });
+    if (idx >= 2) ev.push({ t: 26.6, fn: () => this._spawnMines(2 + Math.min(3, idx - 1)) });
+    if (idx >= 4) {
+      ev.push(
+        { t: 6.4,  fn: () => this._spawnDivers('red', 3) },
+        { t: 13.0, fn: () => this._spawnMines(4) },
+        { t: 19.6, fn: () => this._spawnDivers('gold', 4) },
+        { t: 31.0, fn: () => { this._spawnBomber(100); this._spawnBomber(260); } },
+      );
+    }
+    if (idx >= 6) {
+      ev.push(
+        { t: 9.0,  fn: () => { this._spawnGunship(60); this._spawnGunship(300); } },
+        { t: 22.8, fn: () => this._spawnDivers('red', 5) },
+        { t: 33.4, fn: () => this._spawnMines(5) },
+      );
+    }
+    if (this.diff.extraWaves) {
+      ev.push(
+        { t: 4.2,  fn: () => this._spawnScoutWave('gold', 5, 'v') },
+        { t: 12.6, fn: () => this._spawnDivers('red', 3) },
+        { t: 17.0, fn: () => { this._spawnGunship(60); this._spawnGunship(300); } },
+        { t: 24.0, fn: () => this._spawnMines(3) },
+        { t: 29.5, fn: () => this._spawnScoutWave('blue', 7, 'v') },
+      );
+    }
+    ev.sort((a, b) => a.t - b.t);
+    return ev;
+  }
+
+  _addEnemy(o) {
+    o.hp = Math.max(1, o.hp * this.diff.enemyHp);
+    o.maxHp = o.hp;
+    this.enemies.push(o);
+    return o;
+  }
+
+  _spawnDivers(variant, count) {
+    // Kamikaze dive-bombers: descend, lock on (red flash), then dash at the player's position!
+    for (let i = 0; i < count; i++) {
+      this._addEnemy({
+        type: 'diver', variant,
+        x: 40 + Math.random() * (W - 80), y: -24 - i * 34,
+        w: 24, h: 24, vx: 0, vy: 150,
+        targetY: 64 + Math.random() * 100,
+        state: 'descend', stateT: 0,
+        hp: 3 + Math.floor(this.stageIdx * 0.7),
+        fireCd: 9, score: 400, ground: false, flash: 0,
+      });
+    }
+  }
+
+  _spawnMines(count) {
+    // Floating spiked mines: burst into a bullet ring when destroyed or when they drift too low!
+    for (let i = 0; i < count; i++) {
+      this._addEnemy({
+        type: 'mine',
+        x: 40 + (i + 0.5) * ((W - 80) / count) + (Math.random() - 0.5) * 24, y: -20 - i * 26,
+        w: 22, h: 22, vx: (Math.random() - 0.5) * 20, vy: 36 + this.stageIdx * 2,
+        hp: 7 + this.stageIdx, rot: 0,
+        fireCd: 99, score: 500, ground: false, flash: 0,
+      });
+    }
+  }
+
+  _mineBurst(e) {
+    const n = this.difficulty === 'hell' ? 14 : this.diff.extraWaves ? 12 : 8;
+    const r0 = Math.random() * Math.PI;
+    for (let k = 0; k < n; k++) {
+      const a = r0 + (k / n) * Math.PI * 2;
+      this._fireEnemyBullet(e.x, e.y, Math.cos(a) * 105, Math.sin(a) * 105, 'big');
+    }
   }
 
   _spawnScoutWave(variant, count, pattern) {
@@ -255,7 +369,7 @@ export class RaidenGame {
       if (pattern === 'left') { x = 42 + i * 24; vx = 26; }
       else if (pattern === 'right') { x = W - 42 - i * 24; vx = -26; }
       else { x = 60 + i * ((W - 120) / Math.max(1, count - 1)); vx = 0; }
-      this.enemies.push({
+      this._addEnemy({
         type: 'scout', variant,
         x, y: -22 - i * 24,
         w: 24, h: 24,
@@ -271,7 +385,7 @@ export class RaidenGame {
   }
 
   _spawnSupply(dropKind, x) {
-    this.enemies.push({
+    this._addEnemy({
       type: 'supply',
       dropKind, // weapon | missile | bomb
       x: clamp(x, 44, W - 44), y: -26,
@@ -287,7 +401,7 @@ export class RaidenGame {
 
   _spawnGunship(x) {
     const hp = 16 + this.stageIdx * 5;
-    this.enemies.push({
+    this._addEnemy({
       type: 'gunship',
       x, y: -32,
       w: 44, h: 40,
@@ -302,7 +416,7 @@ export class RaidenGame {
 
   _spawnBomber(x) {
     const hp = 68 + this.stageIdx * 22;
-    this.enemies.push({
+    this._addEnemy({
       type: 'bomber',
       x, y: -48,
       w: 78, h: 60,
@@ -319,7 +433,7 @@ export class RaidenGame {
 
   _spawnGroundUnit(kind, x) {
     const hp = kind === 'frigate' ? 28 + this.stageIdx * 8 : 10 + this.stageIdx * 3;
-    this.enemies.push({
+    this._addEnemy({
       type: kind, // tank | bunker | frigate
       x: clamp(x, 32, W - 32),
       y: kind === 'frigate' ? -50 : -22,
@@ -345,9 +459,9 @@ export class RaidenGame {
 
   _spawnBoss() {
     const st = STAGES[this.stageIdx];
-    const hp = Math.round(st.bossHp * (1 + (this.loopNum - 1) * 0.45));
-    const sizes = [[136, 92], [150, 100], [140, 120], [156, 110]];
-    const [bw, bh] = sizes[this.stageIdx] || sizes[0];
+    const hp = Math.round(st.bossHp * this.diff.bossHp * (1 + (this.loopNum - 1) * 0.45));
+    const [bw, bh] = BOSS_SIZES[this.stageIdx] || BOSS_SIZES[0];
+    this.bossLasers = [];
     this.boss = {
       stageIdx: this.stageIdx,
       name: st.bossName,
@@ -356,10 +470,14 @@ export class RaidenGame {
       targetY: 100,
       w: bw, h: bh,
       hp, maxHp: hp,
-      vx: 46 + this.stageIdx * 8,
-      fireCd: 1.1,
-      patternIdx: 0,
-      spiralAngle: 0,
+      dir: 1,
+      fireCd: 1.4,
+      patIdx: 0,
+      phase: 0,
+      phaseCount: st.phases.length,
+      transition: 0,
+      stream: null,
+      moveT: 0,
       entering: true,
       dying: false,
       dieTimer: 0,
@@ -391,7 +509,7 @@ export class RaidenGame {
     this.time += step;
 
     // Scroll terrain continuously even behind Title Screen!
-    const bgSpd = this.stageIdx === 3 ? 72 : 42;
+    const bgSpd = STAGE_SCROLL[this.stageIdx] || 42;
     this.scrollY = (this.scrollY + bgSpd * step) % H;
     this.spaceScrollY = (this.spaceScrollY + bgSpd * 0.28 * step) % H;
     for (const s of this.stars) {
@@ -462,6 +580,7 @@ export class RaidenGame {
     this._updatePlayerBullets(step);
     this._updateEnemies(step);
     this._updateBoss(step);
+    this._updateBossLasers(step);
     this._updateEnemyBullets(step);
     this._updatePickups(step);
     this._updateParticles(step);
@@ -484,7 +603,7 @@ export class RaidenGame {
         p.x = W / 2;
         p.y = H - 64;
         p.invuln = 2.6;
-        p.bombs = Math.max(p.bombs, 3);
+        p.bombs = Math.max(p.bombs, this.diff.bombs);
       }
       return;
     }
@@ -657,6 +776,7 @@ export class RaidenGame {
           this.flashAlpha = 0.8;
           // Erase all enemy bullets on screen!
           this.eBullets = [];
+          this.bossLasers = [];
           // Staggered ring of volumetric fireballs + rising mushroom-cloud billows!
           for (let k = 0; k < 14; k++) {
             const a = (k / 14) * Math.PI * 2 + Math.random() * 0.4;
@@ -772,6 +892,11 @@ export class RaidenGame {
   }
 
   _hitTarget(target, dmg, hx, hy) {
+    if (target === this.boss && (target.entering || target.transition > 0)) {
+      // Entry / phase-shift armor: deflects hits until boss finishes arriving or transforming
+      if (Math.random() < 0.35) this.particles.push({ x: hx, y: hy, vx: (Math.random() - 0.5) * 120, vy: -40 - Math.random() * 60, col: '#9fe8ff', sz: 2, t: 0.14, spark: true });
+      return;
+    }
     target.hp -= dmg;
     target.flash = 0.07;
     this.particles.push({ x: hx, y: hy, vx: (Math.random() - 0.5) * 140, vy: (Math.random() - 0.5) * 140, col: '#fff2a6', sz: 2, t: 0.16, spark: true });
@@ -782,11 +907,21 @@ export class RaidenGame {
     }
 
     if (target === this.boss) {
+      if (!target.dying && target.phase < target.phaseCount - 1) {
+        const phaseFloor = target.maxHp * (1 - (target.phase + 1) / target.phaseCount);
+        if (target.hp <= phaseFloor) {
+          target.hp = phaseFloor;
+          this._bossPhaseUp(target);
+          return;
+        }
+      }
       if (target.hp <= 0 && !target.dying) {
         target.hp = 0;
         target.dying = true;
         target.dieTimer = 1.75;
         this.eBullets = [];
+        this.bossLasers = [];
+        target.stream = null;
         this.shakeTimer = 0.8;
         this.audio.sfx('boom_big');
         this.addScore(15000 + this.stageIdx * 5000, target.x, target.y, '#ffe478');
@@ -804,6 +939,12 @@ export class RaidenGame {
       this.audio.sfx(big ? 'boom_big' : 'boom_small');
       if (big) this.shakeTimer = Math.max(this.shakeTimer, 0.18);
       if (target.ground) this.craters.push({ x: target.x, y: target.y });
+      if (target.type === 'mine') {
+        this._mineBurst(target);
+      } else if (this.diff.revenge && !target.ground && this.player && this.player.alive && dist(target.x, target.y, this.player.x, this.player.y) > 90) {
+        // HELL: revenge bullets when an aircraft is destroyed
+        this._fireAimed(target.x, target.y, 120, big ? 3 : 1, 0.26, 'orb');
+      }
       this.addScore(target.score || 200, target.x, target.y - 6);
 
       // Drops!
@@ -822,8 +963,11 @@ export class RaidenGame {
   }
 
   _fireEnemyBullet(x, y, vx, vy, style = 'orb') {
-    const loopMul = 1 + (this.loopNum - 1) * 0.22;
-    this.eBullets.push({ x, y, vx: vx * loopMul, vy: vy * loopMul, r: style === 'big' ? 5 : 3.5, style });
+    if (this.eBullets.length > 520) return null;
+    const mul = (1 + (this.loopNum - 1) * 0.22) * this.diff.bulletSpd;
+    const b = { x, y, vx: vx * mul, vy: vy * mul, r: style === 'big' ? 5 : style === 'missile' ? 4 : 3.5, style };
+    this.eBullets.push(b);
+    return b;
   }
 
   _fireAimed(x, y, spd, spreadCount = 1, spreadAngle = 0.22, style = 'orb') {
@@ -845,6 +989,36 @@ export class RaidenGame {
         e.phase += step * 3.8;
         e.x += (e.vx + Math.sin(e.phase) * 44) * step;
         e.y += e.vy * step;
+      } else if (e.type === 'diver') {
+        e.stateT += step;
+        if (e.state === 'descend') {
+          e.y += e.vy * step;
+          if (e.y >= e.targetY) { e.state = 'aim'; e.stateT = 0; }
+        } else if (e.state === 'aim') {
+          if (e.stateT > 0.55) {
+            const a = p && p.alive ? Math.atan2(p.y - e.y, p.x - e.x) : Math.PI / 2;
+            const sp = (250 + this.stageIdx * 9) * Math.sqrt(this.diff.bulletSpd);
+            e.vx = Math.cos(a) * sp;
+            e.vy = Math.sin(a) * sp;
+            e.state = 'dash';
+            if (this.diff.extraWaves && p && p.alive) this._fireAimed(e.x, e.y, 140, 3, 0.3, 'orb');
+          }
+        } else {
+          e.x += e.vx * step;
+          e.y += e.vy * step;
+        }
+      } else if (e.type === 'mine') {
+        e.x += e.vx * step;
+        e.y += e.vy * step;
+        e.rot += step * 1.8;
+        if (e.x < 20 || e.x > W - 20) e.vx = -e.vx;
+        if (e.y > H * 0.74) {
+          this._mineBurst(e);
+          this._spawnExplosion(e.x, e.y, 18);
+          this.audio.sfx('boom_small');
+          this.enemies.splice(i, 1);
+          continue;
+        }
       } else if (e.type === 'bomber') {
         if (e.y < e.targetY) e.y += e.vy * step;
         else {
@@ -885,9 +1059,10 @@ export class RaidenGame {
         } else {
           e.fireCd = 2.0;
         }
+        e.fireCd *= this.diff.fireCd;
       }
 
-      if (e.y > H + 52 || e.x < -64 || e.x > W + 64) {
+      if (e.y > H + 52 || e.x < -64 || e.x > W + 64 || (e.type === 'diver' && e.state === 'dash' && e.y < -60)) {
         this.enemies.splice(i, 1);
         continue;
       }
@@ -907,6 +1082,8 @@ export class RaidenGame {
     if (b.flash > 0) b.flash = Math.max(0, b.flash - step);
 
     if (b.dying) {
+      this.bossLasers = [];
+      b.stream = null;
       b.dieTimer -= step;
       if (Math.random() < 0.42) {
         this._spawnExplosion(b.x + (Math.random() - 0.5) * b.w * 0.85, b.y + (Math.random() - 0.5) * b.h * 0.85, 28);
@@ -927,35 +1104,206 @@ export class RaidenGame {
       return;
     }
 
-    const enraged = b.hp < b.maxHp * 0.5;
-    b.x += b.vx * (enraged ? 1.35 : 1.0) * step;
-    if (b.x < b.w / 2 + 12) { b.x = b.w / 2 + 12; b.vx = Math.abs(b.vx); }
-    else if (b.x > W - b.w / 2 - 12) { b.x = W - b.w / 2 - 12; b.vx = -Math.abs(b.vx); }
+    b.moveT += step;
+    // HP thresholds trigger phase shifts (3 phases; final boss has 4)
+    if (b.transition <= 0 && b.phase < b.phaseCount - 1 && b.hp / b.maxHp <= 1 - (b.phase + 1) / b.phaseCount) {
+      this._bossPhaseUp(b);
+    }
+    if (b.transition > 0) {
+      b.transition -= step;
+      if (Math.floor(b.transition * 20) % 2 === 0) b.flash = 0.05;
+      this._moveBoss(b, step, 0.35);
+      if (Math.random() < 0.25) this._spawnExplosion(b.x + (Math.random() - 0.5) * b.w * 0.7, b.y + (Math.random() - 0.5) * b.h * 0.6, 18);
+      if (b.transition <= 0) b.fireCd = 0.5;
+      return;
+    }
+
+    this._moveBoss(b, step, 1);
+    this._runBossStream(b, step);
 
     b.fireCd -= step;
     if (b.fireCd <= 0 && this.player && this.player.alive) {
-      b.patternIdx = (b.patternIdx + 1) % 3;
-      b.fireCd = enraged ? 0.72 : 1.05;
+      const pats = STAGES[b.stageIdx].phases[b.phase];
+      const name = pats[b.patIdx % pats.length];
+      b.patIdx++;
+      const base = this._bossPattern(b, name);
+      const phaseMul = [1, 0.86, 0.74, 0.64][b.phase] || 0.64;
+      b.fireCd = Math.max(0.35, base * phaseMul * this.diff.bossCd * (1 - b.stageIdx * 0.025));
+    }
+  }
 
-      if (b.patternIdx === 0) {
-        // Dual wing aimed 5-way fan!
-        this._fireAimed(b.x - b.w * 0.3, b.y + 24, 155, enraged ? 5 : 3, 0.22, 'diamond');
-        this._fireAimed(b.x + b.w * 0.3, b.y + 24, 155, enraged ? 5 : 3, 0.22, 'diamond');
-      } else if (b.patternIdx === 1) {
-        // Central spiral ring curtain!
-        const spokes = enraged ? 12 : 8;
-        b.spiralAngle += 0.35;
-        for (let k = 0; k < spokes; k++) {
-          const a = b.spiralAngle + (k / spokes) * Math.PI * 2;
-          this._fireEnemyBullet(b.x, b.y + 10, Math.cos(a) * 130, Math.sin(a) * 130, 'big');
+  _bossPhaseUp(b) {
+    b.phase++;
+    b.transition = 1.3;
+    b.stream = null;
+    b.patIdx = 0;
+    this.bossLasers = [];
+    // Cancel all bullets into bonus sparks
+    for (const eb of this.eBullets) {
+      this.particles.push({ x: eb.x, y: eb.y, vx: 0, vy: -60, col: '#ffe478', sz: 2, t: 0.4, spark: true });
+    }
+    if (this.eBullets.length) this.addScore(this.eBullets.length * 10);
+    this.eBullets = [];
+    this.shakeTimer = Math.max(this.shakeTimer, 0.5);
+    this.flashAlpha = Math.max(this.flashAlpha, 0.35);
+    for (let k = 0; k < 5; k++) {
+      this._spawnExplosion(b.x + (Math.random() - 0.5) * b.w * 0.8, b.y + (Math.random() - 0.5) * b.h * 0.7, 26, -k * 0.08);
+    }
+    const last = b.phase === b.phaseCount - 1;
+    this.floats.push({ x: W / 2, y: H * 0.36, text: last ? 'FINAL PHASE!!' : `PHASE ${b.phase + 1}`, color: last ? '#ff4a4a' : '#ffb347', t: 1.5 });
+    this.audio.sfx('warning');
+  }
+
+  _moveBoss(b, step, mul) {
+    const ph = b.phase;
+    const spd = (44 + b.stageIdx * 5) * (1 + ph * 0.28) * mul;
+    const minX = b.w / 2 + 10, maxX = W - b.w / 2 - 10;
+    const p = this.player;
+    if (ph >= 2 && p && p.alive) {
+      // Late phases: hunt the player horizontally with a weaving offset
+      const tx = clamp(p.x + Math.sin(b.moveT * 0.9) * 50, minX, maxX);
+      b.x += clamp(tx - b.x, -spd * step, spd * step);
+    } else {
+      b.x += b.dir * spd * step;
+      if (b.x < minX) { b.x = minX; b.dir = 1; } else if (b.x > maxX) { b.x = maxX; b.dir = -1; }
+    }
+    const amp = [4, 14, 22, 30][ph] || 30;
+    b.y = b.targetY + Math.sin(b.moveT * (1.1 + ph * 0.35)) * amp;
+  }
+
+  _runBossStream(b, step) {
+    const s = b.stream;
+    if (!s) return;
+    s.t -= step;
+    s.acc += step;
+    const gunY = b.y + b.h * 0.28;
+    while (s.acc >= s.rate) {
+      s.acc -= s.rate;
+      if (s.kind === 'aimed') {
+        this._fireAimed(b.x, gunY, s.spd, 1, 0, 'orb');
+      } else if (s.kind === 'spiral') {
+        for (let k = 0; k < s.arms; k++) {
+          const a = s.ang + (k / s.arms) * Math.PI * 2;
+          this._fireEnemyBullet(b.x, b.y + 6, Math.cos(a) * s.spd, Math.sin(a) * s.spd, k % 2 ? 'orb' : 'diamond');
         }
-      } else {
-        // Sweeping frontal plasma barrage!
-        const count = enraged ? 7 : 5;
-        for (let k = 0; k < count; k++) {
-          const a = Math.PI * 0.5 + (k - (count - 1) / 2) * 0.18;
-          this._fireEnemyBullet(b.x, b.y + 26, Math.cos(a) * 175, Math.sin(a) * 175, 'orb');
+        s.ang += s.spin * s.rate;
+      } else if (s.kind === 'rain') {
+        this._fireEnemyBullet(10 + Math.random() * (W - 20), -6, (Math.random() - 0.5) * 30, s.spd * (0.8 + Math.random() * 0.4), 'orb');
+      }
+    }
+    if (s.t <= 0) b.stream = null;
+  }
+
+  _bossRing(b, n, spd, rot, style) {
+    for (let k = 0; k < n; k++) {
+      const a = rot + (k / n) * Math.PI * 2;
+      this._fireEnemyBullet(b.x, b.y + 8, Math.cos(a) * spd, Math.sin(a) * spd, style);
+    }
+  }
+
+  _bossLaser(b, ox, oy, angle, sweep, warn, dur, width) {
+    this.bossLasers.push({
+      ox, oy, x: b.x + ox, y: b.y + oy, angle, sweep,
+      warn: warn * (this.difficulty === 'hell' ? 0.85 : this.difficulty === 'easy' ? 1.2 : 1),
+      dur, width: width * (this.difficulty === 'easy' ? 0.8 : 1), t: 0,
+    });
+  }
+
+  // Returns the base cooldown (seconds) before the next attack
+  _bossPattern(b, name) {
+    const s = 1 + b.stageIdx * 0.045;
+    const ph = b.phase;
+    const wingX = b.w * 0.32;
+    const gunY = b.y + b.h * 0.3;
+    switch (name) {
+      case 'fanWing':
+        this._fireAimed(b.x - wingX, gunY, 150 * s, 5 + ph, 0.19, 'diamond');
+        this._fireAimed(b.x + wingX, gunY, 150 * s, 5 + ph, 0.19, 'diamond');
+        return 1.1;
+      case 'ring':
+        this._bossRing(b, 16 + b.stageIdx * 2, 115 * s, Math.random() * Math.PI, 'big');
+        return 1.0;
+      case 'ring2': {
+        const n = 14 + b.stageIdx * 2;
+        const r0 = Math.random() * Math.PI;
+        this._bossRing(b, n, 105 * s, r0, 'big');
+        this._bossRing(b, n, 150 * s, r0 + Math.PI / n, 'orb');
+        return 1.25;
+      }
+      case 'flower':
+        for (let k = 0; k < 4; k++) this._bossRing(b, 12 + b.stageIdx, (85 + k * 24) * s, k * 0.14, k % 2 ? 'diamond' : 'orb');
+        return 1.6;
+      case 'burst':
+        b.stream = { kind: 'aimed', t: 0.9 + ph * 0.2, rate: 0.075, acc: 0, spd: 205 * s };
+        return 1.4;
+      case 'spiral':
+        b.stream = { kind: 'spiral', t: 2.2, rate: 0.055, acc: 0, ang: Math.random() * 6.28, spin: 2.5 * (Math.random() < 0.5 ? -1 : 1), arms: 2 + (ph >= 2 ? 1 : 0), spd: 125 * s };
+        return 2.4;
+      case 'spiral4':
+        b.stream = { kind: 'spiral', t: 2.6, rate: 0.075, acc: 0, ang: Math.random() * 6.28, spin: 1.7 * (Math.random() < 0.5 ? -1 : 1), arms: 4 + (b.stageIdx >= 4 ? 1 : 0), spd: 118 * s };
+        return 2.7;
+      case 'rain':
+        b.stream = { kind: 'rain', t: 2.6, rate: Math.max(0.035, 0.06 - b.stageIdx * 0.003), acc: 0, spd: 140 * s };
+        this._fireAimed(b.x, gunY, 170 * s, 3, 0.3, 'diamond');
+        return 2.3;
+      case 'laser':
+        this._bossLaser(b, -wingX, b.h * 0.3, Math.PI / 2, 0, 0.85, 1.0, 16);
+        this._bossLaser(b, wingX, b.h * 0.3, Math.PI / 2, 0, 0.85, 1.0, 16);
+        this._fireAimed(b.x, gunY, 160 * s, 3, 0.25, 'orb');
+        return 2.1;
+      case 'laserSweep': {
+        const dir = this.player && this.player.x < b.x ? -1 : 1;
+        this._bossLaser(b, 0, b.h * 0.32, Math.PI / 2 - 0.9 * dir, 0.95 * dir, 0.9, 1.9, 20);
+        return 3.0;
+      }
+      case 'cross':
+        for (const a of [-0.75, -0.3, 0.3, 0.75]) this._bossLaser(b, 0, b.h * 0.2, Math.PI / 2 + a, a < 0 ? 0.32 : -0.32, 1.0, 1.6, 12);
+        return 3.0;
+      case 'missiles': {
+        const n = 4 + ph * 2;
+        for (let k = 0; k < n; k++) {
+          const side = k % 2 ? 1 : -1;
+          const a = Math.PI / 2 + side * (0.6 + (k >> 1) * 0.25);
+          const m = this._fireEnemyBullet(b.x + side * wingX, gunY, Math.cos(a) * 135 * s, Math.sin(a) * 135 * s, 'missile');
+          if (m) m.home = 1.6;
         }
+        return 1.7;
+      }
+      case 'wall': {
+        const gap = 40 + Math.random() * (W - 80);
+        for (let x = 8; x < W; x += 20) {
+          if (Math.abs(x - gap) < 34) continue;
+          this._fireEnemyBullet(x, b.y + b.h * 0.2, 0, 88 * s, 'big');
+        }
+        return 1.8;
+      }
+      case 'summon':
+        this._spawnDivers(Math.random() < 0.5 ? 'red' : 'gold', 2 + ph);
+        this._bossRing(b, 10, 120 * s, 0, 'orb');
+        return 1.5;
+      default:
+        this._fireAimed(b.x, gunY, 150, 3, 0.25, 'orb');
+        return 1.0;
+    }
+  }
+
+  _updateBossLasers(step) {
+    const b = this.boss;
+    const p = this.player;
+    for (let i = this.bossLasers.length - 1; i >= 0; i--) {
+      const L = this.bossLasers[i];
+      if (!b || b.dying) { this.bossLasers.splice(i, 1); continue; }
+      L.t += step;
+      L.x = b.x + L.ox;
+      L.y = b.y + L.oy;
+      if (L.t > L.warn) L.angle += L.sweep * step;
+      if (L.t >= L.warn + L.dur) { this.bossLasers.splice(i, 1); continue; }
+      if (L.t >= L.warn + 0.06 && p && p.alive && p.invuln <= 0) {
+        const dx = Math.cos(L.angle), dy = Math.sin(L.angle);
+        const vx = p.x - L.x, vy = p.y - L.y;
+        const along = vx * dx + vy * dy;
+        const perp = Math.abs(vx * dy - vy * dx);
+        if (along > 0 && perp < L.width * 0.4 + 2) this._killPlayer();
       }
     }
   }
@@ -979,6 +1327,20 @@ export class RaidenGame {
     const p = this.player;
     for (let i = this.eBullets.length - 1; i >= 0; i--) {
       const b = this.eBullets[i];
+      if (b.home > 0) {
+        b.home -= step;
+        if (p && p.alive) {
+          const cur = Math.atan2(b.vy, b.vx);
+          let d = Math.atan2(p.y - b.y, p.x - b.x) - cur;
+          while (d > Math.PI) d -= Math.PI * 2;
+          while (d < -Math.PI) d += Math.PI * 2;
+          const na = cur + clamp(d, -2.6 * step, 2.6 * step);
+          const sp = Math.hypot(b.vx, b.vy);
+          b.vx = Math.cos(na) * sp;
+          b.vy = Math.sin(na) * sp;
+        }
+        if (Math.random() < 0.35 && this.smokes.length < 200) this.smokes.push({ x: b.x, y: b.y, vx: 0, vy: 0, r: 1.6, grow: 10, t: 0.3, max: 0.3, light: true });
+      }
       b.x += b.vx * step;
       b.y += b.vy * step;
       if (b.x < -16 || b.x > W + 16 || b.y < -16 || b.y > H + 16) {
@@ -1000,6 +1362,7 @@ export class RaidenGame {
     p.alive = false;
     p.lives--;
     p.respawnTimer = 1.65;
+    this.bossLasers = [];
     this.shakeTimer = 0.45;
     this.audio.sfx('player_die');
     this._spawnExplosion(p.x, p.y, 42);
@@ -1215,6 +1578,7 @@ export class RaidenGame {
     this._renderSparks(ctx);
 
     // 12. High-Contrast Glowing Enemy Bullets (always drawn ON TOP for crisp readability!)
+    this._renderBossLasers(ctx);
     this._renderEnemyBullets(ctx);
 
     // 13. Floating Score Popups
@@ -1374,9 +1738,70 @@ export class RaidenGame {
     ctx.drawImage(img, 0, y0, W, H + 0.6);
   }
 
+  _renderLateTerrain(ctx, bg, sy) {
+    const idx = this.stageIdx;
+    const img = bg && bg[`stage${idx + 1}`];
+    if (img) this._tileBg(ctx, img, sy);
+    else { ctx.fillStyle = ['#c8a066', '#dfe9f4', '#2c2224', '#1a0c26'][idx - 4]; ctx.fillRect(0, 0, W, H); }
+    const t = this.time;
+    ctx.save();
+    if (idx === 4) {
+      // Drifting sand streaks & heat haze
+      for (let k = 0; k < 26; k++) {
+        const x = ((k * 67 + t * 90) % (W + 60)) - 30;
+        const y = (k * 131 + t * 30) % H;
+        ctx.fillStyle = 'rgba(255, 236, 190, 0.2)';
+        ctx.fillRect(x, y, 26, 1.2);
+      }
+    } else if (idx === 5) {
+      // Snowfall
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      for (let k = 0; k < 60; k++) {
+        const x = (k * 53 + Math.sin(t * 0.8 + k) * 18 + t * 14) % W;
+        const y = (k * 97 + t * (50 + (k % 5) * 14)) % H;
+        const r = 0.8 + (k % 3) * 0.5;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (idx === 6) {
+      // Breathing lava glow along both rivers + the crater, plus rising embers
+      ctx.globalCompositeOperation = 'lighter';
+      const pulse = 0.35 + 0.25 * Math.sin(t * 3.2);
+      const riverX = (yl, base, a1, a2, ph) => (base + a1 * Math.sin((yl / H) * Math.PI * 2 + ph) + a2 * Math.sin((yl / H) * Math.PI * 4 + ph * 1.7)) / 2;
+      for (const off of [-H, 0]) {
+        for (let yl = 0; yl < H; yl += 30) {
+          const ys = sy + off + yl;
+          if (ys < -30 || ys > H + 30) continue;
+          this._glow(ctx, '#ff6a1a', riverX(yl, 180, 46, 16, 0.3), ys, 44, pulse * 0.6);
+          this._glow(ctx, '#ff6a1a', riverX(yl, 540, 40, 20, 2.4), ys, 46, pulse * 0.6);
+        }
+        this._glow(ctx, '#ff8a2a', 180, sy + off + 235, 90, pulse * 0.7);
+      }
+      for (let k = 0; k < 30; k++) {
+        const x = (k * 71 + Math.sin(t + k) * 10) % W;
+        const y = H - ((k * 113 + t * (40 + (k % 4) * 12)) % (H + 20));
+        ctx.fillStyle = k % 3 ? 'rgba(255,140,40,0.8)' : 'rgba(255,220,120,0.9)';
+        ctx.fillRect(x, y, 2, 2);
+      }
+    } else if (idx === 7) {
+      // Pulsing void veins + energy pulses racing down the core trench
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = `rgba(255, 60, 200, ${(0.05 + 0.04 * Math.sin(t * 2.4)).toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+      const trenchX = (yImg) => (360 + 14 * Math.sin((yImg / H) * Math.PI * 2 + 0.8) + 6 * Math.sin((yImg / H) * Math.PI * 4 + 1.36)) / 2;
+      for (let k = 0; k < 4; k++) {
+        const ys = (t * 230 + k * 120) % H;
+        const yImg = (((ys - sy) % H) + H) % H;
+        this._glow(ctx, '#c88cff', trenchX(yImg), ys, 54, 0.85);
+        this._glow(ctx, '#ffffff', trenchX(yImg), ys, 18, 0.8);
+      }
+    }
+    ctx.restore();
+  }
+
   _renderTerrain(ctx) {
     const bg = this.sprites.bg;
     const sy = this.scrollY;
+    if (this.stageIdx >= 4) { this._renderLateTerrain(ctx, bg, sy); return; }
     if (this.stageIdx === 0) {
       if (bg && bg.stage1) {
         this._tileBg(ctx, bg.stage1, sy);
@@ -1590,7 +2015,7 @@ export class RaidenGame {
   }
 
   _enemyKey(e) {
-    if (e.type === 'scout') return `scout_${e.variant || 'red'}`;
+    if (e.type === 'scout' || e.type === 'diver') return `scout_${e.variant || 'red'}`;
     if (e.type === 'tank') return 'tank_base';
     if (e.type === 'bunker') return 'bunker_base';
     return e.type; // supply, gunship, bomber, frigate
@@ -1598,7 +2023,7 @@ export class RaidenGame {
 
   _renderAirShadows(ctx) {
     // Offset dark silhouettes = altitude above the terrain
-    const dim = this.stageIdx === 3 ? 0.2 : 0.3;
+    const dim = (this.stageIdx === 3 || this.stageIdx === 7) ? 0.2 : 0.3;
     for (const e of this.enemies) {
       if (e.ground) continue;
       const key = this._enemyKey(e);
@@ -1607,7 +2032,7 @@ export class RaidenGame {
     const b = this.boss;
     if (b) {
       const key = `boss${b.stageIdx + 1}`;
-      const walker = b.stageIdx === 0;
+      const walker = b.stageIdx === 0 || b.stageIdx === 5;
       this._drawShadow(ctx, key, b.x, b.y, BOSS_DRAW[b.stageIdx] || 160, walker ? 6 : 18, walker ? 8 : 28, walker ? 0.96 : 0.82, dim);
     }
     const p = this.player;
@@ -1618,6 +2043,7 @@ export class RaidenGame {
   }
 
   _renderEnemy(ctx, e) {
+    if (e.type === 'mine') { this._renderMine(ctx, e); return; }
     const key = this._enemyKey(e);
     const dw = ENEMY_DRAW[e.type] || 30;
 
@@ -1626,7 +2052,7 @@ export class RaidenGame {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       const fl = 0.75 + Math.random() * 0.25;
-      if (e.type === 'scout') {
+      if (e.type === 'scout' || e.type === 'diver') {
         this._glow(ctx, '#ff8a2a', e.x - 3, e.y - 17, 10 * fl, 0.85);
         this._glow(ctx, '#ff8a2a', e.x + 3, e.y - 17, 10 * fl, 0.85);
       } else if (e.type === 'gunship') {
@@ -1640,7 +2066,14 @@ export class RaidenGame {
       ctx.restore();
     }
 
-    if (this._drawPng(ctx, key, e.x, e.y, dw, { flash: e.flash })) {
+    const rot = e.type === 'diver' && e.state === 'dash' ? Math.atan2(e.vy, e.vx) - Math.PI / 2 : 0;
+    if (e.type === 'diver' && e.state === 'aim' && Math.floor(this.time * 20) % 2 === 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      this._glow(ctx, '#ff3030', e.x, e.y, 46, 0.85);
+      ctx.restore();
+    }
+    if (this._drawPng(ctx, key, e.x, e.y, dw, { flash: e.flash, rot })) {
       if (e.type === 'tank' || e.type === 'bunker') {
         const tw = e.type === 'tank' ? 24 : 30;
         this._drawShadow(ctx, 'turret', e.x, e.y, tw, 2, 3, 1, 0.35, e.angle - Math.PI / 2);
@@ -1655,7 +2088,7 @@ export class RaidenGame {
 
     // Procedural fallback (assets still loading)
     let spr = null;
-    if (e.type === 'scout') spr = this.sprites.scout[e.variant] || this.sprites.scout.red;
+    if (e.type === 'scout' || e.type === 'diver') spr = this.sprites.scout[e.variant] || this.sprites.scout.red;
     else if (e.type === 'supply') spr = this.sprites.supply;
     else if (e.type === 'gunship') spr = this.sprites.gunship;
     else if (e.type === 'bomber') spr = this.sprites.bomber;
@@ -1680,7 +2113,7 @@ export class RaidenGame {
   _renderBoss(ctx, b) {
     const key = `boss${b.stageIdx + 1}`;
     const dw = BOSS_DRAW[b.stageIdx] || 160;
-    const bob = b.stageIdx === 0 ? Math.abs(Math.sin(this.time * 5)) * 1.5 : Math.sin(this.time * 2.2) * 2;
+    const bob = (b.stageIdx === 0 || b.stageIdx === 5) ? Math.abs(Math.sin(this.time * 5)) * 1.5 : Math.sin(this.time * 2.2) * 2;
     if (this._drawPng(ctx, key, b.x, b.y + bob, dw, { flash: b.flash })) {
       // Pulsing reactor core glow (+ faster pulse when enraged)
       const [cx, cy, col] = BOSS_CORE[b.stageIdx] || BOSS_CORE[0];
@@ -1724,22 +2157,106 @@ export class RaidenGame {
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1;
       ctx.strokeRect(bx - 1, by - 1, bw + 2, 8);
+      const n = b.phaseCount || 1;
+      ctx.fillStyle = '#ffffff';
+      for (let k = 1; k < n; k++) ctx.fillRect(bx + bw * (k / n) - 0.5, by - 2, 1, 10);
+      ctx.font = '7px "Press Start 2P", monospace';
+      ctx.textAlign = 'right';
+      const ptxt = `PHASE ${b.phase + 1}/${n}`;
+      ctx.fillStyle = '#000000';
+      ctx.fillText(ptxt, bx + bw + 1, by + 18);
+      ctx.fillStyle = b.phase === n - 1 ? '#ff5a5a' : '#ffe066';
+      ctx.fillText(ptxt, bx + bw, by + 17);
+    }
+  }
+
+  _renderBossLasers(ctx) {
+    if (!this.bossLasers.length) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    const line = (L) => {
+      ctx.beginPath();
+      ctx.moveTo(L.x, L.y);
+      ctx.lineTo(L.x + Math.cos(L.angle) * 720, L.y + Math.sin(L.angle) * 720);
+      ctx.stroke();
+    };
+    for (const L of this.bossLasers) {
+      if (L.t < L.warn) {
+        // Telegraph: flickering dashed targeting line + charging glow
+        const u = L.t / L.warn;
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = Math.floor(this.time * 18) % 2 ? 'rgba(255,70,70,0.85)' : 'rgba(255,170,170,0.45)';
+        ctx.lineWidth = 1 + u * 1.5;
+        ctx.setLineDash([8, 6]);
+        line(L);
+        ctx.setLineDash([]);
+        ctx.globalCompositeOperation = 'lighter';
+        this._glow(ctx, '#ff4a6a', L.x, L.y, 14 + u * 26, 0.6 + u * 0.4);
+      } else {
+        const fade = Math.min(1, (L.warn + L.dur - L.t) / 0.2);
+        const wob = 1 + Math.sin(this.time * 60) * 0.08;
+        ctx.globalCompositeOperation = 'lighter';
+        for (const [col, wm, a] of [['#ff1e5a', 2.2, 0.35], ['#ff4a8a', 1.2, 0.8], ['#ffd0e0', 0.55, 1], ['#ffffff', 0.25, 1]]) {
+          ctx.strokeStyle = col;
+          ctx.globalAlpha = a * fade;
+          ctx.lineWidth = L.width * wm * wob;
+          line(L);
+        }
+        ctx.globalAlpha = 1;
+        this._glow(ctx, '#ff6a9a', L.x, L.y, L.width * 3.2, fade);
+      }
+    }
+    ctx.restore();
+  }
+
+  _renderMine(ctx, e) {
+    ctx.save();
+    ctx.translate(e.x, e.y);
+    ctx.rotate(e.rot);
+    ctx.fillStyle = '#20242c';
+    for (let k = 0; k < 8; k++) {
+      ctx.save();
+      ctx.rotate((k * Math.PI) / 4);
+      ctx.beginPath(); ctx.moveTo(-2.5, -8); ctx.lineTo(0, -15); ctx.lineTo(2.5, -8); ctx.fill();
+      ctx.restore();
+    }
+    const g = ctx.createRadialGradient(-3, -3, 1, 0, 0, 11);
+    g.addColorStop(0, '#d0d8e4');
+    g.addColorStop(0.5, '#6a7484');
+    g.addColorStop(1, '#262a34');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#14161c'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.restore();
+    const blink = Math.floor(this.time * (e.y > H * 0.55 ? 14 : 5)) % 2 === 0;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    this._glow(ctx, '#ff2a2a', e.x, e.y, blink ? 24 : 12, 0.9);
+    ctx.restore();
+    ctx.fillStyle = blink ? '#ffe0e0' : '#ff3a3a';
+    ctx.beginPath(); ctx.arc(e.x, e.y, 2.6, 0, Math.PI * 2); ctx.fill();
+    if (e.flash > 0) {
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.beginPath(); ctx.arc(e.x, e.y, 10, 0, Math.PI * 2); ctx.fill();
     }
   }
 
   _renderClouds(ctx) {
+    const idx = this.stageIdx;
+    if (idx === 7) return; // no sky inside the alien core
     const tex = this._cloudTextures();
-    const space = this.stageIdx === 3;
-    const dusk = this.stageIdx === 2;
+    const cfg = [
+      [0.42, 'none'], [0.42, 'none'], [0.32, 'sepia(0.9) saturate(2.2) hue-rotate(-20deg)'], [0.12, 'hue-rotate(200deg) saturate(3)'],
+      [0.24, 'sepia(0.7) saturate(1.4)'], [0.5, 'none'], [0.38, 'brightness(0.42) sepia(0.6)'],
+    ][idx] || [0.4, 'none'];
     ctx.save();
+    ctx.globalAlpha = cfg[0];
+    if (cfg[1] !== 'none') ctx.filter = cfg[1];
     for (const c of this.clouds) {
       const t = tex[c.variant % tex.length];
       const w = 200 * c.scale, h = 120 * c.scale;
-      ctx.globalAlpha = space ? 0.12 : dusk ? 0.32 : 0.42;
-      if (dusk) ctx.filter = 'sepia(0.9) saturate(2.2) hue-rotate(-20deg)';
-      else if (space) ctx.filter = 'hue-rotate(200deg) saturate(3)';
       ctx.drawImage(t, c.x - w / 2, c.y - h / 2, w, h);
-      ctx.filter = 'none';
     }
     ctx.restore();
   }
@@ -1976,11 +2493,24 @@ export class RaidenGame {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const b of this.eBullets) {
-      const col = b.style === 'diamond' ? '#ff2a78' : '#ff5a1c';
+      const col = b.style === 'diamond' ? '#ff2a78' : b.style === 'missile' ? '#ffaa22' : '#ff5a1c';
       this._glow(ctx, col, b.x, b.y, (b.style === 'big' ? 22 : 16) * (pulse ? 1.08 : 0.94), 0.8);
     }
     ctx.restore();
     for (const b of this.eBullets) {
+      if (b.style === 'missile') {
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(Math.atan2(b.vy, b.vx) - Math.PI / 2);
+        ctx.fillStyle = '#c8ccd4';
+        ctx.fillRect(-2, -5, 4, 9);
+        ctx.fillStyle = '#ff3a2a';
+        ctx.beginPath(); ctx.moveTo(-2, 4); ctx.lineTo(0, 8); ctx.lineTo(2, 4); ctx.fill();
+        ctx.fillStyle = '#ffe066';
+        ctx.fillRect(-1, -8, 2, 3);
+        ctx.restore();
+        continue;
+      }
       if (b.style === 'diamond') {
         ctx.fillStyle = pulse ? '#ff3878' : '#ff94c2';
         ctx.beginPath();
@@ -2119,6 +2649,8 @@ export class RaidenGame {
     drawTxt(`${wpTag} LV.${p.weaponLv}`, W - 10, 13, wpCol, 'right');
     const subTag = p.subWeapon === 'nuclear' ? `M-LV.${p.subLv}` : p.subWeapon === 'homing' ? `H-LV.${p.subLv}` : `STG ${this.stageIdx + 1}-${this.loopNum}`;
     drawTxt(subTag, W - 10, 24, '#98ffaa', 'right');
+
+    drawTxt(this.diff.tag, W / 2, H - 8, this.diff.color, 'center');
 
     // Bottom Left: Lives icons
     const miniShip = this._png('player') || this.sprites.player[2];

@@ -1,6 +1,6 @@
 import { createRaidenSprites } from './sprites.js';
 import { RaidenAudio } from './audio.js';
-import { RaidenGame, W, H } from './engine.js';
+import { RaidenGame, W, H, DIFFICULTIES } from './engine.js';
 
 const canvas = document.getElementById('game-canvas');
 const screenWrap = document.getElementById('screen-wrap');
@@ -15,6 +15,15 @@ const endStatsEl = document.getElementById('end-stats');
 const btnAuto = document.getElementById('btn-auto');
 const btnMute = document.getElementById('btn-mute');
 const btnCrt = document.getElementById('btn-crt');
+const diffDescEl = document.getElementById('diff-desc');
+const diffBtns = Array.from(document.querySelectorAll('.diff-btn'));
+
+const DIFF_DESC = {
+  easy:   '彈速較慢・5 殘機 4 核彈・Boss 血量 0.7×（分數 ×0.6）',
+  normal: '標準街機節奏・3 殘機 3 核彈・Boss 3～4 階段（分數 ×1.0）',
+  hard:   '高速彈幕＋增援敵波・Boss 強化與雷射狂襲（分數 ×1.6）',
+  hell:   '地獄彈幕＋擊墜反擊彈・2 殘機・Boss 終極狂暴（分數 ×2.5）',
+};
 
 const sprites = createRaidenSprites();
 const audio = new RaidenAudio();
@@ -26,24 +35,41 @@ function syncOverlays(mode) {
 }
 
 const game = new RaidenGame(canvas, sprites, audio, {
-  onModeChange(mode) { syncOverlays(mode); },
-  onStageChange(label) { barStageEl.textContent = label; },
+  onModeChange(mode) {
+    syncOverlays(mode);
+    if (mode === 'title') barStageEl.textContent = `8 STAGES · ${game.diff.tag}`;
+  },
+  onStageChange(label) { barStageEl.textContent = `${label} [${game.diff.tag}]`; },
   onHiScore(v) { hiScoreEl.textContent = String(v).padStart(6, '0'); },
   onEnd(kind, score, medals, loopNum) {
     syncOverlays(kind);
     if (kind === 'victory') {
       endTitleEl.textContent = 'MISSION COMPLETE!';
-      endSubEl.textContent = `全 4 關制霸（第 ${loopNum} 周目）！銀河恢復和平，可隨時挑戰更高難度！`;
+      endSubEl.textContent = `全 8 關制霸（${game.diff.label}難度・第 ${loopNum} 周目）！銀河恢復和平，挑戰更高難度吧！`;
     } else {
       endTitleEl.textContent = 'GAME OVER';
       endSubEl.textContent = '戰機墜毀！善用核爆彈清彈與收集同色晶體強化火力再出擊！';
     }
-    endStatsEl.textContent = `SCORE ${String(score).padStart(7, '0')} · MEDALS ${medals}`;
+    endStatsEl.textContent = `SCORE ${String(score).padStart(7, '0')} · MEDALS ${medals} · ${game.diff.tag}`;
   },
 });
 
 hiScoreEl.textContent = String(game.hiScore).padStart(6, '0');
 syncOverlays('title');
+
+function syncDiffUI(id) {
+  diffBtns.forEach((b) => b.classList.toggle('active', b.dataset.diff === id));
+  if (diffDescEl) diffDescEl.textContent = DIFF_DESC[id] || DIFF_DESC.normal;
+  if (game.mode === 'title') barStageEl.textContent = `8 STAGES · ${DIFFICULTIES[id].tag}`;
+}
+syncDiffUI(game.difficulty);
+
+diffBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const id = game.setDifficulty(btn.dataset.diff);
+    syncDiffUI(id);
+  });
+});
 
 function launch(stageIdx) {
   audio.unlock();

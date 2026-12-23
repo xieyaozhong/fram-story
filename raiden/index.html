@@ -41,21 +41,35 @@
           <div class="title-center">
             <button id="btn-start" class="arc-btn arc-btn-hot">▶ START MISSION（從第 1 關出擊）</button>
 
+            <div class="diff-box">
+              <div class="diff-btns" role="radiogroup" aria-label="難度選擇">
+                <button class="diff-btn d-easy" data-diff="easy">簡單</button>
+                <button class="diff-btn d-normal active" data-diff="normal">普通</button>
+                <button class="diff-btn d-hard" data-diff="hard">困難</button>
+                <button class="diff-btn d-hell" data-diff="hell">地獄</button>
+              </div>
+              <div id="diff-desc" class="diff-desc">標準街機彈速・3 殘機 3 核彈・Boss 多階段變形</div>
+            </div>
+
             <div class="stage-select-box">
-              <div class="select-label">快速出擊關卡：</div>
+              <div class="select-label">快速出擊關卡（全 8 關）：</div>
               <div class="stage-btns">
                 <button class="stg-btn" data-stage="0">1. 草原防線</button>
                 <button class="stg-btn" data-stage="1">2. 碧藍艦隊</button>
                 <button class="stg-btn" data-stage="2">3. 黃昏要塞</button>
                 <button class="stg-btn" data-stage="3">4. 軌道母艦</button>
+                <button class="stg-btn stg-late" data-stage="4">5. 沙暴峽谷</button>
+                <button class="stg-btn stg-late" data-stage="5">6. 極地冰原</button>
+                <button class="stg-btn stg-late" data-stage="6">7. 熔岩火山</button>
+                <button class="stg-btn stg-final" data-stage="7">8. 虛空核心</button>
               </div>
             </div>
 
             <div class="weapon-legend">
-              <span class="wp-chip wp-red">🔴 紅：扇形火神砲</span>
-              <span class="wp-chip wp-blue">🔵 藍：穿透雷射</span>
-              <span class="wp-chip wp-purple">🟣 紫：追蹤閃電</span>
-              <span class="wp-chip wp-miss">🟠 M核彈 / 🟢 H追蹤彈</span>
+              <span class="wp-chip wp-red">🔴 火神砲</span>
+              <span class="wp-chip wp-blue">🔵 雷射</span>
+              <span class="wp-chip wp-purple">🟣 追蹤閃電</span>
+              <span class="wp-chip wp-miss">🟠 M核彈 / 🟢 H追蹤</span>
             </div>
 
             <div class="hi-score-banner">HI-SCORE <span id="title-hiscore">000000</span></div>
