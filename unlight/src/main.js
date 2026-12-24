@@ -1497,6 +1497,12 @@ function renderDuel() {
   renderCornerCard(enemyPanel, 'enemy');
   renderFloatingSkills(playerSkillsBox, 'player', pPrev.triggered.map((s) => s.id));
   renderFloatingSkills(enemySkillsBox, 'enemy', []);
+  const btnDuelSkills = $('btn-duel-skills');
+  if (btnDuelSkills) {
+    const readyCnt = pPrev.triggered.length;
+    btnDuelSkills.textContent = readyCnt > 0 ? `⚡ 技能(${readyCnt})` : '⚡ 技能';
+    btnDuelSkills.classList.toggle('has-ready-skill', readyCnt > 0);
+  }
   renderCombatLog();
   renderTable(pPrev);
   renderCommands();
@@ -2237,6 +2243,24 @@ $('btn-tarot-flip').onclick = () => {
 };
 $('btn-tarot-close').onclick = () => cardModal.classList.add('hidden');
 cardModal.onclick = (e) => { if (e.target === cardModal) cardModal.classList.add('hidden'); };
+
+const btnDuelSkillsEl = $('btn-duel-skills');
+if (btnDuelSkillsEl) {
+  btnDuelSkillsEl.onclick = () => {
+    audio.unlock();
+    audio.sfx('click');
+    duelScreen.classList.toggle('show-mobile-skills');
+    btnDuelSkillsEl.classList.toggle('active-toggle', duelScreen.classList.contains('show-mobile-skills'));
+  };
+}
+if (standeeFloor) {
+  standeeFloor.onclick = () => {
+    if (duelScreen.classList.contains('show-mobile-skills')) {
+      duelScreen.classList.remove('show-mobile-skills');
+      btnDuelSkillsEl?.classList.remove('active-toggle');
+    }
+  };
+}
 
 $('btn-lobby-rules').onclick = () => rulesModal.classList.remove('hidden');
 $('btn-duel-rules').onclick = () => rulesModal.classList.remove('hidden');

@@ -20,10 +20,25 @@
 html, body {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   background: var(--bg-deep);
   color: var(--ink);
   font-family: 'Noto Serif TC', serif;
   overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+button, a, .action-card, .roster-card, .map-node, .sel-slot, .ul-full-card { touch-action: manipulation; }
+.mobile-only-btn { display: none; }
+.mobile-only-btn.has-ready-skill {
+  background: linear-gradient(180deg, #d89b24, #7c4e0a);
+  border-color: #fff2b2;
+  color: #fffaf0;
+  box-shadow: 0 0 12px rgba(255, 214, 112, 0.72);
+}
+.mobile-only-btn.active-toggle {
+  background: linear-gradient(180deg, #b81d34, #5c0a18);
+  border-color: #ffe49c;
+  color: #fff;
 }
 
 #app {
@@ -2381,10 +2396,569 @@ html, body {
 .modal-level-strip .lv-pill { font-size: 11px; padding: 3px 8px; }
 
 @media (max-width: 1024px) {
-  .lobby-grid { grid-template-columns: 1fr; overflow-y: auto; }
+  .lobby-grid { grid-template-columns: 1fr; overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .ul-console { grid-template-columns: 152px 1fr 152px; }
   .ul-bottom-tray { grid-template-columns: 1fr 180px; }
   .ul-float-skills { width: 196px; }
   .range-long .standee-player { transform: translateX(-115px); }
   .range-long .standee-enemy  { transform: translateX(115px); }
+}
+
+/* ==================== MOBILE PORTRAIT & COMPACT TABLET (<= 768px, e.g. 390x844 iPhone) ==================== */
+@media (max-width: 768px) {
+  .mobile-only-btn { display: inline-flex; align-items: center; justify-content: center; }
+
+  /* --- Mansion Header (Clean 2-row responsive mobile bar) --- */
+  .gothic-header {
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 5px 8px;
+    gap: 5px 5px;
+  }
+  .brand-wrap { gap: 5px; order: 1; margin-right: auto; }
+  .crest-medallion { width: 24px; height: 24px; font-size: 13px; }
+  .brand-title { font-size: 14.5px; letter-spacing: 1.5px; }
+  .brand-sub { display: none; }
+  .header-actions { display: contents; }
+  .wallet-strip { order: 2; gap: 3px; }
+  #btn-lobby-track { order: 2; max-width: 72px; font-size: 9.5px; padding: 3px 5px; }
+  #btn-lobby-mute, #btn-lobby-rules { order: 2; padding: 3px 6px; font-size: 11px; }
+  .w-pill { font-size: 10px; padding: 2px 6px; }
+  .mansion-tabs {
+    order: 3;
+    flex: 0 0 100%;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+  }
+  .m-tab { font-size: 11.5px; padding: 6px 4px; text-align: center; }
+  .portal-nav {
+    order: 4;
+    flex: 0 0 100%;
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 4px;
+    scrollbar-width: none;
+  }
+  .portal-nav::-webkit-scrollbar { display: none; }
+  .p-pill { font-size: 9.5px; padding: 2px 7px; white-space: nowrap; flex-shrink: 0; }
+
+  /* --- Tab 1: Deck Binder & Armory (Smooth vertical mobile scroll) --- */
+  .lobby-view {
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+  .lobby-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 8px 8px calc(16px + env(safe-area-inset-bottom));
+  }
+  .panel { padding: 8px 9px; flex-shrink: 0; }
+  .panel-head {
+    flex-wrap: wrap;
+    gap: 5px;
+    padding-bottom: 5px;
+    margin-bottom: 6px;
+  }
+  .panel-head h2 { font-size: 13px; white-space: normal; }
+  .preset-row {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .preset-row::-webkit-scrollbar { display: none; }
+  .preset-btn { font-size: 10.5px; padding: 4px 8px; flex-shrink: 0; }
+
+  .selected-strip { gap: 5px; margin-bottom: 6px; }
+  .sel-slot {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 3px;
+    padding: 5px 4px;
+    min-height: 0;
+  }
+  .sel-slot img { width: 38px; height: 48px; }
+  .sel-slot-info { width: 100%; min-width: 0; }
+  .sel-slot-name { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sel-slot-stat { font-size: 9px; }
+  .sel-slot-wp { justify-content: center; max-width: 100%; font-size: 9px; }
+
+  .roster-filter-bar {
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 5px 6px;
+  }
+  .roster-search-input {
+    flex: 1 1 calc(100% - 60px);
+    font-size: 12px;
+    padding: 5px 8px;
+  }
+  .era-tabs {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 1px;
+    scrollbar-width: none;
+  }
+  .era-tabs::-webkit-scrollbar { display: none; }
+  .era-btn { font-size: 10.5px; padding: 4px 8px; flex-shrink: 0; }
+
+  .global-level-bar {
+    padding: 5px 6px;
+    gap: 4px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .global-level-bar::-webkit-scrollbar { display: none; }
+  .lv-pill { font-size: 10.5px; padding: 4px 7px; }
+
+  .roster-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    max-height: 360px;
+    flex: none;
+  }
+  .roster-card { height: 138px; }
+  .roster-hp-gem { bottom: 35px; font-size: 9px; padding: 1px 5px; }
+
+  .char-inspector { padding: 7px 8px; }
+  .insp-head { flex-wrap: wrap; gap: 5px; }
+  .insp-name { font-size: 12px; line-height: 1.3; }
+  .insp-level-row { gap: 4px; }
+  .insp-skills { grid-template-columns: 1fr; gap: 4px; }
+  .insp-sk { font-size: 11px; }
+
+  .armory-target-box { flex-wrap: wrap; gap: 6px; padding: 6px 8px; }
+  .armory-target-name { font-size: 12px; }
+  .armory-target-wp { font-size: 10.5px; }
+  .armory-grid {
+    grid-template-columns: 1fr;
+    max-height: 340px;
+    flex: none;
+  }
+  .launch-btn-row { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .launch-btn-row #btn-start-duel {
+    grid-column: 1 / -1;
+    padding: 11px 10px;
+    font-size: 14px;
+  }
+
+  /* --- Tab 2: HexRealm Isometric Quest Map --- */
+  .map-view {
+    padding: 8px 8px calc(14px + env(safe-area-inset-bottom));
+    gap: 8px;
+  }
+  .region-bar {
+    display: flex;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 6px;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .region-bar::-webkit-scrollbar { display: none; }
+  .region-pill { min-width: 136px; flex-shrink: 0; padding: 6px 8px; }
+  .map-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: none;
+  }
+  .map-canvas-panel { padding: 6px; }
+  .hexrealm-stage { height: 256px; min-height: 256px; flex: none; }
+  .map-node-tile-wrap { width: 64px; height: 50px; }
+  .map-node-tile { width: 62px; height: 48px; }
+  .map-node-badge { width: 20px; height: 20px; font-size: 11px; top: -3px; right: 2px; }
+  .map-node-lbl { font-size: 9px; padding: 1px 5px; }
+  .map-pawn img { height: 38px; }
+  .map-toast { font-size: 11px; padding: 6px 10px; max-width: 92%; white-space: normal; text-align: center; }
+  .map-log { max-height: 110px; }
+
+  /* --- Tab 3: Authentic Darkroom Gacha --- */
+  .gacha-view {
+    padding: 6px 8px calc(14px + env(safe-area-inset-bottom));
+  }
+  .darkroom-shell { flex: none; min-height: auto; }
+  .darkroom-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .darkroom-stock-wrap { gap: 8px; }
+  .official-stock-plaque { width: 110px; height: 42px; }
+  .official-stock-num { font-size: 16px; right: 6px; bottom: 5px; }
+  .darkroom-top h2 { font-size: 14px; }
+  .darkroom-sub { font-size: 10px; }
+  .darkroom-wallet-actions { flex-wrap: nowrap; justify-content: space-between; gap: 4px; }
+  .darkroom-wallet-actions .w-lg { font-size: 10px; padding: 3px 6px; white-space: nowrap; }
+  .darkroom-wallet-actions .g-btn-sm { font-size: 10px; padding: 3px 6px; white-space: nowrap; }
+
+  .darkroom-stage {
+    grid-template-columns: 1fr;
+    overflow: visible;
+    padding: 8px;
+    gap: 8px;
+    flex: none;
+  }
+  .darkroom-butler-col {
+    order: -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 4px 8px;
+    max-height: 94px;
+    background: rgba(14, 8, 22, 0.58);
+    border-radius: 6px;
+    border: 1px solid rgba(214, 178, 103, 0.36);
+  }
+  .darkroom-butler-img {
+    width: 60px;
+    height: 84px;
+    max-height: 84px;
+    object-fit: cover;
+    object-position: center 4%;
+    border-radius: 5px;
+    flex-shrink: 0;
+  }
+  .butler-speech {
+    flex: 1;
+    margin-bottom: 0;
+    font-size: 10.5px;
+    text-align: left;
+    padding: 5px 8px;
+  }
+  .darkroom-banner {
+    font-size: 10px;
+    letter-spacing: 0.5px;
+    padding: 3px 8px;
+    text-align: center;
+    width: 100%;
+  }
+  .gacha-cards-stage {
+    gap: 6px;
+    min-height: 196px;
+    padding: 4px 0;
+  }
+  .gacha-card-slot { width: 108px; height: 188px; }
+  .gc-front { padding: 5px 4px; }
+  .gc-icon-box { width: 64px; height: 64px; font-size: 28px; }
+  .gc-title { font-size: 11px; line-height: 1.2; }
+  .gc-sub { font-size: 8.5px; line-height: 1.2; }
+  .gc-desc { display: none; }
+  .gc-front .g-btn-sm { font-size: 9px; padding: 2px 4px; white-space: nowrap; }
+  .darkroom-hint { font-size: 10.5px; text-align: center; }
+
+  .gacha-pools-row { grid-template-columns: 1fr; gap: 7px; }
+  .gacha-pool-btn { padding: 6px 8px; gap: 8px; }
+  .gp-official-card { width: 52px; height: 74px; }
+  .gp-head { font-size: 12px; }
+  .gp-desc { font-size: 10px; }
+
+  /* --- DUEL SCREEN: Authentic Mobile Portrait Cockpit (Fits 100% in 100dvh, zero horizontal/vertical overflow!) --- */
+  .ul-topbar {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 3px 6px;
+    gap: 3px 5px;
+  }
+  .ul-master-tag,
+  .ul-quest-badge,
+  #btn-duel-track,
+  #btn-duel-rules { display: none; }
+  .ul-top-left  { order: 1; gap: 4px; }
+  .ul-top-center { order: 3; width: 100%; justify-content: center; gap: 6px; padding-bottom: 1px; }
+  .ul-top-right { order: 2; gap: 4px; margin-left: auto; }
+  .ul-medallions { gap: 3px; }
+  .ul-med { padding: 1px 4px 1px 1px; font-size: 9px; gap: 2px; }
+  .ul-med img { width: 18px; height: 18px; }
+  .ul-watch-dial { padding: 1px 8px; gap: 4px; }
+  .watch-lbl { font-size: 8px; }
+  .ul-watch-dial strong { font-size: 11px; }
+  .range-track { padding: 1px 5px; gap: 3px; }
+  .rng-node { font-size: 10px; padding: 1px 6px; }
+  .rng-node em { display: none; }
+  .ul-deck-pill { font-size: 9.5px; padding: 1px 5px; }
+  .ul-top-right .g-btn-sm { font-size: 10px; padding: 2px 6px; }
+
+  .ul-phase-ribbon { padding: 2px 6px; gap: 5px; }
+  .phase-wing { display: none; }
+  .phase-tag { font-size: 10px; letter-spacing: 1px; padding: 1px 6px; flex-shrink: 0; }
+  .phase-hint { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .ul-stage { flex: 1; min-height: 175px; }
+  .standee-floor { padding-bottom: 24px; }
+  .standee-sprite-wrap { height: 148px; min-width: 96px; }
+  .standee-body { max-height: 148px; max-width: 150px; }
+  .standee-shadow { max-width: 116px; max-height: 30px; }
+  .range-close .standee-player { transform: translateX(-8px); }
+  .range-close .standee-enemy  { transform: translateX(8px); }
+  .range-mid   .standee-player { transform: translateX(-38px); }
+  .range-mid   .standee-enemy  { transform: translateX(38px); }
+  .range-long  .standee-player { transform: translateX(-68px); }
+  .range-long  .standee-enemy  { transform: translateX(68px); }
+  .vs-distance-badge { font-size: 10px; padding: 2px 10px; bottom: 4px; }
+  .standee-crown { font-size: 9.5px; padding: 1px 6px; }
+  .attack-closeup img { max-height: 135px; }
+
+  /* Mobile Skills Drawer Overlay (toggled via ⚡ 技能 button so standees remain 100% unobstructed!) */
+  .ul-float-skills {
+    display: none;
+    top: 4px;
+    width: 47.5%;
+    max-height: calc(100% - 8px);
+    overflow-y: auto;
+    z-index: 22;
+    gap: 3px;
+  }
+  .ul-float-skills-left  { left: 4px; }
+  .ul-float-skills-right { right: 4px; }
+  #duel-screen.show-mobile-skills .ul-float-skills { display: flex; }
+  .ul-float-skills .skill-row { padding: 3px 5px; background: rgba(14, 9, 24, 0.94); }
+  .ul-float-skills .sk-name { font-size: 10px; }
+  .ul-float-skills .sk-desc { font-size: 8.5px; }
+  .ul-float-skills .skill-row.ready { transform: none; }
+
+  /* Bottom Duel Console: 2-column Compact Fighter Cards Row + Full-Width Table/OK + Velvet Hand Well */
+  .ul-console {
+    flex: 0 0 auto;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto;
+    grid-template-areas:
+      "pcard ecard"
+      "center center";
+    gap: 4px 5px;
+    padding: 5px 6px calc(6px + env(safe-area-inset-bottom));
+  }
+  .ul-corner-left  { grid-area: pcard; gap: 2px; }
+  .ul-corner-right { grid-area: ecard; gap: 2px; }
+  .ul-console-center { grid-area: center; gap: 4px; }
+
+  .ul-full-card {
+    flex: none;
+    height: 66px;
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+  }
+  .ul-full-card img {
+    width: 48px;
+    height: 100%;
+    flex-shrink: 0;
+    object-fit: contain;
+    object-position: center;
+  }
+  .ul-card-vignette { display: none; }
+  .ul-card-top-badges {
+    top: 2px;
+    left: 2px;
+    right: auto;
+  }
+  .ul-lore-tag { display: none; }
+  .fighter-lv { font-size: 8.5px; padding: 0 3px; }
+  .ul-card-bottom-plaque {
+    position: static;
+    flex: 1;
+    min-width: 0;
+    padding: 3px 5px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: linear-gradient(180deg, rgba(22, 14, 34, 0.95), rgba(10, 7, 18, 0.98));
+  }
+  .f-name { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .f-en { display: none; }
+  .hp-bar-wrap { margin-top: 2px; }
+  .hp-row { font-size: 9px; margin-bottom: 1px; }
+  .hp-track { height: 5px; }
+  .stat-badges { margin-top: 2px; gap: 3px; }
+  .st-badge { font-size: 8.5px; padding: 0 2px; }
+  .ul-wp-strip { font-size: 9px; padding: 1.5px 4px; }
+  .ul-wp-strip .wp-mini-icon { width: 15px; height: 15px; }
+  .ul-wp-strip em { display: none; }
+  .status-row { min-height: 0; gap: 2px; }
+  .status-chip { font-size: 8.5px; padding: 0 4px; }
+
+  .ul-table-strip {
+    height: 92px;
+    min-height: 92px;
+    max-height: 92px;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 4px;
+    padding: 4px 5px;
+  }
+  .drop-head { font-size: 9px; margin-bottom: 2px; gap: 3px; }
+  .drop-head span { white-space: nowrap; }
+  .stat-live { font-size: 9.5px; }
+  .table-empty { font-size: 8.5px; }
+  .ul-center-cmd { min-width: 0; padding: 0 5px; gap: 5px; }
+  .intent-grid { gap: 2px; }
+  .intent-btn { font-size: 9.5px; padding: 4px 4px; }
+  .dash-util-row .g-btn { font-size: 9px; padding: 3px 4px; }
+  .ul-ok-orb { width: 56px; height: 56px; border-width: 2.5px; }
+  .ok-big { font-size: 16px; }
+  .ok-sub { font-size: 8.5px; }
+
+  .ul-bottom-tray {
+    grid-template-columns: 1fr;
+    height: 120px;
+    flex: none;
+  }
+  .ul-dash-right { display: none; }
+  .ul-velvet-well { padding: 3px 5px 5px; }
+  .hand-meta { margin-bottom: 1px; }
+  .hand-title { font-size: 10px; }
+  .hand-guide { font-size: 8.5px; }
+  .hand-cards { justify-content: safe center; gap: 6px; padding: 2px 4px; }
+  .action-card { width: 60px; height: 86px; }
+  .action-card:hover { transform: none; }
+  .action-card.mini { width: 40px; height: 56px; }
+  .action-card.mini .card-val { font-size: 11px; }
+  .action-card.mini .card-icon { width: 15px; height: 15px; }
+  .action-card.mini .flip-badge { width: 15px; height: 15px; font-size: 9px; }
+  .card-half { padding: 2px 3px; }
+  .card-val { font-size: 14px; }
+  .card-icon { width: 22px; height: 22px; }
+  .flip-badge { width: 22px; height: 22px; font-size: 12px; }
+
+  /* --- 3D Dice Overlay, Cut-In & Modals on Mobile Portrait --- */
+  .dice-ribbon { padding: 6px 8px; gap: 4px; }
+  .dr-top { flex-wrap: wrap; justify-content: center; gap: 4px 10px; }
+  .dr-verdict { font-size: 12px; order: -1; width: 100%; text-align: center; }
+  .dr-side { font-size: 11px; }
+  .dr-bottom { flex-direction: column; align-items: stretch; gap: 5px; }
+  .dr-notes { font-size: 10px; text-align: center; }
+  .dr-actions { justify-content: center; }
+
+  .cutin-band { height: 150px; padding: 0 12px; gap: 10px; }
+  .cutin-hero-art, .cutin-hero-ghost { max-height: 190px; }
+  .cutin-char { font-size: 11px; letter-spacing: 1.5px; }
+  .cutin-name { font-size: 24px; letter-spacing: 1px; }
+  .cutin-desc { font-size: 11px; }
+
+  .card-viewer-shell { gap: 8px; width: 100%; }
+  .tarot-scene { width: min(86vw, 290px); height: min(58dvh, 410px); }
+  .tf-zh { font-size: 18px; }
+  .modal-level-strip { max-width: 94vw; padding: 5px 6px; gap: 3px; }
+  .modal-level-strip .lv-pill { font-size: 10px; padding: 3px 6px; }
+  .tarot-controls { gap: 5px; max-width: 94vw; }
+  .tarot-controls .g-btn-sm { font-size: 10.5px; padding: 4px 7px; }
+  .gothic-modal { padding: 14px 14px; }
+  .switch-choices { flex-wrap: wrap; gap: 8px; }
+  .switch-card { width: 106px; }
+  .switch-card img { height: 96px; }
+}
+
+/* ==================== MOBILE LANDSCAPE PHONES (e.g. 844x390 / 667x375) ==================== */
+@media (max-height: 500px) and (orientation: landscape) {
+  .gothic-header { padding: 3px 10px; gap: 6px; }
+  .crest-medallion { width: 24px; height: 24px; font-size: 13px; }
+  .brand-title { font-size: 15px; letter-spacing: 2px; }
+  .brand-sub, .portal-nav { display: none; }
+  .m-tab { font-size: 11px; padding: 4px 10px; }
+
+  .lobby-view { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .lobby-grid { padding: 6px 10px 10px; gap: 8px; }
+  .roster-grid { min-height: 155px; }
+  .armory-grid { min-height: 155px; }
+
+  /* Keep Authentic 3-Column Original Unlight Battle Layout Scaled Cleanly to 390px Height! */
+  .mobile-only-btn { display: none; }
+  .ul-topbar { height: 30px; padding: 0 8px; gap: 5px; }
+  .ul-master-tag, .ul-quest-badge, .rng-node em, #btn-duel-track { display: none; }
+  .ul-med img { width: 18px; height: 18px; }
+  .ul-med { font-size: 9px; padding: 1px 4px 1px 1px; }
+  .ul-watch-dial { padding: 1px 7px; }
+  .ul-watch-dial strong { font-size: 11px; }
+  .rng-node { font-size: 9.5px; padding: 1px 5px; }
+  .ul-deck-pill { font-size: 9.5px; padding: 1px 5px; }
+
+  .ul-phase-ribbon { padding: 1px 8px; gap: 6px; }
+  .phase-tag { font-size: 9.5px; padding: 1px 6px; }
+  .phase-hint { font-size: 9.5px; }
+
+  .ul-float-skills {
+    display: flex;
+    width: 154px;
+    top: 3px;
+    gap: 2px;
+  }
+  .ul-float-skills .skill-row { padding: 2px 5px; }
+  .ul-float-skills .sk-name { font-size: 9.5px; }
+  .ul-float-skills .sk-desc { display: none; }
+
+  .standee-floor { padding-bottom: 14px; }
+  .standee-sprite-wrap { height: 114px; min-width: 84px; }
+  .standee-body { max-height: 114px; max-width: 132px; }
+  .range-close .standee-player { transform: translateX(-12px); }
+  .range-close .standee-enemy  { transform: translateX(12px); }
+  .range-mid   .standee-player { transform: translateX(-56px); }
+  .range-mid   .standee-enemy  { transform: translateX(56px); }
+  .range-long  .standee-player { transform: translateX(-102px); }
+  .range-long  .standee-enemy  { transform: translateX(102px); }
+  .vs-distance-badge { font-size: 9px; padding: 1px 8px; bottom: 2px; }
+
+  .ul-console {
+    height: 178px;
+    min-height: 178px;
+    max-height: 178px;
+    grid-template-columns: 118px 1fr 118px;
+    grid-template-rows: 1fr;
+    grid-template-areas: none;
+    gap: 5px;
+    padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
+  }
+  .ul-corner-left, .ul-corner-right, .ul-console-center { grid-area: auto; }
+  .ul-full-card { display: block; height: auto; flex: 1; }
+  .ul-full-card img { width: 100%; height: 100%; }
+  .ul-card-vignette { display: block; }
+  .ul-card-bottom-plaque { position: absolute; background: none; padding: 3px 5px; }
+  .f-name { font-size: 11px; }
+  .f-en, .ul-lore-tag, .ul-wp-strip em, .status-row { display: none; }
+  .hp-row { font-size: 8.5px; }
+  .st-badge { font-size: 8.5px; }
+  .ul-wp-strip { font-size: 8.5px; padding: 1px 4px; }
+  .ul-wp-strip .wp-mini-icon { width: 14px; height: 14px; }
+
+  .ul-table-strip { height: 74px; min-height: 74px; max-height: 74px; padding: 3px 5px; gap: 5px; }
+  .drop-head { font-size: 8.5px; margin-bottom: 1px; }
+  .ul-center-cmd { min-width: 152px; padding: 0 5px; gap: 5px; }
+  .intent-btn { font-size: 9px; padding: 2px 3px; }
+  .dash-util-row .g-btn { font-size: 8.5px; padding: 2px 3px; }
+  .ul-ok-orb { width: 52px; height: 52px; border-width: 2px; }
+  .ok-big { font-size: 15px; }
+  .ok-sub { font-size: 7.5px; }
+
+  .ul-bottom-tray { grid-template-columns: 1fr 156px; gap: 5px; height: auto; flex: 1; }
+  .ul-dash-right { display: flex; }
+  .hand-meta { display: none; }
+  .ul-velvet-well { padding: 2px 4px; }
+  .action-card { width: 52px; height: 74px; }
+  .action-card.mini { width: 34px; height: 48px; }
+  .action-card.mini .card-val { font-size: 10px; }
+  .action-card.mini .card-icon { width: 13px; height: 13px; }
+  .action-card.mini .flip-badge { width: 14px; height: 14px; font-size: 8px; }
+  .card-val { font-size: 13px; }
+  .card-icon { width: 20px; height: 20px; }
+  .flip-badge { width: 18px; height: 18px; font-size: 10px; }
+  .deck-stack-box { width: 42px; }
+  .deck-stack-card { width: 38px; height: 54px; }
+  .deck-stack-num { font-size: 11px; }
+  .deck-stack-lbl { font-size: 7.5px; margin-top: 2px; }
+  .combat-log { font-size: 8.5px; padding: 3px 5px; }
+
+  .tarot-scene { width: 220px; height: 295px; }
+  .card-viewer-shell { gap: 5px; }
 }
