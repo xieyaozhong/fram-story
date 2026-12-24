@@ -17,7 +17,7 @@ import {
 import { paintCharacter } from './characters.js';
 import { paintBoss } from './bosses.js';
 import './partners.js'; // vector silhouettes for the four stage-unlocked partners
-import { BalatroRun, loadMeta, isDeckUnlocked, deckUnlockedByBoss, decksUnlockedByStage } from './engine.js';
+import { BalatroRun, loadMeta, disableMetaWrites, isDeckUnlocked, deckUnlockedByBoss, decksUnlockedByStage } from './engine.js';
 import { preloadCardSheets } from './cardArt.js';
 
 const $ = (id) => document.getElementById(id);
@@ -1169,6 +1169,136 @@ function renderCashout() {
   }
 }
 
+// ===== Test shop (?test=jokers): pick any Joker for free =====
+// Sandbox only: run.testMode blocks save()/meta writes, so the real save and
+// profile are never touched. Duplicates allowed; editions selectable.
+let testJokerQuery = '';
+let testJokerRarity = 'all';
+let testJokerBuild = 'all';
+let testJokerEdition = '';
+
+function renderTestJokerPicker() {
+  document.querySelector('.test-joker-picker')?.remove();
+  if (!run?.testMode) return;
+  const shell = document.querySelector('.shop-shell');
+  if (!shell) return;
+  document.querySelector('.shop-sign').textContent = '🧪 測試商店 TEST SHOP';
+  document.querySelector('.shop-sign-sub').textContent = '自選小丑牌・免費加入・可重複・不覆蓋正式存檔';
+
+  const wrap = document.createElement('section');
+  wrap.className = 'test-joker-picker';
+  wrap.innerHTML = `
+    <div class="test-joker-head">
+      <b>自選小丑牌</b>
+      <span class="test-joker-count"></span>
+      <button type="button" class="test-joker-clear">清空小丑</button>
+      <button type="button" class="test-joker-money">金錢補滿 $999</button>
+    </div>
+    <div class="test-joker-controls">
+      <input class="test-joker-search" type="search" placeholder="搜尋名稱／效果…" aria-label="搜尋小丑牌" />
+      <select class="test-joker-build" aria-label="流派篩選"></select>
+      <select class="test-joker-edition" aria-label="版本">
+        <option value="">一般版</option>
+        <option value="foil">閃卡 +50 籌碼</option>
+        <option value="holo">全息 +10 倍率</option>
+        <option value="poly">多彩 ×1.5 倍率</option>
+        <option value="neg">負片 欄位 +1</option>
+      </select>
+    </div>
+    <div class="test-joker-rarities"></div>
+    <div class="test-joker-grid"></div>`;
+  shell.appendChild(wrap);
+
+  const countEl = wrap.querySelector('.test-joker-count');
+  const grid = wrap.querySelector('.test-joker-grid');
+  const search = wrap.querySelector('.test-joker-search');
+  const buildSel = wrap.querySelector('.test-joker-build');
+  const editionSel = wrap.querySelector('.test-joker-edition');
+  search.value = testJokerQuery;
+  editionSel.value = testJokerEdition;
+  buildSel.innerHTML = '<option value="all">全部流派</option>' +
+    BUILDS.map((b) => `<option value="${b.id}">${b.name}</option>`).join('');
+  buildSel.value = testJokerBuild;
+
+  const ownedCount = (id) => run.jokers.filter((j) => j.id === id).length;
+  const refreshButtons = () => {
+    countEl.textContent = `已選 ${run.jokers.length} / ${run.getMaxJokers()}（共 ${JOKERS.length} 張可選）`;
+    const full = run.jokers.length >= run.getMaxJokers();
+    grid.querySelectorAll('.test-joker-add').forEach((btn) => {
+      const n = ownedCount(btn.dataset.jokerId);
+      btn.textContent = n ? `再加入 ×${n}` : '免費加入';
+      btn.disabled = full && testJokerEdition !== 'neg';
+      btn.title = btn.disabled ? '小丑欄位已滿：賣掉一張、清空，或改選負片版' : '';
+    });
+  };
+
+  const buildGrid = () => {
+    const q = testJokerQuery.trim().toLowerCase();
+    grid.innerHTML = '';
+    let shown = 0;
+    for (const def of JOKERS) {
+      if (testJokerRarity !== 'all' && def.rarity !== testJokerRarity) continue;
+      if (testJokerBuild !== 'all' && !(JOKER_BUILDS[def.id] || []).includes(testJokerBuild)) continue;
+      const desc = def.desc({ state: { ...(def.init || {}) } }, run);
+      if (q && !`${def.name} ${def.id} ${stripTags(desc)}`.toLowerCase().includes(q)) continue;
+      shown++;
+      const item = document.createElement('div');
+      item.className = 'test-joker-item';
+      const card = buildJokerEl(
+        { uid: `test-${def.id}`, kind: 'joker', id: def.id, ed: testJokerEdition || null, state: { ...(def.init || {}) } },
+        { mini: true },
+      );
+      const ri = RARITY_INFO[def.rarity];
+      const info = document.createElement('div');
+      info.className = 'test-joker-info';
+      info.innerHTML = `<b>${def.name}</b>
+        <span class="tt-badge" style="background:${ri.color};margin:0">${ri.name} · $${def.cost}</span>
+        <div class="coll-desc">${desc}</div>${buildPills(def.id) ? `<div class="coll-builds">${buildPills(def.id)}</div>` : ''}`;
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.className = 'test-joker-add';
+      add.dataset.jokerId = def.id;
+      add.onclick = (e) => {
+        e.stopPropagation(); hideTip();
+        const res = run.addTestJoker(def.id, testJokerEdition || null);
+        if (!res.ok) { audio.play('debuff'); spawnPop(item, res.reason || '無法加入', 'pop-mult'); return; }
+        audio.play('buy');
+        spawnPop(item, `已加入【${def.name}】`, 'pop-gold');
+        renderTopTrays(); renderSidebar(); refreshButtons();
+      };
+      item.append(card, info, add);
+      grid.appendChild(item);
+    }
+    if (!shown) grid.innerHTML = '<div class="test-joker-empty">沒有符合的小丑牌，換個關鍵字試試。</div>';
+    refreshButtons();
+  };
+
+  const rarityBar = wrap.querySelector('.test-joker-rarities');
+  for (const [id, name] of [['all', '全部'], ...Object.entries(RARITY_INFO).map(([k, v]) => [k, v.name])]) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'test-joker-rarity' + (testJokerRarity === id ? ' on' : '');
+    btn.textContent = name;
+    btn.onclick = () => {
+      testJokerRarity = id;
+      rarityBar.querySelectorAll('.test-joker-rarity').forEach((b) => b.classList.toggle('on', b === btn));
+      buildGrid();
+    };
+    rarityBar.appendChild(btn);
+  }
+  search.addEventListener('input', () => { testJokerQuery = search.value; buildGrid(); });
+  buildSel.addEventListener('change', () => { testJokerBuild = buildSel.value; buildGrid(); });
+  editionSel.addEventListener('change', () => { testJokerEdition = editionSel.value; buildGrid(); });
+  wrap.querySelector('.test-joker-clear').onclick = () => {
+    run.clearTestJokers(); activeTrayUid = null;
+    audio.play('card'); renderTopTrays(); renderSidebar(); refreshButtons();
+  };
+  wrap.querySelector('.test-joker-money').onclick = () => {
+    run.money = 999; audio.play('coin'); renderSidebar(); renderShop();
+  };
+  buildGrid();
+}
+
 function renderShop() {
   const rerollPrice = run.rerollPrice();
   $('reroll-cost').textContent = rerollPrice === 0 ? '免費' : `$${rerollPrice}`;
@@ -1272,6 +1402,7 @@ function renderShop() {
     };
     bar.appendChild(buy); el.appendChild(bar); ptWrap.appendChild(el);
   });
+  renderTestJokerPicker();
 }
 
 function renderPack() {
@@ -1735,4 +1866,18 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-renderTitle();
+// Test entry: balatro/test-jokers.html (or ?test=jokers) drops straight into a
+// sandbox shop where every Joker can be picked for free. It never writes the
+// real save or profile (see BalatroRun.testMode / disableMetaWrites).
+const testParam = new URLSearchParams(location.search).get('test');
+if (testParam === 'jokers' || testParam === '1') {
+  disableMetaWrites();
+  run = new BalatroRun('red');
+  run.testMode = true;
+  run.money = 999;
+  run.storyAnteSeen = 99; // no story cut-ins in the sandbox
+  run._enterShop();
+  renderAll();
+} else {
+  renderTitle();
+}

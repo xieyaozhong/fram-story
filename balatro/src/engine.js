@@ -61,7 +61,10 @@ export function deckUnlockedByBoss(bossId, meta = loadMeta()) {
   const d = DECKS.find((x) => x.unlock && x.unlock.boss === bossId);
   return d && !isDeckUnlocked(d.id, meta) ? d : null;
 }
+let metaWritesDisabled = false;
+export function disableMetaWrites() { metaWritesDisabled = true; }
 export function saveMeta(meta) {
+  if (metaWritesDisabled) return; // test runs must not touch the real profile
   try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch {}
 }
 
@@ -73,6 +76,7 @@ export class BalatroRun {
     this.nextUid = 1;
     this.deckId = deckId;
     this.phase = 'blinds'; // blinds, play, cashout, shop, pack, victory, gameover
+    this.testMode = false; // ?test=jokers sandbox: never writes the real save
     this.ante = 1;
     this.round = 0;
     this.blindIdx = 0; // 0=small, 1=big, 2=boss
@@ -200,6 +204,7 @@ export class BalatroRun {
   }
 
   save() {
+    if (this.testMode) return;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(this)); } catch {}
   }
   static load() {
@@ -2090,7 +2095,7 @@ export class BalatroRun {
 
   _makeJoker(id, forceEd = null) {
     const def = JOKER_MAP[id];
-    const ed = this._rollEdition(forceEd);
+    const ed = forceEd === 'none' ? null : this._rollEdition(forceEd);
     const edExtra = ed === 'neg' ? 5 : ed === 'poly' ? 4 : ed === 'holo' ? 3 : ed === 'foil' ? 2 : 0;
     return {
       uid: this._uid(), kind: 'joker', id,
@@ -2175,6 +2180,22 @@ export class BalatroRun {
     }
     if (usedHolo) this.tags = this.tags.filter((t) => t !== 'holo_tag');
     if (usedRare) this.tags = this.tags.filter((t) => t !== 'rare_tag');
+  }
+
+  // Test sandbox (?test=jokers): freely add any Joker, duplicates allowed.
+  // A Negative edition may be added even when the tray is full (it expands it).
+  addTestJoker(id, edition = null) {
+    if (!this.testMode || !JOKER_MAP[id]) return { ok: false, reason: '非測試模式' };
+    if (edition !== 'neg' && this.jokers.length >= this.getMaxJokers()) return { ok: false, reason: '小丑欄位已滿！先賣掉或清空' };
+    const jk = this._makeJoker(id, edition || 'none');
+    this.jokers.push(jk);
+    this._onJokerGained(jk);
+    return { ok: true, joker: jk };
+  }
+  clearTestJokers() {
+    if (!this.testMode) return false;
+    this.jokers = [];
+    return true;
   }
 
   rerollShop() {
