@@ -30,129 +30,129 @@ export function getUnitPawnSwf(officialNo) {
 export const WEAPONS = [
   // --- 5 Starter / Common Gothic Weapons (any character can equip!) ---
   {
-    id: 'w_demon_dagger', name: '妖魔短劍', rarity: 'N', icon: '🗡', exclusiveFor: null,
+    id: 'w_demon_dagger', name: '妖魔短劍', rarity: 'N', icon: '🗡', swf: './assets/official/weapon/item_b_a000.swf', exclusiveFor: null,
     closeAtk: 1, longAtk: 0, closeDef: 0, longDef: 0, hpBonus: 0, movBonus: 0, directBonus: 0,
     desc: '近攻+1｜妖魔之魂精製而成的輕巧短劍',
   },
   {
-    id: 'w_demon_bullet', name: '妖魔彈藥', rarity: 'N', icon: '🔫', exclusiveFor: null,
+    id: 'w_demon_bullet', name: '妖魔彈藥', rarity: 'N', icon: '🔫', swf: './assets/official/weapon/item_b_b000.swf', exclusiveFor: null,
     closeAtk: 0, longAtk: 1, closeDef: 0, longDef: 0, hpBonus: 0, movBonus: 0, directBonus: 0,
     desc: '遠攻+1｜妖魔之魂精製而成的魔導彈藥',
   },
   {
-    id: 'w_silver_ring', name: '白銀戒環', rarity: 'R', icon: '💍', exclusiveFor: null,
+    id: 'w_silver_ring', name: '白銀戒環', rarity: 'R', icon: '💍', swf: './assets/official/weapon/item_b_c000.swf', exclusiveFor: null,
     closeAtk: 0, longAtk: 0, closeDef: 1, longDef: 1, hpBonus: 0, movBonus: 0, directBonus: 0,
     desc: '近防+1 遠防+1｜附魔白銀鍛造的守護指環',
   },
   {
-    id: 'w_hero_blade', name: '勇者短劍', rarity: 'R', icon: '⚔', exclusiveFor: null,
+    id: 'w_hero_blade', name: '勇者短劍', rarity: 'R', icon: '⚔', swf: './assets/official/weapon/item_b_a001.swf', exclusiveFor: null,
     closeAtk: 2, longAtk: 0, closeDef: 0, longDef: 0, hpBonus: 0, movBonus: 0, directBonus: 0,
     desc: '近攻+2｜寄宿著古英靈鬥氣的儀式短劍',
   },
   {
-    id: 'w_astral_charm', name: '星幽護符', rarity: 'R', icon: '✦', exclusiveFor: null,
+    id: 'w_astral_charm', name: '星幽護符', rarity: 'R', icon: '✦', swf: './assets/official/weapon/item_b_c001.swf', exclusiveFor: null,
     closeAtk: 1, longAtk: 1, closeDef: 0, longDef: 1, hpBonus: 0, movBonus: 0, directBonus: 0,
     desc: '近攻+1 遠攻+1 遠防+1｜穩定星幽流動的結晶吊墜',
   },
 
-  // --- 20 OFFICIAL CHARACTER EXCLUSIVE WEAPONS (專武 — Official MIT WeaponCards.csv Names & Lore!) ---
+  // --- 20 OFFICIAL CHARACTER EXCLUSIVE WEAPONS (專武 — Official MIT WeaponCards.csv Names & Official SWFs!) ---
   {
-    id: 'wp_albert', name: '永恆之棘', rarity: 'SR', icon: '⚜', exclusiveFor: 'albert',
+    id: 'wp_albert', name: '永恆之棘', rarity: 'SR', icon: '⚜', swf: './assets/official/weapon/item_f_a000.swf', exclusiveFor: 'albert',
     closeAtk: 1, longAtk: 3, closeDef: 1, longDef: 0, hpBonus: 0, movBonus: 0, directBonus: 0,
     desc: '艾伯李斯特專武｜遠攻+3 近攻+1 近防+1・永不枯萎的帝國儀式棘槍',
   },
   {
-    id: 'wp_fenrir', name: '怒', rarity: 'SR', icon: '🔥', exclusiveFor: 'fenrir',
+    id: 'wp_fenrir', name: '怒', rarity: 'SR', icon: '🔥', swf: './assets/official/weapon/item_f_b001.swf', exclusiveFor: 'fenrir',
     closeAtk: 4, longAtk: 0, closeDef: 1, longDef: 0, hpBonus: 0, movBonus: 0, directBonus: 0,
     desc: '艾依查庫專武｜近攻+4 近防+1・寄宿狂犬怒火的漆黑重劍',
   },
   {
-    id: 'wp_valde', name: '黑王子', rarity: 'SSR', icon: '👑', exclusiveFor: 'valde',
+    id: 'wp_valde', name: '黑王子', rarity: 'SSR', icon: '👑', swf: './assets/official/weapon/item_f_c001.swf', exclusiveFor: 'valde',
     closeAtk: 3, longAtk: 0, closeDef: 2, longDef: 1, hpBonus: 1, movBonus: 0, directBonus: 0,
     desc: '古魯瓦爾多專武｜近攻+3 近防+2 遠防+1 HP+1・暗月黑太子的王權巨劍',
   },
   {
-    id: 'wp_raine', name: '終末之書', rarity: 'SR', icon: '📕', exclusiveFor: 'raine',
+    id: 'wp_raine', name: '終末之書', rarity: 'SR', icon: '📕', swf: './assets/official/weapon/item_f_f000.swf', exclusiveFor: 'raine',
     closeAtk: 1, longAtk: 3, closeDef: 0, longDef: 2, hpBonus: 0, movBonus: 0, directBonus: 0,
     desc: '庫勒尼西專武｜遠攻+3 近攻+1 遠防+2・記載世界終焉的深淵魔典',
   },
   {
-    id: 'wp_chrono', name: '死者之輪', rarity: 'SR', icon: '⏳', exclusiveFor: 'chrono',
+    id: 'wp_chrono', name: '死者之輪', rarity: 'SR', icon: '⏳', swf: './assets/official/weapon/item_f_g001.swf', exclusiveFor: 'chrono',
     closeAtk: 2, longAtk: 3, closeDef: 1, longDef: 1, hpBonus: 0, movBonus: 1, directBonus: 0,
     desc: '傑多專武｜遠攻+3 近攻+2 全防+1 MOV+1・倒轉生死因果的命運之輪',
   },
   {
-    id: 'wp_archie', name: '三連星', rarity: 'SR', icon: '🎯', exclusiveFor: 'archie',
+    id: 'wp_archie', name: '三連星', rarity: 'SR', icon: '🎯', swf: './assets/official/weapon/item_f_h001.swf', exclusiveFor: 'archie',
     closeAtk: 0, longAtk: 4, closeDef: 0, longDef: 2, hpBonus: 0, movBonus: 0, directBonus: 0,
     desc: '阿奇波爾多專武｜遠攻+4 遠防+2・傳說狙擊手的銀彈三連發火槍',
   },
   {
-    id: 'wp_marcus', name: '般若之面', rarity: 'SR', icon: '👹', exclusiveFor: 'marcus',
+    id: 'wp_marcus', name: '般若之面', rarity: 'SR', icon: '👹', swf: './assets/official/weapon/item_f_i001.swf', exclusiveFor: 'marcus',
     closeAtk: 4, longAtk: 2, closeDef: 0, longDef: 0, hpBonus: 1, movBonus: 0, directBonus: 0,
     desc: '馬庫斯專武｜近攻+4 遠攻+2 HP+1・鬼神寄宿其上的狂戰假面',
   },
   {
-    id: 'wp_silas', name: '審判之鎖', rarity: 'SR', icon: '⛓', exclusiveFor: 'silas',
+    id: 'wp_silas', name: '審判之鎖', rarity: 'SR', icon: '⛓', swf: './assets/official/weapon/item_f_j001.swf', exclusiveFor: 'silas',
     closeAtk: 3, longAtk: 1, closeDef: 2, longDef: 2, hpBonus: 0, movBonus: 0, directBonus: 0,
     desc: '布列依斯專武｜近攻+3 遠攻+1 全防+2・受太陽加護的高階審判鎖劍',
   },
   {
-    id: 'wp_lilith', name: '哥德式洋裝', rarity: 'SSR', icon: '🎀', exclusiveFor: 'lilith',
+    id: 'wp_lilith', name: '哥德式洋裝', rarity: 'SSR', icon: '🎀', swf: './assets/official/weapon/item_f_k003.swf', exclusiveFor: 'lilith',
     closeAtk: 3, longAtk: 3, closeDef: 1, longDef: 1, hpBonus: 1, movBonus: 0, directBonus: 0,
     desc: '雪莉專武｜全攻+3 全防+1 HP+1・寄宿異質人偶執念的緋紅哥德洋裝',
   },
   {
-    id: 'wp_cain', name: '虎徹', rarity: 'SR', icon: '⚡', exclusiveFor: 'cain',
+    id: 'wp_cain', name: '虎徹', rarity: 'SR', icon: '⚡', swf: './assets/official/weapon/item_f_n000.swf', exclusiveFor: 'cain',
     closeAtk: 4, longAtk: 0, closeDef: 2, longDef: 0, hpBonus: 0, movBonus: 1, directBonus: 0,
     desc: '弗雷特里西專武｜近攻+4 近防+2 MOV+1・斬斷閃光的傳世名刀',
   },
   {
-    id: 'wp_margaret', name: '深淵石', rarity: 'SR', icon: '🔮', exclusiveFor: 'margaret',
+    id: 'wp_margaret', name: '深淵石', rarity: 'SR', icon: '🔮', swf: './assets/official/weapon/item_f_o001.swf', exclusiveFor: 'margaret',
     closeAtk: 1, longAtk: 3, closeDef: 1, longDef: 2, hpBonus: 0, movBonus: 0, directBonus: 0,
     desc: '瑪格莉特專武｜遠攻+3 近攻+1 遠防+2 近防+1・映照終末幻影的深淵奇石',
   },
   {
-    id: 'wp_dorothy', name: '血腥瑪麗', rarity: 'SR', icon: '🪓', exclusiveFor: 'dorothy',
+    id: 'wp_dorothy', name: '血腥瑪麗', rarity: 'SR', icon: '🪓', swf: './assets/official/weapon/item_f_p001.swf', exclusiveFor: 'dorothy',
     closeAtk: 4, longAtk: 1, closeDef: 1, longDef: 0, hpBonus: 1, movBonus: 0, directBonus: 0,
     desc: '多妮妲專武｜近攻+4 遠攻+1 近防+1 HP+1・渴求鮮血的狂亂電鋸鐮刀',
   },
   {
-    id: 'wp_bella', name: '亡者之旗', rarity: 'SSR', icon: '🏴', exclusiveFor: 'bella',
+    id: 'wp_bella', name: '亡者之旗', rarity: 'SSR', icon: '🏴', swf: './assets/official/weapon/item_f_r000.swf', exclusiveFor: 'bella',
     closeAtk: 3, longAtk: 3, closeDef: 1, longDef: 2, hpBonus: 0, movBonus: 0, directBonus: 0,
     desc: '貝琳達專武｜近攻+3 遠攻+3 遠防+2 近防+1・號令北境亡靈的詛咒古旗',
   },
   {
-    id: 'wp_rosso', name: '真理之鑰', rarity: 'SSR', icon: '🗝', exclusiveFor: 'rosso',
+    id: 'wp_rosso', name: '真理之鑰', rarity: 'SSR', icon: '🗝', swf: './assets/official/weapon/item_b_z019.swf', exclusiveFor: 'rosso',
     closeAtk: 3, longAtk: 3, closeDef: 1, longDef: 1, hpBonus: 0, movBonus: 0, directBonus: 1,
     desc: '羅索專武｜全攻+3 全防+1 攻擊附加+1直傷・開啟煉金真理之門的禁忌金鑰',
   },
   {
-    id: 'wp_ada', name: '強襲槍械', rarity: 'SR', icon: '🛡', exclusiveFor: 'ada',
+    id: 'wp_ada', name: '強襲槍械', rarity: 'SR', icon: '🛡', swf: './assets/official/weapon/item_f_t000.swf', exclusiveFor: 'ada',
     closeAtk: 3, longAtk: 2, closeDef: 2, longDef: 1, hpBonus: 1, movBonus: 0, directBonus: 0,
     desc: '艾妲專武｜近攻+3 遠攻+2 近防+2 遠防+1 HP+1・帝國裝甲女武神專屬重砲',
   },
   {
-    id: 'wp_milan', name: '魔之結晶石', rarity: 'SR', icon: '🌌', exclusiveFor: 'milan',
+    id: 'wp_milan', name: '魔之結晶石', rarity: 'SR', icon: '🌌', swf: './assets/official/weapon/item_b_z025.swf', exclusiveFor: 'milan',
     closeAtk: 1, longAtk: 3, closeDef: 1, longDef: 2, hpBonus: 0, movBonus: 1, directBonus: 0,
     desc: '米利安專武｜遠攻+3 近攻+1 遠防+2 近防+1 MOV+1・引動混沌黑洞的紫色魔晶',
   },
   {
-    id: 'wp_walken', name: '解體新書', rarity: 'SSR', icon: '💉', exclusiveFor: 'walken',
+    id: 'wp_walken', name: '解體新書', rarity: 'SSR', icon: '💉', swf: './assets/official/weapon/item_f_z001.swf', exclusiveFor: 'walken',
     closeAtk: 2, longAtk: 3, closeDef: 2, longDef: 2, hpBonus: 1, movBonus: 0, directBonus: 0,
     desc: '沃肯專武｜遠攻+3 近攻+2 全防+2 HP+1・人偶狂醫私藏的精密縫合醫典',
   },
   {
-    id: 'wp_pamela', name: '聖獸之爪', rarity: 'SR', icon: '🐺', exclusiveFor: 'pamela',
+    id: 'wp_pamela', name: '聖獸之爪', rarity: 'SR', icon: '🐺', swf: './assets/official/weapon/item_f_zb01.swf', exclusiveFor: 'pamela',
     closeAtk: 3, longAtk: 3, closeDef: 1, longDef: 1, hpBonus: 0, movBonus: 0, directBonus: 0,
     desc: '帕茉專武｜近攻+3 遠攻+3 全防+1・受森林靈狼祝聖的神聖護爪',
   },
   {
-    id: 'wp_bruno', name: '偵探筆記', rarity: 'SR', icon: '🔎', exclusiveFor: 'bruno',
+    id: 'wp_bruno', name: '偵探筆記', rarity: 'SR', icon: '🔎', swf: './assets/official/weapon/item_f_zd02.swf', exclusiveFor: 'bruno',
     closeAtk: 2, longAtk: 2, closeDef: 2, longDef: 2, hpBonus: 0, movBonus: 1, directBonus: 0,
     desc: '布朗寧專武｜全攻+2 全防+2 MOV+1・記載無數懸案破綻的懷錶偵探手記',
   },
   {
-    id: 'wp_stacia', name: '冰的心臟', rarity: 'SSR', icon: '✂', exclusiveFor: 'stacia',
+    id: 'wp_stacia', name: '冰的心臟', rarity: 'SSR', icon: '✂', swf: './assets/official/weapon/item_f_zh01.swf', exclusiveFor: 'stacia',
     closeAtk: 4, longAtk: 1, closeDef: 2, longDef: 1, hpBonus: 1, movBonus: 0, directBonus: 1,
     desc: '★史塔夏專武｜近攻+4 遠攻+1 近防+2 遠防+1 HP+1 攻擊追加+1直傷・異次元鐵門的冰冷機械心臟！',
   },

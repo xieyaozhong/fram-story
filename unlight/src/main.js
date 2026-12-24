@@ -4,7 +4,7 @@ import { UnlightEngine, activeFace } from './engine.js';
 import { UnlightAudio } from './audio.js';
 import { SYMBOL_SVG, CHARACTER_LORE, renderReqPips } from './cardArt.js';
 import { UnlightDice3D } from './dice3d.js';
-import { loadSwfCard, loadSwfStandee, loadSwfCutin, loadSwfPrimary, loadSwfAll } from './swfPlayer.js';
+import { loadSwfCard, loadSwfStandee, loadSwfCutin, loadSwfPrimary, loadSwfAll, loadSwfWeaponArt, loadSwfDarkroomAssets } from './swfPlayer.js';
 
 const SAVE_KEY = 'unlight_tribute_save_v1';
 const STARTER_WEAPONS = ['w_demon_dagger', 'w_demon_bullet', 'w_silver_ring', 'w_hero_blade'];
@@ -98,6 +98,9 @@ const mapLogEl = $('map-log');
 
 // Darkroom Gacha DOM
 const darkroomStage = $('darkroom-stage');
+const officialTicketImg = $('official-ticket-img');
+const darkroomButlerImg = $('darkroom-butler-img');
+const butlerSpeech = $('butler-speech');
 const gachaTicketsLbl = $('gacha-tickets-lbl');
 const gachaFragsLbl = $('gacha-frags-lbl');
 const gachaCardsStage = $('gacha-cards-stage');
@@ -195,7 +198,16 @@ const officialActionUrls = new Map();  // cardType -> ObjectURL (ac*.swf)
 const officialBgUrls = new Map();      // swfUrl -> ObjectURL (bg_btl*a.swf)
 const officialLandUrls = new Map();    // landKey -> ObjectURL (land_*.swf)
 const officialPawnUrls = new Map();    // officialNo -> ObjectURL (unit_charaXX.swf)
+const officialWeaponUrls = new Map();  // weaponId -> ObjectURL (item_*.swf vector/bitmap!)
 let officialGachaCardBacks = [];       // [silverUrl, violetUrl] from gacha_card.swf
+let officialDarkroom = null;           // { bgMain, bgTrim, ticketStock, butler, bronze, silver, gold }
+
+function getWeaponArtHtml(wp, cls = 'wp-mini-icon') {
+  if (!wp) return '';
+  const url = officialWeaponUrls.get(wp.id);
+  if (url) return `<img class="${cls}" data-weapon-art="${wp.id}" src="${url}" alt="${wp.name}" />`;
+  return `<span data-weapon-fallback="${wp.id}">${wp.icon}</span>`;
+}
 
 function getCardArtUrl(ch) {
   return officialCardUrls.get(ch.id) || ch.portrait;
@@ -280,8 +292,12 @@ async function bootOfficialAssets() {
   const mapBgJob = loadSwfPrimary(OFFICIAL_WORLD_SWF.worldMap).then((url) => {
     if (url) hexrealmStage.style.setProperty('--hexrealm-bg', `url("${url}")`);
   }).catch(() => {});
-  const gachaBgJob = loadSwfPrimary(OFFICIAL_WORLD_SWF.gachaBg).then((url) => {
-    if (url) darkroomStage.style.setProperty('--darkroom-bg', `url("${url}")`);
+  const gachaBgJob = loadSwfDarkroomAssets(OFFICIAL_WORLD_SWF.gachaBg).then((dr) => {
+    officialDarkroom = dr;
+    if (dr.bgMain) darkroomStage.style.setProperty('--darkroom-bg', `url("${dr.bgMain}")`);
+    if (dr.ticketStock && officialTicketImg) officialTicketImg.src = dr.ticketStock;
+    if (dr.butler && darkroomButlerImg) darkroomButlerImg.src = dr.butler;
+    if (activeTab === 'gacha') renderDarkroomPools();
   }).catch(() => {});
   const gachaCardsJob = loadSwfAll(OFFICIAL_WORLD_SWF.gachaCard).then((list) => {
     officialGachaCardBacks = list.map((x) => x.url).filter(Boolean);
@@ -290,11 +306,20 @@ async function bootOfficialAssets() {
   const landJobs = Object.entries(OFFICIAL_WORLD_SWF.lands).map(async ([k, swf]) => {
     try { const url = await loadSwfPrimary(swf); if (url) officialLandUrls.set(k, url); } catch {}
   });
+  // Decode ALL 25 official Unlight Weapon Card SWFs (Flash Vector DefineShape 1-4 + Bitmaps!)
+  const weaponJobs = WEAPONS.map(async (wp) => {
+    if (!wp.swf) return;
+    try {
+      const url = await loadSwfWeaponArt(wp.swf, 200);
+      if (url) officialWeaponUrls.set(wp.id, url);
+    } catch {}
+  });
 
-  await Promise.all([...acJobs, ...ccJobs, mapBgJob, gachaBgJob, gachaCardsJob, ...landJobs]);
+  await Promise.all([...acJobs, ...ccJobs, mapBgJob, gachaBgJob, gachaCardsJob, ...landJobs, ...weaponJobs]);
   updateLiveCardImages();
+  if (activeTab === 'deck') renderLobby();
   if (activeTab === 'map') renderQuestMap();
-  if (activeTab === 'gacha' && !gachaRolling) renderDarkroomIdleCards();
+  if (activeTab === 'gacha' && !gachaRolling) renderDarkroom();
   if (!duelScreen.classList.contains('hidden')) renderDuel();
 }
 
@@ -361,7 +386,7 @@ function syncAudioUI() {
 function syncWalletUI() {
   walletTickets.textContent = `🎫 ${save.tickets}`;
   walletFrags.textContent = `💎 ${save.fragments}`;
-  if (gachaTicketsLbl) gachaTicketsLbl.textContent = `🎫 抽獎券：${save.tickets}`;
+  if (gachaTicketsLbl) gachaTicketsLbl.textContent = String(save.tickets);
   if (gachaFragsLbl) gachaFragsLbl.textContent = `💎 記憶碎片：${save.fragments}`;
   const exBtn = $('btn-frag-exchange');
   if (exBtn) exBtn.disabled = save.fragments < 8;
@@ -489,7 +514,7 @@ function renderLobby() {
         <div class="sel-slot-info">
           <div class="sel-slot-name">${i + 1}. ${ch.name} (${getDisplayLevel(ch)})</div>
           <div class="sel-slot-stat">HP ${st.hp} · ATK ${st.atk} · DEF ${st.def}</div>
-          <div class="sel-slot-wp">${st.wp ? `${st.wp.icon} ${st.wp.name}` : '未裝備專武（點此配備）'}</div>
+          <div class="sel-slot-wp">${st.wp ? `${getWeaponArtHtml(st.wp, 'wp-mini-icon')} <span>${st.wp.name}</span>` : '未裝備專武（點此配備）'}</div>
         </div>`;
       slot.onclick = () => {
         ensureLobbyMusic();
@@ -569,7 +594,7 @@ function renderArmory() {
       <img data-card-char="${ch.id}" src="${getCardArtUrl(ch)}" alt="${ch.name}" />
       <div>
         <div class="armory-target-name">裝備對象：${ch.name} (${getDisplayLevel(ch)})</div>
-        <div class="armory-target-wp">${eqWp ? `已裝備：${eqWp.icon} <strong>${eqWp.name}</strong>（${formatWeaponStatShort(eqWp)}）` : '尚未裝備武器 — 點下方武器卡片立即裝配！'}</div>
+        <div class="armory-target-wp">${eqWp ? `已裝備：${getWeaponArtHtml(eqWp, 'wp-mini-icon')} <strong>${eqWp.name}</strong>（${formatWeaponStatShort(eqWp)}）` : '尚未裝備武器 — 點下方原版武器卡立即裝配！'}</div>
       </div>
     </div>
     ${eqWp ? '<button type="button" class="g-btn g-btn-sm g-btn-ghost" id="btn-unequip-wp">卸下</button>' : ''}`;
@@ -619,13 +644,19 @@ function renderArmory() {
       actionHtml = `<button type="button" class="g-btn g-btn-sm g-btn-ghost" data-switch-owner="${ownerChar.id}">切至${ownerChar.name}</button>`;
     }
 
+    const wpArtUrl = officialWeaponUrls.get(wp.id);
     card.innerHTML = `
-      <div class="wp-head">
-        <span class="wp-title">${wp.icon} ${wp.name}</span>
-        <span class="wp-rar wp-rar-${wp.rarity}">${wp.rarity}</span>
+      <div class="wp-main-row">
+        <div class="wp-art-box">${wpArtUrl ? `<img src="${wpArtUrl}" alt="${wp.name}" />` : `<span style="font-size:26px">${wp.icon}</span>`}</div>
+        <div class="wp-info-col">
+          <div class="wp-head">
+            <span class="wp-title">${wp.name}</span>
+            <span class="wp-rar wp-rar-${wp.rarity}">${wp.rarity}</span>
+          </div>
+          <div class="wp-stats">${formatWeaponStatShort(wp)}</div>
+          <div class="wp-desc">${wp.desc}</div>
+        </div>
       </div>
-      <div class="wp-stats">${formatWeaponStatShort(wp)}</div>
-      <div class="wp-desc">${wp.desc}</div>
       <div class="wp-foot">
         <span class="wp-owner-tag">${ownerChar ? `★ ${ownerChar.name}專武` : '通用武器'}</span>
         ${actionHtml}
@@ -907,17 +938,25 @@ function renderDarkroomIdleCards() {
 function renderDarkroomPools() {
   gachaPoolsRow.innerHTML = '';
   for (const pool of GACHA_POOLS) {
+    const slotImgs = officialDarkroom?.[pool.id] || [];
+    const normSrc = slotImgs[0] || '';
+    const hovSrc = slotImgs[1] || normSrc;
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `gacha-pool-btn pool-${pool.id}`;
     b.dataset.poolId = pool.id;
     b.disabled = gachaRolling || save.tickets < pool.cost;
     b.innerHTML = `
-      <div class="gp-head">
-        <span>${pool.name}</span>
-        <span class="gp-cost">🎫 × ${pool.cost}</span>
+      <div class="gp-official-card">
+        ${normSrc ? `<img class="gp-norm" src="${normSrc}" alt="${pool.name}" /><img class="gp-hov" src="${hovSrc}" alt="" aria-hidden="true" />` : `<span style="font-size:28px">🎫</span>`}
       </div>
-      <div class="gp-desc">${pool.desc}</div>`;
+      <div class="gp-meta">
+        <div class="gp-head">
+          <span>${pool.name}</span>
+          <span class="gp-cost">🎫 × ${pool.cost}</span>
+        </div>
+        <div class="gp-desc">${pool.desc}</div>
+      </div>`;
     b.onclick = () => handleDarkroomRoll(pool.id);
     gachaPoolsRow.appendChild(b);
   }
@@ -965,9 +1004,15 @@ async function handleDarkroomRoll(poolId) {
     card3d.className = 'gacha-card-3d';
 
     const charObj = item.charId ? CHAR_MAP[item.charId] : null;
-    const visualHtml = item.kind === 'awaken' && charObj
-      ? `<img src="${getCardArtUrl(charObj)}" alt="${charObj.name}" />`
-      : `<span>${item.icon}</span>`;
+    const wpArtUrl = item.weapon ? officialWeaponUrls.get(item.weapon.id) : null;
+    let visualHtml = `<span>${item.icon}</span>`;
+    if (item.kind === 'awaken' && charObj) {
+      visualHtml = `<img src="${getCardArtUrl(charObj)}" alt="${charObj.name}" />`;
+    } else if (item.kind === 'weapon' && wpArtUrl) {
+      visualHtml = `<img src="${wpArtUrl}" alt="${item.weapon.name}" />`;
+    } else if (item.kind === 'ticket' && officialDarkroom?.ticketStock) {
+      visualHtml = `<img src="${officialDarkroom.ticketStock}" alt="抽獎券" />`;
+    }
 
     const canQuickEquip = item.kind === 'weapon' && item.weapon;
     const eqTargetId = item.weapon?.exclusiveFor || save.deck[0] || 'stacia';
@@ -1010,7 +1055,12 @@ async function handleDarkroomRoll(poolId) {
     if (item.rarity === 'SSR' || item.rarity === 'SR') hasRare = true;
     await sleep(260);
   }
-  if (hasRare) audio.sfx('victory');
+  if (hasRare) {
+    audio.sfx('victory');
+    if (butlerSpeech) butlerSpeech.textContent = '「哦呀……真是罕見的星幽秘寶呢，請好好善用它吧。」';
+  } else if (butlerSpeech) {
+    butlerSpeech.textContent = '「命運的牌已為您揭開，還要再抽一次嗎？」';
+  }
 
   darkroomHint.textContent = `揭曉完成！共獲得 ${res.map((r) => `【${r.title}】`).join('、')}！`;
   renderDarkroomHistory();
@@ -1151,7 +1201,7 @@ function renderCornerCard(el, side) {
 
   const wp = ch.weapon;
   const wpHtml = wp
-    ? `<div class="ul-wp-strip" title="${wp.desc}"><span>${wp.icon} ${wp.name}</span><em>${formatWeaponStatShort(wp).split(' ').slice(0, 2).join(' ')}</em></div>`
+    ? `<div class="ul-wp-strip" title="${wp.desc}"><span style="display:inline-flex;align-items:center;gap:4px;min-width:0;overflow:hidden">${getWeaponArtHtml(wp, 'wp-mini-icon')}<span style="overflow:hidden;text-overflow:ellipsis">${wp.name}</span></span><em>${formatWeaponStatShort(wp).split(' ').slice(0, 2).join(' ')}</em></div>`
     : `<div class="ul-wp-strip wp-empty"><span>未裝備專武</span></div>`;
 
   el.innerHTML = `

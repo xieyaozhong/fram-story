@@ -5,18 +5,19 @@ All files under `unlight/assets/official/` are **100% byte-for-byte unmodified o
 
 - **Copyright Holder / Licensor**: © CPA / Techway (`Unlight-Images`)
 - **License**: [Creative Commons Attribution-NoDerivatives 4.0 International (CC BY-ND 4.0)](https://creativecommons.org/licenses/by-nd/4.0/) (verbatim license text bundled in [`assets/official/LICENSE`](./assets/official/LICENSE))
-- **Modification Statement**: **Zero files in `assets/official/` have been modified, cropped, converted, or altered.** Original `.swf` assets are decoded and displayed at runtime in the user's browser via our client-side SWF player (`src/swfPlayer.js`).
+- **Modification Statement**: **Zero files in `assets/official/` have been modified, cropped, converted, or altered.** Original `.swf` assets (both bitmap and Flash vector `DefineShape 1–4` illustrations) are decoded and rendered at runtime in the user's browser via our client-side SWF player (`src/swfPlayer.js`).
 
 | Directory | Contents (Unmodified Original Files) |
 | --- | --- |
 | `assets/official/chara/*.swf` | 20 official L5 Character Card SWFs (`cc01_05.swf`..`cc34_05.swf`, `esgaeogiar.swf`) |
 | `assets/official/stand/*.swf` | 20 official Battle Standee SWFs (`standchara01.swf`..`standchara34.swf`, `kvgaleibb.swf`) |
 | `assets/official/cutin/*.swf` | 80 official Skill Cut-In SWFs (`cutincharaXX_skl00.swf`..`skl03.swf`) |
+| `assets/official/weapon/*.swf` | 25 official Weapon Card SWFs (`item_*.swf` — Flash vector & bitmap illustrations) & official weapon card frame (`weapon_cardframe.swf`) |
 | `assets/official/tex/*.png` | Official 3D Dice (`dice.png`, `dice_red.png`, `dice_c.png`, `dice_f.png`) & Swallowtail Butterfly Deck (`deck.png`) textures |
 | `assets/official/game/*.swf` | Official 5-color Action Card icons (`acswd`, `acbow`, `acdef`, `acmove`, `acstar`) & Dice Clash icons (`dice_atk`, `dice_def`) |
 | `assets/official/bg/*.swf` | 7 official Unlight Battle Stage SWFs (`bg_btl00a`, `01a`, `04a`, `05a`, `08a`, `09a`, `12a`) |
 | `assets/official/quest/*.swf` | Official HexRealm World Maps (`map01_ch`, `map06_ch`), 11 Isometric Land Tiles (`land_*.swf`), and 20 Miniature Character Pawns (`unit_chara01..34.swf`) |
-| `assets/official/lot/*.swf` | Official Traditional Chinese Darkroom Gacha Backdrop (`gacha_base_ch.swf`) & Silver/Violet Unlight Gacha Cards (`gacha_card.swf`) |
+| `assets/official/lot/*.swf` | Official Traditional Chinese Darkroom Gacha Backdrop, Butler Standee, `STOCK ×` Plaque & Bronze/Silver/Gold `DRAW CARD` Buttons (`gacha_base_ch.swf`) + Silver/Violet Unlight Gacha Cards (`gacha_card.swf`) |
 | `assets/official/sound/bgm/*.mp3` | 9 unmodified official Unlight BGM MP3s (`ulbgm02` Mansion Lobby, `ulbgm01` Title, `bgm012` Darkroom Gacha, `bgm000` Castle, `bgm001` Forest, `bgm005` Town, `bgm008` Cathedral, `bgm004` Graveyard, `bgm010` Boss) |
 | `assets/official/sound/se/*.mp3` | 17 unmodified official Unlight SE MP3s (`ulse01`, `06`, `07`, `07_1`, `07_2`, `08`, `09`, `10_f`, `11`, `12`, `13`, `14`, `15`, `16`, `23`, `28`, `29`) |
 

@@ -115,30 +115,43 @@
         </div>
       </main>
 
-      <!-- TAB 3: OFFICIAL UNLIGHT DARKROOM GACHA (暗房抽獎券) -->
+      <!-- TAB 3: AUTHENTIC ORIGINAL UNLIGHT DARKROOM GACHA (原版暗房執事 × 銅銀金抽獎卡 × 原版暗房曲) -->
       <main class="lobby-view gacha-view hidden" id="view-gacha">
         <section class="panel darkroom-shell">
           <div class="darkroom-top">
-            <div>
-              <h2><span class="gold-accent">🎰</span> 導都暗房 · DARKROOM LOTTERY</h2>
-              <div class="darkroom-sub">消耗抽獎券翻開原版暗房卡，入手全 20 位角色<strong>專屬武器（專武）</strong>與<strong>R1–R5 稀有覺醒</strong>！</div>
+            <div class="darkroom-stock-wrap">
+              <div class="official-stock-plaque" id="official-stock-plaque">
+                <img id="official-ticket-img" class="official-ticket-img" alt="STOCK ticket" />
+                <span class="official-stock-num" id="gacha-tickets-lbl">5</span>
+              </div>
+              <div>
+                <h2><span class="gold-accent">⚜</span> DARKROOM · 導都暗房抽獎</h2>
+                <div class="darkroom-sub">原版暗房銅(×1)／銀(×3)／金(×5)抽卡，入手全 20 位角色<strong>原版專武立繪</strong>與 <strong>R1–R5 稀有覺醒</strong>！</div>
+              </div>
             </div>
             <div class="darkroom-wallet-actions">
-              <span class="w-pill w-ticket w-lg" id="gacha-tickets-lbl">🎫 抽獎券：5</span>
               <span class="w-pill w-frag w-lg" id="gacha-frags-lbl">💎 記憶碎片：0</span>
               <button id="btn-frag-exchange" class="g-btn g-btn-sm g-btn-gold">💎 8碎片 → 🎫 1券</button>
               <button id="btn-daily-tickets" class="g-btn g-btn-sm">🎁 領取補給 (+3券)</button>
             </div>
           </div>
 
-          <!-- Official Unlight gacha_base_ch.swf Darkroom Velvet Stage -->
+          <!-- Official Unlight gacha_base_ch.swf Darkroom Interior + Purple-Tails Butler Standee on Right! -->
           <div class="darkroom-stage" id="darkroom-stage">
-            <div class="darkroom-banner">★ PICKUP UP：史塔夏 SSR 專武【冰的心臟】＆ 羅索【真理之鑰】＆ 沃肯【解體新書】 ★</div>
-            <div class="gacha-cards-stage" id="gacha-cards-stage"></div>
-            <div class="darkroom-hint" id="darkroom-hint">點選下方暗房池投入抽獎券，翻開原版銀紫暗房卡！</div>
+            <div class="darkroom-main-col">
+              <div class="darkroom-banner">★ PICKUP UP：史塔夏 SSR 專武【冰的心臟】＆ 羅索【真理之鑰】＆ 沃肯【解體新書】 ★</div>
+              <div class="gacha-cards-stage" id="gacha-cards-stage"></div>
+              <div class="darkroom-hint" id="darkroom-hint">點選下方原版銅／銀／金 DRAW CARD 卡牌投入抽獎券！</div>
+              <div class="gacha-pools-row" id="gacha-pools-row"></div>
+            </div>
+
+            <!-- Official Unlight Darkroom Butler (gacha_base_ch.swf #9 — 144x486 full-body standee!) -->
+            <div class="darkroom-butler-col">
+              <div class="butler-speech" id="butler-speech">「歡迎來到暗房……今天想翻開哪一張命運之牌呢？」</div>
+              <img id="darkroom-butler-img" class="darkroom-butler-img" alt="暗房執事" />
+            </div>
           </div>
 
-          <div class="gacha-pools-row" id="gacha-pools-row"></div>
           <div class="gacha-history" id="gacha-history"></div>
         </section>
       </main>

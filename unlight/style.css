@@ -390,12 +390,30 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 7px 8px;
+  padding: 6px 8px;
   border-radius: 6px;
   background: linear-gradient(180deg, rgba(30, 20, 44, 0.94), rgba(14, 10, 24, 0.96));
   border: 1.5px solid rgba(201, 164, 92, 0.35);
   transition: transform 0.1s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
+.wp-main-row { display: flex; align-items: center; gap: 8px; }
+.wp-art-box {
+  width: 54px;
+  height: 54px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  background: radial-gradient(circle at 50% 42%, rgba(74, 54, 96, 0.85), rgba(14, 10, 22, 0.96));
+  border: 1.5px solid var(--brass);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.72), 0 3px 8px rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 2px;
+}
+.wp-art-box img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.85)); }
+.wp-info-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wp-mini-icon { width: 20px; height: 20px; object-fit: contain; vertical-align: middle; border-radius: 3px; background: rgba(18, 12, 28, 0.9); border: 1px solid rgba(214, 178, 103, 0.55); padding: 1px; flex-shrink: 0; }
 .wp-card:hover { border-color: var(--brass-hi); transform: translateY(-1px); }
 .wp-card.wp-match { border-color: #ff6b84; box-shadow: 0 0 12px rgba(255, 78, 112, 0.38); background: linear-gradient(180deg, rgba(84, 18, 38, 0.78), rgba(20, 10, 24, 0.96)); }
 .wp-card.wp-equipped { border-color: #6effb0; box-shadow: 0 0 12px rgba(96, 255, 168, 0.35); }
@@ -418,7 +436,8 @@ html, body {
 .wp-foot { display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-top: 2px; }
 .wp-owner-tag { font-size: 9.5px; color: #ffadc0; font-weight: 700; }
 
-.sel-slot-wp { font-size: 9.5px; color: #7ef2ba; font-weight: 700; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+.sel-slot-wp { display: flex; align-items: center; gap: 3px; font-size: 9.5px; color: #7ef2ba; font-weight: 700; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 155px; }
+.sel-slot-wp .wp-mini-icon { width: 16px; height: 16px; }
 
 /* ==================== TAB 2: OFFICIAL HEXREALM ISOMETRIC QUEST MAP ==================== */
 .map-view {
@@ -647,24 +666,48 @@ html, body {
   color: #dfd3be;
 }
 
-/* ==================== TAB 3: OFFICIAL UNLIGHT DARKROOM GACHA (暗房抽獎) ==================== */
+/* ==================== TAB 3: AUTHENTIC ORIGINAL UNLIGHT DARKROOM GACHA (gacha_base_ch.swf!) ==================== */
 .gacha-view {
   display: flex;
   flex-direction: column;
-  padding: 10px 14px 12px;
+  padding: 8px 14px 10px;
 }
-.darkroom-shell { flex: 1; min-height: 0; gap: 10px; }
+.darkroom-shell { flex: 1; min-height: 0; gap: 8px; }
 .darkroom-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-bottom: 8px;
+  padding-bottom: 6px;
   border-bottom: 1px solid rgba(214, 178, 103, 0.34);
   flex-shrink: 0;
 }
+.darkroom-stock-wrap { display: flex; align-items: center; gap: 12px; }
+.official-stock-plaque {
+  position: relative;
+  width: 136px;
+  height: 52px;
+  flex-shrink: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  border: 1.5px solid var(--brass);
+  background: #1b1224;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.78);
+}
+.official-ticket-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.official-stock-num {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  font-family: 'Cinzel', serif;
+  font-size: 20px;
+  font-weight: 900;
+  color: #16101a;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75);
+  line-height: 1;
+}
 .darkroom-top h2 { font-size: 16px; color: var(--brass-hi); }
-.darkroom-sub { font-size: 11.5px; color: var(--ink-muted); margin-top: 2px; }
+.darkroom-sub { font-size: 11px; color: var(--ink-muted); margin-top: 2px; }
 .darkroom-sub strong { color: #ffe49c; }
 .darkroom-wallet-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 
@@ -675,38 +718,82 @@ html, body {
   border-radius: 8px;
   border: 2px solid var(--brass);
   overflow: hidden;
+  display: grid;
+  grid-template-columns: 1fr 224px;
+  gap: 8px;
+  padding: 10px 14px 8px;
+  background:
+    linear-gradient(180deg, rgba(16, 8, 18, 0.42), rgba(10, 6, 14, 0.65)),
+    var(--darkroom-bg, linear-gradient(180deg, #3a2722, #18100f)) center/cover no-repeat;
+  box-shadow: inset 0 0 65px rgba(0, 0, 0, 0.85);
+}
+.darkroom-main-col {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 18px;
-  background:
-    radial-gradient(circle at 50% 42%, rgba(114, 28, 126, 0.36), rgba(10, 6, 18, 0.86) 78%),
-    var(--darkroom-bg, linear-gradient(180deg, #2a1828, #120914)) center/cover no-repeat;
-  box-shadow: inset 0 0 55px rgba(0, 0, 0, 0.85);
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
 }
+.darkroom-butler-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 0;
+  overflow: hidden;
+  padding-top: 4px;
+}
+.butler-speech {
+  position: relative;
+  z-index: 3;
+  background: rgba(14, 9, 22, 0.9);
+  border: 1.5px solid var(--brass);
+  border-radius: 8px;
+  padding: 6px 9px;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #f6ead4;
+  text-align: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.85);
+  margin-bottom: 4px;
+}
+.darkroom-butler-img {
+  max-height: calc(100% - 54px);
+  width: auto;
+  max-width: 190px;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 0 18px rgba(176, 118, 255, 0.32)) drop-shadow(0 12px 24px rgba(0, 0, 0, 0.92));
+  pointer-events: none;
+}
+
 .darkroom-banner {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 900;
   letter-spacing: 1.5px;
   color: #ffe89e;
-  background: linear-gradient(90deg, transparent, rgba(132, 18, 44, 0.88) 20%, rgba(132, 18, 44, 0.88) 80%, transparent);
-  padding: 4px 28px;
+  background: linear-gradient(90deg, transparent, rgba(132, 18, 44, 0.88) 18%, rgba(132, 18, 44, 0.88) 82%, transparent);
+  padding: 3px 24px;
   border-top: 1px solid rgba(255, 224, 138, 0.5);
   border-bottom: 1px solid rgba(255, 224, 138, 0.5);
+  flex-shrink: 0;
 }
 .gacha-cards-stage {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 28px;
+  gap: 24px;
   flex: 1;
+  min-height: 0;
   width: 100%;
   perspective: 1100px;
 }
 .gacha-card-slot {
-  width: 196px;
-  height: 274px;
+  width: 186px;
+  height: 256px;
   perspective: 1000px;
 }
 .gacha-card-3d {
@@ -720,7 +807,7 @@ html, body {
 .gacha-card-3d.revealed { transform: rotateY(180deg); animation: none; }
 @keyframes gachaFloat {
   0%, 100% { transform: translateY(0); }
-  50%      { transform: translateY(-7px); }
+  50%      { transform: translateY(-6px); }
 }
 .gc-face {
   position: absolute;
@@ -741,7 +828,7 @@ html, body {
 .gc-front {
   transform: rotateY(180deg);
   background: linear-gradient(180deg, #241838, #0f091a);
-  padding: 10px 10px 9px;
+  padding: 8px 9px 8px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -752,58 +839,75 @@ html, body {
 .gc-front.rar-SR  { border-color: #dda8ff; box-shadow: 0 0 26px rgba(186, 98, 255, 0.72); background: linear-gradient(180deg, #32164e, #120920); }
 .gc-front.rar-R   { border-color: #82d0ff; box-shadow: 0 0 18px rgba(82, 184, 255, 0.55); }
 .gc-icon-box {
-  width: 78px;
-  height: 92px;
+  width: 104px;
+  height: 104px;
   border-radius: 8px;
-  background: rgba(10, 6, 18, 0.75);
-  border: 1.5px solid var(--brass);
+  background: radial-gradient(circle at 50% 42%, rgba(84, 62, 108, 0.82), rgba(10, 6, 18, 0.94));
+  border: 1.5px solid var(--brass-hi);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 40px;
+  font-size: 42px;
   overflow: hidden;
+  padding: 4px;
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.78);
 }
-.gc-icon-box img { width: 100%; height: 100%; object-fit: contain; }
-.gc-title { font-size: 14px; font-weight: 900; color: #fff8e6; }
-.gc-sub { font-size: 10.5px; font-weight: 700; color: #ffe28c; }
-.gc-desc { font-size: 9.5px; color: #d6caba; line-height: 1.3; }
-.darkroom-hint { font-size: 11.5px; color: #e8dcc4; text-shadow: 0 2px 6px #000; }
+.gc-icon-box img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.88)); }
+.gc-title { font-size: 13.5px; font-weight: 900; color: #fff8e6; }
+.gc-sub { font-size: 10px; font-weight: 700; color: #ffe28c; }
+.gc-desc { font-size: 9px; color: #d6caba; line-height: 1.28; }
+.darkroom-hint { font-size: 11px; color: #f0e4cc; text-shadow: 0 2px 6px #000; flex-shrink: 0; }
 
+/* Authentic Original Unlight Official DRAW CARD Slot Buttons (Bronze x1 / Silver x3 / Gold x5) */
 .gacha-pools-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
+  width: 100%;
   flex-shrink: 0;
 }
 .gacha-pool-btn {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 12px;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
   border-radius: 7px;
-  border: 2px solid var(--brass);
-  background: linear-gradient(180deg, rgba(42, 24, 54, 0.94), rgba(16, 10, 26, 0.98));
+  border: 1.5px solid var(--brass);
+  background: linear-gradient(180deg, rgba(30, 18, 40, 0.90), rgba(14, 8, 22, 0.95));
   color: var(--ink);
   cursor: pointer;
   text-align: left;
-  transition: transform 0.12s ease, box-shadow 0.14s ease, filter 0.14s ease;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease, border-color 0.14s ease;
 }
-.gacha-pool-btn:hover { transform: translateY(-2px); filter: brightness(1.14); box-shadow: 0 8px 22px rgba(214, 178, 103, 0.35); }
-.gacha-pool-btn.pool-gold { border-color: #ffe488; background: linear-gradient(180deg, rgba(132, 24, 48, 0.88), rgba(44, 12, 28, 0.96)); }
-.gacha-pool-btn.pool-silver { border-color: #9ad2ff; background: linear-gradient(180deg, rgba(32, 54, 96, 0.88), rgba(14, 20, 42, 0.96)); }
-.gacha-pool-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; filter: none; }
-.gp-head { display: flex; justify-content: space-between; align-items: center; font-size: 13.5px; font-weight: 900; color: #fff6e0; }
-.gp-cost { font-family: 'Cinzel', serif; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: rgba(12, 6, 18, 0.82); border: 1px solid #ffd878; color: #ffe592; }
-.gp-desc { font-size: 10.5px; color: #d8ccb8; line-height: 1.35; }
+.gacha-pool-btn:hover { transform: translateY(-3px); border-color: var(--brass-hi); box-shadow: 0 8px 22px rgba(255, 206, 108, 0.42); }
+.gacha-pool-btn.pool-gold { border-color: #ffe488; background: linear-gradient(180deg, rgba(96, 18, 36, 0.88), rgba(28, 8, 20, 0.96)); }
+.gacha-pool-btn.pool-silver { border-color: #9ad2ff; background: linear-gradient(180deg, rgba(26, 44, 78, 0.88), rgba(12, 18, 36, 0.96)); }
+.gacha-pool-btn:disabled { opacity: 0.42; cursor: not-allowed; transform: none; filter: grayscale(0.4); }
+.gp-official-card {
+  position: relative;
+  width: 70px;
+  height: 98px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.85);
+}
+.gp-official-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 0.15s ease; }
+.gp-official-card img.gp-hov { opacity: 0; }
+.gacha-pool-btn:hover .gp-official-card img.gp-hov { opacity: 1; }
+.gp-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.gp-head { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; font-weight: 900; color: #fff6e0; }
+.gp-cost { font-family: 'Cinzel', serif; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: rgba(12, 6, 18, 0.82); border: 1px solid #ffd878; color: #ffe592; }
+.gp-desc { font-size: 9.5px; color: #d8ccb8; line-height: 1.32; }
 .gacha-history {
-  height: 44px;
+  height: 40px;
   overflow-x: auto;
   overflow-y: hidden;
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 4px 8px;
-  background: rgba(10, 6, 18, 0.84);
+  background: rgba(10, 6, 18, 0.86);
   border: 1px solid var(--brass-dim);
   border-radius: 6px;
   font-size: 10.5px;
