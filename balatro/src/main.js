@@ -1193,6 +1193,7 @@ function renderTestJokerPicker() {
       <span class="test-joker-count"></span>
       <button type="button" class="test-joker-clear">清空小丑</button>
       <button type="button" class="test-joker-money">金錢補滿 $999</button>
+      <button type="button" class="test-joker-next">選好了，下一關 ▶</button>
     </div>
     <div class="test-joker-controls">
       <input class="test-joker-search" type="search" placeholder="搜尋名稱／效果…" aria-label="搜尋小丑牌" />
@@ -1207,7 +1208,9 @@ function renderTestJokerPicker() {
     </div>
     <div class="test-joker-rarities"></div>
     <div class="test-joker-grid"></div>`;
-  shell.appendChild(wrap);
+  // Picker first (right under the sign): on a short landscape phone the
+  // normal shop rows would otherwise push it below the fold.
+  shell.querySelector('.shop-sign-row').after(wrap);
 
   const countEl = wrap.querySelector('.test-joker-count');
   const grid = wrap.querySelector('.test-joker-grid');
@@ -1293,6 +1296,7 @@ function renderTestJokerPicker() {
     run.clearTestJokers(); activeTrayUid = null;
     audio.play('card'); renderTopTrays(); renderSidebar(); refreshButtons();
   };
+  wrap.querySelector('.test-joker-next').onclick = () => $('btn-next-round').click();
   wrap.querySelector('.test-joker-money').onclick = () => {
     run.money = 999; audio.play('coin'); renderSidebar(); renderShop();
   };

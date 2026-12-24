@@ -1216,3 +1216,34 @@ button.coll-item:is(:hover, :focus-visible) { outline: 2px solid var(--gold); }
   .test-joker-build, .test-joker-edition { flex: 1; min-width: 0; }
   .test-joker-add { padding: 10px 12px; }
 }
+
+/* Test shop on a short landscape phone: picker first, no deck-stack overlap,
+   compact trays/sidebar so the Joker grid is actually on screen. */
+.shop-shell:has(.test-joker-picker) { margin-right: 0; }
+.playfield:has(#phase-shop:not(.hidden) .test-joker-picker) .deck-stack { display: none; }
+.test-joker-next {
+  font-family: var(--font); font-weight: 900; cursor: pointer; border: 2px solid #000;
+  border-radius: 8px; box-shadow: 0 2px 0 rgba(0,0,0,0.5); color: #fff;
+  background: var(--orange); padding: 6px 12px; font-size: 13px;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #game-screen { padding: 6px; gap: 8px; }
+  .sidebar { width: 196px; padding: 6px; gap: 5px; overflow-y: auto; }
+  .top-trays { height: 86px; }
+  .top-trays .g-card, .top-trays .g-card.mini { width: 48px; height: 67px; }
+  .cons-group { width: 150px; }
+  .shop-shell { padding: 8px 10px 10px; gap: 7px; width: 100%; }
+  .shop-sign { font-size: 18px; letter-spacing: 1px; }
+  .shop-sign-sub { display: none; }
+  .shop-tray { min-height: 104px; padding: 12px 8px 28px; gap: 10px; }
+  .shop-tray .g-card, .shop-tray .g-card.mini { width: 56px; height: 78px; }
+  .shop-voucher-slot, .shop-packs-tray { min-height: 104px; }
+  .test-joker-picker { padding: 8px; gap: 6px; }
+  .test-joker-head b { font-size: 14px; }
+  .test-joker-search { padding: 6px 9px; font-size: 14px; }
+  .test-joker-build, .test-joker-edition { padding: 6px; font-size: 12px; }
+  .test-joker-grid {
+    grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+    max-height: max(92px, calc(100dvh - 286px));
+  }
+}
