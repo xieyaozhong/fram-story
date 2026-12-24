@@ -257,9 +257,13 @@ function syncAudioUI() {
   $('btn-lobby-mute').textContent = audio.muted ? '🔇 靜音' : '🔊 音樂';
   $('btn-duel-mute').textContent = audio.muted ? '🔇' : '🔊';
   const tr = audio.getTrackMeta();
-  const shortTitle = `♪ ${tr.title.split(' · ')[0]}`;
-  $('btn-lobby-track').textContent = shortTitle;
-  $('btn-duel-track').textContent = shortTitle;
+  const shortTitle = `♪ ${tr.short || tr.title.split(' · ')[0]}`;
+  const lb = $('btn-lobby-track');
+  const db = $('btn-duel-track');
+  lb.textContent = shortTitle;
+  db.textContent = shortTitle;
+  lb.title = `切換原版配樂（目前：${tr.title}）`;
+  db.title = `切換原版配樂（目前：${tr.title}）`;
 }
 
 function ensureLobbyMusic() {
@@ -440,8 +444,8 @@ function renderQuests() {
 // ==================== DUEL LAUNCH & RENDERING ====================
 function startDuel(questId = save.questId) {
   audio.unlock();
-  const isBossQuest = questId === 'q4' || questId === 'q5' || questId === 'q6';
-  audio.playTrack(isBossQuest ? 'boss' : 'duel');
+  const qMeta = QUESTS.find((x) => x.id === questId);
+  audio.playTrack(qMeta?.bgmTrack || 'graveyard');
   syncAudioUI();
   audio.sfx('skill_cutin');
   save.questId = questId;
@@ -924,7 +928,8 @@ async function handleCommitCombat() {
     },
     onSingleHit: (hitIdx, totalUnblocked) => {
       landedHits = hitIdx;
-      audio.sfx('dice_strike');
+      const isGun = RANGES[engine.range]?.weapon === 'gun';
+      audio.sfx(isGun ? 'dice_strike_gun' : 'dice_strike');
       defEl.classList.remove('hit-shake');
       void defEl.offsetWidth;
       defEl.classList.add('hit-shake');
@@ -1093,7 +1098,7 @@ $('btn-duel-track').onclick = cycleTrack;
 
 $('btn-tarot-flip').onclick = () => {
   audio.unlock();
-  audio.sfx('card_flip');
+  audio.sfx('tarot_flip');
   tarotCard3d.classList.toggle('flipped');
 };
 $('btn-tarot-close').onclick = () => cardModal.classList.add('hidden');
@@ -1106,3 +1111,5 @@ $('btn-rules-close').onclick = () => rulesModal.classList.add('hidden');
 syncAudioUI();
 renderLobby();
 bootOfficialAssets();
+// Queue official Mansion Lobby BGM (ulbgm02.mp3) so it fades in immediately upon first user interaction!
+audio.playTrack('lobby');

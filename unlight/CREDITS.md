@@ -15,10 +15,11 @@ All files under `unlight/assets/official/` are **100% byte-for-byte unmodified o
 | `assets/official/tex/*.png` | Official 3D Dice (`dice.png`, `dice_red.png`, `dice_c.png`, `dice_f.png`) & Swallowtail Butterfly Deck (`deck.png`) textures |
 | `assets/official/game/*.swf` | Official 5-color Action Card icons (`acswd`, `acbow`, `acdef`, `acmove`, `acstar`) & Dice Clash icons (`dice_atk`, `dice_def`) |
 | `assets/official/bg/*.swf` | 7 official Unlight Battle Stage SWFs (`bg_btl00a`, `01a`, `04a`, `05a`, `08a`, `09a`, `12a`) |
+| `assets/official/sound/bgm/*.mp3` | 8 unmodified official Unlight BGM MP3s (`ulbgm02` Mansion Lobby, `ulbgm01` Title, `bgm000` Castle, `bgm001` Forest, `bgm005` Town, `bgm008` Cathedral, `bgm004` Graveyard, `bgm010` Boss) |
+| `assets/official/sound/se/*.mp3` | 17 unmodified official Unlight SE MP3s (`ulse01`, `06`, `07`, `07_1`, `07_2`, `08`, `09`, `10_f`, `11`, `12`, `13`, `14`, `15`, `16`, `23`, `28`, `29`) |
 
 ## 2. Official Code & Game Data Reference — MIT License
-Character naming, skill choreography (`FeatScene.as`), standee hit/attack animations (`StandCharaImage.as`), and 4-stage 3D dice clash logic (`DiceObject.as`, `DiceResult.as`) reference the MIT-licensed [`open-unlight/Unlight`](https://github.com/open-unlight/Unlight) release (Copyright © 2019 CPA).
+Character naming, audio/SE cue mappings (`LobbyBGM.as`, `DuelBGM.as`, `TitleBGM.as`, `sound/se/*.as`), skill choreography (`FeatScene.as`), standee hit/attack animations (`StandCharaImage.as`), and 4-stage 3D dice clash logic (`DiceObject.as`, `DiceResult.as`) reference the MIT-licensed [`open-unlight/Unlight`](https://github.com/open-unlight/Unlight) release (Copyright © 2019 CPA).
 
-## 3. Fallback Artwork & Procedural Web Audio
+## 3. Fallback Artwork
 - `assets/portraits/*.jpg` & `assets/bg/arena_moonlit.jpg`: Original dark-Victorian fallback illustrations.
-- `src/audio.js`: 100% original procedural WebAudio baroque gothic symphony & SFX (zero copyrighted audio recordings bundled).
