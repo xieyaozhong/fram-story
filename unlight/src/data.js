@@ -1020,8 +1020,86 @@ export const CHARACTERS = [
   },
 ];
 
-// Automatically bind each of the 80 skills to its dedicated official Unlight cut-in SWF!
+export const CARD_LEVEL_ORDER = ['L1', 'L2', 'L3', 'L4', 'L5', 'R1', 'R2', 'R3', 'R4', 'R5', 'N1'];
+export const CARD_LEVEL_LABELS = { L1: 'L1', L2: 'L2', L3: 'L3', L4: 'L4', L5: 'L5', R1: 'R1', R2: 'R2', R3: 'R3', R4: 'R4', R5: 'R5', N1: '復活' };
+
+// Official unmodified L1-L5, R1-R5, and Rebirth N1 card SWF filenames per character (215 verified artworks, 0 placeholders)
+export const OFFICIAL_CARD_LEVELS = {
+  albert: { L1: 'cc01_01.swf', L2: 'cc01_02.swf', L3: 'cc01_03.swf', L4: 'cc01_04.swf', L5: 'cc01_05.swf', R1: 'cc01_a.swf', R2: 'cc01_b.swf', R3: 'cc01_c.swf', R4: 'cc01_d.swf', R5: 'cc01_e.swf', N1: 'cc01n_01.swf' },
+  valde: { L1: 'cc03_01.swf', L2: 'cc03_02.swf', L3: 'cc03_03.swf', L4: 'cc03_04.swf', L5: 'cc03_05.swf', R1: 'cc03_a.swf', R2: 'cc03_b.swf', R3: 'cc03_c.swf', R4: 'cc03_d.swf', R5: 'cc03_e.swf', N1: 'cc03n_01.swf' },
+  cain: { L1: 'cc14_01.swf', L2: 'cc14_02.swf', L3: 'cc14_03.swf', L4: 'cc14_04.swf', L5: 'cc14_05.swf', R1: 'cc14_a.swf', R2: 'cc14_b.swf', R3: 'cc14_c.swf', R4: 'cc14_d.swf', R5: 'cc14_e.swf', N1: 'cc14n_01.swf' },
+  lilith: { L1: 'cc11_01.swf', L2: 'cc11_02.swf', L3: 'cc11_03.swf', L4: 'cc11_04.swf', L5: 'cc11_05.swf', R1: 'cc11_a.swf', R2: 'cc11_b.swf', R3: 'cc11_c.swf', R4: 'cc11_d.swf', R5: 'cc11_e.swf', N1: 'cc11n_01.swf' },
+  silas: { L1: 'cc10_01.swf', L2: 'cc10_02.swf', L3: 'cc10_03.swf', L4: 'cc10_04.swf', L5: 'cc10_05.swf', R1: 'cc10_a.swf', R2: 'cc10_b.swf', R3: 'cc10_c.swf', R4: 'cc10_d.swf', R5: 'cc10_e.swf', N1: 'cc10n_01.swf' },
+  fenrir: { L1: 'cc02_01.swf', L2: 'cc02_02.swf', L3: 'cc02_03.swf', L4: 'cc02_04.swf', L5: 'cc02_05.swf', R1: 'cc02_a.swf', R2: 'cc02_b.swf', R3: 'cc02_c.swf', R4: 'cc02_d.swf', R5: 'cc02_e.swf', N1: 'cc02n_01.swf' },
+  raine: { L1: 'cc06_01.swf', L2: 'cc06_02.swf', L3: 'cc06_03.swf', L4: 'cc06_04.swf', L5: 'cc06_05.swf', R1: 'cc06_a.swf', R2: 'cc06_b.swf', R3: 'cc06_c.swf', R4: 'cc06_d.swf', R5: 'cc06_e.swf', N1: 'cc06n_01.swf' },
+  chrono: { L1: 'cc07_01.swf', L2: 'cc07_02.swf', L3: 'cc07_03.swf', L4: 'cc07_04.swf', L5: 'cc07_05.swf', R1: 'cc07_a.swf', R2: 'cc07_b.swf', R3: 'cc07_c.swf', R4: 'cc07_d.swf', R5: 'cc07_e.swf', N1: 'cc07n_01.swf' },
+  bella: { L1: 'cc18_01.swf', L2: 'cc18_02.swf', L3: 'cc18_03.swf', L4: 'cc18_04.swf', L5: 'cc18_05.swf', R1: 'cc18_a.swf', R2: 'cc18_b.swf', R3: 'cc18_c.swf', R4: 'cc18_d.swf', R5: 'cc18_e.swf', N1: 'cc18n_01.swf' },
+  margaret: { L1: 'cc15_01.swf', L2: 'cc15_02.swf', L3: 'cc15_03.swf', L4: 'cc15_04.swf', L5: 'cc15_05.swf', R1: 'cc15_a.swf', R2: 'cc15_b.swf', R3: 'cc15_c.swf', R4: 'cc15_d.swf', R5: 'cc15_e.swf', N1: 'cc15n_01.swf' },
+  dorothy: { L1: 'cc16_01.swf', L2: 'cc16_02.swf', L3: 'cc16_03.swf', L4: 'cc16_04.swf', L5: 'cc16_05.swf', R1: 'cc16_a.swf', R2: 'cc16_b.swf', R3: 'cc16_c.swf', R4: 'cc16_d.swf', R5: 'cc16_e.swf', N1: 'cc16n_01.swf' },
+  archie: { L1: 'cc08_01.swf', L2: 'cc08_02.swf', L3: 'cc08_03.swf', L4: 'cc08_04.swf', L5: 'cc08_05.swf', R1: 'cc08_a.swf', R2: 'cc08_b.swf', R3: 'cc08_c.swf', R4: 'cc08_d.swf', R5: 'cc08_e.swf', N1: 'cc08n_01.swf' },
+  marcus: { L1: 'cc09_01.swf', L2: 'cc09_02.swf', L3: 'cc09_03.swf', L4: 'cc09_04.swf', L5: 'cc09_05.swf', R1: 'cc09_a.swf', R2: 'cc09_b.swf', R3: 'cc09_c.swf', R4: 'cc09_d.swf', R5: 'cc09_e.swf', N1: 'cc09n_01.swf' },
+  pamela: { L1: 'cc28_01.swf', L2: 'cc28_02.swf', L3: 'cc28_03.swf', L4: 'cc28_04.swf', L5: 'cc28_05.swf', R1: 'cc28_a.swf', R2: 'cc28_b.swf', R3: 'cc28_c.swf', R4: 'cc28_d.swf', R5: 'cc28_e.swf', N1: 'cc28n_01.swf' },
+  ada: { L1: 'cc20_01.swf', L2: 'cc20_02.swf', L3: 'cc20_03.swf', L4: 'cc20_04.swf', L5: 'cc20_05.swf', R1: 'cc20_a.swf', R2: 'cc20_b.swf', R3: 'cc20_c.swf', R4: 'cc20_d.swf', R5: 'cc20_e.swf', N1: 'cc20n_01.swf' },
+  milan: { L1: 'cc25_01.swf', L2: 'cc25_02.swf', L3: 'cc25_03.swf', L4: 'cc25_04.swf', L5: 'cc25_05.swf', R1: 'cc25_a.swf', R2: 'cc25_b.swf', R3: 'cc25_c.swf', R4: 'cc25_d.swf', R5: 'cc25_e.swf' },
+  walken: { L1: 'cc26_01.swf', L2: 'cc26_02.swf', L3: 'cc26_03.swf', L4: 'cc26_04.swf', L5: 'cc26_05.swf', R1: 'cc26_a.swf', R2: 'cc26_b.swf', R3: 'cc26_c.swf', R4: 'cc26_d.swf', R5: 'cc26_e.swf', N1: 'cc26n_01.swf' },
+  bruno: { L1: 'asgaeogiar.swf', L2: 'bsgaeogiar.swf', L3: 'csgaeogiar.swf', L4: 'dsgaeogiar.swf', L5: 'esgaeogiar.swf', R1: 'cc30_a.swf', R2: 'cc30_b.swf', R3: 'cc30_c.swf', R4: 'cc30_d.swf' },
+  rosso: { L1: 'cc19_01.swf', L2: 'cc19_02.swf', L3: 'cc19_03.swf', L4: 'cc19_04.swf', L5: 'cc19_05.swf', R1: 'cc19_a.swf', R2: 'cc19_b.swf', R3: 'cc19_c.swf', R4: 'cc19_d.swf', R5: 'cc19_e.swf', N1: 'cc19n_01.swf' },
+  stacia: { L1: 'cc34_01.swf', L2: 'cc34_02.swf', L3: 'cc34_03.swf', L4: 'cc34_04.swf', L5: 'cc34_05.swf', R1: 'cc34_a.swf', R2: 'cc34_b.swf', R3: 'cc34_c.swf', R4: 'cc34_d.swf' },
+};
+
+// Official MIT CharaCards.csv level stats [HP, ATK, DEF] for authentic Card Showcase inspection
+export const OFFICIAL_CARD_STATS = {
+  albert: { L1: [8,4,5], L2: [9,5,5], L3: [10,5,6], L4: [11,6,6], L5: [12,7,7], R1: [12,6,6], R2: [12,7,7], R3: [13,7,8], R4: [14,8,9], R5: [15,9,9] },
+  valde: { L1: [7,5,5], L2: [8,6,5], L3: [8,7,6], L4: [9,8,6], L5: [10,9,7], R1: [10,8,6], R2: [10,9,7], R3: [11,9,8], R4: [12,10,9], R5: [13,11,9] },
+  cain: { L1: [7,6,5], L2: [8,7,6], L3: [9,7,7], L4: [9,8,7], L5: [10,8,7], R1: [9,7,7], R2: [10,8,7], R3: [11,8,8], R4: [12,9,9], R5: [13,10,9] },
+  lilith: { L1: [10,3,4], L2: [11,3,4], L3: [12,3,5], L4: [13,4,5], L5: [14,4,5], R1: [13,4,5], R2: [14,4,5], R3: [14,5,6], R4: [15,6,7], R5: [16,7,7] },
+  silas: { L1: [7,6,6], L2: [8,7,6], L3: [8,7,6], L4: [8,7,7], L5: [9,7,7], R1: [8,7,7], R2: [9,7,7], R3: [10,8,7], R4: [11,9,8], R5: [12,9,9] },
+  fenrir: { L1: [8,4,4], L2: [9,5,4], L3: [10,6,4], L4: [11,7,4], L5: [12,7,5], R1: [12,7,4], R2: [12,7,5], R3: [13,8,5], R4: [14,9,6], R5: [15,9,7] },
+  raine: { L1: [7,4,7], L2: [7,4,7], L3: [7,4,8], L4: [8,5,8], L5: [9,5,9], R1: [9,5,8], R2: [9,5,9], R3: [10,6,10], R4: [11,6,11], R5: [12,7,11] },
+  chrono: { L1: [6,4,5], L2: [6,5,5], L3: [6,5,6], L4: [7,6,6], L5: [8,7,7], R1: [7,6,6], R2: [8,7,7], R3: [9,7,8], R4: [10,8,9], R5: [11,9,9] },
+  bella: { L1: [9,5,5], L2: [10,6,5], L3: [10,6,6], L4: [11,7,6], L5: [11,7,7], R1: [11,7,6], R2: [11,7,7], R3: [12,7,7], R4: [13,8,7], R5: [14,8,8] },
+  margaret: { L1: [6,5,6], L2: [7,6,7], L3: [8,7,7], L4: [8,7,8], L5: [9,7,8], R1: [8,7,7], R2: [9,7,8], R3: [10,8,8], R4: [11,9,9], R5: [12,9,10] },
+  dorothy: { L1: [9,5,3], L2: [10,5,3], L3: [11,6,3], L4: [12,6,4], L5: [13,6,4], R1: [12,6,4], R2: [13,6,4], R3: [13,7,5], R4: [14,8,6], R5: [15,8,7] },
+  archie: { L1: [8,6,5], L2: [8,7,6], L3: [9,8,6], L4: [9,8,6], L5: [10,8,7], R1: [9,8,6], R2: [10,8,7], R3: [10,9,8], R4: [11,10,9], R5: [12,11,9] },
+  marcus: { L1: [8,6,3], L2: [8,7,3], L3: [9,7,4], L4: [9,8,4], L5: [10,9,5], R1: [9,8,5], R2: [10,9,5], R3: [10,10,6], R4: [11,11,7], R5: [12,11,8] },
+  pamela: { L1: [7,4,5], L2: [8,4,6], L3: [9,5,6], L4: [10,5,7], L5: [11,6,7], R1: [10,5,7], R2: [11,6,7], R3: [12,6,8], R4: [13,7,8], R5: [14,8,9] },
+  ada: { L1: [6,6,7], L2: [7,6,7], L3: [7,7,7], L4: [8,8,8], L5: [8,8,9], R1: [7,8,8], R2: [8,8,9], R3: [8,9,10], R4: [9,10,11], R5: [10,11,11] },
+  milan: { L1: [8,5,4], L2: [9,6,4], L3: [10,6,5], L4: [11,7,5], L5: [12,7,6], R1: [11,7,5], R2: [12,7,6], R3: [13,8,7], R4: [14,8,7], R5: [15,9,7] },
+  walken: { L1: [8,2,7], L2: [8,3,7], L3: [9,3,8], L4: [9,4,9], L5: [10,5,9], R1: [9,4,9], R2: [10,5,9], R3: [11,6,10], R4: [12,6,10], R5: [12,7,11] },
+  bruno: { L1: [6,4,6], L2: [7,4,7], L3: [8,5,7], L4: [9,5,8], L5: [10,6,8], R1: [9,5,8], R2: [10,6,8], R3: [11,7,8], R4: [12,8,9] },
+  rosso: { L1: [7,5,6], L2: [7,6,7], L3: [8,7,7], L4: [8,8,8], L5: [9,8,8], R1: [8,8,8], R2: [9,8,8], R3: [10,8,9], R4: [11,9,10], R5: [11,10,10] },
+  stacia: { L1: [9,2,4], L2: [10,3,4], L3: [11,3,5], L4: [12,4,5], L5: [13,4,6], R1: [12,4,5], R2: [13,4,6], R3: [13,5,6], R4: [14,5,7] },
+};
+
+export function getCharCardLevels(charIdOrObj) {
+  const id = typeof charIdOrObj === 'string' ? charIdOrObj : charIdOrObj?.id;
+  const map = OFFICIAL_CARD_LEVELS[id];
+  if (!map) return ['L5'];
+  return CARD_LEVEL_ORDER.filter((lv) => Boolean(map[lv]));
+}
+
+export function resolveCharLevel(charIdOrObj, wantedLevel = 'L5') {
+  const id = typeof charIdOrObj === 'string' ? charIdOrObj : charIdOrObj?.id;
+  const map = OFFICIAL_CARD_LEVELS[id];
+  if (!map) return 'L5';
+  if (wantedLevel && map[wantedLevel]) return wantedLevel;
+  // Graceful fallback: e.g. R5 requested on Stacia/Browning -> R4
+  if (wantedLevel === 'R5' && map.R4) return 'R4';
+  if (wantedLevel && wantedLevel.startsWith('R') && map.R1) return 'R1';
+  return map.L5 ? 'L5' : Object.keys(map)[0];
+}
+
+export function getCharCardSwf(charIdOrObj, wantedLevel = 'L5') {
+  const id = typeof charIdOrObj === 'string' ? charIdOrObj : charIdOrObj?.id;
+  const map = OFFICIAL_CARD_LEVELS[id];
+  if (!map) return typeof charIdOrObj === 'object' ? charIdOrObj.officialCard : null;
+  const lv = resolveCharLevel(id, wantedLevel);
+  return `./assets/official/chara/${map[lv]}`;
+}
+
+// Automatically bind each of the 80 skills & all L1-L5 / R1-R5 / N1 card SWFs!
 for (const c of CHARACTERS) {
+  c.cardLevels = OFFICIAL_CARD_LEVELS[c.id] || {};
   c.skills.forEach((sk, idx) => {
     sk.cutinIdx = idx;
     sk.cutinSwf = c.officialCutins ? c.officialCutins[idx] : null;
@@ -1040,7 +1118,7 @@ export const SQUAD_PRESETS = [
 export const QUESTS = [
   {
     id: 'q1', num: 'I', name: '霧影古堡城門', sub: '見習人偶師的試煉',
-    difficulty: '★☆☆☆☆', aiSmart: 0.45, hpBonus: -1,
+    difficulty: '★☆☆☆☆', aiSmart: 0.45, hpBonus: -1, enemyLevel: 'L2',
     bgSwf: './assets/official/bg/bg_btl00a.swf',
     bgmTrack: 'castle',
     enemies: ['raine', 'fenrir', 'albert'],
@@ -1048,7 +1126,7 @@ export const QUESTS = [
   },
   {
     id: 'q2', num: 'II', name: '斬影月光森林', sub: '雙刃與黑太子的截殺',
-    difficulty: '★★☆☆☆', aiSmart: 0.62, hpBonus: 0,
+    difficulty: '★★☆☆☆', aiSmart: 0.62, hpBonus: 0, enemyLevel: 'L3',
     bgSwf: './assets/official/bg/bg_btl01a.swf',
     bgmTrack: 'forest',
     enemies: ['cain', 'marcus', 'valde'],
@@ -1056,7 +1134,7 @@ export const QUESTS = [
   },
   {
     id: 'q3', num: 'III', name: '導都舊城夜巷', sub: '溶魂冰雨與銀彈偵探',
-    difficulty: '★★★☆☆', aiSmart: 0.76, hpBonus: 1,
+    difficulty: '★★★☆☆', aiSmart: 0.76, hpBonus: 1, enemyLevel: 'L4',
     bgSwf: './assets/official/bg/bg_btl05a.swf',
     bgmTrack: 'town',
     enemies: ['bella', 'bruno', 'archie'],
@@ -1064,7 +1142,7 @@ export const QUESTS = [
   },
   {
     id: 'q4', num: 'IV', name: '黑月聖堂噴泉', sub: '黑洞、機甲與縫合狂醫',
-    difficulty: '★★★★☆', aiSmart: 0.86, hpBonus: 2,
+    difficulty: '★★★★☆', aiSmart: 0.86, hpBonus: 2, enemyLevel: 'L5',
     bgSwf: './assets/official/bg/bg_btl08a.swf',
     bgmTrack: 'cathedral',
     enemies: ['ada', 'milan', 'walken'],
@@ -1072,15 +1150,15 @@ export const QUESTS = [
   },
   {
     id: 'q5', num: 'V', name: '星幽巨石聖域', sub: '暗月異質與因果終局',
-    difficulty: '★★★★★', aiSmart: 0.94, hpBonus: 2, bossBoost: true,
+    difficulty: '★★★★★', aiSmart: 0.94, hpBonus: 2, bossBoost: true, enemyLevel: 'R3',
     bgSwf: './assets/official/bg/bg_btl12a.swf',
     bgmTrack: 'graveyard',
     enemies: ['valde', 'lilith', 'chrono'],
     rewardTitle: '導都的繼承者',
   },
   {
-    id: 'q6', num: 'VI', name: '鐵門的終焉 · 史塔夏', sub: '終極魔王試煉（R5 史塔夏＋羅索＋瑪格莉特）',
-    difficulty: '★★★★★★', aiSmart: 1.0, hpBonus: 3, bossBoost: true,
+    id: 'q6', num: 'VI', name: '鐵門的終焉 · 史塔夏', sub: '終極魔王試煉（R4/R5 史塔夏＋羅索＋瑪格莉特）',
+    difficulty: '★★★★★★', aiSmart: 1.0, hpBonus: 3, bossBoost: true, enemyLevel: 'R5',
     bgSwf: './assets/official/bg/bg_btl04a.swf',
     bgmTrack: 'boss',
     enemies: ['stacia', 'rosso', 'margaret'],

@@ -9,7 +9,7 @@ All files under `unlight/assets/official/` are **100% byte-for-byte unmodified o
 
 | Directory | Contents (Unmodified Original Files) |
 | --- | --- |
-| `assets/official/chara/*.swf` | 20 official L5 Character Card SWFs (`cc01_05.swf`..`cc34_05.swf`, `esgaeogiar.swf`) |
+| `assets/official/chara/*.swf` | 215 official Character Card SWFs across all 20 characters: Normal **L1–L5** (`ccXX_01..05.swf`, `a..esgaeogiar.swf`), Rare **R1–R5** (`ccXX_a..e.swf`), and Rebirth **N1** (`ccXXn_01.swf`) |
 | `assets/official/stand/*.swf` | 20 official Battle Standee SWFs (`standchara01.swf`..`standchara34.swf`, `kvgaleibb.swf`) |
 | `assets/official/cutin/*.swf` | 80 official Skill Cut-In SWFs (`cutincharaXX_skl00.swf`..`skl03.swf`) |
 | `assets/official/weapon/*.swf` | 25 official Weapon Card SWFs (`item_*.swf` — Flash vector & bitmap illustrations) & official weapon card frame (`weapon_cardframe.swf`) |

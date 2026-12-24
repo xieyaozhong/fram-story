@@ -1,5 +1,5 @@
 // Unlight Tribute Core Engine — Pure Turn-Based 3-Range Double-Sided Action Card, Exclusive Weapon & Dice Clash Logic
-import { CHAR_MAP, CHARACTERS, QUESTS, RANGES, STATUS_INFO, createActionDeck } from './data.js';
+import { CHAR_MAP, CHARACTERS, QUESTS, RANGES, STATUS_INFO, createActionDeck, resolveCharLevel, getCharCardSwf } from './data.js';
 import { WEAPON_MAP } from './worldData.js';
 
 const RANGE_ORDER = ['close', 'mid', 'long'];
@@ -59,13 +59,16 @@ function makeFighter(charId, hpBonus = 0, boost = false, opts = {}) {
   const wpHp = weapon?.hpBonus || 0;
 
   const maxHp = Math.max(5, tpl.maxHp + hpBonus + tierHp + wpHp);
-  const level = boost ? 'R5' : (rareTier > 0 ? `R${rareTier}` : tpl.level);
+  const rawLevel = opts.cardLevel || (boost ? 'R5' : (rareTier > 0 ? `R${rareTier}` : tpl.level));
+  const cardLevel = resolveCharLevel(tpl, rawLevel);
+  const level = cardLevel === 'N1' ? '復活' : cardLevel;
   return {
     id: tpl.id,
     name: tpl.name,
     enName: tpl.enName,
     title: tpl.title,
     level,
+    cardLevel,
     rareTier,
     weapon,
     maxHp,
@@ -75,7 +78,7 @@ function makeFighter(charId, hpBonus = 0, boost = false, opts = {}) {
     accent: tpl.accent,
     officialNo: tpl.officialNo,
     portrait: tpl.portrait,
-    officialCard: tpl.officialCard,
+    officialCard: getCharCardSwf(tpl, cardLevel) || tpl.officialCard,
     officialStand: tpl.officialStand,
     officialCutins: tpl.officialCutins,
     quote: tpl.quote,
@@ -146,10 +149,17 @@ export class UnlightEngine {
 
     const eqMap = playerLoadout?.equippedWeapons || {};
     const rareMap = playerLoadout?.rareTiers || {};
+    const lvMap = playerLoadout?.selectedLevels || {};
+    const enemyLv = this.quest?.enemyLevel || (boost ? 'R5' : 'L5');
     const pIds = (playerIds && playerIds.length ? playerIds : ['albert', 'valde', 'silas']).slice(0, 3);
-    this.sides.player.team = pIds.map((id) => makeFighter(id, 0, false, { weaponId: eqMap[id], rareTier: rareMap[id] || 0 }));
+    this.sides.player.team = pIds.map((id) => makeFighter(id, 0, false, {
+      weaponId: eqMap[id],
+      rareTier: rareMap[id] || 0,
+      cardLevel: lvMap[id] || (rareMap[id] > 0 ? `R${rareMap[id]}` : 'L5'),
+    }));
     this.sides.enemy.team = enemyIds.slice(0, 3).map((id) => makeFighter(id, hpBonus, boost, {
       weaponId: boost ? `wp_${id}` : null,
+      cardLevel: enemyLv,
     }));
 
     this.deck = shuffle(createActionDeck(), this.rng);

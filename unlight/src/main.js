@@ -1,4 +1,8 @@
-import { CARD_TYPES, CHARACTERS, CHAR_MAP, OFFICIAL_ASSETS, QUESTS, RANGES, SQUAD_PRESETS, STATUS_INFO } from './data.js';
+import {
+  CARD_LEVEL_LABELS, CARD_LEVEL_ORDER, CARD_TYPES, CHARACTERS, CHAR_MAP,
+  OFFICIAL_ASSETS, OFFICIAL_CARD_STATS, QUESTS, RANGES, SQUAD_PRESETS, STATUS_INFO,
+  getCharCardLevels, getCharCardSwf, resolveCharLevel,
+} from './data.js';
 import { OFFICIAL_WORLD_SWF, WEAPONS, WEAPON_MAP, QUEST_MAPS, GACHA_POOLS, getUnitPawnSwf, performDarkroomRoll } from './worldData.js';
 import { UnlightEngine, activeFace } from './engine.js';
 import { UnlightAudio } from './audio.js';
@@ -28,6 +32,7 @@ function loadSave() {
       ownedWeapons: owned,
       equippedWeapons: raw.equippedWeapons && typeof raw.equippedWeapons === 'object' ? raw.equippedWeapons : {},
       rareTiers: raw.rareTiers && typeof raw.rareTiers === 'object' ? raw.rareTiers : {},
+      selectedLevels: raw.selectedLevels && typeof raw.selectedLevels === 'object' ? raw.selectedLevels : {},
       mapProgress: raw.mapProgress && typeof raw.mapProgress === 'object' ? raw.mapProgress : {},
       gachaLog: Array.isArray(raw.gachaLog) ? raw.gachaLog.slice(0, 16) : [],
       mapLog: Array.isArray(raw.mapLog) ? raw.mapLog.slice(0, 14) : ['歡迎來到 HexRealm！點選發光的相鄰等角地格展開聖域探索。'],
@@ -42,6 +47,7 @@ function loadSave() {
       ownedWeapons: [...STARTER_WEAPONS],
       equippedWeapons: {},
       rareTiers: {},
+      selectedLevels: {},
       mapProgress: {},
       gachaLog: [],
       mapLog: ['歡迎來到 HexRealm！點選發光的相鄰等角地格展開聖域探索。'],
@@ -54,6 +60,9 @@ function persistSave() {
 
 let activeTab = 'deck'; // deck | map | gacha
 let inspectedId = save.deck[0] || 'stacia';
+let globalLevelHighlight = null; // last clicked global level pill (e.g. 'R3')
+let modalCharId = null;
+let modalLevel = 'L5';
 let activeMapRegionId = save.questId && QUEST_MAPS.some((m) => m.id === save.questId) ? save.questId : 'q1';
 let selectedMapNodeId = null;
 let activeMapEncounter = null; // { regionId, node } when battling from Quest Map
@@ -75,6 +84,7 @@ const walletFrags = $('wallet-frags');
 // Deck & Armory DOM
 const presetRow = $('preset-row');
 const selectedStrip = $('selected-strip');
+const globalLevelBar = $('global-level-bar');
 const rosterGrid = $('roster-grid');
 const charInspector = $('char-inspector');
 const armoryCounter = $('armory-counter');
@@ -191,7 +201,8 @@ const tarotFront = $('tarot-front');
 const tarotBack = $('tarot-back');
 
 // ==================== OFFICIAL CC BY-ND 4.0 RUNTIME SWF ASSET CACHES ====================
-const officialCardUrls = new Map();    // charId -> ObjectURL (ccXX_05.swf)
+const officialCardUrls = new Map();    // `${charId}:${level}` -> ObjectURL (ccXX_*.swf / *sgaeogiar.swf)
+const officialCardLoading = new Map(); // `${charId}:${level}` -> Promise<string|null>
 const officialStandees = new Map();    // charId -> { standUrl, upUrl, shadowUrl }
 const officialCutins = new Map();      // swfUrl -> { fgUrl, bgUrl }
 const officialActionUrls = new Map();  // cardType -> ObjectURL (ac*.swf)
@@ -209,13 +220,95 @@ function getWeaponArtHtml(wp, cls = 'wp-mini-icon') {
   return `<span data-weapon-fallback="${wp.id}">${wp.icon}</span>`;
 }
 
-function getCardArtUrl(ch) {
-  return officialCardUrls.get(ch.id) || ch.portrait;
+function getSelectedCardLevel(ch) {
+  if (!ch) return 'L5';
+  const id = typeof ch === 'string' ? ch : ch.id;
+  const saved = save.selectedLevels?.[id];
+  if (saved) return resolveCharLevel(id, saved);
+  const tier = save.rareTiers?.[id] || 0;
+  return resolveCharLevel(id, tier > 0 ? `R${tier}` : 'L5');
+}
+
+function getCardLevelClass(lv) {
+  if (!lv) return 'lv-normal';
+  if (lv === 'N1') return 'lv-rebirth';
+  if (lv.startsWith('R')) return 'lv-rare';
+  return 'lv-normal';
+}
+
+function formatLevelBadge(lv) {
+  if (!lv) return 'L5';
+  return lv === 'N1' ? '✦ 復活' : (CARD_LEVEL_LABELS[lv] || lv);
+}
+
+async function ensureCardArt(charIdOrObj, wantedLevel = null) {
+  const ch = typeof charIdOrObj === 'string' ? CHAR_MAP[charIdOrObj] : charIdOrObj;
+  if (!ch) return null;
+  const lv = resolveCharLevel(ch, wantedLevel || ch.cardLevel || getSelectedCardLevel(ch));
+  const key = `${ch.id}:${lv}`;
+  if (officialCardUrls.has(key)) return officialCardUrls.get(key);
+  if (officialCardLoading.has(key)) return officialCardLoading.get(key);
+  const swf = getCharCardSwf(ch, lv);
+  if (!swf) return null;
+  const job = loadSwfCard(swf)
+    .then((url) => {
+      if (url) {
+        officialCardUrls.set(key, url);
+        updateLiveCardImages();
+      }
+      officialCardLoading.delete(key);
+      return url;
+    })
+    .catch(() => {
+      officialCardLoading.delete(key);
+      return null;
+    });
+  officialCardLoading.set(key, job);
+  return job;
+}
+
+function preloadCharAllLevels(ch) {
+  if (!ch) return;
+  for (const lv of getCharCardLevels(ch)) {
+    ensureCardArt(ch, lv);
+  }
+}
+
+function getCardArtUrl(ch, levelOverride = null) {
+  if (!ch) return '';
+  const lv = resolveCharLevel(ch, levelOverride || ch.cardLevel || getSelectedCardLevel(ch));
+  const key = `${ch.id}:${lv}`;
+  const exact = officialCardUrls.get(key);
+  if (exact) return exact;
+  ensureCardArt(ch, lv);
+  return officialCardUrls.get(`${ch.id}:L5`) || ch.portrait;
 }
 
 function getDisplayLevel(ch) {
-  const tier = save.rareTiers[ch.id] || 0;
-  return tier > 0 ? `R${tier}` : ch.level;
+  const lv = getSelectedCardLevel(ch);
+  return lv === 'N1' ? '復活' : lv;
+}
+
+function setCharCardLevel(charId, levelKey) {
+  const ch = CHAR_MAP[charId];
+  if (!ch) return;
+  const lv = resolveCharLevel(ch, levelKey);
+  save.selectedLevels[ch.id] = lv;
+  globalLevelHighlight = null;
+  persistSave();
+  ensureCardArt(ch, lv);
+  renderLobby();
+}
+
+function setAllCharsCardLevel(levelKey) {
+  globalLevelHighlight = levelKey;
+  for (const ch of CHARACTERS) {
+    const lv = resolveCharLevel(ch, levelKey);
+    save.selectedLevels[ch.id] = lv;
+    ensureCardArt(ch, lv);
+  }
+  persistSave();
+  renderLobby();
 }
 
 function getCharDisplayStats(ch) {
@@ -276,7 +369,10 @@ async function applyOfficialStageBg(bgSwf) {
 function updateLiveCardImages() {
   document.querySelectorAll('img[data-card-char]').forEach((img) => {
     const cid = img.dataset.cardChar;
-    const url = officialCardUrls.get(cid);
+    const ch = CHAR_MAP[cid];
+    if (!ch) return;
+    const lv = resolveCharLevel(ch, img.dataset.cardLv || getSelectedCardLevel(ch));
+    const url = officialCardUrls.get(`${cid}:${lv}`);
     if (url && img.src !== url) img.src = url;
   });
 }
@@ -285,10 +381,7 @@ async function bootOfficialAssets() {
   const acJobs = Object.entries(OFFICIAL_ASSETS.actionCards).map(async ([type, swf]) => {
     try { const url = await loadSwfPrimary(swf); if (url) officialActionUrls.set(type, url); } catch {}
   });
-  const ccJobs = CHARACTERS.map(async (ch) => {
-    if (!ch.officialCard) return;
-    try { const url = await loadSwfCard(ch.officialCard); if (url) officialCardUrls.set(ch.id, url); } catch {}
-  });
+  const ccJobs = CHARACTERS.map((ch) => ensureCardArt(ch, getSelectedCardLevel(ch)));
   const mapBgJob = loadSwfPrimary(OFFICIAL_WORLD_SWF.worldMap).then((url) => {
     if (url) hexrealmStage.style.setProperty('--hexrealm-bg', `url("${url}")`);
   }).catch(() => {});
@@ -327,6 +420,7 @@ function preloadDuelOfficialAssets(quest) {
   applyOfficialStageBg(quest?.bgSwf || OFFICIAL_ASSETS.freeBgSwf);
   const fighters = [...engine.sides.player.team, ...engine.sides.enemy.team];
   for (const f of fighters) {
+    ensureCardArt(f, f.cardLevel);
     ensureStandee(f).then(() => { if (!duelScreen.classList.contains('hidden')) syncActiveStandees(); });
     if (f.officialCutins) f.officialCutins.forEach((swf) => { ensureCutin(swf); });
   }
@@ -422,29 +516,39 @@ function switchLobbyTab(tab) {
   }
 }
 
-function openTarotCardModal(charId, levelOverride = null) {
-  const ch = CHAR_MAP[charId] || CHARACTERS[0];
+function renderTarotCardContent() {
+  const ch = CHAR_MAP[modalCharId] || CHARACTERS[0];
+  const lv = resolveCharLevel(ch, modalLevel);
+  modalLevel = lv;
   const lore = CHARACTER_LORE[ch.id] || { era: '星幽界', archetype: ch.title, lore: ch.quote };
   const st = getCharDisplayStats(ch);
-  const lv = levelOverride || getDisplayLevel(ch);
-  tarotCard3d.classList.remove('flipped');
+  const offStats = OFFICIAL_CARD_STATS[ch.id]?.[lv];
+  const dispHp = offStats ? offStats[0] : st.hp;
+  const dispAtk = offStats ? offStats[1] : st.atk;
+  const dispDef = offStats ? offStats[2] : st.def;
+  const lvCls = getCardLevelClass(lv);
+  const lvBadge = formatLevelBadge(lv);
+  const lvTypeTxt = lv === 'N1' ? '原版復活卡' : (lv.startsWith('R') ? '原版稀有卡' : '原版角色卡');
+
+  tarotFront.className = `tarot-face tarot-front ${lvCls}`;
+  tarotBack.className = `tarot-face tarot-back ${lvCls}`;
   tarotFront.innerHTML = `
     <div class="tf-art">
-      <img data-card-char="${ch.id}" src="${getCardArtUrl(ch)}" alt="${ch.name}" />
+      <img data-card-char="${ch.id}" data-card-lv="${lv}" src="${getCardArtUrl(ch, lv)}" alt="${ch.name} ${lv}" />
       <div class="tf-top-bar">
-        <span class="tf-crest">⚜ ${lv}</span>
-        <span class="tf-hp-gem">♥ HP ${st.hp}</span>
+        <span class="tf-crest">⚜ ${lvBadge}</span>
+        <span class="tf-hp-gem">♥ HP ${dispHp}</span>
       </div>
       <div class="tf-name-overlay">
-        <div class="tf-en">${ch.enName}</div>
+        <div class="tf-en">${ch.enName} · ${lvTypeTxt}</div>
         <div class="tf-zh">${ch.name}</div>
-        <div class="tf-sub">${ch.title} · ${lore.archetype}${st.wp ? ` ｜ ${st.wp.icon}${st.wp.name}` : ''}</div>
+        <div class="tf-sub">${ch.title} · ${lore.archetype}${st.wp ? ` ｜ ${st.wp.name}` : ''}</div>
       </div>
     </div>
     <div class="tf-plaque">
       <div class="tf-stats-row">
-        <span style="color:#ff9ba3">⚔ ATK ${st.atk}</span>
-        <span style="color:#8cd8ff">⛨ DEF ${st.def}</span>
+        <span style="color:#ff9ba3">⚔ ATK ${dispAtk}</span>
+        <span style="color:#8cd8ff">⛨ DEF ${dispDef}</span>
       </div>
       <div class="tf-skills-mini">
         ${ch.skills.map((sk) => `<div class="tf-sk-pill"><strong>【${sk.name}】</strong> ${sk.reqLabel}</div>`).join('')}
@@ -453,7 +557,7 @@ function openTarotCardModal(charId, levelOverride = null) {
 
   tarotBack.innerHTML = `
     <div>
-      <div class="tb-ornament">⚜ ${ch.enName} ⚜</div>
+      <div class="tb-ornament">⚜ ${ch.enName} (${lvBadge}) ⚜</div>
       <div class="tb-era">${lore.era}</div>
       <div class="tb-lore">${lore.lore}</div>
       <div class="tb-skill-list">
@@ -461,6 +565,42 @@ function openTarotCardModal(charId, levelOverride = null) {
       </div>
     </div>
     <div class="tb-quote">${ch.quote}</div>`;
+
+  const avail = getCharCardLevels(ch);
+  const strip = $('modal-level-strip');
+  if (strip) {
+    let html = '<span class="glb-label">原版等級卡畫：</span>';
+    avail.forEach((k, idx) => {
+      if (idx > 0 && ((k === 'R1') || (k === 'N1'))) html += '<span class="lv-sep"></span>';
+      html += `<button type="button" class="lv-pill ${getCardLevelClass(k)} ${k === lv ? 'active' : ''}" data-modal-lv="${k}">${CARD_LEVEL_LABELS[k] || k}</button>`;
+    });
+    strip.innerHTML = html;
+    strip.querySelectorAll('[data-modal-lv]').forEach((b) => {
+      b.onclick = () => {
+        audio.unlock();
+        audio.sfx('card_flip');
+        modalLevel = b.dataset.modalLv;
+        tarotCard3d.classList.remove('flipped');
+        renderTarotCardContent();
+      };
+    });
+  }
+
+  const applyBtn = $('btn-tarot-apply');
+  if (applyBtn) {
+    const isCurrent = getSelectedCardLevel(ch) === lv;
+    applyBtn.textContent = isCurrent ? `✓ 目前出戰卡面 (${lvBadge})` : `✦ 設為出戰卡面 (${lvBadge})`;
+    applyBtn.disabled = isCurrent;
+  }
+}
+
+function openTarotCardModal(charId, levelOverride = null) {
+  const ch = CHAR_MAP[charId] || CHARACTERS[0];
+  modalCharId = ch.id;
+  modalLevel = resolveCharLevel(ch, levelOverride || getSelectedCardLevel(ch));
+  tarotCard3d.classList.remove('flipped');
+  preloadCharAllLevels(ch);
+  renderTarotCardContent();
 
   audio.unlock();
   audio.sfx('tarot_flip');
@@ -509,10 +649,11 @@ function renderLobby() {
     slot.style.cursor = ch ? 'pointer' : 'default';
     if (ch) {
       const st = getCharDisplayStats(ch);
+      const selLv = getSelectedCardLevel(ch);
       slot.innerHTML = `
-        <img data-card-char="${ch.id}" src="${getCardArtUrl(ch)}" alt="${ch.name}" />
+        <img data-card-char="${ch.id}" data-card-lv="${selLv}" src="${getCardArtUrl(ch, selLv)}" alt="${ch.name}" />
         <div class="sel-slot-info">
-          <div class="sel-slot-name">${i + 1}. ${ch.name} (${getDisplayLevel(ch)})</div>
+          <div class="sel-slot-name">${i + 1}. ${ch.name} (${formatLevelBadge(selLv)})</div>
           <div class="sel-slot-stat">HP ${st.hp} · ATK ${st.atk} · DEF ${st.def}</div>
           <div class="sel-slot-wp">${st.wp ? `${getWeaponArtHtml(st.wp, 'wp-mini-icon')} <span>${st.wp.name}</span>` : '未裝備專武（點此配備）'}</div>
         </div>`;
@@ -529,18 +670,36 @@ function renderLobby() {
     selectedStrip.appendChild(slot);
   }
 
+  if (globalLevelBar) {
+    let gHtml = '<span class="glb-label">🎴 全體切換原版卡圖：</span>';
+    CARD_LEVEL_ORDER.forEach((lv, idx) => {
+      if (idx === 5 || idx === 10) gHtml += '<span class="lv-sep"></span>';
+      gHtml += `<button type="button" class="lv-pill ${getCardLevelClass(lv)} ${globalLevelHighlight === lv ? 'active' : ''}" data-global-lv="${lv}">${CARD_LEVEL_LABELS[lv]}</button>`;
+    });
+    globalLevelBar.innerHTML = gHtml;
+    globalLevelBar.querySelectorAll('[data-global-lv]').forEach((b) => {
+      b.onclick = () => {
+        ensureLobbyMusic();
+        audio.sfx('card_flip');
+        setAllCharsCardLevel(b.dataset.globalLv);
+      };
+    });
+  }
+
   rosterGrid.innerHTML = '';
   for (const ch of CHARACTERS) {
     const selIdx = save.deck.indexOf(ch.id);
     const st = getCharDisplayStats(ch);
+    const curLv = getSelectedCardLevel(ch);
+    const lvCls = getCardLevelClass(curLv);
     const card = document.createElement('div');
-    card.className = 'roster-card' + (selIdx >= 0 ? ' selected' : '') + (ch.id === 'stacia' ? ' stacia-featured' : '');
+    card.className = `roster-card ${lvCls}` + (selIdx >= 0 ? ' selected' : '') + (ch.id === 'stacia' ? ' stacia-featured' : '');
     card.dataset.charId = ch.id;
     card.innerHTML = `
-      <span class="roster-badge">${st.tier > 0 ? `★ R${st.tier}` : (ch.id === 'stacia' ? '★ NEW' : ch.level)}</span>
+      <span class="roster-badge">${formatLevelBadge(curLv)}</span>
       ${selIdx >= 0 ? `<span class="roster-order">${selIdx + 1}</span>` : ''}
       <span class="roster-hp-gem">${st.wp ? `${st.wp.icon} ` : ''}♥ ${st.hp}</span>
-      <img data-card-char="${ch.id}" src="${getCardArtUrl(ch)}" alt="${ch.name}" />
+      <img data-card-char="${ch.id}" data-card-lv="${curLv}" src="${getCardArtUrl(ch, curLv)}" alt="${ch.name} ${curLv}" />
       <div class="roster-foot">
         <div class="roster-name"><span>${ch.name}</span><span class="roster-stats">${ch.enName}</span></div>
         <div class="roster-stats">ATK ${st.atk} · DEF ${st.def}</div>
@@ -571,16 +730,31 @@ function renderLobby() {
 function renderInspector() {
   const ch = CHAR_MAP[inspectedId] || CHARACTERS[0];
   const st = getCharDisplayStats(ch);
+  const curLv = getSelectedCardLevel(ch);
+  const avail = getCharCardLevels(ch);
+  let lvPillsHtml = '<span class="glb-label">切換卡圖：</span>';
+  avail.forEach((k, idx) => {
+    if (idx > 0 && (k === 'R1' || k === 'N1')) lvPillsHtml += '<span class="lv-sep"></span>';
+    lvPillsHtml += `<button type="button" class="lv-pill ${getCardLevelClass(k)} ${k === curLv ? 'active' : ''}" data-char-lv="${k}">${CARD_LEVEL_LABELS[k] || k}</button>`;
+  });
   charInspector.innerHTML = `
     <div class="insp-head">
-      <div class="insp-name">⚜ ${ch.name} ${getDisplayLevel(ch)}（${ch.title}）— HP ${st.hp} / ATK ${st.atk} / DEF ${st.def}</div>
-      <button type="button" class="preset-btn" id="btn-inspect-card">📖 鑑賞卡面與故事</button>
+      <div class="insp-name">⚜ ${ch.name} ${formatLevelBadge(curLv)}（${ch.title}）— HP ${st.hp} / ATK ${st.atk} / DEF ${st.def}</div>
+      <button type="button" class="preset-btn" id="btn-inspect-card">📖 鑑賞全等級卡畫 (${avail.length}張)</button>
     </div>
+    <div class="insp-level-row">${lvPillsHtml}</div>
     <div class="insp-skills">
       ${ch.skills.map((sk) => `<div class="insp-sk"><strong>【${sk.name}】</strong><em>${sk.reqLabel}</em>：${sk.desc}</div>`).join('')}
     </div>`;
   const btn = $('btn-inspect-card');
-  if (btn) btn.onclick = () => { ensureLobbyMusic(); openTarotCardModal(ch.id); };
+  if (btn) btn.onclick = () => { ensureLobbyMusic(); openTarotCardModal(ch.id, curLv); };
+  charInspector.querySelectorAll('[data-char-lv]').forEach((b) => {
+    b.onclick = () => {
+      ensureLobbyMusic();
+      audio.sfx('card_flip');
+      setCharCardLevel(ch.id, b.dataset.charLv);
+    };
+  });
 }
 
 function renderArmory() {
@@ -589,11 +763,12 @@ function renderArmory() {
   const eqWp = eqId ? WEAPON_MAP[eqId] : null;
   armoryCounter.textContent = `已收集 ${save.ownedWeapons.length} / ${WEAPONS.length}`;
 
+  const curLv = getSelectedCardLevel(ch);
   armoryTargetBox.innerHTML = `
     <div class="armory-target-info">
-      <img data-card-char="${ch.id}" src="${getCardArtUrl(ch)}" alt="${ch.name}" />
+      <img data-card-char="${ch.id}" data-card-lv="${curLv}" src="${getCardArtUrl(ch, curLv)}" alt="${ch.name}" />
       <div>
-        <div class="armory-target-name">裝備對象：${ch.name} (${getDisplayLevel(ch)})</div>
+        <div class="armory-target-name">裝備對象：${ch.name} (${formatLevelBadge(curLv)})</div>
         <div class="armory-target-wp">${eqWp ? `已裝備：${getWeaponArtHtml(eqWp, 'wp-mini-icon')} <strong>${eqWp.name}</strong>（${formatWeaponStatShort(eqWp)}）` : '尚未裝備武器 — 點下方原版武器卡立即裝配！'}</div>
       </div>
     </div>
@@ -816,8 +991,9 @@ function renderQuestMap() {
     const ch = CHAR_MAP[cid];
     if (!ch) return '';
     const cst = getCharDisplayStats(ch);
+    const curLv = getSelectedCardLevel(ch);
     return `<div class="ms-unit">
-      <img data-card-char="${ch.id}" src="${getCardArtUrl(ch)}" alt="${ch.name}" />
+      <img data-card-char="${ch.id}" data-card-lv="${curLv}" src="${getCardArtUrl(ch, curLv)}" alt="${ch.name}" />
       <div style="font-weight:900;color:#ffe6a0">${ch.name}</div>
       <div style="font-size:9px;color:#7ef2ba">${cst.wp ? `${cst.wp.icon}${cst.wp.name}` : '無專武'}</div>
     </div>`;
@@ -900,6 +1076,7 @@ function handleMapNodeClick(reg, node, isCleared, isReach) {
       name: `${reg.name} · ${node.label}`,
       sub: '聖域探索遭遇戰',
       difficulty: qMeta.difficulty,
+      enemyLevel: qMeta.enemyLevel || 'L3',
       aiSmart: node.aiSmart || qMeta.aiSmart,
       hpBonus: node.hpBonus ?? 0,
       bgSwf: qMeta.bgSwf,
@@ -982,8 +1159,16 @@ async function handleDarkroomRoll(poolId) {
   }
 
   gachaRolling = true;
+  // Pre-decode exact R1-R5 official Rare Card artworks for any awakened characters & upgrade their display level!
+  const awakenDecodeJobs = [];
   for (const item of res) {
     save.gachaLog.unshift({ rarity: item.rarity, title: item.title });
+    if (item.kind === 'awaken' && item.charId && CHAR_MAP[item.charId]) {
+      const rLv = resolveCharLevel(item.charId, `R${item.tier || 1}`);
+      item.awakenLevel = rLv;
+      save.selectedLevels[item.charId] = rLv;
+      awakenDecodeJobs.push(ensureCardArt(item.charId, rLv));
+    }
   }
   save.gachaLog = save.gachaLog.slice(0, 16);
   persistSave();
@@ -991,6 +1176,7 @@ async function handleDarkroomRoll(poolId) {
   renderDarkroomPools();
   darkroomHint.textContent = '暗房儀式啟動中……正在揭曉星幽界秘寶！';
   audio.sfx('skill_cutin');
+  if (awakenDecodeJobs.length) await Promise.all(awakenDecodeJobs);
 
   const back0 = officialGachaCardBacks[0] || '';
   const back1 = officialGachaCardBacks[1] || back0;
@@ -1007,7 +1193,8 @@ async function handleDarkroomRoll(poolId) {
     const wpArtUrl = item.weapon ? officialWeaponUrls.get(item.weapon.id) : null;
     let visualHtml = `<span>${item.icon}</span>`;
     if (item.kind === 'awaken' && charObj) {
-      visualHtml = `<img src="${getCardArtUrl(charObj)}" alt="${charObj.name}" />`;
+      const rLv = item.awakenLevel || resolveCharLevel(charObj, `R${item.tier || 1}`);
+      visualHtml = `<img data-card-char="${charObj.id}" data-card-lv="${rLv}" src="${getCardArtUrl(charObj, rLv)}" alt="${charObj.name} ${rLv}" />`;
     } else if (item.kind === 'weapon' && wpArtUrl) {
       visualHtml = `<img src="${wpArtUrl}" alt="${item.weapon.name}" />`;
     } else if (item.kind === 'ticket' && officialDarkroom?.ticketStock) {
@@ -1088,6 +1275,7 @@ function startDuel(questOrEncounter = save.questId) {
   engine.startMatch(save.deck, arg, {
     equippedWeapons: save.equippedWeapons,
     rareTiers: save.rareTiers,
+    selectedLevels: save.selectedLevels,
   });
 
   lobbyScreen.classList.add('hidden');
@@ -1105,8 +1293,8 @@ function startDuel(questOrEncounter = save.questId) {
 function renderTopMedallions(el, side) {
   const s = engine.sides[side];
   el.innerHTML = s.team.map((m, i) => `
-    <div class="ul-med ${i === s.activeIdx ? 'active' : ''} ${!m.alive ? 'ko' : ''}" title="${m.name} HP ${m.hp}/${m.maxHp}">
-      <img data-card-char="${m.id}" src="${getCardArtUrl(m)}" alt="${m.name}" />
+    <div class="ul-med ${i === s.activeIdx ? 'active' : ''} ${!m.alive ? 'ko' : ''}" title="${m.name} (${m.level}) HP ${m.hp}/${m.maxHp}">
+      <img data-card-char="${m.id}" data-card-lv="${m.cardLevel || 'L5'}" src="${getCardArtUrl(m, m.cardLevel)}" alt="${m.name}" />
       <span class="ul-med-hp">${m.alive ? `${m.hp}` : 'KO'}</span>
     </div>`).join('');
 }
@@ -1204,12 +1392,13 @@ function renderCornerCard(el, side) {
     ? `<div class="ul-wp-strip" title="${wp.desc}"><span style="display:inline-flex;align-items:center;gap:4px;min-width:0;overflow:hidden">${getWeaponArtHtml(wp, 'wp-mini-icon')}<span style="overflow:hidden;text-overflow:ellipsis">${wp.name}</span></span><em>${formatWeaponStatShort(wp).split(' ').slice(0, 2).join(' ')}</em></div>`
     : `<div class="ul-wp-strip wp-empty"><span>未裝備專武</span></div>`;
 
+  const cLv = ch.cardLevel || 'L5';
   el.innerHTML = `
-    <div class="ul-full-card" title="點擊鑑賞全幅塔羅角色卡與故事" data-zoom-char="${ch.id}" data-zoom-lv="${ch.level}">
-      <img data-card-char="${ch.id}" src="${getCardArtUrl(ch)}" alt="${ch.name}" />
+    <div class="ul-full-card ${getCardLevelClass(cLv)}" title="點擊鑑賞全等級原版角色卡與故事" data-zoom-char="${ch.id}" data-zoom-lv="${cLv}">
+      <img data-card-char="${ch.id}" data-card-lv="${cLv}" src="${getCardArtUrl(ch, cLv)}" alt="${ch.name} ${cLv}" />
       <div class="ul-card-vignette"></div>
       <div class="ul-card-top-badges">
-        <span class="fighter-lv">⚜ ${ch.level}</span>
+        <span class="fighter-lv">⚜ ${formatLevelBadge(cLv)}</span>
         <span class="ul-lore-tag">📖 卡面</span>
       </div>
       <div class="ul-card-bottom-plaque">
@@ -1659,9 +1848,9 @@ function openSwitchModal(mode) {
     const card = document.createElement('div');
     card.className = 'switch-card';
     card.innerHTML = `
-      <img data-card-char="${ch.id}" src="${getCardArtUrl(ch)}" alt="${ch.name}" />
+      <img data-card-char="${ch.id}" data-card-lv="${ch.cardLevel || 'L5'}" src="${getCardArtUrl(ch, ch.cardLevel)}" alt="${ch.name}" />
       <div class="switch-card-info">
-        <div style="font-weight:900;color:#ffe29a">${ch.name}</div>
+        <div style="font-weight:900;color:#ffe29a">${ch.name} (${ch.level})</div>
         <div style="color:#b6ab9a">HP ${ch.hp}/${ch.maxHp} · ATK ${ch.atk}</div>
       </div>`;
     card.onclick = () => {
@@ -1835,6 +2024,42 @@ const cycleTrack = () => { audio.unlock(); audio.cycleTrack(); syncAudioUI(); };
 $('btn-lobby-track').onclick = cycleTrack;
 $('btn-duel-track').onclick = cycleTrack;
 
+$('btn-tarot-prev').onclick = () => {
+  if (!modalCharId) return;
+  const avail = getCharCardLevels(modalCharId);
+  const idx = avail.indexOf(modalLevel);
+  modalLevel = avail[(idx - 1 + avail.length) % avail.length];
+  audio.unlock();
+  audio.sfx('card_flip');
+  tarotCard3d.classList.remove('flipped');
+  renderTarotCardContent();
+};
+$('btn-tarot-next').onclick = () => {
+  if (!modalCharId) return;
+  const avail = getCharCardLevels(modalCharId);
+  const idx = avail.indexOf(modalLevel);
+  modalLevel = avail[(idx + 1) % avail.length];
+  audio.unlock();
+  audio.sfx('card_flip');
+  tarotCard3d.classList.remove('flipped');
+  renderTarotCardContent();
+};
+$('btn-tarot-apply').onclick = () => {
+  if (!modalCharId) return;
+  audio.unlock();
+  audio.sfx('card_place');
+  setCharCardLevel(modalCharId, modalLevel);
+  if (!duelScreen.classList.contains('hidden')) {
+    for (const f of engine.sides.player.team) {
+      if (f.id === modalCharId) {
+        f.cardLevel = resolveCharLevel(f.id, modalLevel);
+        f.level = formatLevelBadge(f.cardLevel);
+      }
+    }
+    renderDuel();
+  }
+  renderTarotCardContent();
+};
 $('btn-tarot-flip').onclick = () => {
   audio.unlock();
   audio.sfx('tarot_flip');

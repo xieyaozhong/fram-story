@@ -336,15 +336,83 @@ html, body {
 .roster-name { font-size: 12px; font-weight: 900; color: #fff4dd; display: flex; justify-content: space-between; }
 .roster-stats { font-size: 10px; color: var(--brass); font-family: 'Cinzel', serif; }
 
+/* Multi-Level Card Art Rarity Auras (L1-L5 Classic / R1-R5 Crimson-Gold / N1 Astral Rebirth) */
+.roster-card.lv-rare { border-color: #f4b252; box-shadow: inset 0 0 12px rgba(236, 70, 96, 0.35), 0 0 8px rgba(244, 178, 82, 0.25); }
+.roster-card.lv-rare .roster-badge { background: linear-gradient(180deg, #b81a34, #5a0a18); border-color: #ffe298; color: #fff4ce; }
+.roster-card.lv-rebirth { border-color: #c8a2ff; box-shadow: inset 0 0 14px rgba(178, 128, 255, 0.42), 0 0 10px rgba(188, 146, 255, 0.32); }
+.roster-card.lv-rebirth .roster-badge { background: linear-gradient(180deg, #6834b8, #281054); border-color: #ebd6ff; color: #f8eeff; }
+.ul-full-card.lv-rare { border-color: #ffcf72; box-shadow: 0 0 18px rgba(235, 76, 98, 0.45), inset 0 0 16px rgba(255, 198, 92, 0.18); }
+.ul-full-card.lv-rebirth { border-color: #d8b8ff; box-shadow: 0 0 20px rgba(176, 126, 255, 0.55), inset 0 0 16px rgba(216, 184, 255, 0.22); }
+.tarot-face.lv-rare { border-color: #ffd57a; box-shadow: 0 22px 60px rgba(0, 0, 0, 0.92), 0 0 38px rgba(238, 72, 98, 0.52); }
+.tarot-face.lv-rebirth { border-color: #d8b8ff; box-shadow: 0 22px 60px rgba(0, 0, 0, 0.92), 0 0 42px rgba(176, 126, 255, 0.62); }
+
+/* Global & Per-Character Level Card Art Switcher Bars */
+.global-level-bar {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: nowrap;
+  padding: 4px 7px;
+  margin-bottom: 6px;
+  border-radius: 5px;
+  background: rgba(12, 8, 22, 0.84);
+  border: 1px solid rgba(214, 178, 103, 0.32);
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+.glb-label { font-size: 10px; font-weight: 700; color: var(--brass-hi); margin-right: 4px; white-space: nowrap; flex-shrink: 0; }
+.lv-sep { width: 1px; height: 14px; background: rgba(214, 178, 103, 0.35); margin: 0 3px; flex-shrink: 0; }
+.lv-pill {
+  font-family: 'Cinzel', 'Noto Serif TC', serif;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(201, 164, 92, 0.42);
+  background: linear-gradient(180deg, #271c36, #140e20);
+  color: #dcd0bc;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.08s ease, border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+.lv-pill:hover { border-color: var(--brass-hi); color: #fff; transform: translateY(-1px); }
+.lv-pill.lv-rare { border-color: rgba(235, 118, 118, 0.55); color: #ffd4ba; }
+.lv-pill.lv-rebirth { border-color: rgba(196, 148, 255, 0.6); color: #e8d2ff; }
+.lv-pill.active {
+  background: linear-gradient(180deg, #c9922c, #6c450d);
+  border-color: #fff0b8;
+  color: #fffaf0;
+  box-shadow: 0 0 10px rgba(255, 214, 118, 0.55);
+}
+.lv-pill.lv-rare.active {
+  background: linear-gradient(180deg, #c81e3b, #660a1c);
+  border-color: #ffe29c;
+  box-shadow: 0 0 10px rgba(255, 86, 112, 0.65);
+}
+.lv-pill.lv-rebirth.active {
+  background: linear-gradient(180deg, #7c3ed4, #341468);
+  border-color: #f0dcff;
+  box-shadow: 0 0 12px rgba(194, 142, 255, 0.72);
+}
+
 .char-inspector {
-  margin-top: 8px;
-  padding: 7px 10px;
+  margin-top: 6px;
+  padding: 6px 10px;
   border-radius: 6px;
   background: rgba(10, 7, 18, 0.88);
   border: 1px solid rgba(214, 178, 103, 0.34);
   flex-shrink: 0;
 }
-.insp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; }
+.insp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+.insp-level-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
+  margin-bottom: 5px;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed rgba(214, 178, 103, 0.22);
+}
 .insp-name { font-size: 13px; font-weight: 900; color: var(--brass-hi); }
 .insp-skills { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 10px; }
 .insp-sk { font-size: 10.5px; line-height: 1.3; color: #e2d8c5; }
@@ -2234,7 +2302,20 @@ html, body {
 .tb-sk-item { font-size: 10.5px; line-height: 1.35; color: #d8ccb8; }
 .tb-sk-item strong { color: var(--brass-hi); }
 .tb-quote { text-align: center; font-size: 11.5px; color: var(--brass-hi); font-style: italic; margin-top: 8px; }
-.tarot-controls { display: flex; gap: 10px; }
+.tarot-controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.modal-level-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  max-width: 520px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: rgba(16, 11, 28, 0.92);
+  border: 1px solid rgba(214, 178, 103, 0.45);
+}
+.modal-level-strip .lv-pill { font-size: 11px; padding: 3px 8px; }
 
 @media (max-width: 1024px) {
   .lobby-grid { grid-template-columns: 1fr; overflow-y: auto; }
