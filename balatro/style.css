@@ -1247,3 +1247,15 @@ button.coll-item:is(:hover, :focus-visible) { outline: 2px solid var(--gold); }
     max-height: max(92px, calc(100dvh - 286px));
   }
 }
+
+/* Flex children of the shop shell must never shrink below their content:
+   with the picker inside, a height-capped shell otherwise compresses every
+   row and the shop buttons/trays paint over the picker (portrait phones).
+   The shell scrolls instead; overlap becomes structurally impossible. */
+.shop-shell:has(.test-joker-picker) > * { flex-shrink: 0; }
+.test-joker-picker { min-height: auto; }
+@media (max-width: 700px) and (orientation: portrait) {
+  .test-joker-grid { max-height: 34dvh; }
+  .test-joker-head .test-joker-count { flex-basis: 100%; margin-right: 0; order: 5; }
+  .test-joker-clear, .test-joker-money, .test-joker-next { flex: 1; padding: 8px 6px; }
+}
