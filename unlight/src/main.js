@@ -1,11 +1,13 @@
 import { CARD_TYPES, CHARACTERS, CHAR_MAP, OFFICIAL_ASSETS, QUESTS, RANGES, SQUAD_PRESETS, STATUS_INFO } from './data.js';
+import { OFFICIAL_WORLD_SWF, WEAPONS, WEAPON_MAP, QUEST_MAPS, GACHA_POOLS, getUnitPawnSwf, performDarkroomRoll } from './worldData.js';
 import { UnlightEngine, activeFace } from './engine.js';
 import { UnlightAudio } from './audio.js';
 import { SYMBOL_SVG, CHARACTER_LORE, renderReqPips } from './cardArt.js';
 import { UnlightDice3D } from './dice3d.js';
-import { loadSwfCard, loadSwfStandee, loadSwfCutin, loadSwfPrimary } from './swfPlayer.js';
+import { loadSwfCard, loadSwfStandee, loadSwfCutin, loadSwfPrimary, loadSwfAll } from './swfPlayer.js';
 
 const SAVE_KEY = 'unlight_tribute_save_v1';
+const STARTER_WEAPONS = ['w_demon_dagger', 'w_demon_bullet', 'w_silver_ring', 'w_hero_blade'];
 
 const audio = new UnlightAudio();
 const engine = new UnlightEngine();
@@ -14,33 +16,96 @@ let save = loadSave();
 function loadSave() {
   try {
     const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+    const owned = Array.isArray(raw.ownedWeapons) && raw.ownedWeapons.length
+      ? [...new Set([...STARTER_WEAPONS, ...raw.ownedWeapons])]
+      : [...STARTER_WEAPONS];
     return {
       cleared: Array.isArray(raw.cleared) ? raw.cleared : [],
-      deck: Array.isArray(raw.deck) && raw.deck.length === 3 ? raw.deck : ['albert', 'valde', 'silas'],
-      questId: raw.questId || 'q1',
+      deck: Array.isArray(raw.deck) && raw.deck.length === 3 ? raw.deck : ['stacia', 'rosso', 'walken'],
+      questId: raw.questId || 'q6',
+      tickets: typeof raw.tickets === 'number' ? raw.tickets : 5,
+      fragments: typeof raw.fragments === 'number' ? raw.fragments : 0,
+      ownedWeapons: owned,
+      equippedWeapons: raw.equippedWeapons && typeof raw.equippedWeapons === 'object' ? raw.equippedWeapons : {},
+      rareTiers: raw.rareTiers && typeof raw.rareTiers === 'object' ? raw.rareTiers : {},
+      mapProgress: raw.mapProgress && typeof raw.mapProgress === 'object' ? raw.mapProgress : {},
+      gachaLog: Array.isArray(raw.gachaLog) ? raw.gachaLog.slice(0, 16) : [],
+      mapLog: Array.isArray(raw.mapLog) ? raw.mapLog.slice(0, 14) : ['歡迎來到 HexRealm！點選發光的相鄰等角地格展開聖域探索。'],
     };
   } catch {
-    return { cleared: [], deck: ['albert', 'valde', 'silas'], questId: 'q1' };
+    return {
+      cleared: [],
+      deck: ['stacia', 'rosso', 'walken'],
+      questId: 'q6',
+      tickets: 5,
+      fragments: 0,
+      ownedWeapons: [...STARTER_WEAPONS],
+      equippedWeapons: {},
+      rareTiers: {},
+      mapProgress: {},
+      gachaLog: [],
+      mapLog: ['歡迎來到 HexRealm！點選發光的相鄰等角地格展開聖域探索。'],
+    };
   }
 }
 function persistSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {}
 }
 
-let inspectedId = save.deck[0] || 'albert';
+let activeTab = 'deck'; // deck | map | gacha
+let inspectedId = save.deck[0] || 'stacia';
+let activeMapRegionId = save.questId && QUEST_MAPS.some((m) => m.id === save.questId) ? save.questId : 'q1';
+let selectedMapNodeId = null;
+let activeMapEncounter = null; // { regionId, node } when battling from Quest Map
+let gachaRolling = false;
 let animating = false;
 let lastFlippedUid = null;
 
 const $ = (id) => document.getElementById(id);
 const lobbyScreen = $('lobby-screen');
 const duelScreen = $('duel-screen');
+
+// Lobby Tabs & Wallet
+const viewDeck = $('view-deck');
+const viewMap = $('view-map');
+const viewGacha = $('view-gacha');
+const walletTickets = $('wallet-tickets');
+const walletFrags = $('wallet-frags');
+
+// Deck & Armory DOM
 const presetRow = $('preset-row');
 const selectedStrip = $('selected-strip');
 const rosterGrid = $('roster-grid');
 const charInspector = $('char-inspector');
-const questList = $('quest-list');
-const clearCounter = $('clear-counter');
+const armoryCounter = $('armory-counter');
+const armoryTargetBox = $('armory-target-box');
+const armoryGrid = $('armory-grid');
 
+// HexRealm Map DOM
+const regionBar = $('region-bar');
+const hexrealmStage = $('hexrealm-stage');
+const mapEdgesSvg = $('map-edges-svg');
+const mapNodesLayer = $('map-nodes-layer');
+const mapPawn = $('map-pawn');
+const mapPawnImg = $('map-pawn-img');
+const mapToast = $('map-toast');
+const mapRegionTitle = $('map-region-title');
+const mapProgressBadge = $('map-progress-badge');
+const mapRegionSub = $('map-region-sub');
+const mapNodeCard = $('map-node-card');
+const mapSquadMini = $('map-squad-mini');
+const mapLogEl = $('map-log');
+
+// Darkroom Gacha DOM
+const darkroomStage = $('darkroom-stage');
+const gachaTicketsLbl = $('gacha-tickets-lbl');
+const gachaFragsLbl = $('gacha-frags-lbl');
+const gachaCardsStage = $('gacha-cards-stage');
+const darkroomHint = $('darkroom-hint');
+const gachaPoolsRow = $('gacha-pools-row');
+const gachaHistoryEl = $('gacha-history');
+
+// Authentic Original Unlight Duel DOM
 const duelQuestName = $('duel-quest-name');
 const duelTurn = $('duel-turn');
 const duelDeck = $('duel-deck');
@@ -49,6 +114,8 @@ const topTeamEnemy = $('top-team-enemy');
 const rangeTrack = $('range-track');
 const playerPanel = $('player-panel');
 const enemyPanel = $('enemy-panel');
+const playerSkillsBox = $('player-skills-box');
+const enemySkillsBox = $('enemy-skills-box');
 const phaseTag = $('phase-tag');
 const phaseHint = $('phase-hint');
 const standeeStage = $('standee-stage');
@@ -77,7 +144,6 @@ const enemyTableCards = $('enemy-table-cards');
 const cmdBar = $('cmd-bar');
 const playerHand = $('player-hand');
 const handCount = $('hand-count');
-const deckStackVisual = $('deck-stack-visual');
 const deckStackCount = $('deck-stack-count');
 const combatLogEl = $('combat-log');
 
@@ -112,6 +178,7 @@ const resultCrest = $('result-crest');
 const resultTitle = $('result-title');
 const resultSub = $('result-sub');
 const resultStats = $('result-stats');
+const resultLoot = $('result-loot');
 const btnResultNext = $('btn-result-next');
 
 const rulesModal = $('rules-modal');
@@ -120,15 +187,33 @@ const tarotCard3d = $('tarot-card-3d');
 const tarotFront = $('tarot-front');
 const tarotBack = $('tarot-back');
 
-// Official Unlight CC BY-ND 4.0 Runtime Decoded Asset Caches (unmodified SWF decoded live in browser!)
+// ==================== OFFICIAL CC BY-ND 4.0 RUNTIME SWF ASSET CACHES ====================
 const officialCardUrls = new Map();    // charId -> ObjectURL (ccXX_05.swf)
 const officialStandees = new Map();    // charId -> { standUrl, upUrl, shadowUrl }
 const officialCutins = new Map();      // swfUrl -> { fgUrl, bgUrl }
-const officialActionUrls = new Map();  // cardType -> ObjectURL (acswd/acbow/acdef/acmove/acstar.swf)
+const officialActionUrls = new Map();  // cardType -> ObjectURL (ac*.swf)
 const officialBgUrls = new Map();      // swfUrl -> ObjectURL (bg_btl*a.swf)
+const officialLandUrls = new Map();    // landKey -> ObjectURL (land_*.swf)
+const officialPawnUrls = new Map();    // officialNo -> ObjectURL (unit_charaXX.swf)
+let officialGachaCardBacks = [];       // [silverUrl, violetUrl] from gacha_card.swf
 
 function getCardArtUrl(ch) {
   return officialCardUrls.get(ch.id) || ch.portrait;
+}
+
+function getDisplayLevel(ch) {
+  const tier = save.rareTiers[ch.id] || 0;
+  return tier > 0 ? `R${tier}` : ch.level;
+}
+
+function getCharDisplayStats(ch) {
+  const tier = save.rareTiers[ch.id] || 0;
+  const wpId = save.equippedWeapons[ch.id];
+  const wp = wpId ? WEAPON_MAP[wpId] : null;
+  const hp = ch.maxHp + Math.ceil(tier / 2) + (wp?.hpBonus || 0);
+  const atk = ch.atk + Math.floor((tier + 1) / 2);
+  const def = ch.def + Math.floor(tier / 2);
+  return { hp, atk, def, tier, wp };
 }
 
 async function ensureStandee(ch) {
@@ -138,9 +223,7 @@ async function ensureStandee(ch) {
     const res = await loadSwfStandee(ch.officialStand);
     if (res) officialStandees.set(ch.id, res);
     return res;
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
 
 async function ensureCutin(swfUrl) {
@@ -150,9 +233,19 @@ async function ensureCutin(swfUrl) {
     const res = await loadSwfCutin(swfUrl);
     if (res) officialCutins.set(swfUrl, res);
     return res;
-  } catch {
-    return null;
-  }
+  } catch { return null; }
+}
+
+async function ensureUnitPawn(officialNo) {
+  if (!officialNo) return null;
+  if (officialPawnUrls.has(officialNo)) return officialPawnUrls.get(officialNo);
+  const swf = getUnitPawnSwf(officialNo);
+  if (!swf) return null;
+  try {
+    const url = await loadSwfPrimary(swf);
+    if (url) officialPawnUrls.set(officialNo, url);
+    return url;
+  } catch { return null; }
 }
 
 async function applyOfficialStageBg(bgSwf) {
@@ -163,13 +256,9 @@ async function applyOfficialStageBg(bgSwf) {
     try {
       imgUrl = await loadSwfPrimary(url);
       if (imgUrl) officialBgUrls.set(url, imgUrl);
-    } catch {
-      imgUrl = null;
-    }
+    } catch { imgUrl = null; }
   }
-  if (imgUrl) {
-    standeeStage.style.setProperty('--stage-bg', `url("${imgUrl}")`);
-  }
+  if (imgUrl) standeeStage.style.setProperty('--stage-bg', `url("${imgUrl}")`);
 }
 
 function updateLiveCardImages() {
@@ -181,23 +270,31 @@ function updateLiveCardImages() {
 }
 
 async function bootOfficialAssets() {
-  // 1. Decode all 5 official Action Card art badges in parallel
   const acJobs = Object.entries(OFFICIAL_ASSETS.actionCards).map(async ([type, swf]) => {
-    try {
-      const url = await loadSwfPrimary(swf);
-      if (url) officialActionUrls.set(type, url);
-    } catch {}
+    try { const url = await loadSwfPrimary(swf); if (url) officialActionUrls.set(type, url); } catch {}
   });
-  // 2. Decode all 20 official Character Card SWFs (cc01_05..cc34_05.swf) in parallel
   const ccJobs = CHARACTERS.map(async (ch) => {
     if (!ch.officialCard) return;
-    try {
-      const url = await loadSwfCard(ch.officialCard);
-      if (url) officialCardUrls.set(ch.id, url);
-    } catch {}
+    try { const url = await loadSwfCard(ch.officialCard); if (url) officialCardUrls.set(ch.id, url); } catch {}
   });
-  await Promise.all([...acJobs, ...ccJobs]);
+  const mapBgJob = loadSwfPrimary(OFFICIAL_WORLD_SWF.worldMap).then((url) => {
+    if (url) hexrealmStage.style.setProperty('--hexrealm-bg', `url("${url}")`);
+  }).catch(() => {});
+  const gachaBgJob = loadSwfPrimary(OFFICIAL_WORLD_SWF.gachaBg).then((url) => {
+    if (url) darkroomStage.style.setProperty('--darkroom-bg', `url("${url}")`);
+  }).catch(() => {});
+  const gachaCardsJob = loadSwfAll(OFFICIAL_WORLD_SWF.gachaCard).then((list) => {
+    officialGachaCardBacks = list.map((x) => x.url).filter(Boolean);
+    if (activeTab === 'gacha' && !gachaRolling) renderDarkroomIdleCards();
+  }).catch(() => {});
+  const landJobs = Object.entries(OFFICIAL_WORLD_SWF.lands).map(async ([k, swf]) => {
+    try { const url = await loadSwfPrimary(swf); if (url) officialLandUrls.set(k, url); } catch {}
+  });
+
+  await Promise.all([...acJobs, ...ccJobs, mapBgJob, gachaBgJob, gachaCardsJob, ...landJobs]);
   updateLiveCardImages();
+  if (activeTab === 'map') renderQuestMap();
+  if (activeTab === 'gacha' && !gachaRolling) renderDarkroomIdleCards();
   if (!duelScreen.classList.contains('hidden')) renderDuel();
 }
 
@@ -205,12 +302,8 @@ function preloadDuelOfficialAssets(quest) {
   applyOfficialStageBg(quest?.bgSwf || OFFICIAL_ASSETS.freeBgSwf);
   const fighters = [...engine.sides.player.team, ...engine.sides.enemy.team];
   for (const f of fighters) {
-    ensureStandee(f).then(() => {
-      if (!duelScreen.classList.contains('hidden')) syncActiveStandees();
-    });
-    if (f.officialCutins) {
-      f.officialCutins.forEach((swf) => { ensureCutin(swf); });
-    }
+    ensureStandee(f).then(() => { if (!duelScreen.classList.contains('hidden')) syncActiveStandees(); });
+    if (f.officialCutins) f.officialCutins.forEach((swf) => { ensureCutin(swf); });
   }
 }
 
@@ -242,8 +335,7 @@ function triggerStandeeVfx(side, kind) {
 
 async function playAttackCloseup(side, ch) {
   const st = await ensureStandee(ch);
-  const imgUrl = st?.upUrl || getCardArtUrl(ch);
-  attackCloseupImg.src = imgUrl;
+  attackCloseupImg.src = st?.upUrl || getCardArtUrl(ch);
   attackCloseupTag.textContent = `${ch.name} · ATTACK!`;
   attackCloseup.className = `attack-closeup side-${side}`;
   void attackCloseup.offsetWidth;
@@ -254,7 +346,7 @@ async function playAttackCloseup(side, ch) {
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
 function syncAudioUI() {
-  $('btn-lobby-mute').textContent = audio.muted ? '🔇 靜音' : '🔊 音樂';
+  $('btn-lobby-mute').textContent = audio.muted ? '🔇' : '🔊';
   $('btn-duel-mute').textContent = audio.muted ? '🔇' : '🔊';
   const tr = audio.getTrackMeta();
   const shortTitle = `♪ ${tr.short || tr.title.split(' · ')[0]}`;
@@ -266,36 +358,68 @@ function syncAudioUI() {
   db.title = `切換原版配樂（目前：${tr.title}）`;
 }
 
+function syncWalletUI() {
+  walletTickets.textContent = `🎫 ${save.tickets}`;
+  walletFrags.textContent = `💎 ${save.fragments}`;
+  if (gachaTicketsLbl) gachaTicketsLbl.textContent = `🎫 抽獎券：${save.tickets}`;
+  if (gachaFragsLbl) gachaFragsLbl.textContent = `💎 記憶碎片：${save.fragments}`;
+  const exBtn = $('btn-frag-exchange');
+  if (exBtn) exBtn.disabled = save.fragments < 8;
+}
+
 function ensureLobbyMusic() {
   audio.unlock();
-  if (!lobbyScreen.classList.contains('hidden') && !audio.playing) {
-    audio.playTrack('lobby');
+  if (!lobbyScreen.classList.contains('hidden')) {
+    const want = activeTab === 'gacha' ? 'gacha' : 'lobby';
+    if (!audio.playing || (audio.currentTrack !== want && (audio.currentTrack === 'lobby' || audio.currentTrack === 'gacha'))) {
+      audio.playTrack(want);
+      syncAudioUI();
+    }
+  }
+}
+
+function switchLobbyTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('.m-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+  viewDeck.classList.toggle('hidden', tab !== 'deck');
+  viewMap.classList.toggle('hidden', tab !== 'map');
+  viewGacha.classList.toggle('hidden', tab !== 'gacha');
+  audio.unlock();
+  audio.sfx('click');
+  if (tab === 'gacha') {
+    audio.playTrack('gacha');
     syncAudioUI();
+    renderDarkroom();
+  } else {
+    if (audio.currentTrack === 'gacha') { audio.playTrack('lobby'); syncAudioUI(); }
+    if (tab === 'map') renderQuestMap();
+    else renderLobby();
   }
 }
 
 function openTarotCardModal(charId, levelOverride = null) {
   const ch = CHAR_MAP[charId] || CHARACTERS[0];
   const lore = CHARACTER_LORE[ch.id] || { era: '星幽界', archetype: ch.title, lore: ch.quote };
-  const lv = levelOverride || ch.level;
+  const st = getCharDisplayStats(ch);
+  const lv = levelOverride || getDisplayLevel(ch);
   tarotCard3d.classList.remove('flipped');
   tarotFront.innerHTML = `
     <div class="tf-art">
       <img data-card-char="${ch.id}" src="${getCardArtUrl(ch)}" alt="${ch.name}" />
       <div class="tf-top-bar">
         <span class="tf-crest">⚜ ${lv}</span>
-        <span class="tf-hp-gem">♥ HP ${ch.maxHp}</span>
+        <span class="tf-hp-gem">♥ HP ${st.hp}</span>
       </div>
       <div class="tf-name-overlay">
         <div class="tf-en">${ch.enName}</div>
         <div class="tf-zh">${ch.name}</div>
-        <div class="tf-sub">${ch.title} · ${lore.archetype}</div>
+        <div class="tf-sub">${ch.title} · ${lore.archetype}${st.wp ? ` ｜ ${st.wp.icon}${st.wp.name}` : ''}</div>
       </div>
     </div>
     <div class="tf-plaque">
       <div class="tf-stats-row">
-        <span style="color:#ff9ba3">⚔ ATK ${ch.atk}</span>
-        <span style="color:#8cd8ff">⛨ DEF ${ch.def}</span>
+        <span style="color:#ff9ba3">⚔ ATK ${st.atk}</span>
+        <span style="color:#8cd8ff">⛨ DEF ${st.def}</span>
       </div>
       <div class="tf-skills-mini">
         ${ch.skills.map((sk) => `<div class="tf-sk-pill"><strong>【${sk.name}】</strong> ${sk.reqLabel}</div>`).join('')}
@@ -314,12 +438,26 @@ function openTarotCardModal(charId, levelOverride = null) {
     <div class="tb-quote">${ch.quote}</div>`;
 
   audio.unlock();
-  audio.sfx('card_flip');
+  audio.sfx('tarot_flip');
   cardModal.classList.remove('hidden');
 }
 
-// ==================== LOBBY RENDERING ====================
+// ==================== TAB 1: DECK BINDER & EXCLUSIVE WEAPON ARMORY ====================
+function formatWeaponStatShort(wp) {
+  const p = [];
+  if (wp.closeAtk) p.push(`近攻+${wp.closeAtk}`);
+  if (wp.longAtk) p.push(`遠攻+${wp.longAtk}`);
+  if (wp.closeDef) p.push(`近防+${wp.closeDef}`);
+  if (wp.longDef) p.push(`遠防+${wp.longDef}`);
+  if (wp.hpBonus) p.push(`HP+${wp.hpBonus}`);
+  if (wp.movBonus) p.push(`MOV+${wp.movBonus}`);
+  if (wp.directBonus) p.push(`直傷+${wp.directBonus}`);
+  return p.join(' ');
+}
+
 function renderLobby() {
+  syncWalletUI();
+
   presetRow.innerHTML = '';
   for (const pre of SQUAD_PRESETS) {
     const b = document.createElement('button');
@@ -343,13 +481,23 @@ function renderLobby() {
     const ch = cid ? CHAR_MAP[cid] : null;
     const slot = document.createElement('div');
     slot.className = 'sel-slot' + (ch ? ' filled' : '');
+    slot.style.cursor = ch ? 'pointer' : 'default';
     if (ch) {
+      const st = getCharDisplayStats(ch);
       slot.innerHTML = `
         <img data-card-char="${ch.id}" src="${getCardArtUrl(ch)}" alt="${ch.name}" />
         <div class="sel-slot-info">
-          <div class="sel-slot-name">${i + 1}. ${ch.name} (${ch.level})</div>
-          <div class="sel-slot-stat">HP ${ch.maxHp} · ATK ${ch.atk} · DEF ${ch.def}</div>
+          <div class="sel-slot-name">${i + 1}. ${ch.name} (${getDisplayLevel(ch)})</div>
+          <div class="sel-slot-stat">HP ${st.hp} · ATK ${st.atk} · DEF ${st.def}</div>
+          <div class="sel-slot-wp">${st.wp ? `${st.wp.icon} ${st.wp.name}` : '未裝備專武（點此配備）'}</div>
         </div>`;
+      slot.onclick = () => {
+        ensureLobbyMusic();
+        audio.sfx('click');
+        inspectedId = ch.id;
+        renderInspector();
+        renderArmory();
+      };
     } else {
       slot.innerHTML = `<div class="sel-slot-info"><div class="sel-slot-stat">點選下方角色加入第 ${i + 1} 位</div></div>`;
     }
@@ -359,19 +507,20 @@ function renderLobby() {
   rosterGrid.innerHTML = '';
   for (const ch of CHARACTERS) {
     const selIdx = save.deck.indexOf(ch.id);
+    const st = getCharDisplayStats(ch);
     const card = document.createElement('div');
     card.className = 'roster-card' + (selIdx >= 0 ? ' selected' : '') + (ch.id === 'stacia' ? ' stacia-featured' : '');
     card.dataset.charId = ch.id;
     card.innerHTML = `
-      <span class="roster-badge">${ch.id === 'stacia' ? '★ NEW' : ch.level}</span>
+      <span class="roster-badge">${st.tier > 0 ? `★ R${st.tier}` : (ch.id === 'stacia' ? '★ NEW' : ch.level)}</span>
       ${selIdx >= 0 ? `<span class="roster-order">${selIdx + 1}</span>` : ''}
-      <span class="roster-hp-gem">♥ ${ch.maxHp}</span>
+      <span class="roster-hp-gem">${st.wp ? `${st.wp.icon} ` : ''}♥ ${st.hp}</span>
       <img data-card-char="${ch.id}" src="${getCardArtUrl(ch)}" alt="${ch.name}" />
       <div class="roster-foot">
         <div class="roster-name"><span>${ch.name}</span><span class="roster-stats">${ch.enName}</span></div>
-        <div class="roster-stats">ATK ${ch.atk} · DEF ${ch.def}</div>
+        <div class="roster-stats">ATK ${st.atk} · DEF ${st.def}</div>
       </div>`;
-    card.onmouseenter = () => { inspectedId = ch.id; renderInspector(); };
+    card.onmouseenter = () => { inspectedId = ch.id; renderInspector(); renderArmory(); };
     card.onclick = () => {
       ensureLobbyMusic();
       audio.sfx('card_place');
@@ -390,15 +539,16 @@ function renderLobby() {
   }
 
   renderInspector();
-  renderQuests();
+  renderArmory();
   $('btn-start-duel').disabled = save.deck.length < 3;
 }
 
 function renderInspector() {
   const ch = CHAR_MAP[inspectedId] || CHARACTERS[0];
+  const st = getCharDisplayStats(ch);
   charInspector.innerHTML = `
     <div class="insp-head">
-      <div class="insp-name">⚜ ${ch.name}（${ch.title}）— HP ${ch.maxHp} / ATK ${ch.atk} / DEF ${ch.def}</div>
+      <div class="insp-name">⚜ ${ch.name} ${getDisplayLevel(ch)}（${ch.title}）— HP ${st.hp} / ATK ${st.atk} / DEF ${st.def}</div>
       <button type="button" class="preset-btn" id="btn-inspect-card">📖 鑑賞卡面與故事</button>
     </div>
     <div class="insp-skills">
@@ -408,51 +558,488 @@ function renderInspector() {
   if (btn) btn.onclick = () => { ensureLobbyMusic(); openTarotCardModal(ch.id); };
 }
 
-function renderQuests() {
-  clearCounter.textContent = `通關 ${save.cleared.length} / ${QUESTS.length}`;
-  questList.innerHTML = '';
-  const allQuests = [
-    ...QUESTS,
-    { id: 'free', num: 'EX', name: '自由隨機 3v3 決鬥', sub: '隨機 3 位人偶師對戰', difficulty: '★★★☆☆', enemies: ['albert', 'lilith', 'chrono'] },
-  ];
-  for (const q of allQuests) {
-    const done = save.cleared.includes(q.id);
-    const item = document.createElement('div');
-    item.className = 'quest-item' + (save.questId === q.id ? ' active' : '');
-    item.dataset.questId = q.id;
-    item.innerHTML = `
-      <div class="q-num">${q.num}</div>
-      <div class="q-body">
-        <div class="q-name">${q.name} ${done ? '<span class="q-cleared">✓ 已制霸</span>' : ''}</div>
-        <div class="q-sub">${q.sub}</div>
-        <div class="q-diff">${q.difficulty}</div>
+function renderArmory() {
+  const ch = CHAR_MAP[inspectedId] || CHARACTERS[0];
+  const eqId = save.equippedWeapons[ch.id] || null;
+  const eqWp = eqId ? WEAPON_MAP[eqId] : null;
+  armoryCounter.textContent = `已收集 ${save.ownedWeapons.length} / ${WEAPONS.length}`;
+
+  armoryTargetBox.innerHTML = `
+    <div class="armory-target-info">
+      <img data-card-char="${ch.id}" src="${getCardArtUrl(ch)}" alt="${ch.name}" />
+      <div>
+        <div class="armory-target-name">裝備對象：${ch.name} (${getDisplayLevel(ch)})</div>
+        <div class="armory-target-wp">${eqWp ? `已裝備：${eqWp.icon} <strong>${eqWp.name}</strong>（${formatWeaponStatShort(eqWp)}）` : '尚未裝備武器 — 點下方武器卡片立即裝配！'}</div>
       </div>
-      <div class="q-avatars">
-        ${q.enemies.map((eid) => `<img data-card-char="${eid}" src="${getCardArtUrl(CHAR_MAP[eid])}" alt="${CHAR_MAP[eid].name}" />`).join('')}
-      </div>`;
-    item.onclick = () => {
+    </div>
+    ${eqWp ? '<button type="button" class="g-btn g-btn-sm g-btn-ghost" id="btn-unequip-wp">卸下</button>' : ''}`;
+  const unBtn = $('btn-unequip-wp');
+  if (unBtn) {
+    unBtn.onclick = () => {
       ensureLobbyMusic();
       audio.sfx('card_flip');
-      save.questId = q.id;
+      delete save.equippedWeapons[ch.id];
       persistSave();
-      renderQuests();
+      renderLobby();
     };
-    questList.appendChild(item);
+  }
+
+  // Sort weapons: 1) Matching exclusive weapon for inspected char, 2) Other owned weapons, 3) Locked exclusive weapons
+  const sorted = [...WEAPONS].sort((a, b) => {
+    const aMatch = a.exclusiveFor === ch.id ? 2 : 0;
+    const bMatch = b.exclusiveFor === ch.id ? 2 : 0;
+    const aOwned = save.ownedWeapons.includes(a.id) ? 1 : 0;
+    const bOwned = save.ownedWeapons.includes(b.id) ? 1 : 0;
+    return (bMatch * 3 + bOwned) - (aMatch * 3 + aOwned);
+  });
+
+  armoryGrid.innerHTML = '';
+  for (const wp of sorted) {
+    const owned = save.ownedWeapons.includes(wp.id);
+    const isMatch = wp.exclusiveFor === ch.id;
+    const canEquip = owned && (!wp.exclusiveFor || isMatch);
+    const isEquippedHere = eqId === wp.id;
+    const ownerChar = wp.exclusiveFor ? CHAR_MAP[wp.exclusiveFor] : null;
+
+    const card = document.createElement('div');
+    card.className = 'wp-card'
+      + (isMatch ? ' wp-match' : '')
+      + (isEquippedHere ? ' wp-equipped' : '')
+      + (!owned ? ' wp-locked' : '');
+    card.dataset.weaponId = wp.id;
+
+    let actionHtml = '';
+    if (!owned) {
+      actionHtml = '<span style="font-size:9.5px;color:#b8ac98">🔒 暗房／地圖取得</span>';
+    } else if (isEquippedHere) {
+      actionHtml = '<span style="font-size:10px;font-weight:900;color:#6effb0">✓ 裝備中</span>';
+    } else if (canEquip) {
+      actionHtml = `<button type="button" class="g-btn g-btn-sm ${isMatch ? 'g-btn-crimson' : ''}" data-equip="${wp.id}">裝備</button>`;
+    } else if (ownerChar) {
+      actionHtml = `<button type="button" class="g-btn g-btn-sm g-btn-ghost" data-switch-owner="${ownerChar.id}">切至${ownerChar.name}</button>`;
+    }
+
+    card.innerHTML = `
+      <div class="wp-head">
+        <span class="wp-title">${wp.icon} ${wp.name}</span>
+        <span class="wp-rar wp-rar-${wp.rarity}">${wp.rarity}</span>
+      </div>
+      <div class="wp-stats">${formatWeaponStatShort(wp)}</div>
+      <div class="wp-desc">${wp.desc}</div>
+      <div class="wp-foot">
+        <span class="wp-owner-tag">${ownerChar ? `★ ${ownerChar.name}專武` : '通用武器'}</span>
+        ${actionHtml}
+      </div>`;
+
+    const eqBtn = card.querySelector('[data-equip]');
+    if (eqBtn) {
+      eqBtn.onclick = () => {
+        ensureLobbyMusic();
+        audio.sfx('card_place');
+        save.equippedWeapons[ch.id] = wp.id;
+        persistSave();
+        renderLobby();
+      };
+    }
+    const swBtn = card.querySelector('[data-switch-owner]');
+    if (swBtn) {
+      swBtn.onclick = () => {
+        ensureLobbyMusic();
+        audio.sfx('click');
+        inspectedId = swBtn.dataset.switchOwner;
+        renderInspector();
+        renderArmory();
+      };
+    }
+    armoryGrid.appendChild(card);
   }
 }
 
-// ==================== DUEL LAUNCH & RENDERING ====================
-function startDuel(questId = save.questId) {
+// ==================== TAB 2: OFFICIAL HEXREALM ISOMETRIC QUEST MAP ====================
+function getRegionState(regionId) {
+  const reg = QUEST_MAPS.find((m) => m.id === regionId) || QUEST_MAPS[0];
+  if (!save.mapProgress[reg.id]) {
+    save.mapProgress[reg.id] = { clearedNodes: [reg.nodes[0].id], currentNode: reg.nodes[0].id };
+  }
+  const st = save.mapProgress[reg.id];
+  if (!st.clearedNodes.includes(reg.nodes[0].id)) st.clearedNodes.push(reg.nodes[0].id);
+  if (!st.currentNode) st.currentNode = reg.nodes[0].id;
+  return { reg, st };
+}
+
+function getReachableNodeIds(reg, st) {
+  const set = new Set(st.clearedNodes);
+  const reach = new Set();
+  for (const n of reg.nodes) {
+    if (set.has(n.id)) {
+      for (const nxt of n.next) {
+        if (!set.has(nxt)) reach.add(nxt);
+      }
+    }
+  }
+  return reach;
+}
+
+function addMapLog(msg) {
+  save.mapLog.unshift(msg);
+  if (save.mapLog.length > 16) save.mapLog.pop();
+  persistSave();
+}
+
+let mapToastTimer = null;
+function showMapToast(msg) {
+  mapToast.textContent = msg;
+  mapToast.classList.remove('hidden');
+  if (mapToastTimer) clearTimeout(mapToastTimer);
+  mapToastTimer = setTimeout(() => mapToast.classList.add('hidden'), 2800);
+}
+
+function renderQuestMap() {
+  syncWalletUI();
+  const { reg, st } = getRegionState(activeMapRegionId);
+  const reach = getReachableNodeIds(reg, st);
+  const clearedSet = new Set(st.clearedNodes);
+  if (!selectedMapNodeId || !reg.nodes.some((n) => n.id === selectedMapNodeId)) {
+    selectedMapNodeId = [...reach][0] || st.currentNode || reg.nodes[0].id;
+  }
+
+  // 1. Top Region Selector Strip
+  regionBar.innerHTML = '';
+  for (const m of QUEST_MAPS) {
+    const done = save.cleared.includes(m.id);
+    const dropWp = WEAPON_MAP[m.bossWeaponDrop];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'region-pill' + (m.id === reg.id ? ' active' : '');
+    btn.dataset.regionId = m.id;
+    btn.innerHTML = `
+      <div class="rp-top"><span>${m.num}. ${m.name}</span><span>${done ? '✓' : ''}</span></div>
+      <div class="rp-sub">專武：${dropWp ? `${dropWp.icon}${dropWp.name}` : '—'}</div>`;
+    btn.onclick = () => {
+      ensureLobbyMusic();
+      audio.sfx('card_flip');
+      activeMapRegionId = m.id;
+      save.questId = m.id;
+      selectedMapNodeId = null;
+      persistSave();
+      renderQuestMap();
+    };
+    regionBar.appendChild(btn);
+  }
+
+  // 2. SVG Dotted Expedition Paths
+  let svgLines = '';
+  for (const n of reg.nodes) {
+    for (const targetId of n.next) {
+      const t = reg.nodes.find((x) => x.id === targetId);
+      if (!t) continue;
+      const unlocked = clearedSet.has(n.id);
+      svgLines += `<line x1="${n.x}" y1="${n.y}" x2="${t.x}" y2="${t.y}" class="map-edge-line ${unlocked ? 'unlocked' : ''}" />`;
+    }
+  }
+  mapEdgesSvg.innerHTML = svgLines;
+
+  // 3. Official Isometric Land Tile Nodes
+  const badgeIcons = { start: '⛺', battle: '⚔', treasure: '🎁', spring: '💧', event: '✦', boss: '👑' };
+  mapNodesLayer.innerHTML = '';
+  for (const n of reg.nodes) {
+    const isCleared = clearedSet.has(n.id);
+    const isReach = reach.has(n.id);
+    const isLocked = !isCleared && !isReach;
+    const landUrl = officialLandUrls.get(n.land);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `map-node type-${n.type}` + (isCleared ? ' cleared' : '') + (isReach ? ' reachable' : '') + (isLocked ? ' locked' : '');
+    btn.style.left = `${n.x}%`;
+    btn.style.top = `${n.y}%`;
+    btn.dataset.nodeId = n.id;
+    btn.innerHTML = `
+      <div class="map-node-tile-wrap">
+        ${landUrl ? `<img class="map-node-tile" src="${landUrl}" alt="${n.label}" />` : '<div class="map-node-tile"></div>'}
+        <span class="map-node-badge">${isCleared ? '✓' : (badgeIcons[n.type] || '✦')}</span>
+      </div>
+      <span class="map-node-lbl">${n.label}</span>`;
+
+    btn.onmouseenter = () => { selectedMapNodeId = n.id; renderMapNodeDetail(reg, st, reach); };
+    btn.onclick = () => handleMapNodeClick(reg, n, isCleared, isReach);
+    mapNodesLayer.appendChild(btn);
+  }
+
+  // 4. Official Unlight Miniature Character Pawn positioned on currentNode!
+  const curNode = reg.nodes.find((n) => n.id === st.currentNode) || reg.nodes[0];
+  mapPawn.style.left = `${curNode.x}%`;
+  mapPawn.style.top = `${curNode.y}%`;
+  const leadChar = CHAR_MAP[save.deck[0]] || CHARACTERS[0];
+  ensureUnitPawn(leadChar.officialNo).then((u) => {
+    mapPawnImg.src = u || getCardArtUrl(leadChar);
+  });
+
+  // 5. Sidebar Briefing
+  mapRegionTitle.textContent = `🗺 ${reg.num}. ${reg.regionName}`;
+  mapProgressBadge.textContent = `${st.clearedNodes.length} / ${reg.nodes.length}`;
+  mapRegionSub.textContent = reg.subtitle;
+  renderMapNodeDetail(reg, st, reach);
+
+  mapSquadMini.innerHTML = save.deck.map((cid) => {
+    const ch = CHAR_MAP[cid];
+    if (!ch) return '';
+    const cst = getCharDisplayStats(ch);
+    return `<div class="ms-unit">
+      <img data-card-char="${ch.id}" src="${getCardArtUrl(ch)}" alt="${ch.name}" />
+      <div style="font-weight:900;color:#ffe6a0">${ch.name}</div>
+      <div style="font-size:9px;color:#7ef2ba">${cst.wp ? `${cst.wp.icon}${cst.wp.name}` : '無專武'}</div>
+    </div>`;
+  }).join('');
+
+  mapLogEl.innerHTML = save.mapLog.map((l) => `<div style="margin-bottom:3px">• ${l}</div>`).join('');
+}
+
+function renderMapNodeDetail(reg, st, reach) {
+  const n = reg.nodes.find((x) => x.id === selectedMapNodeId) || reg.nodes[0];
+  const isCleared = st.clearedNodes.includes(n.id);
+  const isReach = reach.has(n.id);
+  const rw = n.reward || {};
+  const rwList = [];
+  if (rw.tickets) rwList.push(`🎫 抽獎券 +${rw.tickets}`);
+  if (rw.fragments) rwList.push(`💎 碎片 +${rw.fragments}`);
+  if (rw.weaponId && WEAPON_MAP[rw.weaponId]) rwList.push(`🗡 專武【${WEAPON_MAP[rw.weaponId].name}】`);
+  const enemyTxt = n.enemies ? `敵軍：${n.enemies.map((e) => CHAR_MAP[e]?.name).join('、')}` : (n.type === 'boss' ? `區域魔王戰（全 3 名菁英）` : '探索事件／寶箱格');
+  const statusTxt = isCleared ? '<span style="color:#6effb0">✓ 已探索完成</span>' : isReach ? '<span style="color:#ffe27a">✦ 可點擊前進探索！</span>' : '<span style="color:#a89b88">🔒 請先通關前導地格</span>';
+
+  mapNodeCard.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+      <strong style="color:#fff4dc;font-size:13px">${n.label}</strong>
+      <span style="font-size:10.5px">${statusTxt}</span>
+    </div>
+    <div style="color:#d6cab6;font-size:11px">${enemyTxt}</div>
+    <div style="color:#ffe08a;font-size:11px;margin-top:4px">獎勵：${rwList.length ? rwList.join(' ｜ ') : '探索起點營地'}</div>`;
+}
+
+function handleMapNodeClick(reg, node, isCleared, isReach) {
+  ensureLobbyMusic();
+  if (!isCleared && !isReach) {
+    audio.sfx('click');
+    showMapToast('請先探索相鄰的前導發光地格！');
+    return;
+  }
+  const { st } = getRegionState(reg.id);
+  st.currentNode = node.id;
+  selectedMapNodeId = node.id;
+
+  if (node.type === 'start') {
+    audio.sfx('click');
+    persistSave();
+    renderQuestMap();
+    return;
+  }
+
+  if (node.type === 'treasure' || node.type === 'spring' || node.type === 'event') {
+    if (isCleared) {
+      audio.sfx('click');
+      showMapToast(`「${node.label}」已經探索過了！可點右側「重置本區探索」再次刷券！`);
+      persistSave();
+      renderQuestMap();
+      return;
+    }
+    st.clearedNodes.push(node.id);
+    const rw = node.reward || { tickets: 1, fragments: 3 };
+    save.tickets += rw.tickets || 0;
+    save.fragments += rw.fragments || 0;
+    audio.sfx(node.type === 'spring' ? 'heal' : 'victory');
+    const msg = `探索【${node.label}】成功！獲得 🎫 抽獎券 +${rw.tickets || 0}、💎 碎片 +${rw.fragments || 0}！`;
+    addMapLog(msg);
+    showMapToast(msg);
+    persistSave();
+    renderQuestMap();
+    return;
+  }
+
+  // Battle or Region Boss node!
+  const qMeta = QUESTS.find((q) => q.id === reg.id) || QUESTS[0];
+  activeMapEncounter = { regionId: reg.id, node };
+  if (node.type === 'boss') {
+    save.questId = reg.id;
+    persistSave();
+    startDuel(reg.id);
+  } else {
+    const customEnc = {
+      id: `${reg.id}_${node.id}`,
+      num: reg.num,
+      name: `${reg.name} · ${node.label}`,
+      sub: '聖域探索遭遇戰',
+      difficulty: qMeta.difficulty,
+      aiSmart: node.aiSmart || qMeta.aiSmart,
+      hpBonus: node.hpBonus ?? 0,
+      bgSwf: qMeta.bgSwf,
+      bgmTrack: qMeta.bgmTrack,
+      enemies: node.enemies || qMeta.enemies.slice(0, 2),
+      rewardTitle: '',
+      isMapSkirmish: true,
+    };
+    persistSave();
+    startDuel(customEnc);
+  }
+}
+
+// ==================== TAB 3: OFFICIAL UNLIGHT DARKROOM GACHA (暗房抽獎) ====================
+function renderDarkroom() {
+  syncWalletUI();
+  renderDarkroomPools();
+  renderDarkroomHistory();
+  if (!gachaRolling && gachaCardsStage.children.length === 0) {
+    renderDarkroomIdleCards();
+  }
+}
+
+function renderDarkroomIdleCards() {
+  const back0 = officialGachaCardBacks[0] || '';
+  const back1 = officialGachaCardBacks[1] || back0;
+  gachaCardsStage.innerHTML = [back1, back0, back1].map((src, i) => `
+    <div class="gacha-card-slot">
+      <div class="gacha-card-3d" style="animation-delay:${i * 0.25}s">
+        <div class="gc-face gc-back">${src ? `<img src="${src}" alt="原版暗房卡背" />` : '<div style="color:#ffe49c;font-size:28px">⚜</div>'}</div>
+        <div class="gc-face gc-front"></div>
+      </div>
+    </div>`).join('');
+}
+
+function renderDarkroomPools() {
+  gachaPoolsRow.innerHTML = '';
+  for (const pool of GACHA_POOLS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `gacha-pool-btn pool-${pool.id}`;
+    b.dataset.poolId = pool.id;
+    b.disabled = gachaRolling || save.tickets < pool.cost;
+    b.innerHTML = `
+      <div class="gp-head">
+        <span>${pool.name}</span>
+        <span class="gp-cost">🎫 × ${pool.cost}</span>
+      </div>
+      <div class="gp-desc">${pool.desc}</div>`;
+    b.onclick = () => handleDarkroomRoll(pool.id);
+    gachaPoolsRow.appendChild(b);
+  }
+}
+
+function renderDarkroomHistory() {
+  if (!save.gachaLog.length) {
+    gachaHistoryEl.innerHTML = '<span>暗房抽獎紀錄：尚未抽獎 — 免費贈送 5 張抽獎券，快來試試手氣！</span>';
+    return;
+  }
+  gachaHistoryEl.innerHTML = '<span style="flex-shrink:0">近期戰利品：</span>' + save.gachaLog
+    .map((x) => `<span class="gh-chip ${x.rarity}">[${x.rarity}] ${x.title}</span>`)
+    .join('');
+}
+
+async function handleDarkroomRoll(poolId) {
+  if (gachaRolling) return;
   audio.unlock();
-  const qMeta = QUESTS.find((x) => x.id === questId);
-  audio.playTrack(qMeta?.bgmTrack || 'graveyard');
+  const res = performDarkroomRoll(poolId, save, CHARACTERS);
+  if (!res) {
+    darkroomHint.textContent = '抽獎券不足！可點擊上方「🎁 領取補給 (+3券)」或前往「🗺 探索地圖」開寶箱！';
+    return;
+  }
+
+  gachaRolling = true;
+  for (const item of res) {
+    save.gachaLog.unshift({ rarity: item.rarity, title: item.title });
+  }
+  save.gachaLog = save.gachaLog.slice(0, 16);
+  persistSave();
+  syncWalletUI();
+  renderDarkroomPools();
+  darkroomHint.textContent = '暗房儀式啟動中……正在揭曉星幽界秘寶！';
+  audio.sfx('skill_cutin');
+
+  const back0 = officialGachaCardBacks[0] || '';
+  const back1 = officialGachaCardBacks[1] || back0;
+
+  gachaCardsStage.innerHTML = '';
+  const cards = [];
+  res.forEach((item, idx) => {
+    const slot = document.createElement('div');
+    slot.className = 'gacha-card-slot';
+    const card3d = document.createElement('div');
+    card3d.className = 'gacha-card-3d';
+
+    const charObj = item.charId ? CHAR_MAP[item.charId] : null;
+    const visualHtml = item.kind === 'awaken' && charObj
+      ? `<img src="${getCardArtUrl(charObj)}" alt="${charObj.name}" />`
+      : `<span>${item.icon}</span>`;
+
+    const canQuickEquip = item.kind === 'weapon' && item.weapon;
+    const eqTargetId = item.weapon?.exclusiveFor || save.deck[0] || 'stacia';
+    const eqTargetName = CHAR_MAP[eqTargetId]?.name || '隊長';
+
+    card3d.innerHTML = `
+      <div class="gc-face gc-back">${(idx % 2 === 1 ? back0 : back1) ? `<img src="${idx % 2 === 1 ? back0 : back1}" alt="暗房卡背" />` : '⚜'}</div>
+      <div class="gc-face gc-front rar-${item.rarity}">
+        <span class="wp-rar wp-rar-${item.rarity}">${item.rarity}${item.isNew ? ' · NEW!' : ''}</span>
+        <div class="gc-icon-box">${visualHtml}</div>
+        <div>
+          <div class="gc-title">${item.title}</div>
+          <div class="gc-sub">${item.sub}</div>
+        </div>
+        <div class="gc-desc">${item.detail}</div>
+        ${canQuickEquip ? `<button type="button" class="g-btn g-btn-sm g-btn-crimson" data-quick-eq="${item.weapon.id}" data-target="${eqTargetId}">⚔ 裝備給${eqTargetName}</button>` : '<span style="font-size:10px;color:#ffd982">✦ 已收錄至星幽庫存</span>'}
+      </div>`;
+
+    const qBtn = card3d.querySelector('[data-quick-eq]');
+    if (qBtn) {
+      qBtn.onclick = () => {
+        audio.sfx('card_place');
+        save.equippedWeapons[qBtn.dataset.target] = qBtn.dataset.quickEq;
+        persistSave();
+        qBtn.textContent = `✓ 已裝備給${eqTargetName}`;
+        qBtn.disabled = true;
+      };
+    }
+
+    slot.appendChild(card3d);
+    gachaCardsStage.appendChild(slot);
+    cards.push({ card3d, item });
+  });
+
+  await sleep(220);
+  let hasRare = false;
+  for (const { card3d, item } of cards) {
+    audio.sfx('tarot_flip');
+    card3d.classList.add('revealed');
+    if (item.rarity === 'SSR' || item.rarity === 'SR') hasRare = true;
+    await sleep(260);
+  }
+  if (hasRare) audio.sfx('victory');
+
+  darkroomHint.textContent = `揭曉完成！共獲得 ${res.map((r) => `【${r.title}】`).join('、')}！`;
+  renderDarkroomHistory();
+  gachaRolling = false;
+  renderDarkroomPools();
+}
+
+// ==================== AUTHENTIC ORIGINAL UNLIGHT DUEL LAUNCH & RENDERING ====================
+function startDuel(questOrEncounter = save.questId) {
+  audio.unlock();
+  let trackId = 'graveyard';
+  if (typeof questOrEncounter === 'string') {
+    const qMeta = QUESTS.find((x) => x.id === questOrEncounter);
+    trackId = qMeta?.bgmTrack || 'graveyard';
+    save.questId = questOrEncounter;
+    persistSave();
+  } else if (questOrEncounter && typeof questOrEncounter === 'object') {
+    trackId = questOrEncounter.bgmTrack || 'castle';
+  }
+  audio.playTrack(trackId);
   syncAudioUI();
   audio.sfx('skill_cutin');
-  save.questId = questId;
-  persistSave();
 
-  const arg = questId === 'free' ? null : questId;
-  engine.startMatch(save.deck, arg);
+  const arg = questOrEncounter === 'free' ? null : questOrEncounter;
+  engine.startMatch(save.deck, arg, {
+    equippedWeapons: save.equippedWeapons,
+    rareTiers: save.rareTiers,
+  });
+
   lobbyScreen.classList.add('hidden');
   duelScreen.classList.remove('hidden');
   dice3d.stop();
@@ -496,7 +1083,7 @@ function renderDuel() {
 
   if (snap.phase === 'move') {
     phaseTag.textContent = 'MOVE PHASE';
-    phaseHint.textContent = '選擇左下進退方向並打出 ❖移／★特 卡，按下圓形 OK 搶奪先攻！';
+    phaseHint.textContent = '選擇中央進退方向並打出 ❖移／★特 卡，按下圓形 OK 搶奪先攻！';
   } else if (snap.phase === 'atk') {
     const wName = RANGES[snap.range].weapon === 'sword' ? '⚔ 劍' : '✦ 槍';
     phaseTag.textContent = 'ATTACK PHASE';
@@ -506,7 +1093,7 @@ function renderDuel() {
     phaseHint.textContent = `敵方出牌 ${engine.sides.enemy.table.length} 張來襲！請配置「⛨ 盾」與防禦技後按 OK！`;
   } else if (snap.phase === 'clash') {
     phaseTag.textContent = 'DICE CLASH';
-    phaseHint.textContent = '攻防立體雕花骰對決！';
+    phaseHint.textContent = '原版 3D 黑劍攻骰 vs 白盾防骰對決！';
   } else if (snap.phase === 'need_switch') {
     phaseTag.textContent = 'CHANGE';
     phaseHint.textContent = '請選擇下一名替補人偶登場！';
@@ -516,8 +1103,10 @@ function renderDuel() {
   }
 
   const pPrev = engine.previewSide('player');
-  renderFighterWing(playerPanel, 'player', pPrev.triggered.map((s) => s.id));
-  renderFighterWing(enemyPanel, 'enemy', []);
+  renderCornerCard(playerPanel, 'player');
+  renderCornerCard(enemyPanel, 'enemy');
+  renderFloatingSkills(playerSkillsBox, 'player', pPrev.triggered.map((s) => s.id));
+  renderFloatingSkills(enemySkillsBox, 'enemy', []);
   renderCombatLog();
   renderTable(pPrev);
   renderCommands();
@@ -533,11 +1122,24 @@ function renderCombatLog() {
     .join('');
 }
 
-function renderFighterWing(el, side, readySkillIds) {
+function renderFloatingSkills(el, side, readySkillIds) {
+  const ch = engine.activeChar(side);
+  if (!ch) { el.innerHTML = ''; return; }
+  const readySet = new Set(readySkillIds);
+  el.innerHTML = ch.skills.map((sk) => `
+    <div class="skill-row ${readySet.has(sk.id) ? 'ready' : ''}" title="${sk.desc}">
+      <div class="sk-top">
+        <span class="sk-name">${sk.name}</span>
+        <span class="sk-req">${renderReqPips(sk)}</span>
+      </div>
+      <div class="sk-desc">${sk.desc}</div>
+    </div>`).join('');
+}
+
+function renderCornerCard(el, side) {
   const ch = engine.activeChar(side);
   if (!ch) return;
   const hpPct = Math.max(0, Math.round((ch.hp / ch.maxHp) * 100));
-  const readySet = new Set(readySkillIds);
 
   const statusHtml = Object.entries(ch.statuses)
     .filter(([, v]) => v && v.turns > 0)
@@ -547,14 +1149,10 @@ function renderFighterWing(el, side, readySkillIds) {
     })
     .join('');
 
-  const skillsHtml = ch.skills.map((sk) => `
-    <div class="skill-row ${readySet.has(sk.id) ? 'ready' : ''}" title="${sk.desc}">
-      <div class="sk-top">
-        <span class="sk-name">${sk.name}</span>
-        <span class="sk-req">${renderReqPips(sk)}</span>
-      </div>
-      <div class="sk-desc">${sk.desc}</div>
-    </div>`).join('');
+  const wp = ch.weapon;
+  const wpHtml = wp
+    ? `<div class="ul-wp-strip" title="${wp.desc}"><span>${wp.icon} ${wp.name}</span><em>${formatWeaponStatShort(wp).split(' ').slice(0, 2).join(' ')}</em></div>`
+    : `<div class="ul-wp-strip wp-empty"><span>未裝備專武</span></div>`;
 
   el.innerHTML = `
     <div class="ul-full-card" title="點擊鑑賞全幅塔羅角色卡與故事" data-zoom-char="${ch.id}" data-zoom-lv="${ch.level}">
@@ -579,8 +1177,8 @@ function renderFighterWing(el, side, readySkillIds) {
         </div>
       </div>
     </div>
-    <div class="status-row">${statusHtml || '<span style="font-size:10px;color:rgba(196,184,164,0.5)">狀態正常</span>'}</div>
-    <div class="skills-box">${skillsHtml}</div>`;
+    ${wpHtml}
+    <div class="status-row">${statusHtml || '<span style="font-size:9.5px;color:rgba(196,184,164,0.45)">狀態正常</span>'}</div>`;
 
   const cardBox = el.querySelector('.ul-full-card');
   if (cardBox) cardBox.onclick = () => openTarotCardModal(cardBox.dataset.zoomChar, cardBox.dataset.zoomLv);
@@ -651,23 +1249,24 @@ function makeActionCardEl(card, mini = false, revealedOnly = false) {
 function renderTable(pPrev) {
   const ps = engine.sides.player;
   const es = engine.sides.enemy;
+  const wpTxt = pPrev.wpMod ? `+專武${pPrev.wpMod}` : '';
 
   if (engine.phase === 'move') {
     const sw = ps.intent === 'switch' && ps.switchTarget !== null ? `換人→${ps.team[ps.switchTarget]?.name}` : '';
-    playerStatLive.textContent = sw || `MOV ${pPrev.total}${pPrev.triggered.length ? ` (+★${pPrev.triggered.length}技)` : ''}`;
+    playerStatLive.textContent = sw || `MOV ${pPrev.total}${wpTxt}${pPrev.triggered.length ? ` (+★${pPrev.triggered.length}技)` : ''}`;
   } else if (engine.phase === 'atk') {
     playerStatLive.textContent = pPrev.active
-      ? `ATK ${pPrev.total}（基礎${pPrev.base}+牌${pPrev.cardSum}${pPrev.skillBonus ? `+技${pPrev.skillBonus}` : ''}）`
+      ? `ATK ${pPrev.total}（基礎${pPrev.base}+牌${pPrev.cardSum}${wpTxt}${pPrev.skillBonus ? `+技${pPrev.skillBonus}` : ''}）`
       : 'ATK 0（未出有效攻擊卡）';
   } else if (engine.phase === 'def') {
-    playerStatLive.textContent = `DEF ${pPrev.total}（基礎${pPrev.base}+盾${pPrev.cardSum}${pPrev.skillBonus ? `+技${pPrev.skillBonus}` : ''}）`;
+    playerStatLive.textContent = `DEF ${pPrev.total}（基礎${pPrev.base}+盾${pPrev.cardSum}${wpTxt}${pPrev.skillBonus ? `+技${pPrev.skillBonus}` : ''}）`;
   } else {
     playerStatLive.textContent = '—';
   }
 
   playerTableCards.innerHTML = '';
   if (ps.table.length === 0) {
-    playerTableCards.innerHTML = '<span class="table-empty">點選下方羊皮紙手牌置於桌面</span>';
+    playerTableCards.innerHTML = '<span class="table-empty">點下方手牌置於桌面</span>';
   } else {
     for (const c of ps.table) playerTableCards.appendChild(makeActionCardEl(c, true));
   }
@@ -681,7 +1280,7 @@ function renderTable(pPrev) {
       enemyTableCards.appendChild(bk);
     }
   } else if (engine.phase === 'move') {
-    enemyStatLive.textContent = `手牌 ${es.hand.length} 張・移動思考中`;
+    enemyStatLive.textContent = `手牌 ${es.hand.length} 張・思考中`;
     enemyTableCards.innerHTML = '<span class="table-empty">雙方同時揭示移動牌</span>';
   } else {
     enemyStatLive.textContent = `手牌 ${es.hand.length} 張`;
@@ -857,7 +1456,6 @@ async function handleCommitCombat() {
 
   if (res.triggeredSkills.length) await playSkillCutins(res.triggeredSkills);
 
-  // Reveal BOTH Player's and Enemy's exact played parchment cards face-up on the duel table!
   const pUsed = res.atkSide === 'player' ? res.atkUsed : res.defUsed;
   const eUsed = res.atkSide === 'enemy' ? res.atkUsed : res.defUsed;
   playerTableCards.innerHTML = '';
@@ -872,7 +1470,6 @@ async function handleCommitCombat() {
   const atkEl = res.atkSide === 'player' ? standeePlayer : standeeEnemy;
   const defEl = res.defSide === 'player' ? standeePlayer : standeeEnemy;
   if (res.attackActive) {
-    // Authentic StandChara Attack Close-Up Slide-In Portrait + Standee Forward Lunge!
     playAttackCloseup(res.atkSide, res.atkChar);
     atkEl.classList.add(res.atkSide === 'player' ? 'lunge-right' : 'lunge-left');
     setTimeout(() => atkEl.classList.remove('lunge-right', 'lunge-left'), 480);
@@ -905,14 +1502,11 @@ async function handleCommitCombat() {
 
   let landedHits = 0;
 
-  // Launch Authentic 4-Stage Official-Textured Unlight 3D Dice Choreography!
   dice3d.roll({
     atkSide: res.atkSide,
     atkDice: res.atkDice,
     defDice: res.defDice,
-    onBounce: () => {
-      audio.sfx('dice_clatter');
-    },
+    onBounce: () => { audio.sfx('dice_clatter'); },
     onGatherReady: ({ atkHits, defBlocks }) => {
       diceAtkLabel.textContent = `⬛ ${res.atkChar.name} ATK ${res.atkTotal} → ⚔ ${atkHits} 命中`;
       diceDefLabel.textContent = `⬜ ${res.defChar.name} DEF ${res.defTotal} → ⛨ ${defBlocks} 防禦`;
@@ -970,8 +1564,8 @@ async function handleCommitCombat() {
 
       renderTopMedallions(topTeamPlayer, 'player');
       renderTopMedallions(topTeamEnemy, 'enemy');
-      renderFighterWing(playerPanel, 'player', []);
-      renderFighterWing(enemyPanel, 'enemy', []);
+      renderCornerCard(playerPanel, 'player');
+      renderCornerCard(enemyPanel, 'enemy');
       renderCombatLog();
     },
     onSettled: () => {
@@ -982,9 +1576,7 @@ async function handleCommitCombat() {
   });
 }
 
-btnDiceSkip.onclick = () => {
-  dice3d.skipToEnd();
-};
+btnDiceSkip.onclick = () => { dice3d.skipToEnd(); };
 
 btnDiceNext.onclick = () => {
   if (animating) return;
@@ -1045,48 +1637,145 @@ function showResultModal() {
   resultTitle.style.color = win ? '#ffe29a' : '#ff6b78';
 
   const q = engine.quest;
-  if (win && q && q.id !== 'free' && !save.cleared.includes(q.id)) {
-    save.cleared.push(q.id);
+  const lootLines = [];
+
+  if (win) {
+    let ticketsGain = 2;
+    let fragGain = 4;
+    let wpDropId = null;
+
+    if (activeMapEncounter) {
+      const { regionId, node } = activeMapEncounter;
+      const { st } = getRegionState(regionId);
+      if (!st.clearedNodes.includes(node.id)) st.clearedNodes.push(node.id);
+      st.currentNode = node.id;
+      ticketsGain = node.reward?.tickets || 2;
+      fragGain = node.reward?.fragments || 4;
+      wpDropId = node.reward?.weaponId || null;
+      addMapLog(`⚔ 攻克【${node.label}】！獲得 🎫+${ticketsGain}、💎+${fragGain}`);
+      activeMapEncounter = null;
+    } else if (q && QUEST_MAPS.some((m) => m.id === q.id)) {
+      const reg = QUEST_MAPS.find((m) => m.id === q.id);
+      ticketsGain = 2;
+      fragGain = 5;
+      wpDropId = reg?.bossWeaponDrop || null;
+    }
+
+    save.tickets += ticketsGain;
+    save.fragments += fragGain;
+    lootLines.push(`🎫 抽獎券 +${ticketsGain} ｜ 💎 記憶碎片 +${fragGain}`);
+
+    if (wpDropId && WEAPON_MAP[wpDropId]) {
+      const wp = WEAPON_MAP[wpDropId];
+      if (!save.ownedWeapons.includes(wp.id)) {
+        save.ownedWeapons.push(wp.id);
+        lootLines.push(`🗡 NEW 專武掉落：${wp.icon} 【${wp.name}】（已收入專武庫！）`);
+      } else {
+        save.fragments += 5;
+        lootLines.push(`🗡 專武【${wp.name}】已持有 → 轉化為 💎 +5 碎片！`);
+      }
+    }
+
+    if (q && q.id !== 'free' && !q.isMapSkirmish && !save.cleared.includes(q.id)) {
+      save.cleared.push(q.id);
+    }
     persistSave();
+    syncWalletUI();
+  } else {
+    activeMapEncounter = null;
+    // Consolation fragment even on defeat so player progresses!
+    save.fragments += 2;
+    lootLines.push('敗戰激勵：💎 記憶碎片 +2（可至暗房強化專武後再戰！）');
+    persistSave();
+    syncWalletUI();
   }
 
   resultSub.textContent = win
     ? `成功制霸「${q?.name || '自由決鬥'}」${q?.rewardTitle ? `，獲得稱號【${q.rewardTitle}】！` : '！'}`
-    : '我方所有人偶皆已倒下，重新調整陣容與翻牌策略再戰吧！';
+    : '我方所有人偶皆已倒下，前往暗房抽專武或調整牌組再戰吧！';
 
   const pRem = engine.sides.player.team.filter((c) => c.alive).length;
   const eRem = engine.sides.enemy.team.filter((c) => c.alive).length;
   resultStats.textContent = `經過回合：${engine.turn} 回合 ｜ 我方存活：${pRem}/3 ｜ 敵方存活：${eRem}/3`;
+
+  if (lootLines.length) {
+    resultLoot.innerHTML = lootLines.join('<br/>');
+    resultLoot.classList.remove('hidden');
+  } else {
+    resultLoot.classList.add('hidden');
+  }
 
   const qIdx = QUESTS.findIndex((x) => x.id === q?.id);
   const nextQ = win && qIdx >= 0 && qIdx + 1 < QUESTS.length ? QUESTS[qIdx + 1] : null;
   btnResultNext.classList.toggle('hidden', !nextQ);
   if (nextQ) {
     btnResultNext.textContent = `✦ 挑戰下一關：${nextQ.num}. ${nextQ.name}`;
-    btnResultNext.onclick = () => startDuel(nextQ.id);
+    btnResultNext.onclick = () => { activeMapRegionId = nextQ.id; startDuel(nextQ.id); };
   }
   resultModal.classList.remove('hidden');
 }
 
-// ==================== GLOBAL CONTROLS ====================
-$('btn-start-duel').onclick = () => startDuel(save.questId);
-$('btn-result-rematch').onclick = () => startDuel(save.questId);
-$('btn-result-lobby').onclick = () => {
+function returnToMansion(targetTab = activeTab) {
+  dice3d.stop();
   resultModal.classList.add('hidden');
   duelScreen.classList.add('hidden');
   lobbyScreen.classList.remove('hidden');
-  audio.playTrack('lobby');
-  syncAudioUI();
-  renderLobby();
+  switchLobbyTab(targetTab);
+}
+
+// ==================== GLOBAL CONTROLS ====================
+document.querySelectorAll('.m-tab').forEach((b) => {
+  b.onclick = () => switchLobbyTab(b.dataset.tab);
+});
+
+$('btn-goto-map').onclick = () => switchLobbyTab('map');
+$('btn-goto-gacha').onclick = () => switchLobbyTab('gacha');
+$('btn-start-duel').onclick = () => { activeMapEncounter = null; startDuel(save.questId || activeMapRegionId || 'q6'); };
+
+$('btn-map-boss').onclick = () => {
+  const { reg } = getRegionState(activeMapRegionId);
+  const bossNode = reg.nodes.find((n) => n.type === 'boss');
+  activeMapEncounter = bossNode ? { regionId: reg.id, node: bossNode } : null;
+  startDuel(reg.id);
 };
-$('btn-duel-exit').onclick = () => {
-  dice3d.stop();
-  duelScreen.classList.add('hidden');
-  lobbyScreen.classList.remove('hidden');
-  audio.playTrack('lobby');
-  syncAudioUI();
-  renderLobby();
+$('btn-map-reset').onclick = () => {
+  ensureLobbyMusic();
+  audio.sfx('card_flip');
+  const reg = QUEST_MAPS.find((m) => m.id === activeMapRegionId) || QUEST_MAPS[0];
+  save.mapProgress[reg.id] = { clearedNodes: [reg.nodes[0].id], currentNode: reg.nodes[0].id };
+  selectedMapNodeId = null;
+  addMapLog(`🔄 已重置「${reg.name}」探索進度，寶箱與抽獎券再次刷新！`);
+  showMapToast(`已重置「${reg.name}」！寶箱與奇遇全數刷新！`);
+  persistSave();
+  renderQuestMap();
 };
+$('btn-map-free').onclick = () => { activeMapEncounter = null; startDuel('free'); };
+
+$('btn-frag-exchange').onclick = () => {
+  ensureLobbyMusic();
+  if (save.fragments < 8) return;
+  save.fragments -= 8;
+  save.tickets += 1;
+  audio.sfx('victory');
+  persistSave();
+  syncWalletUI();
+  renderDarkroomPools();
+  darkroomHint.textContent = '✨ 兌換成功！消耗 💎 8 記憶碎片 → 獲得 🎫 抽獎券 × 1！';
+};
+$('btn-daily-tickets').onclick = () => {
+  ensureLobbyMusic();
+  save.tickets += 3;
+  audio.sfx('victory');
+  persistSave();
+  syncWalletUI();
+  renderDarkroomPools();
+  darkroomHint.textContent = '🎁 已領取導都洋館聖域補給：🎫 抽獎券 +3！快抽抽看史塔夏專武吧！';
+};
+
+$('btn-result-rematch').onclick = () => startDuel(save.questId || activeMapRegionId || 'q6');
+$('btn-result-map').onclick = () => returnToMansion('map');
+$('btn-result-lobby').onclick = () => returnToMansion('deck');
+$('btn-duel-exit').onclick = () => returnToMansion(activeTab === 'gacha' ? 'deck' : activeTab);
 
 const toggleMute = () => { audio.unlock(); audio.toggleMute(); syncAudioUI(); };
 $('btn-lobby-mute').onclick = toggleMute;
@@ -1109,7 +1798,7 @@ $('btn-duel-rules').onclick = () => rulesModal.classList.remove('hidden');
 $('btn-rules-close').onclick = () => rulesModal.classList.add('hidden');
 
 syncAudioUI();
+syncWalletUI();
 renderLobby();
 bootOfficialAssets();
-// Queue official Mansion Lobby BGM (ulbgm02.mp3) so it fades in immediately upon first user interaction!
 audio.playTrack('lobby');

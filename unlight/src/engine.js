@@ -1,5 +1,6 @@
-// Unlight Tribute Core Engine — Pure Turn-Based 3-Range Double-Sided Action Card & Dice Clash Logic
+// Unlight Tribute Core Engine — Pure Turn-Based 3-Range Double-Sided Action Card, Exclusive Weapon & Dice Clash Logic
 import { CHAR_MAP, CHARACTERS, QUESTS, RANGES, STATUS_INFO, createActionDeck } from './data.js';
+import { WEAPON_MAP } from './worldData.js';
 
 const RANGE_ORDER = ['close', 'mid', 'long'];
 
@@ -37,19 +38,40 @@ export function canTriggerSkill(skill, charState, phase, range, sums) {
   return true;
 }
 
-function makeFighter(charId, hpBonus = 0, boost = false) {
+function getWeaponStat(ch, phase, range) {
+  const w = ch?.weapon;
+  if (!w) return 0;
+  if (phase === 'move') return w.movBonus || 0;
+  if (phase === 'atk') return range === 'close' ? (w.closeAtk || 0) : (w.longAtk || 0);
+  if (phase === 'def') return range === 'close' ? (w.closeDef || 0) : (w.longDef || 0);
+  return 0;
+}
+
+function makeFighter(charId, hpBonus = 0, boost = false, opts = {}) {
   const tpl = CHAR_MAP[charId] || CHARACTERS[0];
-  const maxHp = Math.max(5, tpl.maxHp + hpBonus);
+  const rareTier = Math.max(0, Math.min(5, opts.rareTier || 0));
+  const rawWp = opts.weaponId ? WEAPON_MAP[opts.weaponId] : null;
+  const weapon = rawWp && (!rawWp.exclusiveFor || rawWp.exclusiveFor === tpl.id) ? rawWp : null;
+
+  const tierHp = Math.ceil(rareTier / 2);
+  const tierAtk = Math.floor((rareTier + 1) / 2);
+  const tierDef = Math.floor(rareTier / 2);
+  const wpHp = weapon?.hpBonus || 0;
+
+  const maxHp = Math.max(5, tpl.maxHp + hpBonus + tierHp + wpHp);
+  const level = boost ? 'R5' : (rareTier > 0 ? `R${rareTier}` : tpl.level);
   return {
     id: tpl.id,
     name: tpl.name,
     enName: tpl.enName,
     title: tpl.title,
-    level: boost ? 'R5' : tpl.level,
+    level,
+    rareTier,
+    weapon,
     maxHp,
     hp: maxHp,
-    atk: tpl.atk + (boost ? 1 : 0),
-    def: tpl.def + (boost ? 1 : 0),
+    atk: tpl.atk + (boost ? 1 : 0) + tierAtk,
+    def: tpl.def + (boost ? 1 : 0) + tierDef,
     accent: tpl.accent,
     officialNo: tpl.officialNo,
     portrait: tpl.portrait,
@@ -93,7 +115,7 @@ export class UnlightEngine {
     this.lastClash = null;
   }
 
-  startMatch(playerIds, questOrEnemyIds = 'q1') {
+  startMatch(playerIds, questOrEnemyIds = 'q1', playerLoadout = {}) {
     this.reset();
     let enemyIds;
     let hpBonus = 0;
@@ -105,6 +127,12 @@ export class UnlightEngine {
       hpBonus = q.hpBonus || 0;
       boost = !!q.bossBoost;
       this.aiSmart = q.aiSmart || 0.65;
+    } else if (questOrEnemyIds && typeof questOrEnemyIds === 'object' && !Array.isArray(questOrEnemyIds) && Array.isArray(questOrEnemyIds.enemies)) {
+      this.quest = questOrEnemyIds;
+      enemyIds = questOrEnemyIds.enemies;
+      hpBonus = questOrEnemyIds.hpBonus || 0;
+      boost = !!questOrEnemyIds.bossBoost;
+      this.aiSmart = questOrEnemyIds.aiSmart || 0.65;
     } else if (Array.isArray(questOrEnemyIds) && questOrEnemyIds.length) {
       this.quest = { id: 'free', num: 'EX', name: '自由 3v3 決鬥', sub: '雙人偶師對決', difficulty: '★★★☆☆', aiSmart: 0.72 };
       enemyIds = questOrEnemyIds;
@@ -116,9 +144,13 @@ export class UnlightEngine {
       this.aiSmart = 0.72;
     }
 
+    const eqMap = playerLoadout?.equippedWeapons || {};
+    const rareMap = playerLoadout?.rareTiers || {};
     const pIds = (playerIds && playerIds.length ? playerIds : ['albert', 'valde', 'silas']).slice(0, 3);
-    this.sides.player.team = pIds.map((id) => makeFighter(id, 0, false));
-    this.sides.enemy.team = enemyIds.slice(0, 3).map((id) => makeFighter(id, hpBonus, boost));
+    this.sides.player.team = pIds.map((id) => makeFighter(id, 0, false, { weaponId: eqMap[id], rareTier: rareMap[id] || 0 }));
+    this.sides.enemy.team = enemyIds.slice(0, 3).map((id) => makeFighter(id, hpBonus, boost, {
+      weaponId: boost ? `wp_${id}` : null,
+    }));
 
     this.deck = shuffle(createActionDeck(), this.rng);
     this.discard = [];
@@ -246,12 +278,13 @@ export class UnlightEngine {
     let cardSum = 0;
     let statLabel = 'MOV';
     let statusMod = 0;
+    const wpMod = getWeaponStat(ch, phase, this.range);
     if (phase === 'move') {
       statLabel = 'MOV';
       cardSum = sums.move;
       statusMod = (ch?.statuses.movUp?.val || 0) - (ch?.statuses.paralyze ? 2 : 0);
       base = 0;
-      return { statLabel, total: Math.max(0, base + cardSum + statusMod + dry.movBonus), base, cardSum, skillBonus: dry.movBonus, statusMod, sums, triggered };
+      return { statLabel, total: Math.max(0, base + cardSum + statusMod + dry.movBonus + wpMod), base, cardSum, skillBonus: dry.movBonus, wpMod, statusMod, sums, triggered };
     }
     if (phase === 'atk') {
       statLabel = 'ATK';
@@ -259,21 +292,19 @@ export class UnlightEngine {
       cardSum = sums[wType];
       base = ch ? ch.atk : 0;
       statusMod = ch?.statuses.atkUp?.val || 0;
-      // In real Unlight, if you play 0 valid weapon cards AND trigger no ATK skill, attack doesn't fire (0 dice) unless base attack?
-      // Actually in Unlight: 0 sword/gun cards (and no skill) = Pass (0 ATK)! Playing >= 1 valid weapon card OR triggering an ATK skill adds Base ATK + Card Sum + Skill Bonus!
       const active = cardSum > 0 || triggered.length > 0;
-      const total = active ? Math.max(1, base + cardSum + statusMod + dry.atkBonus) : 0;
-      return { statLabel, total, active, base, cardSum, skillBonus: dry.atkBonus, statusMod, sums, triggered, wType };
+      const total = active ? Math.max(1, base + cardSum + statusMod + dry.atkBonus + wpMod) : 0;
+      return { statLabel, total, active, base, cardSum, skillBonus: dry.atkBonus, wpMod, statusMod, sums, triggered, wType };
     }
     if (phase === 'def') {
       statLabel = 'DEF';
       cardSum = sums.shield;
       base = ch ? ch.def : 0;
       statusMod = (ch?.statuses.defUp?.val || 0) - (ch?.statuses.defDown?.val || 0);
-      const total = Math.max(0, base + cardSum + statusMod + dry.defBonus);
-      return { statLabel, total, base, cardSum, skillBonus: dry.defBonus, statusMod, sums, triggered };
+      const total = Math.max(0, base + cardSum + statusMod + dry.defBonus + wpMod);
+      return { statLabel, total, base, cardSum, skillBonus: dry.defBonus, wpMod, statusMod, sums, triggered };
     }
-    return { statLabel: '', total: 0, base: 0, cardSum: 0, skillBonus: 0, statusMod: 0, sums, triggered: [] };
+    return { statLabel: '', total: 0, base: 0, cardSum: 0, skillBonus: 0, wpMod: 0, statusMod: 0, sums, triggered: [] };
   }
 
   _makeSkillCtx(side, counts, dryRun = false) {
@@ -428,8 +459,8 @@ export class UnlightEngine {
     applyMoveDmg(pCtx, 'enemy');
     applyMoveDmg(eCtx, 'player');
 
-    const pMov = pSwitched ? 0 : Math.max(0, pSum.sums.move + (pAct.statuses.movUp?.val || 0) - (pAct.statuses.paralyze ? 2 : 0) + pCtx.movBonus);
-    const eMov = eSwitched ? 0 : Math.max(0, eSum.sums.move + (eAct.statuses.movUp?.val || 0) - (eAct.statuses.paralyze ? 2 : 0) + eCtx.movBonus);
+    const pMov = pSwitched ? 0 : Math.max(0, pSum.sums.move + (pAct.statuses.movUp?.val || 0) - (pAct.statuses.paralyze ? 2 : 0) + pCtx.movBonus + getWeaponStat(pAct, 'move', this.range));
+    const eMov = eSwitched ? 0 : Math.max(0, eSum.sums.move + (eAct.statuses.movUp?.val || 0) - (eAct.statuses.paralyze ? 2 : 0) + eCtx.movBonus + getWeaponStat(eAct, 'move', this.range));
 
     // Determine Initiative Winner
     if (pCtx.forceInit && !eCtx.forceInit) this.firstSide = 'player';
@@ -599,13 +630,19 @@ export class UnlightEngine {
     const validAtkCardSum = aSum.sums[wType];
     const attackActive = validAtkCardSum > 0 || aSkills.length > 0;
 
+    const atkWpBonus = getWeaponStat(atkChar, 'atk', this.range);
+    const defWpBonus = getWeaponStat(defChar, 'def', this.range);
     const atkTotal = attackActive
-      ? Math.max(1, atkChar.atk + validAtkCardSum + (atkChar.statuses.atkUp?.val || 0) + aCtx.atkBonus)
+      ? Math.max(1, atkChar.atk + validAtkCardSum + (atkChar.statuses.atkUp?.val || 0) + aCtx.atkBonus + atkWpBonus)
       : 0;
     const defTotal = Math.max(
       0,
-      defChar.def + dSum.sums.shield + (defChar.statuses.defUp?.val || 0) - (defChar.statuses.defDown?.val || 0) + dCtx.defBonus + aCtx.enemyDefBonus,
+      defChar.def + dSum.sums.shield + (defChar.statuses.defUp?.val || 0) - (defChar.statuses.defDown?.val || 0) + dCtx.defBonus + aCtx.enemyDefBonus + defWpBonus,
     );
+    if (attackActive && atkChar.weapon?.directBonus) {
+      aCtx.directDmgOut += atkChar.weapon.directBonus;
+      aCtx.events.push(`專武「${atkChar.weapon.name}」直傷 +${atkChar.weapon.directBonus}`);
+    }
 
     const atkUsed = atkS.table.map((c) => ({ ...activeFace(c) }));
     const defUsed = defS.table.map((c) => ({ ...activeFace(c) }));

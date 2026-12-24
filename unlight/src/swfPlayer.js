@@ -301,3 +301,9 @@ export async function loadSwfPrimary(url) {
   const best = [...list].sort((a, b) => (b.width * b.height) - (a.width * a.height))[0];
   return best.url;
 }
+
+/** Decode all bitmap layers in size-descending order (for multi-state tiles, gacha cards, etc.) */
+export async function loadSwfAll(url) {
+  const list = await parseSwfBitmaps(url);
+  return [...list].sort((a, b) => (b.width * b.height) - (a.width * a.height));
+}

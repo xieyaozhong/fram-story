@@ -102,48 +102,91 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 7px 18px;
+  gap: 10px;
+  padding: 6px 14px;
   background: var(--mahogany);
   border-bottom: 2px solid var(--brass);
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.78);
   flex-shrink: 0;
 }
-.brand-wrap { display: flex; align-items: center; gap: 10px; }
+.brand-wrap { display: flex; align-items: center; gap: 9px; flex-shrink: 0; }
 .crest-medallion {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   background: radial-gradient(circle, #4f1628, #1a0812);
   border: 2px solid var(--brass-hi);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 22px;
+  font-size: 19px;
   color: var(--brass-hi);
   box-shadow: 0 0 14px rgba(214, 178, 103, 0.5);
 }
 .brand-title {
   font-family: 'Cinzel', serif;
-  font-size: 23px;
+  font-size: 20px;
   font-weight: 900;
-  letter-spacing: 5px;
+  letter-spacing: 4px;
   background: linear-gradient(180deg, #fff5d6, #d6b267 58%, #8c6626);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   line-height: 1.05;
 }
-.brand-sub { font-size: 11px; color: var(--ink-muted); letter-spacing: 1.5px; }
-.header-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: flex-end; }
+.brand-sub { font-size: 10px; color: var(--ink-muted); letter-spacing: 1px; }
+
+/* Original Unlight Mansion Navigation Tabs + Ticket/Fragment Wallet */
+.mansion-tabs { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.m-tab {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 12.5px;
+  font-weight: 900;
+  padding: 6px 14px;
+  border-radius: 5px;
+  border: 1.5px solid var(--brass-dim);
+  background: linear-gradient(180deg, #271a33, #130b1c);
+  color: #d8cbb8;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  white-space: nowrap;
+}
+.m-tab:hover { border-color: var(--brass-hi); color: #fff; transform: translateY(-1px); }
+.m-tab.active {
+  background: linear-gradient(180deg, #a81c34, #5c0a1a);
+  border-color: var(--brass-hi);
+  color: #fff8e8;
+  box-shadow: 0 0 14px rgba(255, 198, 102, 0.45);
+}
+.m-tab-gacha.active {
+  background: linear-gradient(180deg, #7428a8, #351058);
+  box-shadow: 0 0 16px rgba(206, 128, 255, 0.55);
+}
+
+.wallet-strip { display: flex; align-items: center; gap: 5px; }
+.w-pill {
+  font-family: 'Cinzel', 'Noto Serif TC', serif;
+  font-size: 11.5px;
+  font-weight: 900;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--brass);
+  background: rgba(16, 10, 26, 0.92);
+  color: #ffe89e;
+  white-space: nowrap;
+}
+.w-ticket { border-color: #ffd875; background: linear-gradient(180deg, rgba(138, 86, 22, 0.55), rgba(42, 22, 8, 0.9)); }
+.w-frag   { border-color: #98b4ff; color: #d6e4ff; background: linear-gradient(180deg, rgba(46, 54, 122, 0.55), rgba(16, 18, 46, 0.9)); }
+.w-lg     { font-size: 13px; padding: 4px 12px; }
+
+.header-actions { display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; justify-content: flex-end; }
+.lobby-view { flex: 1; min-height: 0; }
 
 .lobby-grid {
-  flex: 1;
-  min-height: 0;
   display: grid;
-  grid-template-columns: 1.38fr 0.92fr;
-  gap: 14px;
-  padding: 12px 18px 14px;
+  grid-template-columns: 1.35fr 0.95fr;
+  gap: 12px;
+  padding: 10px 14px 12px;
 }
 
 .panel {
@@ -308,67 +351,483 @@ html, body {
 .insp-sk strong { color: var(--brass-hi); }
 .insp-sk em { font-style: normal; color: #8fd2ff; margin-left: 4px; font-size: 10px; }
 
-/* Wax-Sealed Quest Parchment Scroll List */
-.clear-counter { font-size: 12px; font-weight: 700; color: #ffd978; }
-.quest-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; padding-right: 2px; }
-.quest-item {
+/* ==================== EXCLUSIVE WEAPON ARMORY (專武庫), HEXREALM MAP & DARKROOM GACHA ==================== */
+.clear-counter { font-size: 11.5px; font-weight: 700; color: #ffd978; white-space: nowrap; }
+.launch-footer { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(214, 178, 103, 0.28); display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+.launch-btn-row { display: grid; grid-template-columns: 1.1fr 0.95fr 1fr; gap: 6px; }
+.launch-btn-row .g-btn { padding: 8px 8px; font-size: 12.5px; }
+
+.armory-target-box {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 7px 10px;
   border-radius: 6px;
-  background: linear-gradient(90deg, rgba(36, 22, 42, 0.92), rgba(20, 14, 30, 0.94));
-  border: 1px solid rgba(201, 164, 92, 0.34);
-  cursor: pointer;
-  transition: border-color 0.12s ease, background 0.12s ease, transform 0.1s ease;
+  background: linear-gradient(90deg, rgba(64, 22, 42, 0.72), rgba(18, 12, 28, 0.92));
+  border: 1px solid var(--brass);
+  margin-bottom: 8px;
+  flex-shrink: 0;
 }
-.quest-item:hover { border-color: var(--brass-hi); transform: translateX(2px); }
-.quest-item.active {
-  border-color: var(--brass-hi);
-  background: linear-gradient(90deg, rgba(118, 22, 42, 0.62), rgba(30, 18, 44, 0.95));
-  box-shadow: 0 0 14px rgba(214, 178, 103, 0.34);
+.armory-target-info { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.armory-target-info img { width: 36px; height: 46px; object-fit: contain; background: #140f20; border: 1px solid var(--brass-hi); border-radius: 4px; }
+.armory-target-name { font-size: 13px; font-weight: 900; color: var(--brass-hi); }
+.armory-target-wp { font-size: 11px; color: #cfe8ff; margin-top: 2px; }
+.armory-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+  padding-right: 3px;
+  align-content: start;
+  scrollbar-width: thin;
+  scrollbar-color: #8c6a32 #120c1c;
 }
-.q-num {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #d42c44, #6b0c1a 75%);
-  border: 2px solid #e6c278;
+.wp-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(30, 20, 44, 0.94), rgba(14, 10, 24, 0.96));
+  border: 1.5px solid rgba(201, 164, 92, 0.35);
+  transition: transform 0.1s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.wp-card:hover { border-color: var(--brass-hi); transform: translateY(-1px); }
+.wp-card.wp-match { border-color: #ff6b84; box-shadow: 0 0 12px rgba(255, 78, 112, 0.38); background: linear-gradient(180deg, rgba(84, 18, 38, 0.78), rgba(20, 10, 24, 0.96)); }
+.wp-card.wp-equipped { border-color: #6effb0; box-shadow: 0 0 12px rgba(96, 255, 168, 0.35); }
+.wp-card.wp-locked { opacity: 0.45; filter: grayscale(0.5); }
+.wp-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.wp-title { font-size: 12px; font-weight: 900; color: #fff4dd; display: flex; align-items: center; gap: 4px; }
+.wp-rar {
   font-family: 'Cinzel', serif;
-  font-size: 13px;
+  font-size: 9px;
   font-weight: 900;
-  color: #fff2d2;
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+.wp-rar-SSR { background: linear-gradient(180deg, #e02042, #7a0a1e); color: #fff4cc; border: 1px solid #ffe49c; }
+.wp-rar-SR  { background: linear-gradient(180deg, #8630c4, #401268); color: #f4d8ff; border: 1px solid #dda8ff; }
+.wp-rar-R   { background: linear-gradient(180deg, #1d64b8, #0e3262); color: #d6f0ff; border: 1px solid #8ad4ff; }
+.wp-rar-N   { background: rgba(70, 62, 82, 0.85); color: #ded6e8; border: 1px solid rgba(255,255,255,0.22); }
+.wp-stats { font-size: 10px; font-weight: 700; color: #ffe192; }
+.wp-desc { font-size: 9.5px; color: #c8bca8; line-height: 1.3; flex: 1; }
+.wp-foot { display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-top: 2px; }
+.wp-owner-tag { font-size: 9.5px; color: #ffadc0; font-weight: 700; }
+
+.sel-slot-wp { font-size: 9.5px; color: #7ef2ba; font-weight: 700; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+
+/* ==================== TAB 2: OFFICIAL HEXREALM ISOMETRIC QUEST MAP ==================== */
+.map-view {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 12px;
+}
+.region-bar {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 7px;
+  flex-shrink: 0;
+}
+.region-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(32, 20, 44, 0.92), rgba(14, 10, 24, 0.95));
+  border: 1.5px solid var(--brass-dim);
+  cursor: pointer;
+  text-align: left;
+  color: var(--ink);
+  transition: all 0.14s ease;
+}
+.region-pill:hover { border-color: var(--brass-hi); transform: translateY(-1px); }
+.region-pill.active {
+  background: linear-gradient(180deg, rgba(132, 22, 42, 0.85), rgba(34, 12, 28, 0.96));
+  border-color: var(--brass-hi);
+  box-shadow: 0 0 16px rgba(255, 204, 108, 0.45);
+}
+.rp-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 900; color: #fff5df; }
+.rp-sub { font-size: 9.5px; color: #ffd982; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.map-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.9fr 0.85fr;
+  gap: 12px;
+}
+.map-canvas-panel { padding: 8px; }
+.hexrealm-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: 6px;
+  border: 2px solid var(--brass);
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(28, 18, 12, 0.12), rgba(10, 6, 16, 0.56) 94%),
+    var(--hexrealm-bg, linear-gradient(135deg, #c6b082, #8c764e)) center/cover no-repeat;
+  box-shadow: inset 0 0 42px rgba(0, 0, 0, 0.72);
+}
+.map-edges-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+.map-edge-line {
+  stroke: rgba(255, 238, 186, 0.55);
+  stroke-width: 0.75;
+  stroke-dasharray: 2.2 1.6;
+}
+.map-edge-line.unlocked {
+  stroke: #ffe488;
+  stroke-width: 1.05;
+  filter: drop-shadow(0 0 3px #ff9638);
+}
+.map-nodes-layer { position: absolute; inset: 0; z-index: 2; }
+
+.map-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  background: none;
+  border: none;
+  color: #fff;
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+.map-node:hover { transform: translate(-50%, -56%) scale(1.08); z-index: 5; }
+.map-node.locked { opacity: 0.52; filter: grayscale(0.75); cursor: not-allowed; }
+.map-node.locked:hover { transform: translate(-50%, -50%) scale(1); }
+.map-node-tile-wrap {
+  position: relative;
+  width: 96px;
+  height: 76px;
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.7);
 }
-.q-body { flex: 1; min-width: 0; }
-.q-name { font-size: 13px; font-weight: 900; color: #fff5e0; display: flex; align-items: center; gap: 6px; }
-.q-cleared { font-size: 10px; padding: 1px 6px; border-radius: 999px; background: #1d6b42; color: #c8ffe0; border: 1px solid #6bf0a8; }
-.q-sub { font-size: 11px; color: var(--ink-muted); margin-top: 1px; }
-.q-diff { font-size: 10px; color: #ffd466; margin-top: 1px; }
-.q-avatars { display: flex; gap: 3px; flex-shrink: 0; }
-.q-avatars img { width: 28px; height: 36px; object-fit: cover; object-position: center 15%; border-radius: 4px; border: 1px solid var(--brass-dim); }
-.launch-footer { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(214, 178, 103, 0.28); display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
-.launch-tip { font-size: 11px; color: #d8ccb8; line-height: 1.4; }
-.launch-footer .g-btn-crimson { width: 100%; padding: 10px 14px; font-size: 15px; letter-spacing: 1.5px; }
+.map-node-tile {
+  width: 92px;
+  height: 74px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.82));
+}
+.map-node.reachable .map-node-tile-wrap::before {
+  content: '';
+  position: absolute;
+  inset: 4px 6px;
+  border-radius: 50%;
+  border: 2.5px solid #ffe478;
+  box-shadow: 0 0 18px rgba(255, 214, 92, 0.9), inset 0 0 12px rgba(255, 214, 92, 0.5);
+  animation: nodePulse 1.5s ease-in-out infinite;
+}
+.map-node.type-boss .map-node-tile-wrap::before {
+  border-color: #ff4a64;
+  box-shadow: 0 0 22px rgba(255, 56, 86, 0.95);
+}
+@keyframes nodePulse {
+  0%, 100% { transform: scale(0.95); opacity: 0.72; }
+  50%      { transform: scale(1.08); opacity: 1; }
+}
+.map-node-badge {
+  position: absolute;
+  top: -4px;
+  right: 4px;
+  font-size: 14px;
+  background: rgba(16, 10, 26, 0.92);
+  border: 1.5px solid var(--brass-hi);
+  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.8);
+}
+.map-node.cleared .map-node-badge { background: #186b42; border-color: #7ef2ba; color: #d8ffe8; }
+.map-node-lbl {
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 900;
+  color: #fff8e6;
+  background: rgba(12, 8, 22, 0.88);
+  border: 1px solid var(--brass);
+  padding: 1px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.8);
+}
 
-/* ==================== AUTHENTIC UNLIGHT TOP BRASS HUD BAR ==================== */
-.ul-topbar {
+.map-pawn {
+  position: absolute;
+  z-index: 6;
+  transform: translate(-50%, -115%);
+  pointer-events: none;
+  transition: left 0.45s cubic-bezier(0.22, 1, 0.36, 1), top 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: pawnBob 1.3s ease-in-out infinite;
+}
+.map-pawn img {
+  height: 54px;
+  width: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 0 8px #ffe488) drop-shadow(0 6px 8px rgba(0, 0, 0, 0.9));
+}
+@keyframes pawnBob {
+  0%, 100% { margin-top: 0; }
+  50%      { margin-top: -6px; }
+}
+.map-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 10;
+  padding: 9px 18px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(36, 14, 34, 0.96), rgba(14, 8, 22, 0.98));
+  border: 2px solid var(--brass-hi);
+  color: #fff6dc;
+  font-size: 13px;
+  font-weight: 900;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.92), 0 0 22px rgba(255, 214, 112, 0.45);
+  white-space: nowrap;
+}
+
+.map-sidebar { gap: 8px; }
+.map-region-sub { font-size: 11px; color: var(--ink-muted); line-height: 1.4; }
+.map-node-card {
+  padding: 9px 10px;
+  border-radius: 6px;
+  background: rgba(12, 8, 22, 0.88);
+  border: 1px solid var(--brass);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+.map-squad-mini {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.ms-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 5px 4px;
+  border-radius: 5px;
+  background: rgba(24, 16, 36, 0.88);
+  border: 1px solid var(--brass-dim);
+  font-size: 10px;
+  text-align: center;
+}
+.ms-unit img { width: 34px; height: 42px; object-fit: contain; background: #120c1c; border-radius: 3px; border: 1px solid var(--brass); margin-bottom: 3px; }
+.map-actions { display: flex; flex-direction: column; gap: 6px; }
+.map-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: rgba(9, 6, 16, 0.86);
+  border: 1px solid var(--brass-dim);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: #dfd3be;
+}
+
+/* ==================== TAB 3: OFFICIAL UNLIGHT DARKROOM GACHA (暗房抽獎) ==================== */
+.gacha-view {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 14px 12px;
+}
+.darkroom-shell { flex: 1; min-height: 0; gap: 10px; }
+.darkroom-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(214, 178, 103, 0.34);
+  flex-shrink: 0;
+}
+.darkroom-top h2 { font-size: 16px; color: var(--brass-hi); }
+.darkroom-sub { font-size: 11.5px; color: var(--ink-muted); margin-top: 2px; }
+.darkroom-sub strong { color: #ffe49c; }
+.darkroom-wallet-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+
+.darkroom-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: 8px;
+  border: 2px solid var(--brass);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(114, 28, 126, 0.36), rgba(10, 6, 18, 0.86) 78%),
+    var(--darkroom-bg, linear-gradient(180deg, #2a1828, #120914)) center/cover no-repeat;
+  box-shadow: inset 0 0 55px rgba(0, 0, 0, 0.85);
+}
+.darkroom-banner {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  color: #ffe89e;
+  background: linear-gradient(90deg, transparent, rgba(132, 18, 44, 0.88) 20%, rgba(132, 18, 44, 0.88) 80%, transparent);
+  padding: 4px 28px;
+  border-top: 1px solid rgba(255, 224, 138, 0.5);
+  border-bottom: 1px solid rgba(255, 224, 138, 0.5);
+}
+.gacha-cards-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  flex: 1;
+  width: 100%;
+  perspective: 1100px;
+}
+.gacha-card-slot {
+  width: 196px;
+  height: 274px;
+  perspective: 1000px;
+}
+.gacha-card-3d {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: gachaFloat 2.8s ease-in-out infinite;
+}
+.gacha-card-3d.revealed { transform: rotateY(180deg); animation: none; }
+@keyframes gachaFloat {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-7px); }
+}
+.gc-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 2.5px solid var(--brass);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.88);
+}
+.gc-back {
+  background: #1a1226;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.gc-back img { width: 100%; height: 100%; object-fit: cover; }
+.gc-front {
+  transform: rotateY(180deg);
+  background: linear-gradient(180deg, #241838, #0f091a);
+  padding: 10px 10px 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+}
+.gc-front.rar-SSR { border-color: #ffe488; box-shadow: 0 0 34px rgba(255, 76, 108, 0.85), inset 0 0 24px rgba(255, 206, 92, 0.28); background: linear-gradient(180deg, #4f1228, #180814); }
+.gc-front.rar-SR  { border-color: #dda8ff; box-shadow: 0 0 26px rgba(186, 98, 255, 0.72); background: linear-gradient(180deg, #32164e, #120920); }
+.gc-front.rar-R   { border-color: #82d0ff; box-shadow: 0 0 18px rgba(82, 184, 255, 0.55); }
+.gc-icon-box {
+  width: 78px;
+  height: 92px;
+  border-radius: 8px;
+  background: rgba(10, 6, 18, 0.75);
+  border: 1.5px solid var(--brass);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40px;
+  overflow: hidden;
+}
+.gc-icon-box img { width: 100%; height: 100%; object-fit: contain; }
+.gc-title { font-size: 14px; font-weight: 900; color: #fff8e6; }
+.gc-sub { font-size: 10.5px; font-weight: 700; color: #ffe28c; }
+.gc-desc { font-size: 9.5px; color: #d6caba; line-height: 1.3; }
+.darkroom-hint { font-size: 11.5px; color: #e8dcc4; text-shadow: 0 2px 6px #000; }
+
+.gacha-pools-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  flex-shrink: 0;
+}
+.gacha-pool-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 7px;
+  border: 2px solid var(--brass);
+  background: linear-gradient(180deg, rgba(42, 24, 54, 0.94), rgba(16, 10, 26, 0.98));
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.12s ease, box-shadow 0.14s ease, filter 0.14s ease;
+}
+.gacha-pool-btn:hover { transform: translateY(-2px); filter: brightness(1.14); box-shadow: 0 8px 22px rgba(214, 178, 103, 0.35); }
+.gacha-pool-btn.pool-gold { border-color: #ffe488; background: linear-gradient(180deg, rgba(132, 24, 48, 0.88), rgba(44, 12, 28, 0.96)); }
+.gacha-pool-btn.pool-silver { border-color: #9ad2ff; background: linear-gradient(180deg, rgba(32, 54, 96, 0.88), rgba(14, 20, 42, 0.96)); }
+.gacha-pool-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; filter: none; }
+.gp-head { display: flex; justify-content: space-between; align-items: center; font-size: 13.5px; font-weight: 900; color: #fff6e0; }
+.gp-cost { font-family: 'Cinzel', serif; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: rgba(12, 6, 18, 0.82); border: 1px solid #ffd878; color: #ffe592; }
+.gp-desc { font-size: 10.5px; color: #d8ccb8; line-height: 1.35; }
+.gacha-history {
   height: 44px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  background: rgba(10, 6, 18, 0.84);
+  border: 1px solid var(--brass-dim);
+  border-radius: 6px;
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.gh-chip { padding: 2px 8px; border-radius: 999px; background: rgba(42, 26, 56, 0.9); border: 1px solid var(--brass-dim); color: #f6e8d0; }
+.gh-chip.SSR { border-color: #ff6b82; color: #ffe49c; background: rgba(126, 18, 38, 0.85); }
+.gh-chip.SR  { border-color: #d69cff; color: #f4d8ff; }
+
+/* ==================== AUTHENTIC ORIGINAL UNLIGHT TOP HUD OVERLAID ON PANORAMIC STAGE ==================== */
+.ul-topbar {
+  height: 42px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   padding: 0 12px;
-  background: var(--mahogany);
-  border-bottom: 2px solid var(--brass);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.78);
+  background: linear-gradient(180deg, rgba(16, 10, 24, 0.90), rgba(16, 10, 24, 0.56));
+  border-bottom: 1.5px solid rgba(214, 178, 103, 0.55);
+  backdrop-filter: blur(3px);
   flex-shrink: 0;
-  z-index: 10;
+  z-index: 12;
 }
 .ul-top-wing { display: flex; align-items: center; gap: 7px; }
 .ul-master-tag {
@@ -489,38 +948,46 @@ html, body {
 }
 .phase-hint { font-size: 12px; font-weight: 700; color: #f6edd8; text-shadow: 0 1px 4px #000; }
 
-.ul-stage-grid {
+/* ==================== AUTHENTIC ORIGINAL UNLIGHT WIDE-OPEN PANORAMIC STAGE ==================== */
+.ul-arena-open {
+  position: relative;
   flex: 1;
   min-height: 0;
-  display: grid;
-  grid-template-columns: 236px 1fr 236px;
-  gap: 8px;
-  padding: 6px 10px 8px;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  overflow: hidden;
 }
 
-/* ==================== LEFT & RIGHT AUTHENTIC FULL-ART CHARACTER CARD WINGS ==================== */
-.ul-char-wing {
+/* Original Unlight Floating Horizontal Sliding Brass Skill Plates (FeatInfoPanel along left & right edges!) */
+.ul-float-skills {
+  position: absolute;
+  top: 10px;
+  width: 244px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  min-height: 0;
-  z-index: 3;
+  gap: 5px;
+  z-index: 8;
+  pointer-events: auto;
 }
+.ul-float-skills-left  { left: 10px; }
+.ul-float-skills-right { right: 10px; }
 
 .ul-full-card {
   position: relative;
-  height: 194px;
-  border-radius: 8px;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border-radius: 7px;
   overflow: hidden;
   border: 2px solid var(--brass);
   background: #120c1c;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.88), inset 0 0 0 1px rgba(255, 228, 152, 0.35);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.9), inset 0 0 0 1px rgba(255, 228, 152, 0.35);
   cursor: pointer;
-  flex-shrink: 0;
   transition: transform 0.14s ease, box-shadow 0.14s ease;
 }
-.ul-wing-right .ul-full-card { border-color: #c84256; }
-.ul-full-card:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.9), 0 0 18px rgba(255, 218, 118, 0.45); }
+.ul-corner-right .ul-full-card { border-color: #c84256; }
+.ul-full-card:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.92), 0 0 18px rgba(255, 218, 118, 0.48); }
 .ul-full-card::after {
   content: '';
   position: absolute;
@@ -534,21 +1001,21 @@ html, body {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  object-position: center 35%;
+  object-position: center 22%;
   background: radial-gradient(circle at 50% 35%, #2d213d 0%, #100b1a 82%);
   display: block;
 }
 .ul-card-vignette {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(10,6,18,0.5) 0%, transparent 25%, transparent 50%, rgba(10,6,18,0.95) 86%, rgba(8,5,14,0.99) 100%);
+  background: linear-gradient(180deg, rgba(10,6,18,0.5) 0%, transparent 24%, transparent 52%, rgba(10,6,18,0.95) 84%, rgba(8,5,14,0.99) 100%);
   pointer-events: none;
 }
 .ul-card-top-badges {
   position: absolute;
-  top: 6px;
-  left: 7px;
-  right: 7px;
+  top: 5px;
+  left: 6px;
+  right: 6px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -560,15 +1027,15 @@ html, body {
   font-weight: 900;
   background: linear-gradient(180deg, #541428, #180812);
   color: var(--brass-hi);
-  padding: 1px 7px;
+  padding: 1px 6px;
   border: 1px solid var(--brass-hi);
   border-radius: 3px;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
 }
 .ul-lore-tag {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
-  padding: 1px 6px;
+  padding: 1px 5px;
   border-radius: 3px;
   background: rgba(12, 8, 20, 0.82);
   border: 1px solid var(--brass-dim);
@@ -579,71 +1046,86 @@ html, body {
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 6px 9px 7px;
+  padding: 5px 7px 6px;
   z-index: 3;
 }
 .ul-card-name-row { display: flex; justify-content: space-between; align-items: baseline; }
-.f-name { font-size: 15px; font-weight: 900; color: #fff8e8; text-shadow: 0 2px 6px #000; }
-.f-en { font-family: 'Cinzel', serif; font-size: 9.5px; color: var(--brass); letter-spacing: 1.5px; }
+.f-name { font-size: 14px; font-weight: 900; color: #fff8e8; text-shadow: 0 2px 6px #000; }
+.f-en { font-family: 'Cinzel', serif; font-size: 8.5px; color: var(--brass); letter-spacing: 1px; }
 .hp-bar-wrap { margin-top: 3px; }
-.hp-row { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 900; color: #ffeeda; margin-bottom: 2px; }
+.hp-row { display: flex; justify-content: space-between; font-size: 10px; font-weight: 900; color: #ffeeda; margin-bottom: 2px; }
 .hp-track { height: 7px; border-radius: 999px; background: #1a1024; border: 1px solid rgba(214, 178, 103, 0.5); overflow: hidden; }
 .hp-fill { height: 100%; background: linear-gradient(90deg, #1b8c5e, #5ff2ae); transition: width 0.35s ease; }
-.ul-wing-right .hp-fill { background: linear-gradient(90deg, #a81226, #ff4a5e); }
-.stat-badges { display: flex; gap: 5px; margin-top: 4px; }
+.ul-corner-right .hp-fill { background: linear-gradient(90deg, #a81226, #ff4a5e); }
+.stat-badges { display: flex; gap: 4px; margin-top: 4px; }
 .st-badge {
   flex: 1;
   text-align: center;
   font-family: 'Cinzel', serif;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 900;
-  padding: 1px 4px;
+  padding: 1px 3px;
   border-radius: 3px;
   border: 1px solid rgba(255, 224, 152, 0.3);
 }
 .st-atk { background: rgba(136, 20, 36, 0.78); color: #ffbab6; }
 .st-def { background: rgba(20, 76, 114, 0.78); color: #a4ecff; }
 
-.status-row { display: flex; flex-wrap: wrap; gap: 4px; min-height: 16px; flex-shrink: 0; }
-.status-chip {
+/* Equipped Exclusive Weapon Strip Directly Beneath the Corner Character Card */
+.ul-wp-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, rgba(64, 18, 36, 0.92), rgba(22, 12, 32, 0.94));
+  border: 1px solid rgba(214, 178, 103, 0.55);
   font-size: 10px;
   font-weight: 900;
-  padding: 1px 6px;
+  color: #ffe8a2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+.ul-wp-strip.wp-empty { background: rgba(14, 10, 22, 0.72); border-color: rgba(201, 164, 92, 0.22); color: rgba(200, 188, 168, 0.55); font-weight: 500; }
+.ul-wp-strip em { font-style: normal; font-size: 9px; color: #7ef2ba; }
+
+.status-row { display: flex; flex-wrap: wrap; gap: 3px; min-height: 15px; flex-shrink: 0; }
+.status-chip {
+  font-size: 9.5px;
+  font-weight: 900;
+  padding: 0px 5px;
   border-radius: 999px;
   border: 1px solid currentColor;
   background: rgba(12, 8, 22, 0.9);
 }
 
-/* Authentic Unlight Sliding Engraved Brass 4-Skill Plates! */
-.skills-box {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  overflow-x: hidden;
-  overflow-y: auto;
-  padding: 1px 3px 1px 1px;
-  scrollbar-width: thin;
-  scrollbar-color: #8c6a32 #120c1c;
-}
+/* Authentic Unlight Floating Engraved Brass 4-Skill Plates (FeatInfoPanel!) */
 .skill-row {
-  padding: 3px 6px;
+  padding: 4px 8px;
   border-radius: 4px;
-  background: linear-gradient(90deg, rgba(24, 16, 36, 0.92), rgba(14, 10, 24, 0.88));
-  border: 1px solid rgba(201, 164, 92, 0.32);
-  border-left: 3px solid var(--brass-lo);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
-  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  background: linear-gradient(90deg, rgba(16, 10, 26, 0.86), rgba(14, 10, 24, 0.68));
+  backdrop-filter: blur(3px);
+  border: 1px solid rgba(201, 164, 92, 0.42);
+  border-left: 3px solid var(--brass);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.68);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.ul-float-skills-right .skill-row {
+  background: linear-gradient(270deg, rgba(16, 10, 26, 0.86), rgba(14, 10, 24, 0.68));
+  border-left: 1px solid rgba(201, 164, 92, 0.42);
+  border-right: 3px solid #d44a5e;
 }
 .skill-row.ready {
-  background: linear-gradient(90deg, rgba(178, 122, 24, 0.76), rgba(66, 34, 14, 0.94));
+  background: linear-gradient(90deg, rgba(196, 134, 24, 0.88), rgba(74, 34, 14, 0.94));
   border-color: var(--brass-hi);
-  border-left-color: #fff2b0;
-  transform: translateX(3px);
-  box-shadow: 0 0 14px rgba(255, 214, 102, 0.65);
+  border-left-color: #fff4be;
+  transform: translateX(10px);
+  box-shadow: 0 0 18px rgba(255, 214, 102, 0.78);
 }
-.ul-wing-right .skill-row.ready { transform: translateX(-3px); }
+.ul-float-skills-right .skill-row.ready { transform: translateX(-10px); }
 .sk-top { display: flex; justify-content: space-between; align-items: center; gap: 3px; flex-wrap: wrap; }
 .sk-name { font-size: 11.5px; font-weight: 900; color: #fff4d6; }
 .skill-row.ready .sk-name::before { content: '★ '; color: #ffe878; }
@@ -666,16 +1148,7 @@ html, body {
   font-weight: 900;
 }
 .req-pip .sym-svg { width: 11px; height: 11px; display: block; }
-.sk-desc { font-size: 9px; color: #d2c6b0; line-height: 1.2; margin-top: 1px; }
-
-/* ==================== CENTER CATHEDRAL BRIDGE & FLOATING CARD TABLE ==================== */
-.ul-bridge-center {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 0;
-}
+.sk-desc { font-size: 9px; color: #ddd2bc; line-height: 1.24; margin-top: 2px; }
 
 .standee-floor {
   flex: 1;
@@ -683,7 +1156,7 @@ html, body {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding-bottom: 30px;
+  padding-bottom: 34px;
   overflow: visible;
 }
 
@@ -697,8 +1170,8 @@ html, body {
 }
 .standee-sprite-wrap {
   position: relative;
-  height: 212px;
-  min-width: 130px;
+  height: 232px;
+  min-width: 140px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -709,8 +1182,8 @@ html, body {
   bottom: -6px;
   left: 50%;
   transform: translateX(-50%);
-  max-width: 170px;
-  max-height: 44px;
+  max-width: 184px;
+  max-height: 46px;
   opacity: 0.78;
   pointer-events: none;
   filter: blur(0.6px);
@@ -718,8 +1191,8 @@ html, body {
 .standee-body {
   position: relative;
   z-index: 2;
-  max-height: 212px;
-  max-width: 235px;
+  max-height: 232px;
+  max-width: 255px;
   width: auto;
   height: auto;
   object-fit: contain;
@@ -916,70 +1389,76 @@ html, body {
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.75);
 }
 
-/* Semi-Transparent Floating Cobblestone Duel Table */
-.ul-table-strip {
+/* ==================== ICONIC ORIGINAL UNLIGHT 3-PART BOTTOM DUEL CONSOLE ==================== */
+/* Bottom-Left Full Character Card (186px) | Center Stone Table + OK + Velvet Hand (1fr) | Bottom-Right Enemy Card (186px) */
+.ul-console {
+  height: 294px;
+  min-height: 294px;
+  max-height: 294px;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: rgba(12, 8, 22, 0.72);
-  backdrop-filter: blur(4px);
-  border: 1px solid rgba(201, 164, 92, 0.45);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.72);
-  flex-shrink: 0;
-}
-.ul-drop-zone { min-height: 82px; display: flex; flex-direction: column; }
-.drop-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--ink-muted); margin-bottom: 4px; }
-.stat-live { font-size: 12px; font-weight: 900; color: var(--brass-hi); }
-.stat-enemy { color: #ff9ca6; }
-.table-cards { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; flex: 1; }
-.table-empty { font-size: 10.5px; color: rgba(214, 198, 174, 0.5); font-style: italic; }
-.ul-vs-seal {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #5c1424, #1c0810);
-  border: 1px solid var(--brass-hi);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--brass-hi);
-  font-size: 14px;
-}
-
-/* ==================== ICONIC UNLIGHT BOTTOM MAHOGANY & BRASS DASHBOARD ==================== */
-.ul-dashboard {
-  height: 162px;
-  min-height: 162px;
-  max-height: 162px;
-  display: grid;
-  grid-template-columns: 244px 1fr 246px;
+  grid-template-columns: 186px 1fr 186px;
   grid-template-rows: minmax(0, 1fr);
-  gap: 10px;
-  padding: 8px 12px;
+  gap: 8px;
+  padding: 6px 10px 8px;
   background: var(--mahogany);
   border-top: 2px solid var(--brass);
-  box-shadow: inset 0 2px 0 rgba(255, 232, 168, 0.2), 0 -10px 28px rgba(0, 0, 0, 0.82);
+  box-shadow: inset 0 2px 0 rgba(255, 232, 168, 0.22), 0 -10px 28px rgba(0, 0, 0, 0.86);
   flex-shrink: 0;
   overflow: hidden;
-  z-index: 8;
+  z-index: 9;
 }
-
-/* Left Brass Controls + ICONIC LARGE CIRCULAR GOLD-CRIMSON OK MEDALLION! */
-.ul-dash-left {
+.ul-corner-card {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 8px;
-  border-radius: 7px;
-  background: rgba(12, 7, 16, 0.72);
-  border: 1px solid var(--brass-dim);
+  flex-direction: column;
+  gap: 4px;
   min-height: 0;
   height: 100%;
   overflow: hidden;
+}
+.ul-console-center {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Upper Carved Dark-Stone Duel Table + Center OK Control Cluster */
+.ul-table-strip {
+  height: 118px;
+  min-height: 118px;
+  max-height: 118px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: stretch;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, rgba(22, 15, 32, 0.92), rgba(10, 7, 18, 0.96));
+  border: 1.5px solid rgba(201, 164, 92, 0.52);
+  box-shadow: inset 0 2px 14px rgba(0, 0, 0, 0.78);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.ul-drop-zone { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.drop-head { display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; color: var(--ink-muted); margin-bottom: 3px; flex-shrink: 0; }
+.stat-live { font-size: 11px; font-weight: 900; color: var(--brass-hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat-enemy { color: #ff9ca6; }
+.table-cards { display: flex; flex-wrap: nowrap; gap: 4px; align-items: center; flex: 1; overflow-x: auto; overflow-y: hidden; }
+.table-empty { font-size: 10px; color: rgba(214, 198, 174, 0.48); font-style: italic; }
+
+/* Iconic Center Action Controls + Circular Gold-Crimson OK Medallion RIGHT AT THE HEART OF THE TABLE! */
+.ul-center-cmd {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 2px 10px;
+  border-left: 1px solid rgba(214, 178, 103, 0.28);
+  border-right: 1px solid rgba(214, 178, 103, 0.28);
+  min-width: 220px;
 }
 .dash-btn-col {
   flex: 1;
@@ -987,17 +1466,18 @@ html, body {
   flex-direction: column;
   gap: 4px;
 }
-.intent-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+.intent-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px; }
 .intent-btn {
   font-family: 'Noto Serif TC', serif;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
-  padding: 6px 4px;
+  padding: 5px 5px;
   border-radius: 4px;
   background: linear-gradient(180deg, #2d2036, #170f1f);
   border: 1px solid var(--brass-dim);
   color: #dfd2bc;
   cursor: pointer;
+  white-space: nowrap;
 }
 .intent-btn:hover { border-color: var(--brass); color: #fff; }
 .intent-btn.active {
@@ -1008,12 +1488,12 @@ html, body {
 }
 .intent-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 .dash-util-row { display: flex; gap: 4px; }
-.dash-util-row .g-btn { flex: 1; font-size: 10.5px; padding: 4px 5px; }
+.dash-util-row .g-btn { flex: 1; font-size: 10px; padding: 4px 5px; white-space: nowrap; }
 
 /* THE ICONIC UNLIGHT CIRCULAR OK MEDALLION BUTTON */
 .ul-ok-orb {
-  width: 78px;
-  height: 78px;
+  width: 76px;
+  height: 76px;
   border-radius: 50%;
   flex-shrink: 0;
   border: 3px solid var(--brass-hi);
@@ -1038,38 +1518,59 @@ html, body {
 }
 .ul-ok-orb:active { transform: scale(0.96); }
 .ok-big { font-family: 'Cinzel', serif; font-size: 20px; font-weight: 900; letter-spacing: 1px; line-height: 1; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85); }
-.ok-sub { font-size: 10px; font-weight: 900; margin-top: 2px; color: #ffe7b8; }
+.ok-sub { font-size: 9.5px; font-weight: 900; margin-top: 2px; color: #ffe7b8; }
 
-/* Center Recessed Crimson Velvet Double-Sided Hand Well */
+/* Lower Tray: Recessed Crimson Velvet Double-Sided Hand Well + 3D Butterfly Deck + Chronicle */
+.ul-bottom-tray {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 228px;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 8px;
+  overflow: hidden;
+}
 .ul-velvet-well {
   display: flex;
   flex-direction: column;
   background: var(--velvet);
   border: 2px solid #7d5d28;
-  border-radius: 8px;
-  padding: 4px 10px 6px;
+  border-radius: 7px;
+  padding: 4px 8px 5px;
   box-shadow: inset 0 4px 16px rgba(0, 0, 0, 0.82);
   min-width: 0;
   min-height: 0;
   height: 100%;
   overflow: hidden;
 }
-.hand-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
-.hand-title { font-size: 11.5px; font-weight: 900; color: var(--brass-hi); }
-.hand-title em { font-style: normal; color: var(--ink-muted); font-size: 10.5px; margin-left: 4px; }
-.hand-guide { font-size: 10.5px; color: var(--ink-muted); }
+.hand-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; flex-shrink: 0; }
+.hand-title { font-size: 11px; font-weight: 900; color: var(--brass-hi); }
+.hand-title em { font-style: normal; color: var(--ink-muted); font-size: 10px; margin-left: 3px; }
+.hand-guide { font-size: 10px; color: var(--ink-muted); }
 .hand-cards {
   flex: 1;
   min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
+  gap: 8px;
   overflow-x: auto;
   overflow-y: hidden;
   padding: 2px 4px;
   scrollbar-width: thin;
   scrollbar-color: #8c6a32 #1a0914;
+}
+
+.result-loot {
+  margin: 0 auto 14px;
+  padding: 9px 14px;
+  border-radius: 7px;
+  background: linear-gradient(90deg, rgba(114, 22, 42, 0.55), rgba(38, 16, 52, 0.88));
+  border: 1.5px solid var(--brass-hi);
+  color: #ffe89e;
+  font-size: 12.5px;
+  font-weight: 900;
+  line-height: 1.5;
 }
 
 /* Right Wing: 3D Stacked Gothic Deck Pile + Live Combat Chronicle */
@@ -1143,8 +1644,8 @@ html, body {
 /* ==================== AUTHENTIC ORIGINAL UNLIGHT SPLIT-COLOR PARCHMENT ACTION CARDS ==================== */
 .action-card {
   position: relative;
-  width: 78px;
-  height: 112px;
+  width: 74px;
+  height: 104px;
   border-radius: 6px;
   background: radial-gradient(circle at 50% 45%, #f8f2e1 0%, #e7d9ba 72%, #cbb486 100%);
   border: 2px solid #8a682e;
@@ -1167,7 +1668,7 @@ html, body {
 }
 .action-card.spin-flip { animation: cardSpin180 0.30s cubic-bezier(0.22, 1, 0.36, 1); }
 @keyframes cardSpin180 { 0% { transform: rotate(180deg) scale(0.92); } 100% { transform: rotate(0deg) scale(1); } }
-.action-card.mini { width: 58px; height: 70px; }
+.action-card.mini { width: 52px; height: 64px; }
 .action-card.mini:hover { transform: translateY(-3px); }
 .action-card.revealed-enemy { cursor: default; pointer-events: none; border-color: #d45264; }
 
@@ -1633,8 +2134,9 @@ html, body {
 
 @media (max-width: 1024px) {
   .lobby-grid { grid-template-columns: 1fr; overflow-y: auto; }
-  .ul-stage-grid { grid-template-columns: 190px 1fr 190px; }
-  .ul-dashboard { grid-template-columns: 210px 1fr 196px; }
+  .ul-console { grid-template-columns: 152px 1fr 152px; }
+  .ul-bottom-tray { grid-template-columns: 1fr 180px; }
+  .ul-float-skills { width: 196px; }
   .range-long .standee-player { transform: translateX(-115px); }
   .range-long .standee-enemy  { transform: translateX(115px); }
 }

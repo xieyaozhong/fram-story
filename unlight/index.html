@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>UNLIGHT · 黑暗聖域（原版哥德介面與卡面音樂復刻版）</title>
+  <title>UNLIGHT · 黑暗聖域（原版戰鬥介面 × 探索地圖 × 暗房抽獎 × 專武完整版）</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Noto+Serif+TC:wght@500;700;900&display=swap" rel="stylesheet" />
@@ -11,35 +11,48 @@
 </head>
 <body>
   <div id="app">
-    <!-- ==================== MANSION LOBBY / DECK BINDER & WAX-SEAL QUESTS ==================== -->
+    <!-- ==================== MANSION LOBBY: DECK & WEAPONS | HEXREALM QUEST MAP | DARKROOM GACHA ==================== -->
     <section id="lobby-screen" class="screen">
       <header class="gothic-header">
         <div class="brand-wrap">
           <div class="crest-medallion">⚜</div>
           <div>
             <h1 class="brand-title">UNLIGHT</h1>
-            <div class="brand-sub">黑暗聖域 · 導都洋館牌冊與人偶決鬥場</div>
+            <div class="brand-sub">導都洋館 · 牌組專武／探索地圖／暗房抽獎</div>
           </div>
         </div>
+
+        <!-- Original Unlight Mansion Navigation Tabs -->
+        <nav class="mansion-tabs" aria-label="導都洋館功能">
+          <button type="button" class="m-tab active" data-tab="deck" id="tab-btn-deck">🃏 牌組＆專武</button>
+          <button type="button" class="m-tab" data-tab="map" id="tab-btn-map">🗺 探索地圖</button>
+          <button type="button" class="m-tab m-tab-gacha" data-tab="gacha" id="tab-btn-gacha">🎰 暗房抽獎</button>
+        </nav>
+
         <div class="header-actions">
-          <button id="btn-lobby-track" class="g-btn g-btn-sm track-btn" title="切換原版 Unlight 配樂（8 首）">♪ 導都洋館</button>
-          <button id="btn-lobby-mute" class="g-btn g-btn-sm" title="切換音樂與音效">🔊 音樂</button>
-          <button id="btn-lobby-rules" class="g-btn g-btn-sm">📖 規則</button>
+          <div class="wallet-strip" title="透過探索地圖寶箱、戰鬥勝利與每日補給獲取抽獎券與碎片！">
+            <span class="w-pill w-ticket" id="wallet-tickets">🎫 5</span>
+            <span class="w-pill w-frag" id="wallet-frags">💎 0</span>
+          </div>
+          <button id="btn-lobby-track" class="g-btn g-btn-sm track-btn" title="切換原版 Unlight 配樂">♪ 導都洋館</button>
+          <button id="btn-lobby-mute" class="g-btn g-btn-sm" title="切換音樂與音效">🔊</button>
+          <button id="btn-lobby-rules" class="g-btn g-btn-sm" title="規則說明">📖</button>
           <nav class="portal-nav" aria-label="遊戲傳送門">
-            <a class="p-pill p-farm" href="../" target="_blank" rel="noopener noreferrer">🌱 牧場物語</a>
-            <a class="p-pill p-aqua" href="../insaniquarium/" target="_blank" rel="noopener noreferrer">🐠 水族館</a>
-            <a class="p-pill p-joker" href="../balatro/" target="_blank" rel="noopener noreferrer">🃏 小丑牌</a>
+            <a class="p-pill p-farm" href="../" target="_blank" rel="noopener noreferrer">🌱 牧場</a>
+            <a class="p-pill p-aqua" href="../insaniquarium/" target="_blank" rel="noopener noreferrer">🐠 水族</a>
+            <a class="p-pill p-joker" href="../balatro/" target="_blank" rel="noopener noreferrer">🃏 小丑</a>
             <a class="p-pill p-mario" href="../mario/" target="_blank" rel="noopener noreferrer">🍄 馬力歐</a>
             <a class="p-pill p-raiden" href="../raiden/" target="_blank" rel="noopener noreferrer">⚡ 雷電</a>
           </nav>
         </div>
       </header>
 
-      <main class="lobby-grid">
-        <!-- Left: Ornate Gothic Card Binder -->
+      <!-- TAB 1: DECK BINDER & EXCLUSIVE WEAPON ARMORY -->
+      <main class="lobby-view lobby-grid" id="view-deck">
+        <!-- Left: Ornate 20-Character Official Card Binder -->
         <section class="panel deck-panel">
           <div class="panel-head">
-            <h2><span class="gold-accent">✦</span> 人偶牌冊（20 位・收錄至史塔夏）</h2>
+            <h2><span class="gold-accent">✦</span> 人偶牌冊（20 位官方原版卡面・至史塔夏）</h2>
             <div class="preset-row" id="preset-row"></div>
           </div>
 
@@ -48,178 +61,249 @@
           <div class="char-inspector" id="char-inspector"></div>
         </section>
 
-        <!-- Right: Wax-Sealed Quest Parchment Scroll List -->
-        <section class="panel quest-panel">
+        <!-- Right: Exclusive Weapon Armory (專武庫) + Quick Launch -->
+        <section class="panel armory-panel">
           <div class="panel-head">
-            <h2><span class="gold-accent">⚜</span> 聖域任務卷軸（全 6 關）</h2>
-            <span class="clear-counter" id="clear-counter">通關 0 / 6</span>
+            <h2><span class="gold-accent">🗡</span> 專武裝備庫（全 20 把角色專武＋通用武器）</h2>
+            <span class="clear-counter" id="armory-counter">已收集 4 / 25</span>
           </div>
 
-          <div class="quest-list" id="quest-list"></div>
+          <div class="armory-target-box" id="armory-target-box"></div>
+          <div class="armory-grid" id="armory-grid"></div>
 
           <div class="launch-footer">
-            <div class="launch-tip">💡 戰鬥中點牌中央 <strong>🔄 翻轉</strong>（或右鍵）可 180° 切換雙面數值；湊齊技能條件時黃銅技能銘牌將<strong>綻放金光</strong>，發動原版 80 招動態出招立繪！</div>
-            <button id="btn-start-duel" class="g-btn g-btn-crimson">⚔ 展開聖域決鬥 (START DUEL)</button>
-            <div class="license-bar">官方原版圖像與音訊素材（卡面／立繪／出招特寫／骰面／背景／BGM 與 SE）：© CPA / Techway — Unlight-Images（<a href="https://creativecommons.org/licenses/by-nd/4.0/" target="_blank" rel="noopener noreferrer">CC BY-ND 4.0 原檔無改作呈現</a>）；程式規則：MIT</div>
+            <div class="launch-btn-row">
+              <button id="btn-goto-map" class="g-btn g-btn-gold">🗺 前往探索地圖</button>
+              <button id="btn-goto-gacha" class="g-btn">🎰 暗房抽專武</button>
+              <button id="btn-start-duel" class="g-btn g-btn-crimson">⚔ 立即決鬥</button>
+            </div>
+            <div class="license-bar">官方原版圖像與音訊（卡面／立繪／出招特寫／地圖／暗房／骰面／BGM 與 SE）：© CPA / Techway — Unlight-Images（<a href="https://creativecommons.org/licenses/by-nd/4.0/" target="_blank" rel="noopener noreferrer">CC BY-ND 4.0 原檔無改作呈現</a>）；程式與專武資料：MIT</div>
           </div>
+        </section>
+      </main>
+
+      <!-- TAB 2: OFFICIAL HEXREALM ISOMETRIC QUEST EXPEDITION MAP -->
+      <main class="lobby-view map-view hidden" id="view-map">
+        <div class="region-bar" id="region-bar"></div>
+        <div class="map-body">
+          <section class="panel map-canvas-panel">
+            <div class="hexrealm-stage" id="hexrealm-stage">
+              <svg class="map-edges-svg" id="map-edges-svg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+              <div class="map-nodes-layer" id="map-nodes-layer"></div>
+              <div class="map-pawn" id="map-pawn" title="當前探索隊伍位置">
+                <img id="map-pawn-img" alt="探索小棋" />
+              </div>
+              <div class="map-toast hidden" id="map-toast"></div>
+            </div>
+          </section>
+
+          <aside class="panel map-sidebar">
+            <div class="panel-head">
+              <h2 id="map-region-title">🗺 隱者之道 · 古堡前庭</h2>
+              <span class="clear-counter" id="map-progress-badge">0 / 6</span>
+            </div>
+            <p class="map-region-sub" id="map-region-sub"></p>
+            <div class="map-node-card" id="map-node-card"></div>
+            <div class="map-squad-mini" id="map-squad-mini"></div>
+            <div class="map-actions">
+              <button id="btn-map-boss" class="g-btn g-btn-crimson">👑 直闖本區魔王</button>
+              <button id="btn-map-reset" class="g-btn g-btn-ghost">🔄 重置本區探索（再刷寶箱）</button>
+              <button id="btn-map-free" class="g-btn g-btn-gold">⚡ EX 自由隨機 3v3</button>
+            </div>
+            <div class="map-log" id="map-log"></div>
+          </aside>
+        </div>
+      </main>
+
+      <!-- TAB 3: OFFICIAL UNLIGHT DARKROOM GACHA (暗房抽獎券) -->
+      <main class="lobby-view gacha-view hidden" id="view-gacha">
+        <section class="panel darkroom-shell">
+          <div class="darkroom-top">
+            <div>
+              <h2><span class="gold-accent">🎰</span> 導都暗房 · DARKROOM LOTTERY</h2>
+              <div class="darkroom-sub">消耗抽獎券翻開原版暗房卡，入手全 20 位角色<strong>專屬武器（專武）</strong>與<strong>R1–R5 稀有覺醒</strong>！</div>
+            </div>
+            <div class="darkroom-wallet-actions">
+              <span class="w-pill w-ticket w-lg" id="gacha-tickets-lbl">🎫 抽獎券：5</span>
+              <span class="w-pill w-frag w-lg" id="gacha-frags-lbl">💎 記憶碎片：0</span>
+              <button id="btn-frag-exchange" class="g-btn g-btn-sm g-btn-gold">💎 8碎片 → 🎫 1券</button>
+              <button id="btn-daily-tickets" class="g-btn g-btn-sm">🎁 領取補給 (+3券)</button>
+            </div>
+          </div>
+
+          <!-- Official Unlight gacha_base_ch.swf Darkroom Velvet Stage -->
+          <div class="darkroom-stage" id="darkroom-stage">
+            <div class="darkroom-banner">★ PICKUP UP：史塔夏 SSR 專武【冰的心臟】＆ 羅索【真理之鑰】＆ 沃肯【解體新書】 ★</div>
+            <div class="gacha-cards-stage" id="gacha-cards-stage"></div>
+            <div class="darkroom-hint" id="darkroom-hint">點選下方暗房池投入抽獎券，翻開原版銀紫暗房卡！</div>
+          </div>
+
+          <div class="gacha-pools-row" id="gacha-pools-row"></div>
+          <div class="gacha-history" id="gacha-history"></div>
         </section>
       </main>
     </section>
 
-    <!-- ==================== AUTHENTIC UNLIGHT DUEL ARENA ==================== -->
+    <!-- ==================== AUTHENTIC ORIGINAL UNLIGHT DUEL ARENA (滿版全景舞台 × 左下／右下角色卡) ==================== -->
     <section id="duel-screen" class="screen hidden">
-      <!-- Top Ornate Brass & Velvet HUD Bar (Medallion Teams + Pocket-Watch Turn + 3-Range Gauge) -->
-      <header class="ul-topbar">
-        <div class="ul-top-wing ul-top-left">
-          <div class="ul-master-tag">PLAYER</div>
-          <div class="ul-medallions" id="top-team-player"></div>
-          <span class="ul-quest-badge" id="duel-quest-name">I. 霧影古堡前庭</span>
-        </div>
-
-        <div class="ul-top-center">
-          <div class="ul-watch-dial" title="目前回合">
-            <span class="watch-lbl">TURN</span>
-            <strong id="duel-turn">01/18</strong>
-          </div>
-          <div class="range-track" id="range-track" title="三距離決定有效武器牌">
-            <span class="rng-node" data-range="close"><b>近</b><em>⚔劍</em></span>
-            <span class="rng-sep">◆</span>
-            <span class="rng-node" data-range="mid"><b>中</b><em>✦槍</em></span>
-            <span class="rng-sep">◆</span>
-            <span class="rng-node" data-range="long"><b>遠</b><em>✦槍</em></span>
-          </div>
-          <span class="ul-deck-pill" id="duel-deck">DECK 42</span>
-        </div>
-
-        <div class="ul-top-wing ul-top-right">
-          <div class="ul-medallions" id="top-team-enemy"></div>
-          <button id="btn-duel-track" class="g-btn g-btn-sm track-btn" title="切換原版 Unlight 配樂（8 首）">♪ 霧影古堡</button>
-          <button id="btn-duel-mute" class="g-btn g-btn-sm">🔊</button>
-          <button id="btn-duel-rules" class="g-btn g-btn-sm">📖</button>
-          <button id="btn-duel-exit" class="g-btn g-btn-sm g-btn-ghost">🏰 返館</button>
-        </div>
-      </header>
-
-      <!-- Full-Width Panoramic Moonlit Cathedral Stage (Side Full-Art Cards + Sliding Standees + Floating Card Table) -->
+      <!-- TOP FULL-WIDTH EDGE-TO-EDGE PANORAMIC OFFICIAL BATTLE STAGE -->
       <div class="ul-stage" id="standee-stage">
-        <!-- Top Floating Phase Ribbon -->
+        <!-- Translucent Overlaid Authentic Top HUD -->
+        <header class="ul-topbar">
+          <div class="ul-top-wing ul-top-left">
+            <div class="ul-master-tag">PLAYER</div>
+            <div class="ul-medallions" id="top-team-player"></div>
+            <span class="ul-quest-badge" id="duel-quest-name">I. 霧影古堡城門</span>
+          </div>
+
+          <div class="ul-top-center">
+            <div class="ul-watch-dial" title="目前回合">
+              <span class="watch-lbl">TURN</span>
+              <strong id="duel-turn">01/18</strong>
+            </div>
+            <div class="range-track" id="range-track" title="三距離決定有效武器牌">
+              <span class="rng-node" data-range="close"><b>近</b><em>⚔劍</em></span>
+              <span class="rng-sep">◆</span>
+              <span class="rng-node" data-range="mid"><b>中</b><em>✦槍</em></span>
+              <span class="rng-sep">◆</span>
+              <span class="rng-node" data-range="long"><b>遠</b><em>✦槍</em></span>
+            </div>
+            <span class="ul-deck-pill" id="duel-deck">DECK 42</span>
+          </div>
+
+          <div class="ul-top-wing ul-top-right">
+            <div class="ul-medallions" id="top-team-enemy"></div>
+            <button id="btn-duel-track" class="g-btn g-btn-sm track-btn" title="切換原版 Unlight 配樂">♪ 霧影古堡</button>
+            <button id="btn-duel-mute" class="g-btn g-btn-sm">🔊</button>
+            <button id="btn-duel-rules" class="g-btn g-btn-sm">📖</button>
+            <button id="btn-duel-exit" class="g-btn g-btn-sm g-btn-ghost">🗺 返回</button>
+          </div>
+        </header>
+
+        <!-- Floating Phase Announcement Ribbon -->
         <div class="ul-phase-ribbon">
           <span class="phase-wing">── ⚜</span>
           <span class="phase-tag" id="phase-tag">MOVE PHASE</span>
-          <span class="phase-hint" id="phase-hint">選擇進退方向並打出 ❖移／★特 卡搶奪先攻！</span>
+          <span class="phase-hint" id="phase-hint">選擇中央進退方向並打出 ❖移／★特 卡，按下圓形 OK 搶奪先攻！</span>
           <span class="phase-wing">⚜ ──</span>
         </div>
 
-        <!-- Panoramic Arena Body: Left Card Wing | Center Cathedral Floor | Right Card Wing -->
-        <div class="ul-stage-grid">
-          <!-- Left Flank: Authentic Full-Art Unlight Character Card + 4 Sliding Brass Skill Plates -->
-          <aside class="ul-char-wing ul-wing-left" id="player-panel"></aside>
+        <!-- Wide Open Panoramic Stage Body: Floating Left Skills | Center Frameless Standees | Floating Right Skills -->
+        <div class="ul-arena-open">
+          <!-- Authentic Original Unlight Floating Horizontal Sliding Brass Skill Plates (Left = Player) -->
+          <div class="ul-float-skills ul-float-skills-left" id="player-skills-box"></div>
 
-          <!-- Center Cathedral Bridge: Official Frameless Transparent Standees + Attack Close-Up + Floating Table + Live 3D Dice Arena -->
-          <div class="ul-bridge-center">
-            <!-- Standees Standing Directly on the Official Unlight Arena Floor (Frameless Transparent Cutout + Ground Shadow!) -->
-            <div class="standee-floor range-mid" id="standee-floor">
-              <div class="standee standee-player" id="standee-player">
-                <div class="standee-crown hidden" id="crown-player">👑 先攻</div>
-                <div class="standee-sprite-wrap">
-                  <img id="standee-player-shadow" class="standee-shadow" alt="" aria-hidden="true" />
-                  <img id="standee-player-img" class="standee-body" alt="我方人偶" />
-                </div>
-                <div class="standee-vfx" id="vfx-player"></div>
-                <div class="standee-float" id="float-player"></div>
+          <!-- Center Frameless Transparent Official Standees + Attack Close-Up -->
+          <div class="standee-floor range-mid" id="standee-floor">
+            <div class="standee standee-player" id="standee-player">
+              <div class="standee-crown hidden" id="crown-player">👑 先攻</div>
+              <div class="standee-sprite-wrap">
+                <img id="standee-player-shadow" class="standee-shadow" alt="" aria-hidden="true" />
+                <img id="standee-player-img" class="standee-body" alt="我方人偶" />
               </div>
-
-              <div class="vs-distance-badge" id="vs-distance-badge">中距離（✦ 槍有效）</div>
-
-              <div class="standee standee-enemy" id="standee-enemy">
-                <div class="standee-crown hidden" id="crown-enemy">👑 先攻</div>
-                <div class="standee-sprite-wrap">
-                  <img id="standee-enemy-shadow" class="standee-shadow" alt="" aria-hidden="true" />
-                  <img id="standee-enemy-img" class="standee-body" alt="敵方人偶" />
-                </div>
-                <div class="standee-vfx" id="vfx-enemy"></div>
-                <div class="standee-float" id="float-enemy"></div>
-              </div>
-
-              <!-- Authentic Unlight StandChara Attack Close-Up Slide-In Portrait (standcharaXX#upUrl!) -->
-              <div class="attack-closeup hidden" id="attack-closeup">
-                <img id="attack-closeup-img" alt="攻擊特寫立繪" />
-                <div class="attack-closeup-tag" id="attack-closeup-tag">ATTACK!</div>
-              </div>
+              <div class="standee-vfx" id="vfx-player"></div>
+              <div class="standee-float" id="float-player"></div>
             </div>
 
-            <!-- Transparent Floating Duel Table right over the Cobblestones -->
-            <div class="ul-table-strip" id="ul-table-strip">
-              <div class="ul-drop-zone ul-drop-player">
-                <div class="drop-head">
-                  <span>我方出牌</span>
-                  <strong class="stat-live" id="player-stat-live">MOV 0</strong>
-                </div>
-                <div class="table-cards" id="player-table-cards"></div>
-              </div>
+            <div class="vs-distance-badge" id="vs-distance-badge">中距離（✦ 槍有效）</div>
 
-              <div class="ul-vs-seal">⚔</div>
-
-              <div class="ul-drop-zone ul-drop-enemy">
-                <div class="drop-head">
-                  <span>敵方出牌</span>
-                  <strong class="stat-live stat-enemy" id="enemy-stat-live">待機中</strong>
-                </div>
-                <div class="table-cards" id="enemy-table-cards"></div>
+            <div class="standee standee-enemy" id="standee-enemy">
+              <div class="standee-crown hidden" id="crown-enemy">👑 先攻</div>
+              <div class="standee-sprite-wrap">
+                <img id="standee-enemy-shadow" class="standee-shadow" alt="" aria-hidden="true" />
+                <img id="standee-enemy-img" class="standee-body" alt="敵方人偶" />
               </div>
+              <div class="standee-vfx" id="vfx-enemy"></div>
+              <div class="standee-float" id="float-enemy"></div>
             </div>
 
-            <!-- Authentic Unlight 3D Physical Textured Black Sword Attack & White Shield Defense Dice! -->
-            <div class="dice-stage-overlay hidden" id="dice-overlay">
-              <canvas id="dice-canvas" class="dice-3d-canvas"></canvas>
-              <div class="dice-ribbon" id="dice-ribbon">
-                <div class="dr-top">
-                  <span class="dr-side dr-atk" id="dice-atk-label">⬛ ATK 14 · ⚔ 0</span>
-                  <strong class="dr-verdict" id="dice-result">3D 黑劍攻骰與白盾防骰翻滾結算中…</strong>
-                  <span class="dr-side dr-def" id="dice-def-label">⬜ DEF 9 · ⛨ 0</span>
-                </div>
-                <div class="dr-bottom">
-                  <span class="dr-notes" id="dice-notes"></span>
-                  <div class="dr-actions">
-                    <button id="btn-dice-skip" class="g-btn g-btn-sm g-btn-ghost hidden">⚡ 略過演出</button>
-                    <button id="btn-dice-next" class="g-btn g-btn-sm g-btn-crimson">▶ 繼續下一步</button>
-                  </div>
+            <!-- Authentic StandChara Attack Close-Up Slide-In Portrait -->
+            <div class="attack-closeup hidden" id="attack-closeup">
+              <img id="attack-closeup-img" alt="攻擊特寫立繪" />
+              <div class="attack-closeup-tag" id="attack-closeup-tag">ATTACK!</div>
+            </div>
+          </div>
+
+          <!-- Authentic Original Unlight Floating Horizontal Sliding Brass Skill Plates (Right = Enemy) -->
+          <div class="ul-float-skills ul-float-skills-right" id="enemy-skills-box"></div>
+
+          <!-- Authentic 4-Stage 3D Textured Black-Sword & White-Shield Dice Directly Over Open Arena! -->
+          <div class="dice-stage-overlay hidden" id="dice-overlay">
+            <canvas id="dice-canvas" class="dice-3d-canvas"></canvas>
+            <div class="dice-ribbon" id="dice-ribbon">
+              <div class="dr-top">
+                <span class="dr-side dr-atk" id="dice-atk-label">⬛ ATK 14 · ⚔ 0</span>
+                <strong class="dr-verdict" id="dice-result">3D 黑劍攻骰與白盾防骰翻滾結算中…</strong>
+                <span class="dr-side dr-def" id="dice-def-label">⬜ DEF 9 · ⛨ 0</span>
+              </div>
+              <div class="dr-bottom">
+                <span class="dr-notes" id="dice-notes"></span>
+                <div class="dr-actions">
+                  <button id="btn-dice-skip" class="g-btn g-btn-sm g-btn-ghost hidden">⚡ 略過演出</button>
+                  <button id="btn-dice-next" class="g-btn g-btn-sm g-btn-crimson">▶ 繼續下一步</button>
                 </div>
               </div>
             </div>
           </div>
-
-          <!-- Right Flank: Authentic Full-Art Enemy Character Card + 4 Brass Skill Plates -->
-          <aside class="ul-char-wing ul-wing-right" id="enemy-panel"></aside>
         </div>
       </div>
 
-      <!-- ==================== ICONIC UNLIGHT BOTTOM MAHOGANY & BRASS DASHBOARD ==================== -->
-      <footer class="ul-dashboard">
-        <!-- Left Wing: Brass Direction / Action Controls + ICONIC CIRCULAR GOLD-CRIMSON OK MEDALLION! -->
-        <div class="ul-dash-left" id="cmd-bar"></div>
+      <!-- ==================== ICONIC ORIGINAL UNLIGHT BOTTOM 3-PART DUEL CONSOLE ==================== -->
+      <!-- Bottom-Left Full Character Card + 專武 | Center Stone Duel Table + OK Orb + Hand Well | Bottom-Right Full Enemy Card + 專武 -->
+      <footer class="ul-console">
+        <!-- Bottom-Left: Official Unlight Player Active Character Card + Equipped Weapon -->
+        <aside class="ul-corner-card ul-corner-left" id="player-panel"></aside>
 
-        <!-- Center Recessed Crimson Velvet Double-Sided Hand Trough -->
-        <div class="ul-velvet-well">
-          <div class="hand-meta">
-            <span class="hand-title">⚜ 雙面行動手牌 <em id="hand-count">(5/8)</em></span>
-            <span class="hand-guide">點牌：打出／收回 ｜ <strong>🔄</strong> 或 <strong>右鍵</strong>：180° 翻轉</span>
+        <!-- Bottom-Center: Upper Carved-Stone Drop Table + Center OK Controls / Lower Velvet Hand + 3D Butterfly Deck + Log -->
+        <div class="ul-console-center">
+          <div class="ul-table-strip" id="ul-table-strip">
+            <div class="ul-drop-zone ul-drop-player">
+              <div class="drop-head">
+                <span>我方出牌</span>
+                <strong class="stat-live" id="player-stat-live">MOV 0</strong>
+              </div>
+              <div class="table-cards" id="player-table-cards"></div>
+            </div>
+
+            <!-- Iconic Center Action Controls + Circular Crimson-Gold OK Orb -->
+            <div class="ul-center-cmd" id="cmd-bar"></div>
+
+            <div class="ul-drop-zone ul-drop-enemy">
+              <div class="drop-head">
+                <span>敵方出牌</span>
+                <strong class="stat-live stat-enemy" id="enemy-stat-live">待機中</strong>
+              </div>
+              <div class="table-cards" id="enemy-table-cards"></div>
+            </div>
           </div>
-          <div class="hand-cards" id="player-hand"></div>
+
+          <div class="ul-bottom-tray">
+            <!-- Recessed Crimson Velvet Double-Sided Hand Well -->
+            <div class="ul-velvet-well">
+              <div class="hand-meta">
+                <span class="hand-title">⚜ 雙面行動手牌 <em id="hand-count">(5/8)</em></span>
+                <span class="hand-guide">點牌出收 ｜ <strong>↻</strong> 或 <strong>右鍵</strong> 180° 翻轉</span>
+              </div>
+              <div class="hand-cards" id="player-hand"></div>
+            </div>
+
+            <!-- 3D Stacked Official Butterfly Draw Deck + Compact Combat Chronicle -->
+            <div class="ul-dash-right">
+              <div class="deck-stack-box" title="共用 52 張雙面行動牌組">
+                <div class="deck-stack-card" id="deck-stack-visual"></div>
+                <div class="deck-stack-num" id="deck-stack-count">42</div>
+                <div class="deck-stack-lbl">DECK</div>
+              </div>
+              <div class="combat-log" id="combat-log"></div>
+            </div>
+          </div>
         </div>
 
-        <!-- Right Wing: 3D Stacked Gothic Rose-Window Draw Deck + Live Combat Chronicle -->
-        <div class="ul-dash-right">
-          <div class="deck-stack-box" title="共用 52 張雙面行動牌組">
-            <div class="deck-stack-card" id="deck-stack-visual"></div>
-            <div class="deck-stack-num" id="deck-stack-count">42</div>
-            <div class="deck-stack-lbl">DECK</div>
-          </div>
-          <div class="combat-log" id="combat-log"></div>
-        </div>
+        <!-- Bottom-Right: Official Unlight Enemy Active Character Card + Equipped Weapon -->
+        <aside class="ul-corner-card ul-corner-right" id="enemy-panel"></aside>
       </footer>
 
-      <!-- Dramatic Full-Screen Official Unlight Skill Cut-In Animation (80 Dedicated cutincharaXX_skl0K.swf Artworks!) -->
+      <!-- Dramatic Full-Screen Official Unlight Skill Cut-In Animation (80 cutincharaXX_skl0K.swf!) -->
       <div class="skill-cutin hidden" id="skill-cutin">
         <div class="cutin-flash-layer" id="cutin-flash"></div>
         <div class="cutin-band" id="cutin-band">
@@ -252,17 +336,19 @@
         </div>
       </div>
 
-      <!-- Victory / Defeat Result Modal -->
+      <!-- Victory / Defeat Result Modal (with Ticket, Fragment & Exclusive Weapon Drop Banner!) -->
       <div class="modal-backdrop hidden" id="result-modal">
         <div class="gothic-modal result-card">
           <div class="result-crest" id="result-crest">⚜</div>
           <h2 class="result-title" id="result-title">VICTORY</h2>
           <p class="result-sub" id="result-sub">你擊潰了聖域中的所有敵方人偶！</p>
           <div class="result-stats" id="result-stats"></div>
+          <div class="result-loot hidden" id="result-loot"></div>
           <div class="result-actions">
             <button id="btn-result-rematch" class="g-btn g-btn-crimson">⚔ 再次決鬥</button>
             <button id="btn-result-next" class="g-btn g-btn-gold hidden">✦ 挑戰下一聖域</button>
-            <button id="btn-result-lobby" class="g-btn">🏰 返回導都洋館</button>
+            <button id="btn-result-map" class="g-btn">🗺 返回探索地圖</button>
+            <button id="btn-result-lobby" class="g-btn g-btn-ghost">🏰 返回洋館</button>
           </div>
         </div>
       </div>
@@ -287,13 +373,12 @@
     <!-- Rules Modal -->
     <div class="modal-backdrop hidden" id="rules-modal">
       <div class="gothic-modal rules-card">
-        <h3>⚜ UNLIGHT 核心對決規則</h3>
+        <h3>⚜ UNLIGHT 核心對決與洋館攻略</h3>
         <ul class="rules-list">
-          <li><strong>雙面古羊皮紙行動卡</strong>：每張牌皆有正面（上）與 180° 倒置反面（下）。點牌中央 <strong>🔄 翻轉</strong> 或<strong>右鍵</strong>可旋轉翻面切換 ⚔劍／✦槍／⛨盾／❖移／★特！</li>
-          <li><strong>移動階段（Move）</strong>：出「❖移」牌比拚移動值，高者奪得<strong>👑 先攻權</strong>並決定拉近／拉遠距離；也可點「⇄ 換人」切換後備人偶，再按金色圓形 <strong>OK</strong> 鍵！</li>
-          <li><strong>三距離與武器對應</strong>：<strong>近距離</strong>限 ⚔劍卡有效；<strong>中／遠距離</strong>限 ✦槍卡有效；防禦階段則是 ⛨盾卡計入防禦。</li>
-          <li><strong>必殺技銘牌即時亮燈</strong>：場上牌滿足角色技能條件時，兩側黃銅技能銘牌會<strong>綻放金光</strong>，點擊圓形 <strong>OK</strong> 即觸發全幅特寫！</li>
-          <li><strong>攻防擲骰對決（Dice Clash）</strong>：總 ATK 與總 DEF 化為等量立體雕花骰同時擲於石板戰場（攻擊骰 1/2 命中⚔、防禦骰 1/3 格擋⛨），相抵後的淨命中數即為實際傷害！</li>
+          <li><strong>原版戰鬥介面</strong>：上方為滿版全景戰場與兩側浮動滑移黃銅技能條，左下與右下為雙方現役角色全高卡面與已裝備<strong>專武</strong>，中央為出牌桌、圓形 <strong>OK</strong> 鈕與雙面手牌！</li>
+          <li><strong>探索地圖（🗺）</strong>：於 HexRealm 原版羊皮紙世界地圖點擊相鄰等角地格推進，開啟寶箱、泉水與遭遇戰賺取<strong>🎫 抽獎券</strong>、<strong>💎 記憶碎片</strong>並挑戰區域魔王奪取專武！</li>
+          <li><strong>暗房抽獎（🎰）</strong>：投入抽獎券翻開原版銀紫暗房卡，入手全 20 位角色<strong>專屬武器（專武）</strong>與<strong>R1–R5 永久覺醒強化</strong>！</li>
+          <li><strong>雙面行動卡與四階段 3D 黑白骰</strong>：點擊牌中 <strong>↻</strong> 或右鍵 180° 翻轉；近距離限 ⚔劍、中遠距限 ✦槍、防禦看 ⛨盾；黑劍攻骰與白盾防骰高空拋擲、雙列對陣逐對撞碎，淨命中貫穿斬擊！</li>
         </ul>
         <button id="btn-rules-close" class="g-btn g-btn-crimson">瞭解，投入決鬥！</button>
       </div>

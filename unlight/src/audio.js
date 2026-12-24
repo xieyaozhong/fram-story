@@ -58,9 +58,16 @@ export const TRACKS = {
     url: './assets/official/sound/bgm/bgm010.mp3',
     vol: 0.62,
   },
+  gacha: {
+    id: 'gacha',
+    title: '暗房抽獎 · Darkroom (bgm012)',
+    short: '暗房抽獎',
+    url: './assets/official/sound/bgm/bgm012.mp3',
+    vol: 0.60,
+  },
 };
 
-export const TRACK_ORDER = ['lobby', 'title', 'castle', 'forest', 'town', 'cathedral', 'graveyard', 'boss'];
+export const TRACK_ORDER = ['lobby', 'title', 'gacha', 'castle', 'forest', 'town', 'cathedral', 'graveyard', 'boss'];
 
 // Official unmodified Unlight SE MP3 mapping (from MIT-licensed open-unlight/Unlight sound/se/*.as)
 const SE_FILES = {
