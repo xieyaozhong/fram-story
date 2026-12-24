@@ -4,7 +4,7 @@
 
 import {
   HERO_ROSTER, WEAPON_META,
-  drawMissionBackground, drawHero, drawMetalSlug, drawPOW, drawEnemy, drawProp, drawPickup, drawBoss,
+  drawMissionBackground, drawHero, drawMetalSlug, drawPOW, drawEnemy, drawProp, drawPickup, drawBoss, drawExplosionSprite,
 } from './sprites.js';
 import { WORLD_W, WORLD_H, GROUND_Y, MISSIONS } from './levels.js';
 
@@ -14,8 +14,9 @@ export class MetalSlugGame {
   constructor(canvas, audio, hooks = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.canvas.width = WORLD_W;
-    this.canvas.height = WORLD_H;
+    this.dprScale = 2; // 960x540 HD pixel backing store over 480x270 logical world!
+    this.canvas.width = WORLD_W * this.dprScale;
+    this.canvas.height = WORLD_H * this.dprScale;
     this.audio = audio;
     this.hooks = hooks; // { onHudUpdate, onMissionClear, onGameOver, onAllClear }
 
@@ -57,6 +58,7 @@ export class MetalSlugGame {
     this.eBullets = [];
     this.grenades = [];
     this.particles = [];
+    this.blasts = [];
     this.casings = [];
     this.popups = [];
     this.spawnWaves = [];
@@ -170,6 +172,7 @@ export class MetalSlugGame {
     this.eBullets = [];
     this.grenades = [];
     this.particles = [];
+    this.blasts = [];
     this.casings = [];
     this.popups = [];
 
@@ -1354,7 +1357,13 @@ export class MetalSlugGame {
   }
 
   _spawnExplosion(x, y, scale = 1, big = false) {
-    const cnt = Math.round(14 * scale);
+    this.blasts.push({
+      x, y,
+      size: (big ? 62 : 44) * scale,
+      life: big ? 0.44 : 0.34,
+      maxLife: big ? 0.44 : 0.34,
+    });
+    const cnt = Math.round(10 * scale);
     for (let i = 0; i < cnt; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = (25 + Math.random() * 115) * scale;
@@ -1403,6 +1412,9 @@ export class MetalSlugGame {
   }
 
   _updateParticles(dt) {
+    for (const bl of this.blasts) bl.life -= dt;
+    this.blasts = this.blasts.filter((b) => b.life > 0);
+
     for (const pt of this.particles) {
       pt.life -= dt;
       pt.x += pt.vx * dt;
@@ -1459,14 +1471,17 @@ export class MetalSlugGame {
     });
   }
 
-  // ==================== 16-BIT PIXEL RENDERER ====================
+  // ==================== 16-BIT HD PIXEL RENDERER (960x540 -> 480x270 World) ====================
   render() {
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, WORLD_W, WORLD_H);
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.save();
+    ctx.scale(this.dprScale, this.dprScale);
 
     if (!this.mission) {
       drawMissionBackground(ctx, 1, this.time * 24, this.time, WORLD_W, WORLD_H, GROUND_Y);
+      ctx.restore();
       return;
     }
 
@@ -1592,7 +1607,13 @@ export class MetalSlugGame {
       }
     }
 
-    // 10. Billowing NeoGeo Circular Fireball Explosions & Floating Score Popups
+    // 10. High-Detail NeoGeo Billowing Fireball Blasts, Sparks & Floating Score Popups
+    for (const bl of this.blasts) {
+      const p = 1 - bl.life / bl.maxLife;
+      const curSize = bl.size * (0.55 + p * 0.72);
+      const alpha = bl.life < 0.14 ? (bl.life / 0.14) : 1;
+      drawExplosionSprite(ctx, bl.x, bl.y, curSize, alpha);
+    }
     for (const pt of this.particles) {
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
       ctx.fillStyle = pt.color;
@@ -1654,6 +1675,7 @@ export class MetalSlugGame {
       ctx.restore();
     }
 
-    ctx.restore();
+    ctx.restore(); // end shake
+    ctx.restore(); // end dprScale
   }
 }
