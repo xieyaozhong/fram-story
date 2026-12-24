@@ -1,4 +1,27 @@
-// Unlight Tribute — Original Gothic-Doll Character Cards, 32 Skills, Bosses, Quests & Double-Sided Action Deck
+// Unlight — Official CC BY-ND 4.0 Asset Mapping + MIT-Licensed Character Roster, 80 Skills, 6 Quests & Double-Sided Action Deck
+
+// Official unmodified Unlight-Images asset paths (CC BY-ND 4.0, © CPA / Techway — served verbatim without modification!)
+export const OFFICIAL_ASSETS = {
+  actionCards: {
+    sword:   './assets/official/game/acswd.swf',
+    gun:     './assets/official/game/acbow.swf',
+    shield:  './assets/official/game/acdef.swf',
+    move:    './assets/official/game/acmove.swf',
+    special: './assets/official/game/acstar.swf',
+  },
+  diceIcons: {
+    atk: './assets/official/game/dice_atk.swf',
+    def: './assets/official/game/dice_def.swf',
+  },
+  textures: {
+    diceAtk:    './assets/official/tex/dice.png',      // Original Black Sword Attack Die UV texture
+    diceDef:    './assets/official/tex/dice_red.png',  // Original White Shield Defense Die UV texture
+    diceCrit:   './assets/official/tex/dice_c.png',
+    diceFumble: './assets/official/tex/dice_f.png',
+    deck:       './assets/official/tex/deck.png',      // Original Midnight Butterfly Card Back
+  },
+  freeBgSwf: './assets/official/bg/bg_btl09a.swf',
+};
 
 // Authentic Original Unlight 5-Color Action Card Palette:
 // Red = Sword (劍), Green = Gun (槍), Blue = Shield (盾), Purple = Move (移), Gold = Special (特)!
@@ -31,15 +54,24 @@ export const STATUS_INFO = {
 export const CHARACTERS = [
   {
     id: 'albert',
-    name: '阿爾伯特',
-    enName: 'ALBERT',
-    title: '蒼藍帝國近衛軍官',
+    officialNo: '01',
+    name: '艾伯李斯特',
+    enName: 'EVARIST',
+    title: '古朗德利尼亞帝國騎士',
     level: 'L5',
     maxHp: 10,
     atk: 7,
     def: 6,
     accent: '#4d9eff',
     portrait: './assets/portraits/albert.jpg',
+    officialCard: './assets/official/chara/cc01_05.swf',
+    officialStand: './assets/official/stand/standchara01.swf',
+    officialCutins: [
+      './assets/official/cutin/cutinchara01_skl00.swf',
+      './assets/official/cutin/cutinchara01_skl01.swf',
+      './assets/official/cutin/cutinchara01_skl02.swf',
+      './assets/official/cutin/cutinchara01_skl03.swf',
+    ],
     quote: '「戰場的勝負，在開火前便已算盡。」',
     skills: [
       {
@@ -70,8 +102,9 @@ export const CHARACTERS = [
   },
   {
     id: 'valde',
-    name: '瓦爾德',
-    enName: 'VALDE',
+    officialNo: '03',
+    name: '古魯瓦爾多',
+    enName: 'GRUNWALD',
     title: '暗月黑太子',
     level: 'L5',
     maxHp: 12,
@@ -79,6 +112,14 @@ export const CHARACTERS = [
     def: 7,
     accent: '#d9384a',
     portrait: './assets/portraits/valde.jpg',
+    officialCard: './assets/official/chara/cc03_05.swf',
+    officialStand: './assets/official/stand/standchara03.swf',
+    officialCutins: [
+      './assets/official/cutin/cutinchara03_skl00.swf',
+      './assets/official/cutin/cutinchara03_skl01.swf',
+      './assets/official/cutin/cutinchara03_skl02.swf',
+      './assets/official/cutin/cutinchara03_skl03.swf',
+    ],
     quote: '「黑劍所指之處，唯餘沉寂。」',
     skills: [
       {
@@ -109,15 +150,24 @@ export const CHARACTERS = [
   },
   {
     id: 'cain',
-    name: '凱因',
-    enName: 'CAIN',
-    title: '紅蓮烈刃劍聖',
+    officialNo: '14',
+    name: '弗雷特里西',
+    enName: 'FRIEDRICH',
+    title: '紅蓮閃光雙刃劍士',
     level: 'L5',
     maxHp: 10,
     atk: 9,
     def: 5,
     accent: '#ff6038',
     portrait: './assets/portraits/cain.jpg',
+    officialCard: './assets/official/chara/cc14_05.swf',
+    officialStand: './assets/official/stand/standchara14.swf',
+    officialCutins: [
+      './assets/official/cutin/cutinchara14_skl00.swf',
+      './assets/official/cutin/cutinchara14_skl01.swf',
+      './assets/official/cutin/cutinchara14_skl02.swf',
+      './assets/official/cutin/cutinchara14_skl03.swf',
+    ],
     quote: '「只要踏入我的劍圍，一瞬間就夠了！」',
     skills: [
       {
@@ -148,8 +198,9 @@ export const CHARACTERS = [
   },
   {
     id: 'lilith',
-    name: '莉莉絲',
-    enName: 'LILITH',
+    officialNo: '11',
+    name: '雪莉',
+    enName: 'SHERI',
     title: '猩紅異質人偶',
     level: 'L5',
     maxHp: 9,
@@ -157,6 +208,14 @@ export const CHARACTERS = [
     def: 4,
     accent: '#e85cff',
     portrait: './assets/portraits/lilith.jpg',
+    officialCard: './assets/official/chara/cc11_05.swf',
+    officialStand: './assets/official/stand/standchara11.swf',
+    officialCutins: [
+      './assets/official/cutin/cutinchara11_skl00.swf',
+      './assets/official/cutin/cutinchara11_skl01.swf',
+      './assets/official/cutin/cutinchara11_skl02.swf',
+      './assets/official/cutin/cutinchara11_skl03.swf',
+    ],
     quote: '「破碎吧、崩壞吧……這才是人偶最美的瞬間♪」',
     skills: [
       {
@@ -188,8 +247,9 @@ export const CHARACTERS = [
   },
   {
     id: 'silas',
-    name: '賽拉斯',
-    enName: 'SILAS',
+    officialNo: '10',
+    name: '布列依斯',
+    enName: 'BLAISE',
     title: '白銀聖殿騎士',
     level: 'L5',
     maxHp: 11,
@@ -197,6 +257,14 @@ export const CHARACTERS = [
     def: 8,
     accent: '#ffd86b',
     portrait: './assets/portraits/silas.jpg',
+    officialCard: './assets/official/chara/cc10_05.swf',
+    officialStand: './assets/official/stand/standchara10.swf',
+    officialCutins: [
+      './assets/official/cutin/cutinchara10_skl00.swf',
+      './assets/official/cutin/cutinchara10_skl01.swf',
+      './assets/official/cutin/cutinchara10_skl02.swf',
+      './assets/official/cutin/cutinchara10_skl03.swf',
+    ],
     quote: '「以聖光之名，封印一切虛妄與罪孽。」',
     skills: [
       {
@@ -227,15 +295,24 @@ export const CHARACTERS = [
   },
   {
     id: 'fenrir',
-    name: '芬里爾',
-    enName: 'FENRIR',
-    title: '蒼狼狂犬戰士',
+    officialNo: '02',
+    name: '艾依查庫',
+    enName: 'IZAC',
+    title: '帝國忠犬狂戰士',
     level: 'L5',
     maxHp: 11,
     atk: 7,
     def: 6,
     accent: '#3fd4c8',
     portrait: './assets/portraits/fenrir.jpg',
+    officialCard: './assets/official/chara/cc02_05.swf',
+    officialStand: './assets/official/stand/standchara02.swf',
+    officialCutins: [
+      './assets/official/cutin/cutinchara02_skl00.swf',
+      './assets/official/cutin/cutinchara02_skl01.swf',
+      './assets/official/cutin/cutinchara02_skl02.swf',
+      './assets/official/cutin/cutinchara02_skl03.swf',
+    ],
     quote: '「傷口越深，我的獠牙就越鋒利！」',
     skills: [
       {
@@ -266,16 +343,25 @@ export const CHARACTERS = [
   },
   {
     id: 'raine',
-    name: '雷恩',
-    enName: 'RAINE',
-    title: '霧巷暗影盜賊',
+    officialNo: '06',
+    name: '庫勒尼西',
+    enName: 'KRONIG',
+    title: '深淵暗影少年',
     level: 'L5',
     maxHp: 9,
     atk: 7,
     def: 5,
     accent: '#48d67a',
     portrait: './assets/portraits/raine.jpg',
-    quote: '「別緊張，等煙散去時一切早就結束了。」',
+    officialCard: './assets/official/chara/cc06_05.swf',
+    officialStand: './assets/official/stand/standchara06.swf',
+    officialCutins: [
+      './assets/official/cutin/cutinchara06_skl00.swf',
+      './assets/official/cutin/cutinchara06_skl01.swf',
+      './assets/official/cutin/cutinchara06_skl02.swf',
+      './assets/official/cutin/cutinchara06_skl03.swf',
+    ],
+    quote: '「別緊張，等黑霧散去時一切早就結束了。」',
     skills: [
       {
         id: 'rai_smoke', name: '狼煙', phase: 'atk', ranges: ['mid', 'long'],
@@ -305,15 +391,24 @@ export const CHARACTERS = [
   },
   {
     id: 'chrono',
-    name: '克羅諾',
-    enName: 'CHRONO',
-    title: '時鐘塔因果魔偶',
+    officialNo: '07',
+    name: '傑多',
+    enName: 'JEAD',
+    title: '因果之輪魔導少年',
     level: 'L5',
     maxHp: 9,
     atk: 6,
     def: 7,
     accent: '#f0b84a',
     portrait: './assets/portraits/chrono.jpg',
+    officialCard: './assets/official/chara/cc07_05.swf',
+    officialStand: './assets/official/stand/standchara07.swf',
+    officialCutins: [
+      './assets/official/cutin/cutinchara07_skl00.swf',
+      './assets/official/cutin/cutinchara07_skl01.swf',
+      './assets/official/cutin/cutinchara07_skl02.swf',
+      './assets/official/cutin/cutinchara07_skl03.swf',
+    ],
     quote: '「時間的齒輪正為你倒轉喔，準備好接受因果了嗎？」',
     skills: [
       {
@@ -345,8 +440,9 @@ export const CHARACTERS = [
   // ==================== EXPANSION ROSTER (9..20 UP TO STACIA 史塔夏!) ====================
   {
     id: 'bella',
-    name: '貝拉',
-    enName: 'BELLA',
+    officialNo: '18',
+    name: '貝琳達',
+    enName: 'BELINDA',
     title: '寒霧亡靈女王',
     level: 'L5',
     maxHp: 10,
@@ -354,6 +450,14 @@ export const CHARACTERS = [
     def: 7,
     accent: '#78d4ff',
     portrait: './assets/portraits/bella.jpg',
+    officialCard: './assets/official/chara/cc18_05.swf',
+    officialStand: './assets/official/stand/standchara18.swf',
+    officialCutins: [
+      './assets/official/cutin/cutinchara18_skl00.swf',
+      './assets/official/cutin/cutinchara18_skl01.swf',
+      './assets/official/cutin/cutinchara18_skl02.swf',
+      './assets/official/cutin/cutinchara18_skl03.swf',
+    ],
     quote: '「在溶魂的冰雨之中，連亡靈都會為之戰慄。」',
     skills: [
       {
@@ -384,8 +488,9 @@ export const CHARACTERS = [
   },
   {
     id: 'margaret',
-    name: '瑪格蕾特',
-    enName: 'MARGARET',
+    officialNo: '15',
+    name: '瑪格莉特',
+    enName: 'MARGUERITE',
     title: '鐘樓審判修女',
     level: 'L5',
     maxHp: 9,
@@ -393,6 +498,14 @@ export const CHARACTERS = [
     def: 6,
     accent: '#e8a254',
     portrait: './assets/portraits/margaret.jpg',
+    officialCard: './assets/official/chara/cc15_05.swf',
+    officialStand: './assets/official/stand/standchara15.swf',
+    officialCutins: [
+      './assets/official/cutin/cutinchara15_skl00.swf',
+      './assets/official/cutin/cutinchara15_skl01.swf',
+      './assets/official/cutin/cutinchara15_skl02.swf',
+      './assets/official/cutin/cutinchara15_skl03.swf',
+    ],
     quote: '「聽見地獄的鐘聲了嗎？那是你的審判時刻。」',
     skills: [
       {
@@ -423,15 +536,24 @@ export const CHARACTERS = [
   },
   {
     id: 'dorothy',
-    name: '多蘿西',
-    enName: 'DOROTHY',
-    title: '猩紅電鋸狂少女',
+    officialNo: '16',
+    name: '多妮妲',
+    enName: 'DONITA',
+    title: '猩紅電鋸超少女',
     level: 'L5',
     maxHp: 9,
     atk: 8,
     def: 5,
     accent: '#ff6ba8',
     portrait: './assets/portraits/dorothy.jpg',
+    officialCard: './assets/official/chara/cc16_05.swf',
+    officialStand: './assets/official/stand/standchara16.swf',
+    officialCutins: [
+      './assets/official/cutin/cutinchara16_skl00.swf',
+      './assets/official/cutin/cutinchara16_skl01.swf',
+      './assets/official/cutin/cutinchara16_skl02.swf',
+      './assets/official/cutin/cutinchara16_skl03.swf',
+    ],
     quote: '「嘻嘻嘻！再多切開一點、再多壞掉一點吧♪」',
     skills: [
       {
@@ -462,8 +584,9 @@ export const CHARACTERS = [
   },
   {
     id: 'archie',
-    name: '亞契',
-    enName: 'ARCHIE',
+    officialNo: '08',
+    name: '阿奇波爾多',
+    enName: 'ARCHIBALD',
     title: '銀彈歷戰老槍手',
     level: 'L5',
     maxHp: 10,
@@ -471,6 +594,14 @@ export const CHARACTERS = [
     def: 6,
     accent: '#48c884',
     portrait: './assets/portraits/archie.jpg',
+    officialCard: './assets/official/chara/cc08_05.swf',
+    officialStand: './assets/official/stand/standchara08.swf',
+    officialCutins: [
+      './assets/official/cutin/cutinchara08_skl00.swf',
+      './assets/official/cutin/cutinchara08_skl01.swf',
+      './assets/official/cutin/cutinchara08_skl02.swf',
+      './assets/official/cutin/cutinchara08_skl03.swf',
+    ],
     quote: '「別跑啊小子，我的銀彈可比風還要快。」',
     skills: [
       {
@@ -501,8 +632,9 @@ export const CHARACTERS = [
   },
   {
     id: 'marcus',
-    name: '馬克斯',
-    enName: 'MARCUS',
+    officialNo: '09',
+    name: '馬庫斯',
+    enName: 'MAX',
     title: '過載魔劍狂戰士',
     level: 'L5',
     maxHp: 11,
@@ -510,6 +642,14 @@ export const CHARACTERS = [
     def: 6,
     accent: '#ff5238',
     portrait: './assets/portraits/marcus.jpg',
+    officialCard: './assets/official/chara/cc09_05.swf',
+    officialStand: './assets/official/stand/standchara09.swf',
+    officialCutins: [
+      './assets/official/cutin/cutinchara09_skl00.swf',
+      './assets/official/cutin/cutinchara09_skl01.swf',
+      './assets/official/cutin/cutinchara09_skl02.swf',
+      './assets/official/cutin/cutinchara09_skl03.swf',
+    ],
     quote: '「燃盡這副軀殼，連同你一起化作灰燼吧！」',
     skills: [
       {
@@ -540,8 +680,9 @@ export const CHARACTERS = [
   },
   {
     id: 'pamela',
-    name: '帕梅拉',
-    enName: 'PAMELA',
+    officialNo: '28',
+    name: '帕茉',
+    enName: 'PALMO',
     title: '白狼聖痕少女',
     level: 'L5',
     maxHp: 10,
@@ -549,6 +690,14 @@ export const CHARACTERS = [
     def: 6,
     accent: '#ffd878',
     portrait: './assets/portraits/pamela.jpg',
+    officialCard: './assets/official/chara/cc28_05.swf',
+    officialStand: './assets/official/stand/standchara28.swf',
+    officialCutins: [
+      './assets/official/cutin/cutinchara28_skl00.swf',
+      './assets/official/cutin/cutinchara28_skl01.swf',
+      './assets/official/cutin/cutinchara28_skl02.swf',
+      './assets/official/cutin/cutinchara28_skl03.swf',
+    ],
     quote: '「森之靈狼啊，請借給我守護與制裁的力量！」',
     skills: [
       {
@@ -579,7 +728,8 @@ export const CHARACTERS = [
   },
   {
     id: 'ada',
-    name: '愛達',
+    officialNo: '20',
+    name: '艾妲',
     enName: 'ADA',
     title: '帝國機甲貴族少女',
     level: 'L5',
@@ -588,6 +738,14 @@ export const CHARACTERS = [
     def: 8,
     accent: '#e08e45',
     portrait: './assets/portraits/ada.jpg',
+    officialCard: './assets/official/chara/cc20_05.swf',
+    officialStand: './assets/official/stand/standchara20.swf',
+    officialCutins: [
+      './assets/official/cutin/cutinchara20_skl00.swf',
+      './assets/official/cutin/cutinchara20_skl01.swf',
+      './assets/official/cutin/cutinchara20_skl02.swf',
+      './assets/official/cutin/cutinchara20_skl03.swf',
+    ],
     quote: '「重裝甲展開完畢——全砲門，準備齊射！」',
     skills: [
       {
@@ -618,8 +776,9 @@ export const CHARACTERS = [
   },
   {
     id: 'milan',
-    name: '米蘭',
-    enName: 'MILAN',
+    officialNo: '25',
+    name: '米利安',
+    enName: 'MILIAN',
     title: '黑衣次元指揮官',
     level: 'L5',
     maxHp: 11,
@@ -627,6 +786,14 @@ export const CHARACTERS = [
     def: 7,
     accent: '#9872ff',
     portrait: './assets/portraits/milan.jpg',
+    officialCard: './assets/official/chara/cc25_05.swf',
+    officialStand: './assets/official/stand/standchara25.swf',
+    officialCutins: [
+      './assets/official/cutin/cutinchara25_skl00.swf',
+      './assets/official/cutin/cutinchara25_skl01.swf',
+      './assets/official/cutin/cutinchara25_skl02.swf',
+      './assets/official/cutin/cutinchara25_skl03.swf',
+    ],
     quote: '「一切混亂都將被黑洞吞噬，化為秩序。」',
     skills: [
       {
@@ -657,7 +824,8 @@ export const CHARACTERS = [
   },
   {
     id: 'walken',
-    name: '華肯',
+    officialNo: '26',
+    name: '沃肯',
     enName: 'WALKEN',
     title: '星幽縫合狂醫博士',
     level: 'L5',
@@ -666,6 +834,14 @@ export const CHARACTERS = [
     def: 7,
     accent: '#5ce09e',
     portrait: './assets/portraits/walken.jpg',
+    officialCard: './assets/official/chara/cc26_05.swf',
+    officialStand: './assets/official/stand/standchara26.swf',
+    officialCutins: [
+      './assets/official/cutin/cutinchara26_skl00.swf',
+      './assets/official/cutin/cutinchara26_skl01.swf',
+      './assets/official/cutin/cutinchara26_skl02.swf',
+      './assets/official/cutin/cutinchara26_skl03.swf',
+    ],
     quote: '「別亂動呀，這台手術只會痛那麼一瞬間。」',
     skills: [
       {
@@ -696,15 +872,24 @@ export const CHARACTERS = [
   },
   {
     id: 'bruno',
-    name: '布魯諾',
-    enName: 'BRUNO',
-    title: '停時懷錶執事',
+    officialNo: '30',
+    name: '布朗寧',
+    enName: 'BROWNING',
+    title: '停時懷錶紳士偵探',
     level: 'L5',
     maxHp: 10,
     atk: 6,
     def: 7,
     accent: '#c49cff',
     portrait: './assets/portraits/bruno.jpg',
+    officialCard: './assets/official/chara/esgaeogiar.swf',
+    officialStand: './assets/official/stand/kvgaleibb.swf',
+    officialCutins: [
+      './assets/official/cutin/cutinchara30_skl00.swf',
+      './assets/official/cutin/cutinchara30_skl01.swf',
+      './assets/official/cutin/cutinchara30_skl02.swf',
+      './assets/official/cutin/cutinchara30_skl03.swf',
+    ],
     quote: '「下午茶的時間到了，請容我暫停這無趣的爭端。」',
     skills: [
       {
@@ -735,7 +920,8 @@ export const CHARACTERS = [
   },
   {
     id: 'rosso',
-    name: '羅素',
+    officialNo: '19',
+    name: '羅索',
     enName: 'ROSSO',
     title: '紅衣超量煉金魔導',
     level: 'L5',
@@ -744,6 +930,14 @@ export const CHARACTERS = [
     def: 6,
     accent: '#ff4438',
     portrait: './assets/portraits/rosso.jpg',
+    officialCard: './assets/official/chara/cc19_05.swf',
+    officialStand: './assets/official/stand/standchara19.swf',
+    officialCutins: [
+      './assets/official/cutin/cutinchara19_skl00.swf',
+      './assets/official/cutin/cutinchara19_skl01.swf',
+      './assets/official/cutin/cutinchara19_skl02.swf',
+      './assets/official/cutin/cutinchara19_skl03.swf',
+    ],
     quote: '「這就是超越極限的煉金真理——超量負荷！」',
     skills: [
       {
@@ -774,15 +968,24 @@ export const CHARACTERS = [
   },
   {
     id: 'stacia',
+    officialNo: '34',
     name: '史塔夏',
     enName: 'STACIA',
-    title: '鐵門巨剪紅瞳修女',
+    title: '鐵門巨剪終焉少女',
     level: 'L5',
     maxHp: 11,
     atk: 9,
     def: 6,
     accent: '#ff2848',
     portrait: './assets/portraits/stacia.jpg',
+    officialCard: './assets/official/chara/cc34_05.swf',
+    officialStand: './assets/official/stand/standchara34.swf',
+    officialCutins: [
+      './assets/official/cutin/cutinchara34_skl00.swf',
+      './assets/official/cutin/cutinchara34_skl01.swf',
+      './assets/official/cutin/cutinchara34_skl02.swf',
+      './assets/official/cutin/cutinchara34_skl03.swf',
+    ],
     quote: '「鐵門已經開啟了呢……接下來，該剪斷哪一根命運之線好呢？」',
     skills: [
       {
@@ -817,49 +1020,63 @@ export const CHARACTERS = [
   },
 ];
 
+// Automatically bind each of the 80 skills to its dedicated official Unlight cut-in SWF!
+for (const c of CHARACTERS) {
+  c.skills.forEach((sk, idx) => {
+    sk.cutinIdx = idx;
+    sk.cutinSwf = c.officialCutins ? c.officialCutins[idx] : null;
+  });
+}
+
 export const CHAR_MAP = Object.fromEntries(CHARACTERS.map((c) => [c.id, c]));
 
 export const SQUAD_PRESETS = [
-  { id: 'stacia',   name: '✂ 命運巨剪隊', ids: ['stacia', 'rosso', 'walken'],   desc: '史塔夏開門巨剪＋羅素超量爆發＋華肯全隊縫合！' },
-  { id: 'imperial', name: '帝國近衛隊',   ids: ['albert', 'valde', 'silas'],    desc: '均衡攻防＋回復封印，最適合新手與長線決戰' },
-  { id: 'crimson',  name: '紅蓮斬殺隊',   ids: ['cain', 'marcus', 'pamela'],    desc: '極致近戰突進＋過載魔劍與白狼聖痕' },
-  { id: 'mystic',   name: '聖域魔導隊',   ids: ['bella', 'margaret', 'bruno'],  desc: '溶魂全體直傷＋地獄鐘破牌＋停時控場' },
+  { id: 'stacia',   name: '✂ 命運巨剪隊', ids: ['stacia', 'rosso', 'walken'],   desc: '史塔夏開門巨剪＋羅索超量爆發＋沃肯全隊縫合！' },
+  { id: 'imperial', name: '帝國近衛隊',   ids: ['albert', 'valde', 'silas'],    desc: '艾伯李斯特＋古魯瓦爾多＋布列依斯，均衡攻防首選' },
+  { id: 'crimson',  name: '紅蓮斬殺隊',   ids: ['cain', 'marcus', 'pamela'],    desc: '弗雷特里西＋馬庫斯＋帕茉，極致近戰連斬與白狼聖痕' },
+  { id: 'mystic',   name: '聖域魔導隊',   ids: ['bella', 'margaret', 'bruno'],  desc: '貝琳達溶魂直傷＋瑪格莉特破牌＋布朗寧停時控場' },
 ];
 
 export const QUESTS = [
   {
-    id: 'q1', num: 'I', name: '霧影古堡前庭', sub: '見習人偶師的試煉',
+    id: 'q1', num: 'I', name: '霧影古堡城門', sub: '見習人偶師的試煉',
     difficulty: '★☆☆☆☆', aiSmart: 0.45, hpBonus: -1,
+    bgSwf: './assets/official/bg/bg_btl00a.swf',
     enemies: ['raine', 'fenrir', 'albert'],
     rewardTitle: '銀月紋章',
   },
   {
-    id: 'q2', num: 'II', name: '血月迴廊', sub: '雙劍與狂犬的截殺',
+    id: 'q2', num: 'II', name: '斬影月光森林', sub: '雙刃與黑太子的截殺',
     difficulty: '★★☆☆☆', aiSmart: 0.62, hpBonus: 0,
+    bgSwf: './assets/official/bg/bg_btl01a.swf',
     enemies: ['cain', 'marcus', 'valde'],
     rewardTitle: '猩紅誓約',
   },
   {
-    id: 'q3', num: 'III', name: '鐘樓審判席', sub: '溶魂冰雨與停時執事',
+    id: 'q3', num: 'III', name: '導都舊城夜巷', sub: '溶魂冰雨與銀彈偵探',
     difficulty: '★★★☆☆', aiSmart: 0.76, hpBonus: 1,
+    bgSwf: './assets/official/bg/bg_btl05a.swf',
     enemies: ['bella', 'bruno', 'archie'],
     rewardTitle: '時之齒輪',
   },
   {
-    id: 'q4', num: 'IV', name: '虛無大聖堂', sub: '黑洞、機甲與縫合狂醫',
+    id: 'q4', num: 'IV', name: '黑月聖堂噴泉', sub: '黑洞、機甲與縫合狂醫',
     difficulty: '★★★★☆', aiSmart: 0.86, hpBonus: 2,
+    bgSwf: './assets/official/bg/bg_btl08a.swf',
     enemies: ['ada', 'milan', 'walken'],
     rewardTitle: '星幽碎片',
   },
   {
-    id: 'q5', num: 'V', name: '蒼白聖女之座', sub: '紅蓮異質與因果終局',
+    id: 'q5', num: 'V', name: '星幽巨石聖域', sub: '暗月異質與因果終局',
     difficulty: '★★★★★', aiSmart: 0.94, hpBonus: 2, bossBoost: true,
+    bgSwf: './assets/official/bg/bg_btl12a.swf',
     enemies: ['valde', 'lilith', 'chrono'],
     rewardTitle: '導都的繼承者',
   },
   {
-    id: 'q6', num: 'VI', name: '鐵門的終焉 · 史塔夏', sub: '終極魔王試煉（R5 史塔夏＋羅素＋瑪格蕾特）',
+    id: 'q6', num: 'VI', name: '鐵門的終焉 · 史塔夏', sub: '終極魔王試煉（R5 史塔夏＋羅索＋瑪格莉特）',
     difficulty: '★★★★★★', aiSmart: 1.0, hpBonus: 3, bossBoost: true,
+    bgSwf: './assets/official/bg/bg_btl04a.swf',
     enemies: ['stacia', 'rosso', 'margaret'],
     rewardTitle: '剪斷命運之人',
   },

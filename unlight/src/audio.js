@@ -552,10 +552,30 @@ export class UnlightAudio {
         this._noise(0.20, 0.11, 0, 1700);
         break;
       case 'dice_roll':
-        for (let i = 0; i < 7; i++) {
-          this._noise(0.04, 0.09, i * 0.048, 1500 + i * 240);
-          this._tone(340 + Math.random() * 260, 190, 0.035, 'square', 0.035, i * 0.048, false);
+        for (let i = 0; i < 8; i++) {
+          this._noise(0.04, 0.09, i * 0.045, 1450 + i * 220);
+          this._tone(340 + Math.random() * 260, 190, 0.035, 'square', 0.035, i * 0.045, false);
         }
+        break;
+      case 'dice_clatter':
+        this._noise(0.032, 0.075, 0, 1700 + Math.random() * 700);
+        this._tone(320 + Math.random() * 240, 160, 0.03, 'triangle', 0.032, 0, false);
+        break;
+      case 'dice_clash':
+        // Metallic sword-vs-shield cancellation clang!
+        this._noise(0.07, 0.11, 0, 3200);
+        this._tone(1280, 740, 0.11, 'triangle', 0.085, 0);
+        this._tone(1820, 1420, 0.09, 'sine', 0.06, 0.015);
+        break;
+      case 'dice_strike':
+        // Crisp single unblocked crimson sword hit!
+        this._noise(0.11, 0.14, 0, 1500);
+        this._tone(480, 115, 0.14, 'sawtooth', 0.10, 0);
+        this._timpani(98, 0.18, 0.13);
+        break;
+      case 'attack_up':
+        this._noise(0.14, 0.10, 0, 2100);
+        this._tone(240, 560, 0.14, 'triangle', 0.075, 0);
         break;
       case 'dice_hit':
         this._noise(0.18, 0.17, 0, 1200);

@@ -51,7 +51,11 @@ function makeFighter(charId, hpBonus = 0, boost = false) {
     atk: tpl.atk + (boost ? 1 : 0),
     def: tpl.def + (boost ? 1 : 0),
     accent: tpl.accent,
+    officialNo: tpl.officialNo,
     portrait: tpl.portrait,
+    officialCard: tpl.officialCard,
+    officialStand: tpl.officialStand,
+    officialCutins: tpl.officialCutins,
     quote: tpl.quote,
     skills: tpl.skills,
     statuses: {}, // { [key]: { turns, val } }

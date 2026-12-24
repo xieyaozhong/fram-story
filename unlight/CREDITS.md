@@ -1,10 +1,24 @@
-# UNLIGHT Tribute — Asset Credits
+# UNLIGHT — Official Asset Attribution & Credits
 
-All character portraits and arena artwork in `unlight/assets/` are **100% original** illustrations created specifically for this non-commercial fan tribute. Zero copyrighted assets from Techway / CPA *Unlight* were ripped or bundled.
+## 1. Official Unlight Graphic Assets (`assets/official/`) — CC BY-ND 4.0
+All files under `unlight/assets/official/` are **100% byte-for-byte unmodified original files** from the official 2019 CPA / Techway *Unlight* open-source image release (`Unlight-Images`), redistributed verbatim under **Creative Commons Attribution-NoDerivatives 4.0 International (CC BY-ND 4.0)**:
 
-| Files | Source |
+- **Copyright Holder / Licensor**: © CPA / Techway (`Unlight-Images`)
+- **License**: [Creative Commons Attribution-NoDerivatives 4.0 International (CC BY-ND 4.0)](https://creativecommons.org/licenses/by-nd/4.0/) (verbatim license text bundled in [`assets/official/LICENSE`](./assets/official/LICENSE))
+- **Modification Statement**: **Zero files in `assets/official/` have been modified, cropped, converted, or altered.** Original `.swf` assets are decoded and displayed at runtime in the user's browser via our client-side SWF player (`src/swfPlayer.js`).
+
+| Directory | Contents (Unmodified Original Files) |
 | --- | --- |
-| `assets/portraits/*.jpg` (20 characters: `albert`..`stacia`) | 20 original dark-Victorian gothic anime character card portraits generated with Nano Banana and sliced/optimized via Python/PIL. |
-| `assets/bg/arena_moonlit.jpg` | Original 16:9 dark-Victorian moonlit gothic cathedral courtyard duel backdrop generated with Nano Banana. |
+| `assets/official/chara/*.swf` | 20 official L5 Character Card SWFs (`cc01_05.swf`..`cc34_05.swf`, `esgaeogiar.swf`) |
+| `assets/official/stand/*.swf` | 20 official Battle Standee SWFs (`standchara01.swf`..`standchara34.swf`, `kvgaleibb.swf`) |
+| `assets/official/cutin/*.swf` | 80 official Skill Cut-In SWFs (`cutincharaXX_skl00.swf`..`skl03.swf`) |
+| `assets/official/tex/*.png` | Official 3D Dice (`dice.png`, `dice_red.png`, `dice_c.png`, `dice_f.png`) & Swallowtail Butterfly Deck (`deck.png`) textures |
+| `assets/official/game/*.swf` | Official 5-color Action Card icons (`acswd`, `acbow`, `acdef`, `acmove`, `acstar`) & Dice Clash icons (`dice_atk`, `dice_def`) |
+| `assets/official/bg/*.swf` | 7 official Unlight Battle Stage SWFs (`bg_btl00a`, `01a`, `04a`, `05a`, `08a`, `09a`, `12a`) |
 
-Audio synthesis (`src/audio.js`) is 100% procedural WebAudio (harpsichord, cello, dice, and UI effects).
+## 2. Official Code & Game Data Reference — MIT License
+Character naming, skill choreography (`FeatScene.as`), standee hit/attack animations (`StandCharaImage.as`), and 4-stage 3D dice clash logic (`DiceObject.as`, `DiceResult.as`) reference the MIT-licensed [`open-unlight/Unlight`](https://github.com/open-unlight/Unlight) release (Copyright © 2019 CPA).
+
+## 3. Fallback Artwork & Procedural Web Audio
+- `assets/portraits/*.jpg` & `assets/bg/arena_moonlit.jpg`: Original dark-Victorian fallback illustrations.
+- `src/audio.js`: 100% original procedural WebAudio baroque gothic symphony & SFX (zero copyrighted audio recordings bundled).

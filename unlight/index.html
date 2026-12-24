@@ -58,8 +58,9 @@
           <div class="quest-list" id="quest-list"></div>
 
           <div class="launch-footer">
-            <div class="launch-tip">💡 戰鬥中點牌中央 <strong>🔄 翻轉</strong>（或右鍵）可 180° 切換雙面數值；湊齊技能條件時黃銅技能銘牌將<strong>綻放金光</strong>！</div>
+            <div class="launch-tip">💡 戰鬥中點牌中央 <strong>🔄 翻轉</strong>（或右鍵）可 180° 切換雙面數值；湊齊技能條件時黃銅技能銘牌將<strong>綻放金光</strong>，發動原版 80 招動態出招立繪！</div>
             <button id="btn-start-duel" class="g-btn g-btn-crimson">⚔ 展開聖域決鬥 (START DUEL)</button>
+            <div class="license-bar">官方原版圖像素材（卡面／立繪／出招特寫／骰面／背景）：© CPA / Techway — Unlight-Images（<a href="https://creativecommons.org/licenses/by-nd/4.0/" target="_blank" rel="noopener noreferrer">CC BY-ND 4.0 原檔無改作呈現</a>）；程式規則：MIT</div>
           </div>
         </section>
       </main>
@@ -114,13 +115,17 @@
           <!-- Left Flank: Authentic Full-Art Unlight Character Card + 4 Sliding Brass Skill Plates -->
           <aside class="ul-char-wing ul-wing-left" id="player-panel"></aside>
 
-          <!-- Center Cathedral Bridge: Standees + Floating Table + Live Floor Dice Tray -->
+          <!-- Center Cathedral Bridge: Official Frameless Transparent Standees + Attack Close-Up + Floating Table + Live 3D Dice Arena -->
           <div class="ul-bridge-center">
-            <!-- Standees Standing Directly on the Moonlit Cobblestones -->
+            <!-- Standees Standing Directly on the Official Unlight Arena Floor (Frameless Transparent Cutout + Ground Shadow!) -->
             <div class="standee-floor range-mid" id="standee-floor">
               <div class="standee standee-player" id="standee-player">
                 <div class="standee-crown hidden" id="crown-player">👑 先攻</div>
-                <div class="standee-frame"><img id="standee-player-img" alt="我方人偶" /></div>
+                <div class="standee-sprite-wrap">
+                  <img id="standee-player-shadow" class="standee-shadow" alt="" aria-hidden="true" />
+                  <img id="standee-player-img" class="standee-body" alt="我方人偶" />
+                </div>
+                <div class="standee-vfx" id="vfx-player"></div>
                 <div class="standee-float" id="float-player"></div>
               </div>
 
@@ -128,8 +133,18 @@
 
               <div class="standee standee-enemy" id="standee-enemy">
                 <div class="standee-crown hidden" id="crown-enemy">👑 先攻</div>
-                <div class="standee-frame"><img id="standee-enemy-img" alt="敵方人偶" /></div>
+                <div class="standee-sprite-wrap">
+                  <img id="standee-enemy-shadow" class="standee-shadow" alt="" aria-hidden="true" />
+                  <img id="standee-enemy-img" class="standee-body" alt="敵方人偶" />
+                </div>
+                <div class="standee-vfx" id="vfx-enemy"></div>
                 <div class="standee-float" id="float-enemy"></div>
+              </div>
+
+              <!-- Authentic Unlight StandChara Attack Close-Up Slide-In Portrait (standcharaXX#upUrl!) -->
+              <div class="attack-closeup hidden" id="attack-closeup">
+                <img id="attack-closeup-img" alt="攻擊特寫立繪" />
+                <div class="attack-closeup-tag" id="attack-closeup-tag">ATTACK!</div>
               </div>
             </div>
 
@@ -154,18 +169,21 @@
               </div>
             </div>
 
-            <!-- Authentic Unlight 3D Physical Tumbling White/Black Dice Directly on the Moonlit Cobblestones! -->
+            <!-- Authentic Unlight 3D Physical Textured Black Sword Attack & White Shield Defense Dice! -->
             <div class="dice-stage-overlay hidden" id="dice-overlay">
               <canvas id="dice-canvas" class="dice-3d-canvas"></canvas>
               <div class="dice-ribbon" id="dice-ribbon">
                 <div class="dr-top">
-                  <span class="dr-side dr-atk" id="dice-atk-label">⬜ ATK 14 · ⚔ 0</span>
-                  <strong class="dr-verdict" id="dice-result">3D 白骰與黑骰翻滾結算中…</strong>
-                  <span class="dr-side dr-def" id="dice-def-label">⬛ DEF 9 · ⛨ 0</span>
+                  <span class="dr-side dr-atk" id="dice-atk-label">⬛ ATK 14 · ⚔ 0</span>
+                  <strong class="dr-verdict" id="dice-result">3D 黑劍攻骰與白盾防骰翻滾結算中…</strong>
+                  <span class="dr-side dr-def" id="dice-def-label">⬜ DEF 9 · ⛨ 0</span>
                 </div>
                 <div class="dr-bottom">
                   <span class="dr-notes" id="dice-notes"></span>
-                  <button id="btn-dice-next" class="g-btn g-btn-sm g-btn-crimson">▶ 繼續下一步</button>
+                  <div class="dr-actions">
+                    <button id="btn-dice-skip" class="g-btn g-btn-sm g-btn-ghost hidden">⚡ 略過演出</button>
+                    <button id="btn-dice-next" class="g-btn g-btn-sm g-btn-crimson">▶ 繼續下一步</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -201,14 +219,25 @@
         </div>
       </footer>
 
-      <!-- Dramatic Full-Width Gothic Skill Cut-In Overlay -->
+      <!-- Dramatic Full-Screen Official Unlight Skill Cut-In Animation (80 Dedicated cutincharaXX_skl0K.swf Artworks!) -->
       <div class="skill-cutin hidden" id="skill-cutin">
-        <div class="cutin-band">
-          <img id="cutin-img" class="cutin-portrait" alt="技能特寫" />
+        <div class="cutin-flash-layer" id="cutin-flash"></div>
+        <div class="cutin-band" id="cutin-band">
+          <div class="cutin-bg-art" id="cutin-bg"></div>
+          <div class="cutin-speedlines"></div>
+          <div class="cutin-sigil" aria-hidden="true">✦</div>
+          <div class="cutin-art-stage">
+            <img id="cutin-ghost" class="cutin-hero-ghost" alt="" aria-hidden="true" />
+            <img id="cutin-img" class="cutin-hero-art" alt="技能出招立繪" />
+          </div>
           <div class="cutin-text">
-            <div class="cutin-char" id="cutin-char">VALDE · 瓦爾德</div>
-            <div class="cutin-name" id="cutin-name">【精神力吸收】</div>
-            <div class="cutin-desc" id="cutin-desc">ATK+9，造成傷害的一半轉化為自身 HP</div>
+            <div class="cutin-meta-row">
+              <span class="cutin-phase-pill" id="cutin-phase">ATTACK SKILL</span>
+              <span class="cutin-char" id="cutin-char">STACIA · 史塔夏</span>
+            </div>
+            <div class="cutin-name" id="cutin-name">【殺戮之蕾】</div>
+            <div class="cutin-rule-bar"></div>
+            <div class="cutin-desc" id="cutin-desc">巨剪絕殺：先造成 2 點直傷＋ATK+11</div>
           </div>
         </div>
       </div>
