@@ -156,6 +156,26 @@ export class MetalSlugAudio {
         this.playTone(980, 0.045, 'square', 0.12, 0, 520);
         this.playNoise(0.035, 3200, 'highpass', 0.16);
         break;
+      case 'crate_break':
+        this.playNoise(0.16, 850, 'bandpass', 0.42);
+        this.playTone(210, 0.12, 'triangle', 0.24, 0, 72);
+        this.playNoise(0.09, 2400, 'highpass', 0.22, 0.04);
+        break;
+      case 'bounce':
+        this.playTone(620, 0.055, 'triangle', 0.18, 0, 310);
+        this.playNoise(0.03, 2800, 'highpass', 0.14);
+        break;
+      case 'warning':
+        this.playTone(440, 0.18, 'sawtooth', 0.22, 0, 880);
+        this.playTone(440, 0.18, 'sawtooth', 0.22, 0.22, 880);
+        break;
+      case 'boss_charge':
+        this.playTone(240, 0.35, 'sawtooth', 0.18, 0, 1120);
+        break;
+      case 'combo':
+        this.playTone(660, 0.06, 'square', 0.16, 0);
+        this.playTone(990, 0.09, 'square', 0.18, 0.05);
+        break;
       case 'enemy_ko':
         this.playTone(380, 0.14, 'sawtooth', 0.18, 0, 120);
         break;
@@ -266,20 +286,29 @@ export class MetalSlugAudio {
       const bNote = tr.bass[idx % tr.bass.length];
 
       if (lNote) {
-        this.playTone(lNote, stepMs / 1000 * 0.85, trackId === 'boss' ? 'sawtooth' : 'square', 0.13, 0, null, this.bgmGain);
+        const leadType = trackId === 'boss' ? 'sawtooth' : 'square';
+        this.playTone(lNote, stepMs / 1000 * 0.85, leadType, 0.12, 0, null, this.bgmGain);
+        // NeoGeo YM2610-style warm brass fifth / octave harmonic double on strong beats!
+        if (idx % 2 === 0) {
+          this.playTone(lNote * (trackId === 'boss' ? 1.498 : 0.5), stepMs / 1000 * 0.72, 'triangle', 0.085, 0, null, this.bgmGain);
+        }
       }
       if (bNote) {
-        this.playTone(bNote, stepMs / 1000 * 0.9, 'sawtooth', 0.18, 0, null, this.bgmGain);
+        this.playTone(bNote, stepMs / 1000 * 0.9, 'sawtooth', 0.17, 0, null, this.bgmGain);
+        if (idx % 4 === 0) {
+          this.playTone(bNote * 0.5, stepMs / 1000 * 0.65, 'sine', 0.14, 0, null, this.bgmGain);
+        }
       }
-      // Arcade Rock Drums (Kick on 0, 4, 6; Snare on 2, 6; Hi-Hat on every step)
+      // Arcade Rock Drums (Punchy Kick, Crisp Snare, Ride/Hi-Hat & Occasional Fill)
       const beat = idx % 8;
       if (beat === 0 || beat === 3 || beat === 4) {
-        this.playTone(130, 0.08, 'sine', 0.28, 0, 38, this.bgmGain);
+        this.playTone(138, 0.085, 'sine', 0.3, 0, 36, this.bgmGain);
       }
-      if (beat === 2 || beat === 6) {
-        this.playNoise(0.08, 1800, 'highpass', 0.22, 0, this.bgmGain);
+      if (beat === 2 || beat === 6 || (idx % 32 === 31)) {
+        this.playNoise(0.09, 1850, 'highpass', 0.24, 0, this.bgmGain);
+        this.playTone(190, 0.05, 'triangle', 0.14, 0, 95, this.bgmGain);
       } else {
-        this.playNoise(0.025, 6000, 'highpass', 0.07, 0, this.bgmGain);
+        this.playNoise(0.025, 6400, 'highpass', 0.075, 0, this.bgmGain);
       }
       this.step++;
     }, stepMs);

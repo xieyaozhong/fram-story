@@ -4,7 +4,7 @@
 
 import {
   HERO_ROSTER, WEAPON_META,
-  drawMissionBackground, drawHero, drawMetalSlug, drawPOW, drawEnemy, drawProp, drawPickup, drawBoss, drawExplosionSprite,
+  drawMissionBackground, drawPlatform, drawHero, drawMetalSlug, drawPOW, drawEnemy, drawCorpse, drawDebris, drawProp, drawPickup, drawBoss, drawExplosionSprite,
 } from './sprites.js';
 import { WORLD_W, WORLD_H, GROUND_Y, MISSIONS } from './levels.js';
 
@@ -59,10 +59,17 @@ export class MetalSlugGame {
     this.grenades = [];
     this.particles = [];
     this.blasts = [];
+    this.corpses = [];
+    this.debris = [];
     this.casings = [];
     this.popups = [];
     this.spawnWaves = [];
     this.bossDeathSeq = 0;
+    this.hitstop = 0;
+    this.screenFlash = 0;
+    this.comboCount = 0;
+    this.comboTimer = 0;
+    this.stepDustCd = 0;
 
     this._raf = null;
     this._lastTs = 0;
@@ -93,9 +100,11 @@ export class MetalSlugGame {
     this.score = Math.floor(this.score * 0.5);
     this.state = 'playing';
     this.player.alive = true;
-    this.player.invuln = 2.6;
-    this.player.y = GROUND_Y - 120;
-    this.player.vy = 0;
+    this.player.invuln = 2.8;
+    this.player.y = GROUND_Y - 145;
+    this.player.vy = 55;
+    this.player.onGround = false;
+    this.player.parachuting = true;
     this.player.weapon = this.hero.startWeapon;
     this.player.ammo = this.hero.startAmmo;
     this.player.bombs = Math.max(this.player.bombs, this.hero.startBombs);
@@ -141,6 +150,7 @@ export class MetalSlugGame {
       alive: true,
       respawnTimer: 0,
       inTank: false,
+      parachuting: false,
     };
 
     // SV-001 Metal Slug Tank parked mid-mission waiting to be boarded!
@@ -173,8 +183,14 @@ export class MetalSlugGame {
     this.grenades = [];
     this.particles = [];
     this.blasts = [];
+    this.corpses = [];
+    this.debris = [];
     this.casings = [];
     this.popups = [];
+    this.hitstop = 0;
+    this.screenFlash = 0;
+    this.comboCount = 0;
+    this.comboTimer = 0;
 
     this.props = this.mission.props.map((pr, i) => ({
       id: i,
@@ -257,7 +273,17 @@ export class MetalSlugGame {
   // ==================== MAIN SIMULATION STEP ====================
   update(dt) {
     this.time += dt;
+    if (this.screenFlash > 0) this.screenFlash = Math.max(0, this.screenFlash - dt * 5.2);
+    if (this.hitstop > 0) {
+      this.hitstop = Math.max(0, this.hitstop - dt);
+      if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 14);
+      return;
+    }
     if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 22);
+    if (this.comboTimer > 0) {
+      this.comboTimer -= dt;
+      if (this.comboTimer <= 0) this.comboCount = 0;
+    }
     if (this.banner) {
       this.banner.timer -= dt;
       if (this.banner.timer <= 0) this.banner = null;
@@ -270,6 +296,9 @@ export class MetalSlugGame {
     this._updatePlayer(dt);
     this._updateTank(dt);
     this._checkSpawns();
+    for (const pr of this.props) {
+      if (pr.hitFlash > 0) pr.hitFlash = Math.max(0, pr.hitFlash - dt);
+    }
     this._updateEnemies(dt);
     this._updateBoss(dt);
     this._updatePOWs(dt);
@@ -306,10 +335,12 @@ export class MetalSlugGame {
           p.alive = true;
           p.inTank = false;
           p.x = Math.max(this.camX + 64, p.x - 30);
-          p.y = GROUND_Y - 125;
+          p.y = GROUND_Y - 145;
           p.vx = 0;
-          p.vy = 0;
-          p.invuln = 2.6;
+          p.vy = 55;
+          p.onGround = false;
+          p.parachuting = true;
+          p.invuln = 2.8;
           p.weapon = this.hero.startWeapon;
           p.ammo = this.hero.startAmmo;
           p.bombs = Math.max(p.bombs, 10);
@@ -445,9 +476,15 @@ export class MetalSlugGame {
       }
     }
 
-    // Physics & jump-through platforms
+    // Physics & jump-through platforms (with iconic gentle parachute glide on respawn!)
     const prevY = p.y;
-    p.vy += GRAVITY * dt;
+    const wasOnGround = p.onGround;
+    if (p.parachuting && (inp.down || inp.fire)) p.parachuting = false;
+    if (p.parachuting) {
+      p.vy = Math.min(82, p.vy + GRAVITY * 0.22 * dt);
+    } else {
+      p.vy += GRAVITY * dt;
+    }
     p.x += p.vx * dt;
     p.y += p.vy * dt;
 
@@ -459,6 +496,7 @@ export class MetalSlugGame {
           p.y = pl.y;
           p.vy = 0;
           p.onGround = true;
+          p.parachuting = false;
           break;
         }
       }
@@ -467,6 +505,16 @@ export class MetalSlugGame {
       p.y = GROUND_Y;
       p.vy = 0;
       p.onGround = true;
+      p.parachuting = false;
+    }
+    // Landing impact dust burst & running footstep dust puffs!
+    if (p.onGround && !wasOnGround) {
+      this._spawnDust(p.x, p.y - 1, 5);
+    }
+    if (this.stepDustCd > 0) this.stepDustCd -= dt;
+    if (p.onGround && Math.abs(p.vx) > 65 && this.stepDustCd <= 0) {
+      this.stepDustCd = 0.13;
+      this._spawnDust(p.x - p.facing * 6, p.y - 1, 2);
     }
 
     // Clamp to camera & stage bounds
@@ -485,8 +533,9 @@ export class MetalSlugGame {
         if (knifeTarget.type === 'pow') {
           this._freePOW(knifeTarget.ref);
         } else {
-          this._damageEnemy(knifeTarget.ref, 12 * this.hero.dmgMult, p.facing);
-          this._spawnSparks(knifeTarget.ref.x, knifeTarget.ref.y - 20, '#ffffff', 6);
+          this._damageEnemy(knifeTarget.ref, 12 * this.hero.dmgMult, p.facing, false, 'knife');
+          this._spawnSparks(knifeTarget.ref.x, knifeTarget.ref.y - 20, '#ffffff', 7);
+          this.hitstop = Math.max(this.hitstop, 0.028);
         }
       } else {
         this._firePlayerWeapon(p);
@@ -592,27 +641,44 @@ export class MetalSlugGame {
   }
 
   _spawnShotgunBlast(x, y, ang, dmg) {
-    // Visual fiery cone particles
-    for (let i = 0; i < 18; i++) {
-      const a = ang + (Math.random() - 0.5) * 0.55;
-      const sp = 140 + Math.random() * 240;
+    // Iconic NeoGeo billowing multi-plume Shotgun cone blast wave!
+    this.blasts.push({
+      x: x + Math.cos(ang) * 28,
+      y: y + Math.sin(ang) * 28,
+      size: 46,
+      life: 0.24,
+      maxLife: 0.24,
+    });
+    this.blasts.push({
+      x: x + Math.cos(ang) * 56,
+      y: y + Math.sin(ang) * 56,
+      size: 60,
+      life: 0.28,
+      maxLife: 0.28,
+    });
+    for (let i = 0; i < 20; i++) {
+      const a = ang + (Math.random() - 0.5) * 0.58;
+      const sp = 140 + Math.random() * 260;
       this.particles.push({
         x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
         size: 5 + Math.random() * 6,
         color: i % 3 === 0 ? '#ffffff' : (i % 2 === 0 ? '#ffe468' : '#ff6818'),
-        life: 0.24 + Math.random() * 0.12, maxLife: 0.36,
+        life: 0.24 + Math.random() * 0.14, maxLife: 0.38,
       });
     }
     const cx = x + Math.cos(ang) * 48;
     const cy = y + Math.sin(ang) * 48;
-    const hitR = 54;
+    const hitR = 56;
 
+    let hitAny = false;
     for (const e of this.enemies) {
       if (!e.alive) continue;
       if (Math.hypot(e.x - cx, (e.y - e.h * 0.5) - cy) < hitR + e.w * 0.4) {
-        this._damageEnemy(e, dmg, Math.cos(ang) >= 0 ? 1 : -1, true);
+        this._damageEnemy(e, dmg, Math.cos(ang) >= 0 ? 1 : -1, true, 'S');
+        hitAny = true;
       }
     }
+    if (hitAny) this.hitstop = Math.max(this.hitstop, 0.032);
     for (const pr of this.props) {
       if (!pr.alive) continue;
       if (Math.hypot(pr.x - cx, (pr.y - pr.h * 0.5) - cy) < hitR + 14) this._damageProp(pr, dmg);
@@ -640,15 +706,23 @@ export class MetalSlugGame {
     tk.wheelPhase += tk.vx * dt * 0.08;
     if (tk.y >= GROUND_Y) { tk.y = GROUND_Y; tk.vy = 0; tk.onGround = true; }
 
-    // Clamp occupied tank
+    // Clamp occupied tank + SV-001 diesel exhaust smoke & tread dust!
     if (tk.occupied) {
       const maxRight = this.camLockX !== null ? this.camLockX + WORLD_W - 26 : this.mission.length - 26;
       tk.x = Math.max(this.camX + 26, Math.min(maxRight, tk.x));
+      if (Math.abs(tk.vx) > 20 && tk.onGround && Math.random() < dt * 18) {
+        this._spawnDust(tk.x - tk.facing * 24, tk.y - 2, 1);
+        this.particles.push({
+          x: tk.x - tk.facing * 20, y: tk.y - 36,
+          vx: -tk.facing * 18 + (Math.random() - 0.5) * 12, vy: -24 - Math.random() * 16,
+          size: 4.5, color: 'rgba(85, 92, 102, 0.58)', life: 0.36, maxLife: 0.36,
+        });
+      }
       // Crush enemy foot soldiers under SV-001 caterpillar treads!!
       if (Math.abs(tk.vx) > 30) {
         for (const e of this.enemies) {
           if (e.alive && !e.isVehicle && Math.abs(e.x - tk.x) < 28 && Math.abs(e.y - tk.y) < 26) {
-            this._damageEnemy(e, 99, tk.facing, true);
+            this._damageEnemy(e, 99, tk.facing, true, 'crush');
           }
         }
       }
@@ -672,7 +746,10 @@ export class MetalSlugGame {
       if (hitSomething || tk.selfDestructTimer <= 0) {
         tk.alive = false;
         this._spawnExplosion(tk.x, tk.y - 24, 2.2, true);
+        this._spawnDebris(tk.x, tk.y - 20, 'metal', 14);
         this.audio.sfx('big_explosion');
+        this.hitstop = 0.055;
+        this.screenFlash = 0.85;
         this.shake = 14;
         // MASSIVE SLUG ATTACK DAMAGE!
         for (const e of this.enemies) {
@@ -838,12 +915,14 @@ export class MetalSlugGame {
       maxHp: this.mission.bossHp,
       hitFlash: 0,
       attackCd: 1.8,
+      telegraph: 0,
       phaseTimer: 0,
       laserCharge: 0,
       laserBeam: 0,
       alive: true,
     };
     this.showBanner('WARNING!!', this.mission.bossName, 2.5, '#ff4838');
+    this.audio.sfx('warning');
     this.audio.playTrack('boss');
     this.audio.announce('Warning!');
     this._emitHud();
@@ -867,7 +946,22 @@ export class MetalSlugGame {
     }
 
     if (b.hitFlash > 0) b.hitFlash -= dt;
+    if (b.telegraph > 0) b.telegraph = Math.max(0, b.telegraph - dt);
     b.phaseTimer += dt;
+
+    // Damaged boss hull emits rising dark battle smoke!
+    if (b.hp < b.maxHp * 0.6 && Math.random() < dt * 11) {
+      this.particles.push({
+        x: b.x + (Math.random() - 0.5) * 76,
+        y: b.y - 45 - Math.random() * 55,
+        vx: (Math.random() - 0.5) * 18,
+        vy: -36 - Math.random() * 28,
+        size: 8 + Math.random() * 6,
+        color: 'rgba(42, 40, 48, 0.72)',
+        life: 0.65,
+        maxLife: 0.65,
+      });
+    }
 
     // Dramatic entrance roll-in
     if (b.x > b.targetX) {
@@ -904,6 +998,10 @@ export class MetalSlugGame {
 
     b.attackCd -= dt;
     const enraged = b.hp < b.maxHp * 0.5;
+    if (b.attackCd <= 0.42 && b.attackCd > 0 && b.telegraph <= 0) {
+      b.telegraph = 0.45;
+      this.audio.sfx('boss_charge');
+    }
     if (b.attackCd <= 0) {
       b.attackCd = enraged ? 1.45 : 1.95;
       const roll = Math.random();
@@ -1065,7 +1163,7 @@ export class MetalSlugGame {
             b.hitIds.add(e.id);
             // Shield trooper resists frontal pistol shots!
             const frontalShield = e.kind === 'shield' && (b.vx * e.facing < 0) && (b.kind === 'pistol' || b.kind === 'H');
-            this._damageEnemy(e, frontalShield ? b.dmg * 0.35 : b.dmg, b.vx >= 0 ? 1 : -1, b.kind === 'F' || b.kind === 'L');
+            this._damageEnemy(e, frontalShield ? b.dmg * 0.35 : b.dmg, b.vx >= 0 ? 1 : -1, b.kind === 'F' || b.kind === 'L', b.kind);
             this._spawnSparks(b.x, b.y, frontalShield ? '#8ae6ff' : '#ffe868', 4);
             if (frontalShield) this.audio.sfx('hit_metal');
             if (!b.pierce) { b.life = 0; break; }
@@ -1156,7 +1254,8 @@ export class MetalSlugGame {
           g.y = GROUND_Y - 1;
           g.vy = -135;
           g.vx *= 0.72;
-          this.audio.sfx('hit_metal');
+          this.audio.sfx('bounce');
+          this._spawnDust(g.x, GROUND_Y - 1, 3);
         } else {
           g.y = GROUND_Y - 4;
           boom = true;
@@ -1191,21 +1290,59 @@ export class MetalSlugGame {
     this.grenades = this.grenades.filter((g) => g.life > 0);
   }
 
-  _damageEnemy(e, dmg, dir = 1, explosive = false) {
+  _damageEnemy(e, dmg, dir = 1, explosive = false, srcKind = 'pistol') {
     if (!e.alive) return;
     e.hp -= dmg;
     e.hitFlash = 0.08;
     if (e.hp <= 0) {
       e.alive = false;
       this.kills++;
+      this.comboCount++;
+      this.comboTimer = 1.65;
       this.addScore(e.score, e.x, e.y - e.h - 4);
-      if (e.isVehicle || explosive) {
-        this._spawnExplosion(e.x, e.y - e.h * 0.5, e.isVehicle ? 1.55 : 0.95, true);
+      if (this.comboCount === 3 || this.comboCount === 5 || this.comboCount === 8) {
+        const tag = this.comboCount >= 8 ? 'UNSTOPPABLE! +1500' : (this.comboCount >= 5 ? 'AWESOME! +1000' : 'GREAT! +500');
+        const bonus = this.comboCount >= 8 ? 1500 : (this.comboCount >= 5 ? 1000 : 500);
+        this.addScore(bonus, this.player.x, this.player.y - 54, tag);
+        this.audio.sfx('combo');
+      }
+      if (e.isVehicle) {
+        this._spawnExplosion(e.x, e.y - e.h * 0.5, 1.55, true);
+        this._spawnDebris(e.x, e.y - e.h * 0.5, 'metal', 10);
         this.audio.sfx('explosion');
-        this.shake = Math.max(this.shake, e.isVehicle ? 6 : 3);
+        this.hitstop = Math.max(this.hitstop, 0.036);
+        this.screenFlash = Math.max(this.screenFlash, 0.35);
+        this.shake = Math.max(this.shake, 6.5);
       } else {
-        this.audio.sfx('enemy_ko');
-        this._spawnSparks(e.x, e.y - 18, '#ff7848', 8);
+        // Dramatic Metal Slug tumbling knockback corpse!
+        const spKey = e.kind === 'shield' ? 'enemy_shield'
+          : e.kind === 'arab' ? 'enemy_arab'
+          : e.kind === 'bazooka' ? 'enemy_bazooka'
+          : 'enemy_rifle';
+        const power = (explosive || srcKind === 'S' || srcKind === 'crush') ? 1.45 : 1.0;
+        this.corpses.push({
+          spriteKey: spKey,
+          commando: e.kind === 'commando',
+          burning: srcKind === 'F',
+          x: e.x,
+          y: e.y - 4,
+          vx: (dir || 1) * (88 + Math.random() * 55) * power,
+          vy: -(135 + Math.random() * 65) * power,
+          rot: 0,
+          vrot: (dir || 1) * (8 + Math.random() * 5),
+          facing: e.facing,
+          bounces: 1,
+          life: 0.85,
+          maxLife: 0.85,
+        });
+        if (explosive) {
+          this._spawnExplosion(e.x, e.y - e.h * 0.5, 0.95, true);
+          this.audio.sfx('explosion');
+          this.shake = Math.max(this.shake, 3);
+        } else {
+          this.audio.sfx('enemy_ko');
+          this._spawnSparks(e.x, e.y - 18, '#ff7848', 8);
+        }
       }
       // Vehicles occasionally drop bonus coins / bombs!
       if (e.isVehicle && Math.random() < 0.65) {
@@ -1225,15 +1362,19 @@ export class MetalSlugGame {
       this.addScore(200, pr.x, pr.y - pr.h);
       if (pr.kind === 'barrel') {
         // Red explosive fuel barrel chain-detonates nearby rebels!!
-        this._spawnExplosion(pr.x, pr.y - 16, 1.6, true);
+        this._spawnExplosion(pr.x, pr.y - 16, 1.65, true);
+        this._spawnDebris(pr.x, pr.y - 16, 'metal', 9);
         this.audio.sfx('big_explosion');
-        this.shake = Math.max(this.shake, 7);
+        this.hitstop = Math.max(this.hitstop, 0.042);
+        this.screenFlash = Math.max(this.screenFlash, 0.5);
+        this.shake = Math.max(this.shake, 7.5);
         for (const e of this.enemies) {
-          if (e.alive && Math.hypot(e.x - pr.x, e.y - pr.y) < 76) this._damageEnemy(e, 34, 1, true);
+          if (e.alive && Math.hypot(e.x - pr.x, e.y - pr.y) < 82) this._damageEnemy(e, 38, e.x >= pr.x ? 1 : -1, true, 'barrel');
         }
       } else {
-        this._spawnExplosion(pr.x, pr.y - pr.h * 0.5, 0.9, false);
-        this.audio.sfx('explosion');
+        this._spawnExplosion(pr.x, pr.y - pr.h * 0.5, 0.85, false);
+        this._spawnDebris(pr.x, pr.y - pr.h * 0.45, 'wood', pr.kind === 'tower' ? 12 : 7);
+        this.audio.sfx('crate_break');
       }
       if (pr.drop) {
         this.pickups.push({ ...pr.drop, x: pr.x, y: pr.y - 16, vy: -140, alive: true });
@@ -1253,8 +1394,11 @@ export class MetalSlugGame {
       this.bossDeathSeq = 2.4;
       this.eBullets = [];
       this.enemies.forEach((e) => { if (e.alive) this._damageEnemy(e, 999, 1, true); });
+      this._spawnDebris(b.x, b.y - 54, 'metal', 18);
       this.addScore(30000, b.x, b.y - 80, '+30,000 BOSS KO!');
       this.audio.sfx('big_explosion');
+      this.hitstop = 0.065;
+      this.screenFlash = 0.92;
       this.shake = 14;
       this._emitHud();
     }
@@ -1405,6 +1549,43 @@ export class MetalSlugGame {
     }
   }
 
+  _spawnDust(x, y, count = 3) {
+    const col = this.mission?.id === 3 ? 'rgba(235, 248, 255, 0.72)'
+      : (this.mission?.id === 2 ? 'rgba(236, 192, 134, 0.65)' : 'rgba(182, 158, 122, 0.62)');
+    for (let i = 0; i < count; i++) {
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 10,
+        y: y - Math.random() * 2,
+        vx: (Math.random() - 0.5) * 44,
+        vy: -12 - Math.random() * 24,
+        size: 3 + Math.random() * 2.5,
+        color: col,
+        life: 0.24 + Math.random() * 0.16,
+        maxLife: 0.4,
+      });
+    }
+  }
+
+  _spawnDebris(x, y, kind = 'metal', count = 8) {
+    const colors = kind === 'metal' ? ['#6e7c8c', '#4c5664', '#9aa8b8', '#d46228'] : ['#b47438', '#8a5222'];
+    for (let i = 0; i < count; i++) {
+      this.debris.push({
+        kind,
+        x: x + (Math.random() - 0.5) * 16,
+        y: y + (Math.random() - 0.5) * 14,
+        vx: (Math.random() - 0.5) * 210,
+        vy: -(120 + Math.random() * 170),
+        w: kind === 'wood' ? (7 + Math.random() * 7) : (5 + Math.random() * 6),
+        h: kind === 'wood' ? 3 : (4 + Math.random() * 4),
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 18,
+        color: colors[i % colors.length],
+        bounces: 1,
+        life: 0.9 + Math.random() * 0.45,
+      });
+    }
+  }
+
   _spawnCasing(x, y, dir) {
     this.casings.push({
       x, y, vx: dir * (40 + Math.random() * 45), vy: -(75 + Math.random() * 45), life: 0.7,
@@ -1414,6 +1595,72 @@ export class MetalSlugGame {
   _updateParticles(dt) {
     for (const bl of this.blasts) bl.life -= dt;
     this.blasts = this.blasts.filter((b) => b.life > 0);
+
+    for (const c of this.corpses) {
+      c.life -= dt;
+      c.vy += GRAVITY * 0.85 * dt;
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      c.rot += c.vrot * dt;
+      if (c.burning && Math.random() < dt * 20) {
+        this.particles.push({
+          x: c.x, y: c.y - 12, vx: (Math.random() - 0.5) * 18, vy: -35,
+          size: 5, color: Math.random() < 0.5 ? '#ff7818' : '#ffe858', life: 0.25, maxLife: 0.25,
+        });
+      }
+      if (c.y >= GROUND_Y) {
+        c.y = GROUND_Y;
+        if (c.bounces > 0) {
+          c.bounces--;
+          c.vy = -c.vy * 0.36;
+          c.vx *= 0.55;
+          c.vrot *= 0.5;
+          this._spawnDust(c.x, GROUND_Y - 1, 3);
+        } else {
+          c.vy = 0;
+          c.vx *= 0.82;
+          c.vrot *= 0.7;
+        }
+      }
+    }
+    this.corpses = this.corpses.filter((c) => c.life > 0);
+
+    for (const d of this.debris) {
+      d.life -= dt;
+      d.vy += GRAVITY * 0.88 * dt;
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.rot += d.vrot * dt;
+      if (d.kind === 'metal' && Math.random() < dt * 10) {
+        this.particles.push({
+          x: d.x, y: d.y, vx: 0, vy: -14, size: 3.5,
+          color: 'rgba(62, 60, 68, 0.55)', life: 0.28, maxLife: 0.28,
+        });
+      }
+      if (d.y >= GROUND_Y) {
+        d.y = GROUND_Y;
+        if (d.bounces > 0) {
+          d.bounces--;
+          d.vy = -Math.abs(d.vy) * 0.42;
+          d.vx *= 0.65;
+        } else {
+          d.vy = 0;
+          d.vx *= 0.8;
+          d.vrot = 0;
+        }
+      }
+    }
+    this.debris = this.debris.filter((d) => d.life > 0);
+
+    for (const g of this.grenades) {
+      if (Math.random() < dt * 26) {
+        this.particles.push({
+          x: g.x, y: g.y, vx: 0, vy: -6, size: g.kind === 'shell' ? 4 : 2.6,
+          color: g.kind === 'shell' ? 'rgba(255, 224, 128, 0.68)' : 'rgba(225, 232, 236, 0.5)',
+          life: 0.2, maxLife: 0.2,
+        });
+      }
+    }
 
     for (const pt of this.particles) {
       pt.life -= dt;
@@ -1467,6 +1714,9 @@ export class MetalSlugGame {
       tankHp: this.tank?.alive ? this.tank.hp : 0,
       tankMaxHp: this.tank?.maxHp || 3,
       pows: this.missionPows,
+      progress: this.mission ? Math.max(0, Math.min(1, (p?.x || 0) / Math.max(1, this.mission.bossX))) : 0,
+      tankProgress: this.mission ? (this.mission.tankSpawnX / Math.max(1, this.mission.bossX)) : 0.45,
+      tankAlive: !!this.tank?.alive,
       boss: this.boss?.alive ? { name: this.boss.name, hp: this.boss.hp, maxHp: this.boss.maxHp } : null,
     });
   }
@@ -1498,18 +1748,13 @@ export class MetalSlugGame {
     ctx.save();
     ctx.translate(-Math.round(this.camX), 0);
 
-    // 2. Elevated Jump-Through Platforms
+    // 2. Elevated Jump-Through Platforms (Mission-Themed Beveled Timber / Sandstone / Icy Girder!)
     for (const pl of this.mission.platforms) {
-      ctx.fillStyle = '#181410';
-      ctx.fillRect(pl.x - 1, pl.y - 1, pl.w + 2, 10);
-      ctx.fillStyle = this.mission.id === 3 ? '#5a6e86' : '#8a582e';
-      ctx.fillRect(pl.x, pl.y, pl.w, 8);
-      ctx.fillStyle = this.mission.id === 3 ? '#c6e2f8' : '#c89254';
-      ctx.fillRect(pl.x, pl.y, pl.w, 3);
+      drawPlatform(ctx, pl, this.mission.id);
     }
 
-    // 3. Destructible Props
-    for (const pr of this.props) if (pr.alive) drawProp(ctx, pr);
+    // 3. Destructible 16-Bit NeoGeo Props
+    for (const pr of this.props) if (pr.alive) drawProp(ctx, pr, this.time);
 
     // 4. P.O.W.s & Item Pickups
     for (const pw of this.pows) if (pw.alive) drawPOW(ctx, pw, this.time);
@@ -1532,22 +1777,24 @@ export class MetalSlugGame {
       }
     }
 
-    // 6. Rebel Army Enemies
+    // 6. Rebel Army Enemies + Knocked-Back Corpses & Tumbling Debris!
+    for (const c of this.corpses) drawCorpse(ctx, c);
     for (const e of this.enemies) if (e.alive) drawEnemy(ctx, e, this.time);
+    for (const d of this.debris) drawDebris(ctx, d);
 
     // 7. SV-001 Metal Slug Tank & Hero!
     if (this.tank && this.tank.alive) {
-      drawMetalSlug(ctx, this.tank, this.time);
-      // Floating "PRESS JUMP / SLUG!" prompt when parked nearby!
-      if (!this.tank.occupied && !this.tank.selfDestruct && this.player.alive && Math.abs(this.player.x - this.tank.x) < 62) {
+      const nearTank = !this.tank.occupied && !this.tank.selfDestruct && this.player.alive && Math.abs(this.player.x - this.tank.x) < 62;
+      drawMetalSlug(ctx, this.tank, this.time, nearTank);
+      if (nearTank) {
         const blink = Math.floor(this.time * 6) % 2 === 0;
         if (blink) {
           ctx.fillStyle = '#141218';
-          ctx.fillRect(this.tank.x - 28, this.tank.y - 56, 56, 12);
+          ctx.fillRect(this.tank.x - 28, this.tank.y - 58, 56, 12);
           ctx.fillStyle = '#ffe862';
           ctx.font = '900 8px monospace';
           ctx.textAlign = 'center';
-          ctx.fillText('IN! SV-001', this.tank.x, this.tank.y - 47);
+          ctx.fillText('IN! SV-001', this.tank.x, this.tank.y - 49);
         }
       }
     }
@@ -1555,55 +1802,88 @@ export class MetalSlugGame {
       drawHero(ctx, this.player, this.time);
     }
 
-    // 8. Spent Brass Shell Casings
-    ctx.fillStyle = '#ffe068';
-    for (const c of this.casings) ctx.fillRect(Math.round(c.x), Math.round(c.y), 2, 2);
+    // 8. Spent Brass Shell Casings (with warm metallic glint!)
+    for (const c of this.casings) {
+      ctx.fillStyle = '#52340a';
+      ctx.fillRect(Math.round(c.x) - 1, Math.round(c.y) - 1, 4, 3);
+      ctx.fillStyle = '#ffe878';
+      ctx.fillRect(Math.round(c.x), Math.round(c.y), 2, 1.5);
+    }
 
-    // 9. Player & Enemy Projectiles + Grenades
+    // 9. High-Contrast NeoGeo Player & Enemy Projectiles + Grenades
     for (const b of this.pBullets) {
       ctx.save();
       ctx.translate(Math.round(b.x), Math.round(b.y));
       ctx.rotate(b.ang);
       if (b.kind === 'L') {
-        ctx.fillStyle = '#3ce6ff'; ctx.fillRect(-16, -3, 32, 6);
-        ctx.fillStyle = '#ffffff'; ctx.fillRect(-14, -1, 28, 2);
+        ctx.fillStyle = 'rgba(56, 232, 255, 0.35)'; ctx.fillRect(-20, -5, 40, 10);
+        ctx.fillStyle = '#3ce6ff'; ctx.fillRect(-18, -3, 36, 6);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(-16, -1, 32, 2);
       } else if (b.kind === 'F') {
-        const s = 6 + (0.55 - b.life) * 14;
-        ctx.fillStyle = '#ff6818'; ctx.fillRect(-s / 2, -s / 2, s, s);
-        ctx.fillStyle = '#ffe868'; ctx.fillRect(-s / 4, -s / 4, s / 2, s / 2);
+        const s = 12 + (0.55 - b.life) * 26;
+        drawExplosionSprite(ctx, 0, 0, s, 0.92);
       } else if (b.kind === 'R') {
-        ctx.fillStyle = '#14161a'; ctx.fillRect(-8, -4, 16, 8);
+        // Thruster flame cone + detailed finned rocket warhead
+        ctx.fillStyle = '#ff7818'; ctx.fillRect(-14, -2, 6, 4);
+        ctx.fillStyle = '#fff082'; ctx.fillRect(-11, -1, 4, 2);
+        ctx.fillStyle = '#14161a'; ctx.fillRect(-8, -4, 17, 8);
         ctx.fillStyle = '#d4dce6'; ctx.fillRect(-7, -3, 12, 6);
         ctx.fillStyle = '#e83024'; ctx.fillRect(4, -3, 4, 6);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(-5, -2, 8, 1);
+      } else if (b.kind === 'H' || b.kind === 'vulcan') {
+        // Iconic NeoGeo elongated tapered golden Heavy Machine Gun tracer!
+        ctx.fillStyle = 'rgba(255, 112, 24, 0.85)'; ctx.fillRect(-10, -2.5, 17, 5);
+        ctx.fillStyle = '#ffe458'; ctx.fillRect(-7, -1.5, 14, 3);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(-1, -1, 7, 2);
       } else {
+        ctx.fillStyle = '#18100a'; ctx.fillRect(-6, -3, 12, 6);
         ctx.fillStyle = '#ff9820'; ctx.fillRect(-5, -2, 10, 4);
-        ctx.fillStyle = '#fff8c8'; ctx.fillRect(-3, -1, 7, 2);
+        ctx.fillStyle = '#fff8c8'; ctx.fillRect(-2, -1, 6, 2);
       }
       ctx.restore();
     }
 
     for (const g of this.grenades) {
-      ctx.fillStyle = '#14161c';
-      ctx.fillRect(Math.round(g.x) - 4, Math.round(g.y) - 4, 8, 8);
-      ctx.fillStyle = g.kind === 'shell' ? '#ffe048' : '#58823c';
-      ctx.fillRect(Math.round(g.x) - 3, Math.round(g.y) - 3, 6, 6);
+      ctx.save();
+      ctx.translate(Math.round(g.x), Math.round(g.y));
+      ctx.rotate(this.time * (g.kind === 'shell' ? 4 : 14));
+      if (g.kind === 'shell') {
+        ctx.fillStyle = '#141418'; ctx.fillRect(-6, -4, 12, 8);
+        ctx.fillStyle = '#ffe048'; ctx.fillRect(-5, -3, 10, 6);
+        ctx.fillStyle = '#fff8c8'; ctx.fillRect(-3, -2, 6, 2);
+      } else {
+        ctx.fillStyle = '#141c12'; ctx.fillRect(-4, -5, 8, 9);
+        ctx.fillStyle = '#5c8a3c'; ctx.fillRect(-3, -3, 6, 6);
+        ctx.fillStyle = '#a4d86c'; ctx.fillRect(-2, -2, 2, 3);
+        ctx.fillStyle = '#ffe468'; ctx.fillRect(-1, -5, 2, 2); // pin lever
+      }
+      ctx.restore();
     }
 
     for (const eb of this.eBullets) {
       const rx = Math.round(eb.x), ry = Math.round(eb.y);
+      const pulse = Math.floor(this.time * 24) % 2 === 0;
       if (eb.kind === 'plasma') {
-        ctx.fillStyle = '#48f0ff'; ctx.fillRect(rx - 4, ry - 4, 8, 8);
-        ctx.fillStyle = '#ffffff'; ctx.fillRect(rx - 2, ry - 2, 4, 4);
+        ctx.fillStyle = '#0e1824';
+        ctx.beginPath(); ctx.arc(rx, ry, 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = pulse ? '#48f0ff' : '#92ffff';
+        ctx.beginPath(); ctx.arc(rx, ry, 4.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(rx - 1.5, ry - 1.5, 3, 3);
       } else if (eb.kind === 'flame') {
-        ctx.fillStyle = '#ff5418'; ctx.fillRect(rx - 6, ry - 6, 12, 12);
-        ctx.fillStyle = '#ffe868'; ctx.fillRect(rx - 3, ry - 3, 6, 6);
+        drawExplosionSprite(ctx, rx, ry, 18, 0.94);
       } else if (eb.kind === 'bomb' || eb.kind === 'shell' || eb.kind === 'roller' || eb.kind === 'rocket') {
-        ctx.fillStyle = '#141418'; ctx.fillRect(rx - 5, ry - 5, 10, 10);
-        ctx.fillStyle = '#ff6820'; ctx.fillRect(rx - 4, ry - 4, 8, 8);
-        ctx.fillStyle = '#fff088'; ctx.fillRect(rx - 2, ry - 2, 4, 4);
+        ctx.fillStyle = '#141418';
+        ctx.beginPath(); ctx.arc(rx, ry, 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = pulse ? '#ff5818' : '#ff9c24';
+        ctx.beginPath(); ctx.arc(rx, ry, 4.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff6b0'; ctx.fillRect(rx - 1.5, ry - 1.5, 3, 3);
       } else {
-        ctx.fillStyle = '#ff2828'; ctx.fillRect(rx - 3, ry - 3, 6, 6);
-        ctx.fillStyle = '#fff6b8'; ctx.fillRect(rx - 1, ry - 1, 2, 2);
+        // High-contrast pulsing NeoGeo enemy bullet orb (impossible to lose against background!)
+        ctx.fillStyle = '#1a0608';
+        ctx.beginPath(); ctx.arc(rx, ry, 4.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = pulse ? '#ff2a24' : '#ff8c28';
+        ctx.beginPath(); ctx.arc(rx, ry, 3.0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(rx - 1, ry - 1, 2, 2);
       }
     }
 
@@ -1635,18 +1915,33 @@ export class MetalSlugGame {
 
     ctx.restore(); // end world space
 
-    // 11. Flashing Arcade `GO >>>` Arrow!
-    if (this.goArrowTimer > 0 && Math.floor(this.time * 8) % 2 === 0) {
+    // 11. Flashing Iconic NeoGeo `GO >>>` Chevron Arrow!
+    if (this.goArrowTimer > 0 && Math.floor(this.time * 7) % 2 === 0) {
       ctx.save();
-      ctx.translate(WORLD_W - 58, 74);
+      const nudge = Math.sin(this.time * 16) * 4;
+      ctx.translate(WORLD_W - 64 + nudge, 74);
       ctx.fillStyle = '#180c08';
-      ctx.fillRect(-10, -14, 58, 28);
-      ctx.fillStyle = '#ff3a28';
-      ctx.fillRect(-8, -12, 54, 24);
+      ctx.beginPath();
+      ctx.moveTo(-12, -13); ctx.lineTo(34, -13); ctx.lineTo(34, -20); ctx.lineTo(54, 0); ctx.lineTo(34, 20); ctx.lineTo(34, 13); ctx.lineTo(-12, 13);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#e82e24';
+      ctx.beginPath();
+      ctx.moveTo(-10, -11); ctx.lineTo(35, -11); ctx.lineTo(35, -17); ctx.lineTo(51, 0); ctx.lineTo(35, 17); ctx.lineTo(35, 11); ctx.lineTo(-10, 11);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#ffe848';
-      ctx.font = '900 16px monospace';
+      ctx.font = '900 15px monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('GO>>>', 19, 6);
+      ctx.fillText('GO!', 16, 5);
+      ctx.restore();
+    }
+
+    // 11B. Subtle Warm Blast Screen Flash Frame
+    if (this.screenFlash > 0) {
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 244, 200, ${(this.screenFlash * 0.28).toFixed(3)})`;
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
       ctx.restore();
     }
 
@@ -1663,12 +1958,16 @@ export class MetalSlugGame {
       ctx.fillRect(0, by + 42, WORLD_W, 2);
       ctx.textAlign = 'center';
       ctx.font = '900 20px monospace';
-      ctx.fillStyle = '#140808';
-      ctx.fillText(this.banner.title, WORLD_W / 2 + 2, by + 24);
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = '#140808';
+      ctx.strokeText(this.banner.title, WORLD_W / 2, by + 22);
       ctx.fillStyle = this.banner.color;
       ctx.fillText(this.banner.title, WORLD_W / 2, by + 22);
       if (this.banner.sub) {
         ctx.font = '700 9.5px sans-serif';
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#140808';
+        ctx.strokeText(this.banner.sub, WORLD_W / 2, by + 36);
         ctx.fillStyle = '#fff6dc';
         ctx.fillText(this.banner.sub, WORLD_W / 2, by + 36);
       }

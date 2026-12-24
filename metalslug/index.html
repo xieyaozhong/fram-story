@@ -21,6 +21,7 @@
       <div class="bar-right">
         <button id="btn-pause" class="a-btn" title="暫停 (P)">⏸ 暫停</button>
         <button id="btn-mute" class="a-btn" title="音效開關">🔊 音效</button>
+        <button id="btn-crt" class="a-btn" title="切換街機 CRT 掃描線">📺 CRT</button>
         <button id="btn-home" class="a-btn" title="回角色選單">🎖 選角</button>
         <nav class="portal-nav" aria-label="遊戲傳送門">
           <a class="p-pill p-farm" href="../" target="_blank" rel="noopener noreferrer">🌱 牧場</a>
@@ -36,8 +37,8 @@
     <!-- Main NeoGeo 16:9 Stage Viewport + Overlaid Arcade HUD -->
     <main class="stage-shell">
       <div class="cabinet-frame">
-        <canvas id="game-canvas" width="480" height="270"></canvas>
-        <div class="crt-scanlines" aria-hidden="true"></div>
+        <canvas id="game-canvas" width="960" height="540"></canvas>
+        <div class="crt-scanlines" id="crt-scanlines" aria-hidden="true"></div>
 
         <!-- Authentic NeoGeo Top-In-Canvas HUD -->
         <div class="neogeo-hud hidden" id="neogeo-hud">
@@ -62,6 +63,13 @@
             <div class="hud-timer-box">
               <span class="timer-lbl">TIME</span>
               <strong id="hud-time">60</strong>
+            </div>
+            <div class="hud-stage-prog" id="hud-stage-prog" title="戰線推進進度">
+              <div class="stage-prog-track">
+                <div class="stage-prog-fill" id="hud-prog-fill"></div>
+                <span class="stage-pip pip-tank" id="hud-prog-tank" title="SV-001 戰車空投點"></span>
+                <span class="stage-pip pip-boss" title="關卡魔王"></span>
+              </div>
             </div>
           </div>
 
@@ -171,7 +179,7 @@
       <div class="action-cluster">
         <button type="button" class="tp-act tp-bomb" data-key="bomb"><b>BOMB</b><span>手榴彈</span></button>
         <button type="button" class="tp-act tp-jump" data-key="jump"><b>JUMP</b><span>跳／上車</span></button>
-        <button type="button" class="tp-act tp-fire" data-key="fire"><b>FIRE</b><span>射擊／刀</span></button>
+        <button type="button" class="tp-act tp-fire" id="btn-touch-fire" data-key="fire"><b>FIRE</b><span>射擊／刀</span></button>
       </div>
     </footer>
   </div>

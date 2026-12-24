@@ -98,6 +98,7 @@ button, a { touch-action: manipulation; }
 }
 .a-btn:hover { filter: brightness(1.18); border-color: var(--gold); }
 .a-btn:active { transform: scale(0.96); }
+.a-btn.is-off { opacity: 0.62; border-color: #54606e; }
 .a-btn-lg { font-size: 13px; padding: 8px 14px; }
 
 .portal-nav { display: flex; align-items: center; gap: 4px; margin-left: 4px; }
@@ -153,15 +154,19 @@ button, a { touch-action: manipulation; }
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: repeating-linear-gradient(
-    0deg,
-    rgba(0, 0, 0, 0.13) 0px,
-    rgba(0, 0, 0, 0.13) 1px,
-    transparent 1px,
-    transparent 3px
-  );
+  background:
+    radial-gradient(ellipse at center, transparent 62%, rgba(0, 0, 0, 0.32) 100%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.14) 0px,
+      rgba(0, 0, 0, 0.14) 1px,
+      transparent 1px,
+      transparent 3px
+    );
   z-index: 2;
+  transition: opacity 0.2s ease;
 }
+.crt-scanlines.crt-off { opacity: 0; }
 
 /* ==================== IN-CANVAS AUTHENTIC NEOGEO ARCADE HUD ==================== */
 .neogeo-hud {
@@ -251,6 +256,37 @@ button, a { touch-action: manipulation; }
   color: #fff6b8;
   text-shadow: 2px 2px 0 #180804;
 }
+.hud-stage-prog {
+  width: 112px;
+  padding: 2px 4px;
+  border-radius: 999px;
+  background: rgba(12, 16, 22, 0.78);
+  border: 1px solid rgba(255, 224, 82, 0.42);
+}
+.stage-prog-track {
+  position: relative;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+}
+.stage-prog-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #62e878, #ffe452, #ff6228);
+  transition: width 0.12s linear;
+}
+.stage-pip {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid #10141c;
+}
+.pip-tank { left: 46%; background: #5eeeff; box-shadow: 0 0 5px #5eeeff; }
+.pip-boss { left: 97%; background: #ff4238; box-shadow: 0 0 5px #ff4238; }
 
 .hud-hi { text-align: right; }
 .lbl-hi { display: block; font-family: 'Black Ops One', monospace; font-size: 11px; color: #ff8c52; text-shadow: 1px 1px 0 #000; }
@@ -274,8 +310,24 @@ button, a { touch-action: manipulation; }
 .boss-bar-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 900; margin-bottom: 4px; }
 .boss-tag { color: #ff5c44; letter-spacing: 1px; }
 .boss-name { color: #ffe88c; }
-.boss-hp-track { height: 10px; background: #1e0c10; border: 1px solid #ff9478; border-radius: 4px; overflow: hidden; }
+.boss-hp-track {
+  position: relative;
+  height: 11px;
+  background: #1e0c10;
+  border: 1px solid #ff9478;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.boss-hp-track::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0, transparent 24%, rgba(16, 6, 8, 0.45) 24%, rgba(16, 6, 8, 0.45) 25%);
+  pointer-events: none;
+}
 .boss-hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff2828, #ff9e24, #ffe858); transition: width 0.12s linear; }
+.boss-bar.enraged { border-color: #ffe052; box-shadow: 0 0 22px rgba(255, 68, 36, 0.78); }
+.boss-bar.enraged .boss-hp-fill { background: linear-gradient(90deg, #ff1828, #ff5818, #fff278); }
 
 /* ==================== TITLE & 4-HERO BARRACKS OVERLAYS ==================== */
 .overlay-screen {
@@ -569,6 +621,7 @@ button, a { touch-action: manipulation; }
   .hud-chip { font-size: 9px; padding: 1px 4px; }
   .hud-timer-box { padding: 1px 7px; }
   .hud-timer-box strong { font-size: 16px; }
+  .hud-stage-prog { width: 78px; }
   .val-hi { font-size: 12px; }
   .lbl-hi { font-size: 9px; }
 

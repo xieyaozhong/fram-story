@@ -15,12 +15,16 @@ const hudArms = $('hud-arms');
 const hudBombs = $('hud-bombs');
 const hudPows = $('hud-pows');
 const hudTime = $('hud-time');
+const hudProgFill = $('hud-prog-fill');
+const hudProgTank = $('hud-prog-tank');
 const hudMissionPill = $('hud-mission-pill');
 const hudTankBar = $('hud-tank-bar');
 const hudTankFill = $('hud-tank-fill');
 const bossBar = $('boss-bar');
 const bossName = $('boss-name');
 const bossHpFill = $('boss-hp-fill');
+const crtLayer = $('crt-scanlines');
+const btnCrt = $('btn-crt');
 
 const titleOverlay = $('title-overlay');
 const pauseOverlay = $('pause-overlay');
@@ -28,6 +32,7 @@ const clearOverlay = $('clear-overlay');
 const gameoverOverlay = $('gameover-overlay');
 const heroGrid = $('hero-grid');
 const btnTouchSlug = $('btn-touch-slug');
+const btnTouchFire = $('btn-touch-fire');
 const touchWeaponName = $('touch-weapon-name');
 
 const audio = new MetalSlugAudio();
@@ -47,6 +52,13 @@ const game = new MetalSlugGame(canvas, audio, {
     hudPows.textContent = `POW ${h.pows}`;
     hudTime.textContent = String(h.time).padStart(2, '0');
     if (h.mission) hudMissionPill.textContent = `${h.mission.code} · ${h.mission.name}`;
+    if (hudProgFill && typeof h.progress === 'number') {
+      hudProgFill.style.width = `${Math.max(0, Math.min(100, h.progress * 100))}%`;
+    }
+    if (hudProgTank && typeof h.tankProgress === 'number') {
+      hudProgTank.style.left = `${Math.max(5, Math.min(92, h.tankProgress * 100))}%`;
+      hudProgTank.style.opacity = h.tankAlive ? '1' : '0.32';
+    }
 
     if (h.inTank) {
       hudTankBar.classList.remove('hidden');
@@ -58,13 +70,20 @@ const game = new MetalSlugGame(canvas, audio, {
     if (h.boss) {
       bossBar.classList.remove('hidden');
       bossName.textContent = h.boss.name;
-      bossHpFill.style.width = `${Math.max(0, (h.boss.hp / h.boss.maxHp) * 100)}%`;
+      const ratio = Math.max(0, h.boss.hp / h.boss.maxHp);
+      bossHpFill.style.width = `${ratio * 100}%`;
+      bossBar.classList.toggle('enraged', ratio < 0.5);
     } else {
       bossBar.classList.add('hidden');
+      bossBar.classList.remove('enraged');
     }
 
     if (touchWeaponName) {
       touchWeaponName.textContent = h.inTank ? 'SV-001 VULCAN' : `${wm.name}${h.weapon === 'pistol' ? '' : ` (${h.ammo})`}`;
+      touchWeaponName.style.color = h.inTank ? '#8beeff' : wm.color;
+    }
+    if (btnTouchFire) {
+      btnTouchFire.style.borderColor = h.inTank ? '#8beeff' : wm.color;
     }
     if (btnTouchSlug) {
       const showSlug = h.inTank || h.nearTank;
@@ -180,7 +199,27 @@ $('btn-mute').onclick = () => {
   audio.unlock();
   const m = audio.toggleMute();
   $('btn-mute').textContent = m ? '🔇 靜音' : '🔊 音效';
+  $('btn-mute').classList.toggle('is-off', m);
 };
+
+// CRT Scanlines Toggle (saved in localStorage)
+let crtEnabled = true;
+try { crtEnabled = localStorage.getItem('metalslug_crt_v1') !== '0'; } catch {}
+function applyCrtState() {
+  if (crtLayer) crtLayer.classList.toggle('crt-off', !crtEnabled);
+  if (btnCrt) {
+    btnCrt.classList.toggle('is-off', !crtEnabled);
+    btnCrt.textContent = crtEnabled ? '📺 CRT' : '📺 原畫';
+  }
+}
+applyCrtState();
+if (btnCrt) {
+  btnCrt.onclick = () => {
+    crtEnabled = !crtEnabled;
+    try { localStorage.setItem('metalslug_crt_v1', crtEnabled ? '1' : '0'); } catch {}
+    applyCrtState();
+  };
+}
 
 // ==================== KEYBOARD CONTROLS ====================
 const KEY_MAP = {
