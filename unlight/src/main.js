@@ -61,6 +61,8 @@ function persistSave() {
 let activeTab = 'deck'; // deck | map | gacha
 let inspectedId = save.deck[0] || 'stacia';
 let globalLevelHighlight = null; // last clicked global level pill (e.g. 'R3')
+let rosterEraFilter = 'all'; // all | 1-20 | 21-40 | 41-60 | 61-77 | deck
+let rosterSearchQuery = '';
 let modalCharId = null;
 let modalLevel = 'L5';
 let activeMapRegionId = save.questId && QUEST_MAPS.some((m) => m.id === save.questId) ? save.questId : 'q1';
@@ -84,6 +86,9 @@ const walletFrags = $('wallet-frags');
 // Deck & Armory DOM
 const presetRow = $('preset-row');
 const selectedStrip = $('selected-strip');
+const rosterSearchInput = $('roster-search');
+const eraTabs = $('era-tabs');
+const rosterCountLbl = $('roster-count-lbl');
 const globalLevelBar = $('global-level-bar');
 const rosterGrid = $('roster-grid');
 const charInspector = $('char-inspector');
@@ -210,14 +215,91 @@ const officialBgUrls = new Map();      // swfUrl -> ObjectURL (bg_btl*a.swf)
 const officialLandUrls = new Map();    // landKey -> ObjectURL (land_*.swf)
 const officialPawnUrls = new Map();    // officialNo -> ObjectURL (unit_charaXX.swf)
 const officialWeaponUrls = new Map();  // weaponId -> ObjectURL (item_*.swf vector/bitmap!)
+const officialWeaponLoading = new Map(); // weaponId -> Promise<string|null>
 let officialGachaCardBacks = [];       // [silverUrl, violetUrl] from gacha_card.swf
 let officialDarkroom = null;           // { bgMain, bgTrim, ticketStock, butler, bronze, silver, gold }
+
+const TRANSPARENT_PX = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+function updateLiveWeaponImages(wpId, url) {
+  if (!url) return;
+  document.querySelectorAll(`img[data-weapon-art="${wpId}"]`).forEach((img) => {
+    if (img.src !== url) img.src = url;
+  });
+  document.querySelectorAll(`[data-weapon-box="${wpId}"]`).forEach((box) => {
+    const existing = box.querySelector('img');
+    if (existing) {
+      if (existing.src !== url) existing.src = url;
+    } else {
+      const wp = WEAPON_MAP[wpId];
+      box.innerHTML = `<img data-weapon-art="${wpId}" src="${url}" alt="${wp?.name || ''}" />`;
+    }
+  });
+  document.querySelectorAll(`span[data-weapon-fallback="${wpId}"]`).forEach((sp) => {
+    const wp = WEAPON_MAP[wpId];
+    const img = document.createElement('img');
+    img.className = sp.dataset.wpCls || 'wp-mini-icon';
+    img.dataset.weaponArt = wpId;
+    img.src = url;
+    img.alt = wp?.name || '';
+    sp.replaceWith(img);
+  });
+}
+
+async function ensureWeaponArt(wpOrId) {
+  const wp = typeof wpOrId === 'string' ? WEAPON_MAP[wpOrId] : wpOrId;
+  if (!wp?.swf) return null;
+  if (officialWeaponUrls.has(wp.id)) return officialWeaponUrls.get(wp.id);
+  if (officialWeaponLoading.has(wp.id)) return officialWeaponLoading.get(wp.id);
+  const job = loadSwfWeaponArt(wp.swf, 200)
+    .then((url) => {
+      if (url) {
+        officialWeaponUrls.set(wp.id, url);
+        updateLiveWeaponImages(wp.id, url);
+      }
+      officialWeaponLoading.delete(wp.id);
+      return url;
+    })
+    .catch(() => {
+      officialWeaponLoading.delete(wp.id);
+      return null;
+    });
+  officialWeaponLoading.set(wp.id, job);
+  return job;
+}
+
+// Viewport IntersectionObservers so scrolling through all 77 characters & 82 weapons decodes SWFs lazily with 0 stutter!
+const lazyCardObserver = typeof IntersectionObserver !== 'undefined'
+  ? new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const img = entry.target;
+      lazyCardObserver.unobserve(img);
+      const cid = img.dataset.cardChar;
+      const lv = img.dataset.cardLv;
+      if (cid) ensureCardArt(cid, lv);
+    }
+  }, { rootMargin: '260px' })
+  : null;
+
+const lazyWeaponObserver = typeof IntersectionObserver !== 'undefined'
+  ? new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const box = entry.target;
+      lazyWeaponObserver.unobserve(box);
+      const wid = box.dataset.weaponBox;
+      if (wid) ensureWeaponArt(wid);
+    }
+  }, { rootMargin: '260px' })
+  : null;
 
 function getWeaponArtHtml(wp, cls = 'wp-mini-icon') {
   if (!wp) return '';
   const url = officialWeaponUrls.get(wp.id);
   if (url) return `<img class="${cls}" data-weapon-art="${wp.id}" src="${url}" alt="${wp.name}" />`;
-  return `<span data-weapon-fallback="${wp.id}">${wp.icon}</span>`;
+  ensureWeaponArt(wp);
+  return `<span data-weapon-fallback="${wp.id}" data-wp-cls="${cls}">${wp.icon}</span>`;
 }
 
 function getSelectedCardLevel(ch) {
@@ -305,9 +387,13 @@ function setAllCharsCardLevel(levelKey) {
   for (const ch of CHARACTERS) {
     const lv = resolveCharLevel(ch, levelKey);
     save.selectedLevels[ch.id] = lv;
-    ensureCardArt(ch, lv);
   }
   persistSave();
+  // Eagerly decode active squad + currently visible cards (lazyCardObserver handles the rest on scroll!)
+  for (const cid of save.deck) {
+    const ch = CHAR_MAP[cid];
+    if (ch) ensureCardArt(ch, save.selectedLevels[ch.id]);
+  }
   renderLobby();
 }
 
@@ -381,7 +467,9 @@ async function bootOfficialAssets() {
   const acJobs = Object.entries(OFFICIAL_ASSETS.actionCards).map(async ([type, swf]) => {
     try { const url = await loadSwfPrimary(swf); if (url) officialActionUrls.set(type, url); } catch {}
   });
-  const ccJobs = CHARACTERS.map((ch) => ensureCardArt(ch, getSelectedCardLevel(ch)));
+  // Eagerly decode active squad + first 18 roster characters; lazyCardObserver decodes all 77 on scroll with zero lag!
+  const eagerCharIds = new Set([...save.deck, inspectedId, ...CHARACTERS.slice(0, 18).map((c) => c.id)]);
+  const ccJobs = [...eagerCharIds].map((id) => CHAR_MAP[id]).filter(Boolean).map((ch) => ensureCardArt(ch, getSelectedCardLevel(ch)));
   const mapBgJob = loadSwfPrimary(OFFICIAL_WORLD_SWF.worldMap).then((url) => {
     if (url) hexrealmStage.style.setProperty('--hexrealm-bg', `url("${url}")`);
   }).catch(() => {});
@@ -399,14 +487,15 @@ async function bootOfficialAssets() {
   const landJobs = Object.entries(OFFICIAL_WORLD_SWF.lands).map(async ([k, swf]) => {
     try { const url = await loadSwfPrimary(swf); if (url) officialLandUrls.set(k, url); } catch {}
   });
-  // Decode ALL 25 official Unlight Weapon Card SWFs (Flash Vector DefineShape 1-4 + Bitmaps!)
-  const weaponJobs = WEAPONS.map(async (wp) => {
-    if (!wp.swf) return;
-    try {
-      const url = await loadSwfWeaponArt(wp.swf, 200);
-      if (url) officialWeaponUrls.set(wp.id, url);
-    } catch {}
-  });
+  // Eagerly decode starter/owned/squad weapons + top 14 armory weapons; lazyWeaponObserver decodes all 82 on scroll!
+  const eagerWpIds = new Set([
+    ...save.ownedWeapons,
+    ...Object.values(save.equippedWeapons),
+    ...save.deck.map((id) => `wp_${id}`),
+    `wp_${inspectedId}`,
+    ...WEAPONS.slice(0, 14).map((w) => w.id),
+  ]);
+  const weaponJobs = [...eagerWpIds].map((id) => WEAPON_MAP[id]).filter(Boolean).map((wp) => ensureWeaponArt(wp));
 
   await Promise.all([...acJobs, ...ccJobs, mapBgJob, gachaBgJob, gachaCardsJob, ...landJobs, ...weaponJobs]);
   updateLiveCardImages();
@@ -416,13 +505,42 @@ async function bootOfficialAssets() {
   if (!duelScreen.classList.contains('hidden')) renderDuel();
 }
 
-function preloadDuelOfficialAssets(quest) {
-  applyOfficialStageBg(quest?.bgSwf || OFFICIAL_ASSETS.freeBgSwf);
+async function preloadDuelOfficialAssets(quest) {
+  const pAct = engine.activeChar('player');
+  const eAct = engine.activeChar('enemy');
   const fighters = [...engine.sides.player.team, ...engine.sides.enemy.team];
+
+  // Priority 1: Stage BG + BOTH active fighters' cards & standees FIRST (instant visual readiness!)
+  const prio1 = [applyOfficialStageBg(quest?.bgSwf || OFFICIAL_ASSETS.freeBgSwf)];
+  for (const act of [pAct, eAct]) {
+    if (!act) continue;
+    prio1.push(ensureCardArt(act, act.cardLevel));
+    prio1.push(ensureStandee(act).then(() => { if (!duelScreen.classList.contains('hidden')) syncActiveStandees(); }));
+  }
+  await Promise.all(prio1);
+  if (!duelScreen.classList.contains('hidden')) {
+    syncActiveStandees();
+    updateLiveCardImages();
+  }
+
+  // Priority 2: Bench fighters' cards & standees + active fighters' cut-ins
+  const prio2 = [];
   for (const f of fighters) {
-    ensureCardArt(f, f.cardLevel);
-    ensureStandee(f).then(() => { if (!duelScreen.classList.contains('hidden')) syncActiveStandees(); });
-    if (f.officialCutins) f.officialCutins.forEach((swf) => { ensureCutin(swf); });
+    if (f !== pAct && f !== eAct) {
+      prio2.push(ensureCardArt(f, f.cardLevel));
+      prio2.push(ensureStandee(f));
+    }
+  }
+  for (const act of [pAct, eAct]) {
+    if (act?.officialCutins) act.officialCutins.forEach((swf) => prio2.push(ensureCutin(swf)));
+  }
+  await Promise.all(prio2);
+
+  // Priority 3: Bench fighters' cut-ins in background
+  for (const f of fighters) {
+    if (f !== pAct && f !== eAct && f.officialCutins) {
+      f.officialCutins.forEach((swf) => { ensureCutin(swf); });
+    }
   }
 }
 
@@ -686,12 +804,30 @@ function renderLobby() {
     });
   }
 
+  // Filter all 77 characters by era tab & search text!
+  const q = rosterSearchQuery.trim().toLowerCase();
+  const visibleChars = CHARACTERS.filter((ch) => {
+    const no = Number(ch.officialNo) || 0;
+    if (rosterEraFilter === '1-20' && (no < 1 || no > 20)) return false;
+    if (rosterEraFilter === '21-40' && (no < 21 || no > 40)) return false;
+    if (rosterEraFilter === '41-60' && (no < 41 || no > 60)) return false;
+    if (rosterEraFilter === '61-77' && (no < 61 || no > 77)) return false;
+    if (rosterEraFilter === 'deck' && !save.deck.includes(ch.id)) return false;
+    if (q) {
+      const hay = `${ch.officialNo} ${ch.name} ${ch.enName} ${ch.title} ${ch.id}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  if (rosterCountLbl) rosterCountLbl.textContent = `${visibleChars.length} / ${CHARACTERS.length}`;
+
   rosterGrid.innerHTML = '';
-  for (const ch of CHARACTERS) {
+  for (const ch of visibleChars) {
     const selIdx = save.deck.indexOf(ch.id);
     const st = getCharDisplayStats(ch);
     const curLv = getSelectedCardLevel(ch);
     const lvCls = getCardLevelClass(curLv);
+    const cachedUrl = officialCardUrls.get(`${ch.id}:${curLv}`);
     const card = document.createElement('div');
     card.className = `roster-card ${lvCls}` + (selIdx >= 0 ? ' selected' : '') + (ch.id === 'stacia' ? ' stacia-featured' : '');
     card.dataset.charId = ch.id;
@@ -699,11 +835,16 @@ function renderLobby() {
       <span class="roster-badge">${formatLevelBadge(curLv)}</span>
       ${selIdx >= 0 ? `<span class="roster-order">${selIdx + 1}</span>` : ''}
       <span class="roster-hp-gem">${st.wp ? `${st.wp.icon} ` : ''}♥ ${st.hp}</span>
-      <img data-card-char="${ch.id}" data-card-lv="${curLv}" src="${getCardArtUrl(ch, curLv)}" alt="${ch.name} ${curLv}" />
+      <img data-card-char="${ch.id}" data-card-lv="${curLv}" src="${cachedUrl || TRANSPARENT_PX}" alt="${ch.name} ${curLv}" />
       <div class="roster-foot">
-        <div class="roster-name"><span>${ch.name}</span><span class="roster-stats">${ch.enName}</span></div>
+        <div class="roster-name"><span><b class="roster-num-tag">#${ch.officialNo}</b>${ch.name}</span><span class="roster-stats">${ch.enName}</span></div>
         <div class="roster-stats">ATK ${st.atk} · DEF ${st.def}</div>
       </div>`;
+    const cardImg = card.querySelector('img[data-card-char]');
+    if (!cachedUrl) {
+      if (lazyCardObserver && cardImg) lazyCardObserver.observe(cardImg);
+      else ensureCardArt(ch, curLv);
+    }
     card.onmouseenter = () => { inspectedId = ch.id; renderInspector(); renderArmory(); };
     card.onclick = () => {
       ensureLobbyMusic();
@@ -720,6 +861,9 @@ function renderLobby() {
       renderLobby();
     };
     rosterGrid.appendChild(card);
+  }
+  if (!visibleChars.length) {
+    rosterGrid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:30px;color:#b8aa96;font-size:13px">找不到符合條件的角色，請清除搜尋條件試試。</div>';
   }
 
   renderInspector();
@@ -822,7 +966,7 @@ function renderArmory() {
     const wpArtUrl = officialWeaponUrls.get(wp.id);
     card.innerHTML = `
       <div class="wp-main-row">
-        <div class="wp-art-box">${wpArtUrl ? `<img src="${wpArtUrl}" alt="${wp.name}" />` : `<span style="font-size:26px">${wp.icon}</span>`}</div>
+        <div class="wp-art-box" data-weapon-box="${wp.id}">${wpArtUrl ? `<img data-weapon-art="${wp.id}" src="${wpArtUrl}" alt="${wp.name}" />` : `<span style="font-size:22px;opacity:.45">${wp.icon}</span>`}</div>
         <div class="wp-info-col">
           <div class="wp-head">
             <span class="wp-title">${wp.name}</span>
@@ -836,6 +980,12 @@ function renderArmory() {
         <span class="wp-owner-tag">${ownerChar ? `★ ${ownerChar.name}專武` : '通用武器'}</span>
         ${actionHtml}
       </div>`;
+    const artBox = card.querySelector(`[data-weapon-box="${wp.id}"]`);
+    if (!wpArtUrl) {
+      if (isMatch || isEquippedHere) ensureWeaponArt(wp);
+      else if (lazyWeaponObserver && artBox) lazyWeaponObserver.observe(artBox);
+      else ensureWeaponArt(wp);
+    }
 
     const eqBtn = card.querySelector('[data-equip]');
     if (eqBtn) {
@@ -1159,15 +1309,17 @@ async function handleDarkroomRoll(poolId) {
   }
 
   gachaRolling = true;
-  // Pre-decode exact R1-R5 official Rare Card artworks for any awakened characters & upgrade their display level!
-  const awakenDecodeJobs = [];
+  // Pre-decode exact R1-R5 official Rare Card artworks & official Weapon SWFs for every rolled item!
+  const revealDecodeJobs = [];
   for (const item of res) {
     save.gachaLog.unshift({ rarity: item.rarity, title: item.title });
     if (item.kind === 'awaken' && item.charId && CHAR_MAP[item.charId]) {
       const rLv = resolveCharLevel(item.charId, `R${item.tier || 1}`);
       item.awakenLevel = rLv;
       save.selectedLevels[item.charId] = rLv;
-      awakenDecodeJobs.push(ensureCardArt(item.charId, rLv));
+      revealDecodeJobs.push(ensureCardArt(item.charId, rLv));
+    } else if (item.kind === 'weapon' && item.weapon) {
+      revealDecodeJobs.push(ensureWeaponArt(item.weapon));
     }
   }
   save.gachaLog = save.gachaLog.slice(0, 16);
@@ -1176,7 +1328,7 @@ async function handleDarkroomRoll(poolId) {
   renderDarkroomPools();
   darkroomHint.textContent = '暗房儀式啟動中……正在揭曉星幽界秘寶！';
   audio.sfx('skill_cutin');
-  if (awakenDecodeJobs.length) await Promise.all(awakenDecodeJobs);
+  if (revealDecodeJobs.length) await Promise.all(revealDecodeJobs);
 
   const back0 = officialGachaCardBacks[0] || '';
   const back1 = officialGachaCardBacks[1] || back0;
@@ -1963,6 +2115,24 @@ function returnToMansion(targetTab = activeTab) {
 }
 
 // ==================== GLOBAL CONTROLS ====================
+if (rosterSearchInput) {
+  rosterSearchInput.oninput = () => {
+    rosterSearchQuery = rosterSearchInput.value || '';
+    renderLobby();
+  };
+}
+if (eraTabs) {
+  eraTabs.querySelectorAll('.era-btn').forEach((b) => {
+    b.onclick = () => {
+      ensureLobbyMusic();
+      audio.sfx('click');
+      rosterEraFilter = b.dataset.era || 'all';
+      eraTabs.querySelectorAll('.era-btn').forEach((x) => x.classList.toggle('active', x === b));
+      rosterGrid.scrollTop = 0;
+      renderLobby();
+    };
+  });
+}
 document.querySelectorAll('.m-tab').forEach((b) => {
   b.onclick = () => switchLobbyTab(b.dataset.tab);
 });

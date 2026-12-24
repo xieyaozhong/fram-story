@@ -1,4 +1,5 @@
-// Authentic Unlight-style Engraved Victorian SVG Card Emblems, Card Back, Sculpted Dice & Character Lore
+// Authentic Unlight-style Engraved Victorian SVG Card Emblems, Card Back, Sculpted Dice & Character Lore (All 77 Characters)
+import { EXTRA_LORE } from './fullRosterData.js';
 
 export const SYMBOL_SVG = {
   // Ornate Victorian Rapier / Broadsword (Crimson)
@@ -89,6 +90,7 @@ export const DIE_DEF_SVG = `<svg viewBox="0 0 32 32" class="die-svg" aria-hidden
 
 // Dark-Victorian Unlight R-Card Style Character Story Fragments (shown on the back of the full-art Character Card!)
 export const CHARACTER_LORE = {
+  ...EXTRA_LORE,
   albert: {
     era: '帝國曆 3389 年・北境要塞',
     archetype: '全距離戰術統帥',

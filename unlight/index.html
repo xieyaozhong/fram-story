@@ -49,24 +49,36 @@
 
       <!-- TAB 1: DECK BINDER & EXCLUSIVE WEAPON ARMORY -->
       <main class="lobby-view lobby-grid" id="view-deck">
-        <!-- Left: Ornate 20-Character Official Card Binder -->
+        <!-- Left: Ornate All-77 Official Character Card Binder -->
         <section class="panel deck-panel">
           <div class="panel-head">
-            <h2><span class="gold-accent">✦</span> 人偶牌冊（20 位官方原版卡面・至史塔夏）</h2>
+            <h2><span class="gold-accent">✦</span> 人偶牌冊（全 77 位原版角色）</h2>
             <div class="preset-row" id="preset-row"></div>
           </div>
 
           <div class="selected-strip" id="selected-strip"></div>
-          <div class="global-level-bar" id="global-level-bar" title="一鍵切換全 20 位角色的官方原版 L1–L5 / R1–R5 / 復活卡圖"></div>
+          <div class="roster-filter-bar" id="roster-filter-bar">
+            <input type="search" id="roster-search" class="roster-search-input" placeholder="🔍 搜尋 77 位角色（中文／英文／編號）…" autocomplete="off" />
+            <div class="era-tabs" id="era-tabs">
+              <button type="button" class="era-btn active" data-era="all">全部 77</button>
+              <button type="button" class="era-btn" data-era="1-20">#01-20</button>
+              <button type="button" class="era-btn" data-era="21-40">#21-40</button>
+              <button type="button" class="era-btn" data-era="41-60">#41-60</button>
+              <button type="button" class="era-btn" data-era="61-77">#61-77</button>
+              <button type="button" class="era-btn" data-era="deck">★隊伍</button>
+            </div>
+            <span class="roster-count-lbl" id="roster-count-lbl">77 / 77</span>
+          </div>
+          <div class="global-level-bar" id="global-level-bar" title="一鍵切換全 77 位角色的官方原版 L1–L5 / R1–R5 / 復活卡圖"></div>
           <div class="roster-grid" id="roster-grid"></div>
           <div class="char-inspector" id="char-inspector"></div>
         </section>
 
-        <!-- Right: Exclusive Weapon Armory (專武庫) + Quick Launch -->
+        <!-- Right: Exclusive Weapon Armory (全 77 位角色專武庫) + Quick Launch -->
         <section class="panel armory-panel">
           <div class="panel-head">
-            <h2><span class="gold-accent">🗡</span> 專武裝備庫（全 20 把角色專武＋通用武器）</h2>
-            <span class="clear-counter" id="armory-counter">已收集 4 / 25</span>
+            <h2><span class="gold-accent">🗡</span> 專武裝備庫（全 77 位角色原版專武＋通用武器）</h2>
+            <span class="clear-counter" id="armory-counter">已收集 4 / 82</span>
           </div>
 
           <div class="armory-target-box" id="armory-target-box"></div>
@@ -127,7 +139,7 @@
               </div>
               <div>
                 <h2><span class="gold-accent">⚜</span> DARKROOM · 導都暗房抽獎</h2>
-                <div class="darkroom-sub">原版暗房銅(×1)／銀(×3)／金(×5)抽卡，入手全 20 位角色<strong>原版專武立繪</strong>與 <strong>R1–R5 稀有覺醒</strong>！</div>
+                <div class="darkroom-sub">原版暗房銅(×1)／銀(×3)／金(×5)抽卡，入手全 77 位角色<strong>原版專武立繪</strong>與 <strong>R1–R5 稀有覺醒</strong>！</div>
               </div>
             </div>
             <div class="darkroom-wallet-actions">

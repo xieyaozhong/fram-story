@@ -1,5 +1,6 @@
-// Unlight World Expansion — 25 Official Weapons (20 Character Exclusive 專武 from MIT WeaponCards.csv + 5 Common),
+// Unlight World Expansion — 82 Official Weapons (77 Character Exclusive 專武 from MIT WeaponCards.csv + 5 Common),
 // 6 Interactive HexRealm Isometric Quest Maps (CC BY-ND 4.0 Official SWF Tiles), & Darkroom Gacha System (暗房抽獎券)!
+import { EXTRA_WEAPONS } from './fullRosterData.js';
 
 export const OFFICIAL_WORLD_SWF = {
   worldMap: './assets/official/quest/map06_ch.swf',
@@ -156,6 +157,7 @@ export const WEAPONS = [
     closeAtk: 4, longAtk: 1, closeDef: 2, longDef: 1, hpBonus: 1, movBonus: 0, directBonus: 1,
     desc: '★史塔夏專武｜近攻+4 遠攻+1 近防+2 遠防+1 HP+1 攻擊追加+1直傷・異次元鐵門的冰冷機械心臟！',
   },
+  ...EXTRA_WEAPONS,
 ];
 
 export const WEAPON_MAP = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));

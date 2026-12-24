@@ -9,14 +9,14 @@ All files under `unlight/assets/official/` are **100% byte-for-byte unmodified o
 
 | Directory | Contents (Unmodified Original Files) |
 | --- | --- |
-| `assets/official/chara/*.swf` | 215 official Character Card SWFs across all 20 characters: Normal **L1–L5** (`ccXX_01..05.swf`, `a..esgaeogiar.swf`), Rare **R1–R5** (`ccXX_a..e.swf`), and Rebirth **N1** (`ccXXn_01.swf`) |
-| `assets/official/stand/*.swf` | 20 official Battle Standee SWFs (`standchara01.swf`..`standchara34.swf`, `kvgaleibb.swf`) |
-| `assets/official/cutin/*.swf` | 80 official Skill Cut-In SWFs (`cutincharaXX_skl00.swf`..`skl03.swf`) |
-| `assets/official/weapon/*.swf` | 25 official Weapon Card SWFs (`item_*.swf` — Flash vector & bitmap illustrations) & official weapon card frame (`weapon_cardframe.swf`) |
+| `assets/official/chara/*.swf` | 674 official Character Card SWFs across **all 77 playable Unlight characters (#01 Evarist – #77 Judith)**: Normal **L1–L5**, Rare **R1–R5**, and Rebirth **N1** (`cc01..77_*.swf`, `a..esgaeogiar.swf`) |
+| `assets/official/stand/*.swf` | 77 official Battle Standee SWFs (`standchara01.swf`..`standchara77.swf`, `kvgaleibb.swf`) |
+| `assets/official/cutin/*.swf` | 308 official Skill Cut-In SWFs across all 77 characters (`cutinchara01..77_skl00.swf`..`skl03.swf`) |
+| `assets/official/weapon/*.swf` | 81+ official Weapon Card SWFs (`item_*.swf` — Flash vector & bitmap illustrations covering all 77 characters' exclusive weapons + common weapons) & `weapon_cardframe.swf` |
 | `assets/official/tex/*.png` | Official 3D Dice (`dice.png`, `dice_red.png`, `dice_c.png`, `dice_f.png`) & Swallowtail Butterfly Deck (`deck.png`) textures |
 | `assets/official/game/*.swf` | Official 5-color Action Card icons (`acswd`, `acbow`, `acdef`, `acmove`, `acstar`) & Dice Clash icons (`dice_atk`, `dice_def`) |
 | `assets/official/bg/*.swf` | 7 official Unlight Battle Stage SWFs (`bg_btl00a`, `01a`, `04a`, `05a`, `08a`, `09a`, `12a`) |
-| `assets/official/quest/*.swf` | Official HexRealm World Maps (`map01_ch`, `map06_ch`), 11 Isometric Land Tiles (`land_*.swf`), and 20 Miniature Character Pawns (`unit_chara01..34.swf`) |
+| `assets/official/quest/*.swf` | Official HexRealm World Maps (`map01_ch`, `map06_ch`), 11 Isometric Land Tiles (`land_*.swf`), and 77 Miniature Character Pawns (`unit_chara01..77.swf`) |
 | `assets/official/lot/*.swf` | Official Traditional Chinese Darkroom Gacha Backdrop, Butler Standee, `STOCK ×` Plaque & Bronze/Silver/Gold `DRAW CARD` Buttons (`gacha_base_ch.swf`) + Silver/Violet Unlight Gacha Cards (`gacha_card.swf`) |
 | `assets/official/sound/bgm/*.mp3` | 9 unmodified official Unlight BGM MP3s (`ulbgm02` Mansion Lobby, `ulbgm01` Title, `bgm012` Darkroom Gacha, `bgm000` Castle, `bgm001` Forest, `bgm005` Town, `bgm008` Cathedral, `bgm004` Graveyard, `bgm010` Boss) |
 | `assets/official/sound/se/*.mp3` | 17 unmodified official Unlight SE MP3s (`ulse01`, `06`, `07`, `07_1`, `07_2`, `08`, `09`, `10_f`, `11`, `12`, `13`, `14`, `15`, `16`, `23`, `28`, `29`) |

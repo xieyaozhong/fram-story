@@ -1,4 +1,5 @@
-// Unlight — Official CC BY-ND 4.0 Asset Mapping + MIT-Licensed Character Roster, 80 Skills, 6 Quests & Double-Sided Action Deck
+// Unlight — Official CC BY-ND 4.0 Asset Mapping + MIT-Licensed Complete 77-Character Roster (#01-#77), 308 Official Skills, 6 Quests & Double-Sided Action Deck
+import { EXTRA_CHARACTERS, EXTRA_CARD_LEVELS, EXTRA_CARD_STATS } from './fullRosterData.js';
 
 // Official unmodified Unlight-Images asset paths (CC BY-ND 4.0, © CPA / Techway — served verbatim without modification!)
 export const OFFICIAL_ASSETS = {
@@ -1020,11 +1021,41 @@ export const CHARACTERS = [
   },
 ];
 
+// Merge all 57 additional official Unlight characters (#04 Abel .. #77 Judith) into CHARACTERS & sort by official #01-#77!
+function makeFxApply(fx) {
+  return function applyOfficialSkill(ctx) {
+    if (!fx) return;
+    if (fx.atk) ctx.atkBonus += fx.atk;
+    if (fx.def) ctx.defBonus += fx.def;
+    if (fx.mov) ctx.movBonus += fx.mov;
+    if (fx.enemyDef) ctx.enemyDefBonus += fx.enemyDef;
+    if (fx.enemyAtk) ctx.enemyAtkBonus += fx.enemyAtk;
+    if (fx.forceInit) ctx.forceInit = true;
+    if (fx.lifesteal) ctx.lifesteal = Math.max(ctx.lifesteal || 0, fx.lifesteal);
+    if (fx.thorn) ctx.thornCounter = (ctx.thornCounter || 0) + fx.thorn;
+    if (fx.direct) ctx.directDamage(fx.direct);
+    if (fx.heal) ctx.healSelf(fx.heal);
+    if (fx.draw) ctx.drawCards(fx.draw);
+    if (fx.cleanse) ctx.cleanseSelf();
+    if (fx.selfStatus) ctx.addSelfStatus(fx.selfStatus[0], fx.selfStatus[1], fx.selfStatus[2] || 1);
+    if (fx.enemyStatus) ctx.addEnemyStatus(fx.enemyStatus[0], fx.enemyStatus[1], fx.enemyStatus[2] || 1);
+  };
+}
+
+for (const ec of EXTRA_CHARACTERS) {
+  CHARACTERS.push({
+    ...ec,
+    skills: ec.skills.map((sk) => ({ ...sk, apply: makeFxApply(sk.fx) })),
+  });
+}
+CHARACTERS.sort((a, b) => Number(a.officialNo) - Number(b.officialNo));
+
 export const CARD_LEVEL_ORDER = ['L1', 'L2', 'L3', 'L4', 'L5', 'R1', 'R2', 'R3', 'R4', 'R5', 'N1'];
 export const CARD_LEVEL_LABELS = { L1: 'L1', L2: 'L2', L3: 'L3', L4: 'L4', L5: 'L5', R1: 'R1', R2: 'R2', R3: 'R3', R4: 'R4', R5: 'R5', N1: '復活' };
 
-// Official unmodified L1-L5, R1-R5, and Rebirth N1 card SWF filenames per character (215 verified artworks, 0 placeholders)
+// Official unmodified L1-L5, R1-R5, and Rebirth N1 card SWF filenames across ALL 77 characters (674 verified artworks, 0 placeholders)
 export const OFFICIAL_CARD_LEVELS = {
+  ...EXTRA_CARD_LEVELS,
   albert: { L1: 'cc01_01.swf', L2: 'cc01_02.swf', L3: 'cc01_03.swf', L4: 'cc01_04.swf', L5: 'cc01_05.swf', R1: 'cc01_a.swf', R2: 'cc01_b.swf', R3: 'cc01_c.swf', R4: 'cc01_d.swf', R5: 'cc01_e.swf', N1: 'cc01n_01.swf' },
   valde: { L1: 'cc03_01.swf', L2: 'cc03_02.swf', L3: 'cc03_03.swf', L4: 'cc03_04.swf', L5: 'cc03_05.swf', R1: 'cc03_a.swf', R2: 'cc03_b.swf', R3: 'cc03_c.swf', R4: 'cc03_d.swf', R5: 'cc03_e.swf', N1: 'cc03n_01.swf' },
   cain: { L1: 'cc14_01.swf', L2: 'cc14_02.swf', L3: 'cc14_03.swf', L4: 'cc14_04.swf', L5: 'cc14_05.swf', R1: 'cc14_a.swf', R2: 'cc14_b.swf', R3: 'cc14_c.swf', R4: 'cc14_d.swf', R5: 'cc14_e.swf', N1: 'cc14n_01.swf' },
@@ -1047,8 +1078,9 @@ export const OFFICIAL_CARD_LEVELS = {
   stacia: { L1: 'cc34_01.swf', L2: 'cc34_02.swf', L3: 'cc34_03.swf', L4: 'cc34_04.swf', L5: 'cc34_05.swf', R1: 'cc34_a.swf', R2: 'cc34_b.swf', R3: 'cc34_c.swf', R4: 'cc34_d.swf' },
 };
 
-// Official MIT CharaCards.csv level stats [HP, ATK, DEF] for authentic Card Showcase inspection
+// Official MIT CharaCards.csv level stats [HP, ATK, DEF] for authentic Card Showcase inspection across all 77 characters
 export const OFFICIAL_CARD_STATS = {
+  ...EXTRA_CARD_STATS,
   albert: { L1: [8,4,5], L2: [9,5,5], L3: [10,5,6], L4: [11,6,6], L5: [12,7,7], R1: [12,6,6], R2: [12,7,7], R3: [13,7,8], R4: [14,8,9], R5: [15,9,9] },
   valde: { L1: [7,5,5], L2: [8,6,5], L3: [8,7,6], L4: [9,8,6], L5: [10,9,7], R1: [10,8,6], R2: [10,9,7], R3: [11,9,8], R4: [12,10,9], R5: [13,11,9] },
   cain: { L1: [7,6,5], L2: [8,7,6], L3: [9,7,7], L4: [9,8,7], L5: [10,8,7], R1: [9,7,7], R2: [10,8,7], R3: [11,8,8], R4: [12,9,9], R5: [13,10,9] },
@@ -1110,9 +1142,10 @@ export const CHAR_MAP = Object.fromEntries(CHARACTERS.map((c) => [c.id, c]));
 
 export const SQUAD_PRESETS = [
   { id: 'stacia',   name: '✂ 命運巨剪隊', ids: ['stacia', 'rosso', 'walken'],   desc: '史塔夏開門巨剪＋羅索超量爆發＋沃肯全隊縫合！' },
-  { id: 'imperial', name: '帝國近衛隊',   ids: ['albert', 'valde', 'silas'],    desc: '艾伯李斯特＋古魯瓦爾多＋布列依斯，均衡攻防首選' },
-  { id: 'crimson',  name: '紅蓮斬殺隊',   ids: ['cain', 'marcus', 'pamela'],    desc: '弗雷特里西＋馬庫斯＋帕茉，極致近戰連斬與白狼聖痕' },
-  { id: 'mystic',   name: '聖域魔導隊',   ids: ['bella', 'margaret', 'bruno'],  desc: '貝琳達溶魂直傷＋瑪格莉特破牌＋布朗寧停時控場' },
+  { id: 'imperial', name: '⚔ 初代連隊組', ids: ['albert', 'valde', 'abel'],     desc: '艾伯李斯特＋古魯瓦爾多＋阿貝爾，經典帝國王牌！' },
+  { id: 'servants', name: '🃏 導都侍者團', ids: ['melen', 'blau', 'orang'],      desc: '梅倫賭徒牌技＋布勞時光操控＋奧蘭馬戲團大亂鬥！' },
+  { id: 'emperor',  name: '🌹 暗黑皇帝隊', ids: ['marseus', 'ayn', 'bernhard'],  desc: '瑪爾瑟斯白鴉黑日＋艾茵雙身九魂＋伯恩哈德解放劍！' },
+  { id: 'engineer', name: '🔧 連隊工兵團', ids: ['cc', 'redgrave', 'florence'],  desc: 'C.C.原子之心＋蕾格烈芙重火壓制＋佛羅倫斯巨斧！' },
 ];
 
 export const QUESTS = [
