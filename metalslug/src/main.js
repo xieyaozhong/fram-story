@@ -1,0 +1,247 @@
+// METAL SLUG (越南大戰) — UI Controller, Keyboard + Multi-Touch Arcade Pad & Mission Flow
+import { HERO_ROSTER, WEAPON_META, renderHeroPortrait } from './sprites.js';
+import { MetalSlugAudio } from './audio.js';
+import { MetalSlugGame } from './game.js';
+
+const $ = (id) => document.getElementById(id);
+
+const canvas = $('game-canvas');
+const hudEl = $('neogeo-hud');
+const hudHeroName = $('hud-hero-name');
+const hudScore = $('hud-score');
+const hudHiScore = $('hud-hiscore');
+const hudLives = $('hud-lives');
+const hudArms = $('hud-arms');
+const hudBombs = $('hud-bombs');
+const hudPows = $('hud-pows');
+const hudTime = $('hud-time');
+const hudMissionPill = $('hud-mission-pill');
+const hudTankBar = $('hud-tank-bar');
+const hudTankFill = $('hud-tank-fill');
+const bossBar = $('boss-bar');
+const bossName = $('boss-name');
+const bossHpFill = $('boss-hp-fill');
+
+const titleOverlay = $('title-overlay');
+const pauseOverlay = $('pause-overlay');
+const clearOverlay = $('clear-overlay');
+const gameoverOverlay = $('gameover-overlay');
+const heroGrid = $('hero-grid');
+const btnTouchSlug = $('btn-touch-slug');
+const touchWeaponName = $('touch-weapon-name');
+
+const audio = new MetalSlugAudio();
+let selectedHeroId = 'marco';
+let selectedMissionIdx = 0;
+
+const game = new MetalSlugGame(canvas, audio, {
+  onHudUpdate(h) {
+    hudHeroName.textContent = `1UP ${h.hero.name}`;
+    hudScore.textContent = String(h.score).padStart(6, '0');
+    hudHiScore.textContent = String(h.hiScore).padStart(6, '0');
+    hudLives.textContent = `♥ ×${Math.max(0, h.lives)}`;
+    const wm = WEAPON_META[h.weapon] || WEAPON_META.pistol;
+    hudArms.textContent = h.weapon === 'pistol' ? 'ARMS ∞' : `[${wm.code}] ${h.ammo}`;
+    hudArms.style.color = wm.color;
+    hudBombs.textContent = `BOMB ${h.bombs}`;
+    hudPows.textContent = `POW ${h.pows}`;
+    hudTime.textContent = String(h.time).padStart(2, '0');
+    if (h.mission) hudMissionPill.textContent = `${h.mission.code} · ${h.mission.name}`;
+
+    if (h.inTank) {
+      hudTankBar.classList.remove('hidden');
+      hudTankFill.style.width = `${Math.max(0, (h.tankHp / h.tankMaxHp) * 100)}%`;
+    } else {
+      hudTankBar.classList.add('hidden');
+    }
+
+    if (h.boss) {
+      bossBar.classList.remove('hidden');
+      bossName.textContent = h.boss.name;
+      bossHpFill.style.width = `${Math.max(0, (h.boss.hp / h.boss.maxHp) * 100)}%`;
+    } else {
+      bossBar.classList.add('hidden');
+    }
+
+    if (touchWeaponName) {
+      touchWeaponName.textContent = h.inTank ? 'SV-001 VULCAN' : `${wm.name}${h.weapon === 'pistol' ? '' : ` (${h.ammo})`}`;
+    }
+    if (btnTouchSlug) {
+      const showSlug = h.inTank || h.nearTank;
+      btnTouchSlug.classList.toggle('hidden', !showSlug);
+      btnTouchSlug.textContent = h.inTank ? '💥 彈射自爆' : '🚜 搭乘 SV-001';
+    }
+
+    pauseOverlay.classList.toggle('hidden', h.state !== 'paused');
+  },
+  onMissionClear(sum) {
+    $('clear-badge').textContent = `★ ${sum.mission.code} COMPLETE! ★`;
+    $('clear-title').textContent = `${sum.mission.name} 任務達成！`;
+    $('clear-tally').innerHTML = `
+      <div class="tally-row"><span>🎖 營救俘虜數（P.O.W.）</span><strong>${sum.pows} 人 × 10,000 = +${sum.powBonus.toLocaleString()}</strong></div>
+      <div class="tally-row"><span>🚜 SV-001 戰車生還獎勵</span><strong>+${sum.tankBonus.toLocaleString()}</strong></div>
+      <div class="tally-row"><span>💥 累計擊破叛軍數</span><strong>${sum.kills}</strong></div>
+      <div class="tally-row"><span>🏆 當前總分 / 最高分</span><strong>${sum.score.toLocaleString()} / ${sum.hiScore.toLocaleString()}</strong></div>`;
+    const nxt = $('btn-next-mission');
+    nxt.classList.remove('hidden');
+    nxt.textContent = `🚁 前進 MISSION ${sum.mission.id + 1}！`;
+    clearOverlay.classList.remove('hidden');
+  },
+  onAllClear(sum) {
+    $('clear-badge').textContent = '🏆 MISSION ALL OVER!! 🏆';
+    $('clear-title').textContent = '全三關制霸！擊潰摩登元帥！';
+    $('clear-tally').innerHTML = `
+      <div class="tally-row"><span>🎖 本關營救俘虜</span><strong>${sum.pows} 人 (+${sum.powBonus.toLocaleString()})</strong></div>
+      <div class="tally-row"><span>🚜 SV-001 戰車生還獎勵</span><strong>+${sum.tankBonus.toLocaleString()}</strong></div>
+      <div class="tally-row"><span>💥 全程擊破敵軍</span><strong>${sum.kills}</strong></div>
+      <div class="tally-row"><span>👑 傳奇最終總分</span><strong>${sum.score.toLocaleString()}</strong></div>`;
+    $('btn-next-mission').classList.add('hidden');
+    clearOverlay.classList.remove('hidden');
+  },
+  onGameOver() {
+    $('gameover-stats').textContent = `本局最終得分：${game.score.toLocaleString()} ｜ 最高紀錄：${game.hiScore.toLocaleString()}`;
+    gameoverOverlay.classList.remove('hidden');
+  },
+});
+
+// ==================== RENDER 4-CHARACTER SELECT BARRACKS ====================
+function renderHeroSelect() {
+  heroGrid.innerHTML = '';
+  for (const h of HERO_ROSTER) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'hero-card' + (h.id === selectedHeroId ? ' selected' : '');
+    card.dataset.heroId = h.id;
+    card.innerHTML = `
+      <canvas class="hero-portrait-canvas" width="72" height="76"></canvas>
+      <div class="hero-en">${h.name}</div>
+      <div class="hero-zh">${h.zhName}</div>
+      <div class="hero-perk">${h.perk}</div>`;
+    const cnv = card.querySelector('canvas');
+    renderHeroPortrait(cnv, h);
+    card.onclick = () => {
+      audio.unlock();
+      audio.sfx('select');
+      selectedHeroId = h.id;
+      renderHeroSelect();
+    };
+    heroGrid.appendChild(card);
+  }
+}
+
+document.querySelectorAll('.m-pick').forEach((btn) => {
+  btn.onclick = () => {
+    audio.unlock();
+    audio.sfx('select');
+    selectedMissionIdx = Number(btn.dataset.mission || 0);
+    document.querySelectorAll('.m-pick').forEach((b) => b.classList.toggle('active', b === btn));
+  };
+});
+
+function launchSelectedMission() {
+  audio.unlock();
+  titleOverlay.classList.add('hidden');
+  clearOverlay.classList.add('hidden');
+  gameoverOverlay.classList.add('hidden');
+  pauseOverlay.classList.add('hidden');
+  hudEl.classList.remove('hidden');
+  game.startCampaign(selectedHeroId, selectedMissionIdx);
+}
+
+function showTitleMenu() {
+  audio.stopTrack();
+  game.state = 'title';
+  hudEl.classList.add('hidden');
+  bossBar.classList.add('hidden');
+  pauseOverlay.classList.add('hidden');
+  clearOverlay.classList.add('hidden');
+  gameoverOverlay.classList.add('hidden');
+  titleOverlay.classList.remove('hidden');
+}
+
+$('btn-start-mission').onclick = launchSelectedMission;
+$('btn-next-mission').onclick = () => {
+  clearOverlay.classList.add('hidden');
+  game.loadMission(game.missionIdx + 1);
+};
+$('btn-continue').onclick = () => {
+  gameoverOverlay.classList.add('hidden');
+  game.continueArcade();
+};
+$('btn-resume').onclick = () => game.togglePause();
+$('btn-pause').onclick = () => { if (game.state === 'playing' || game.state === 'paused') game.togglePause(); };
+$('btn-pause-restart').onclick = () => { pauseOverlay.classList.add('hidden'); game.loadMission(game.missionIdx); };
+$('btn-pause-title').onclick = showTitleMenu;
+$('btn-clear-title').onclick = showTitleMenu;
+$('btn-gameover-title').onclick = showTitleMenu;
+$('btn-home').onclick = showTitleMenu;
+
+$('btn-mute').onclick = () => {
+  audio.unlock();
+  const m = audio.toggleMute();
+  $('btn-mute').textContent = m ? '🔇 靜音' : '🔊 音效';
+};
+
+// ==================== KEYBOARD CONTROLS ====================
+const KEY_MAP = {
+  ArrowLeft: 'left', KeyA: 'left',
+  ArrowRight: 'right', KeyD: 'right',
+  ArrowUp: 'up', KeyW: 'up',
+  ArrowDown: 'down', KeyS: 'down',
+  KeyJ: 'fire', KeyZ: 'fire', Space: 'fire',
+  KeyK: 'jump', KeyX: 'jump',
+  KeyL: 'bomb', KeyC: 'bomb',
+  KeyE: 'slug', ShiftLeft: 'slug', ShiftRight: 'slug',
+};
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyP' || e.code === 'Escape') {
+    if (game.state === 'playing' || game.state === 'paused') game.togglePause();
+    return;
+  }
+  if (e.code === 'Enter' && game.state === 'title') {
+    launchSelectedMission();
+    return;
+  }
+  const act = KEY_MAP[e.code];
+  if (act) {
+    e.preventDefault();
+    audio.unlock();
+    game.input[act] = true;
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  const act = KEY_MAP[e.code];
+  if (act) {
+    e.preventDefault();
+    game.input[act] = false;
+  }
+});
+
+window.addEventListener('blur', () => {
+  for (const k of Object.keys(game.input)) game.input[k] = false;
+});
+
+// ==================== MULTI-TOUCH ARCADE PAD ====================
+document.querySelectorAll('[data-key]').forEach((btn) => {
+  const key = btn.dataset.key;
+  const press = (e) => {
+    e.preventDefault();
+    audio.unlock();
+    game.input[key] = true;
+    btn.classList.add('pressed');
+  };
+  const release = (e) => {
+    e.preventDefault();
+    game.input[key] = false;
+    btn.classList.remove('pressed');
+  };
+  btn.addEventListener('pointerdown', press);
+  btn.addEventListener('pointerup', release);
+  btn.addEventListener('pointercancel', release);
+  btn.addEventListener('pointerleave', release);
+});
+
+renderHeroSelect();
+game.startLoop();

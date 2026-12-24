@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>METAL SLUG · 越南大戰（16-Bit 經典街機復刻版）</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Noto+Sans+TC:wght@700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Top Arcade Cabinet Bar -->
+    <header class="arcade-bar">
+      <div class="bar-left">
+        <span class="ms-logo-mini">METAL SLUG</span>
+        <span class="ms-logo-zh">越南大戰</span>
+        <span class="mission-pill" id="hud-mission-pill">MISSION 1 · 叢林大橋突襲</span>
+      </div>
+      <div class="bar-right">
+        <button id="btn-pause" class="a-btn" title="暫停 (P)">⏸ 暫停</button>
+        <button id="btn-mute" class="a-btn" title="音效開關">🔊 音效</button>
+        <button id="btn-home" class="a-btn" title="回角色選單">🎖 選角</button>
+        <nav class="portal-nav" aria-label="遊戲傳送門">
+          <a class="p-pill p-farm" href="../" target="_blank" rel="noopener noreferrer">🌱 牧場</a>
+          <a class="p-pill p-aqua" href="../insaniquarium/" target="_blank" rel="noopener noreferrer">🐠 水族</a>
+          <a class="p-pill p-joker" href="../balatro/" target="_blank" rel="noopener noreferrer">🃏 小丑</a>
+          <a class="p-pill p-mario" href="../mario/" target="_blank" rel="noopener noreferrer">🍄 馬力歐</a>
+          <a class="p-pill p-raiden" href="../raiden/" target="_blank" rel="noopener noreferrer">⚡ 雷電</a>
+          <a class="p-pill p-unlight" href="../unlight/" target="_blank" rel="noopener noreferrer">⚜ UNLIGHT</a>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Main NeoGeo 16:9 Stage Viewport + Overlaid Arcade HUD -->
+    <main class="stage-shell">
+      <div class="cabinet-frame">
+        <canvas id="game-canvas" width="480" height="270"></canvas>
+        <div class="crt-scanlines" aria-hidden="true"></div>
+
+        <!-- Authentic NeoGeo Top-In-Canvas HUD -->
+        <div class="neogeo-hud hidden" id="neogeo-hud">
+          <div class="hud-col hud-left">
+            <div class="hud-1up">
+              <span class="lbl-1up" id="hud-hero-name">1UP MARCO</span>
+              <span class="val-score" id="hud-score">000000</span>
+            </div>
+            <div class="hud-meters">
+              <span class="hud-chip chip-life" id="hud-lives">♥ ×3</span>
+              <span class="hud-chip chip-arms" id="hud-arms">ARMS ∞</span>
+              <span class="hud-chip chip-bomb" id="hud-bombs">BOMB 10</span>
+              <span class="hud-chip chip-pow" id="hud-pows">POW 0</span>
+            </div>
+            <div class="slug-armor-bar hidden" id="hud-tank-bar">
+              <span>SV-001</span>
+              <div class="armor-track"><div class="armor-fill" id="hud-tank-fill"></div></div>
+            </div>
+          </div>
+
+          <div class="hud-col hud-center">
+            <div class="hud-timer-box">
+              <span class="timer-lbl">TIME</span>
+              <strong id="hud-time">60</strong>
+            </div>
+          </div>
+
+          <div class="hud-col hud-right">
+            <div class="hud-hi">
+              <span class="lbl-hi">HI-SCORE</span>
+              <span class="val-hi" id="hud-hiscore">050000</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Boss HP Gauge (Appears during Mission Boss Fights!) -->
+        <div class="boss-bar hidden" id="boss-bar">
+          <div class="boss-bar-head">
+            <span class="boss-tag">⚠ WARNING · BOSS</span>
+            <span class="boss-name" id="boss-name">IRON NOKANA</span>
+          </div>
+          <div class="boss-hp-track"><div class="boss-hp-fill" id="boss-hp-fill"></div></div>
+        </div>
+
+        <!-- TITLE & 4-CHARACTER BARRACKS SELECT OVERLAY -->
+        <section class="overlay-screen" id="title-overlay">
+          <div class="title-card">
+            <div class="title-emblem">
+              <h1 class="ms-big-title">METAL SLUG</h1>
+              <div class="ms-big-sub">越 南 大 戰 · SUPER VEHICLE-001</div>
+            </div>
+
+            <div class="select-section">
+              <div class="sec-label">🎖 選擇突擊隊員（PLAYER SELECT）</div>
+              <div class="hero-grid" id="hero-grid"></div>
+            </div>
+
+            <div class="mission-select-row">
+              <span class="sec-label-inline">🗺 起始戰區：</span>
+              <button type="button" class="m-pick active" data-mission="0">M1 叢林大橋</button>
+              <button type="button" class="m-pick" data-mission="1">M2 紅砂峽谷</button>
+              <button type="button" class="m-pick" data-mission="2">M3 冰原要塞</button>
+            </div>
+
+            <div class="title-actions">
+              <button type="button" id="btn-start-mission" class="start-cta">🔥 MISSION START！（開始出擊）</button>
+            </div>
+
+            <div class="controls-strip">
+              <span><b>移動／瞄準</b>：WASD / 方向鍵（↑朝天、↓蹲下／空中朝下）</span>
+              <span><b>射擊／近戰軍刀</b>：J / Z / 空白鍵</span>
+              <span><b>跳躍／上戰車</b>：K / X</span>
+              <span><b>手榴彈／戰車主砲</b>：L / C</span>
+              <span><b>戰車彈射自爆</b>：↓+跳 或 E</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAUSE OVERLAY -->
+        <section class="overlay-screen hidden" id="pause-overlay">
+          <div class="modal-box">
+            <h2>⏸ MISSION PAUSED</h2>
+            <p>戰鬥暫停中 — 準備好就繼續推進戰線！</p>
+            <div class="modal-btns">
+              <button id="btn-resume" class="start-cta">▶ 繼續作戰</button>
+              <button id="btn-pause-restart" class="a-btn a-btn-lg">🔄 重玩本關</button>
+              <button id="btn-pause-title" class="a-btn a-btn-lg">🎖 回角色選單</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- MISSION CLEAR / ALL CLEAR OVERLAY -->
+        <section class="overlay-screen hidden" id="clear-overlay">
+          <div class="modal-box clear-box">
+            <div class="clear-badge" id="clear-badge">★ MISSION COMPLETE! ★</div>
+            <h2 id="clear-title">MISSION 1 制霸！</h2>
+            <div class="tally-list" id="clear-tally"></div>
+            <div class="modal-btns">
+              <button id="btn-next-mission" class="start-cta">🚁 前進下一戰區！</button>
+              <button id="btn-clear-title" class="a-btn a-btn-lg">🎖 回角色選單</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- GAME OVER / ARCADE CONTINUE OVERLAY -->
+        <section class="overlay-screen hidden" id="gameover-overlay">
+          <div class="modal-box gameover-box">
+            <h2>☠ GAME OVER</h2>
+            <p id="gameover-stats">最終得分：0</p>
+            <div class="modal-btns">
+              <button id="btn-continue" class="start-cta">🪙 INSERT COIN（免費接關！）</button>
+              <button id="btn-gameover-title" class="a-btn a-btn-lg">🎖 重選角色</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Tactile Dual-Thumb Touch Arcade Pad (Visible on Mobile / Touch Screens!) -->
+    <footer class="touch-pad" id="touch-pad" aria-label="手機街機搖桿與按鍵">
+      <div class="dpad-cluster">
+        <button type="button" class="tp-dir tp-up" data-key="up">▲</button>
+        <button type="button" class="tp-dir tp-left" data-key="left">◀</button>
+        <button type="button" class="tp-dir tp-right" data-key="right">▶</button>
+        <button type="button" class="tp-dir tp-down" data-key="down">▼</button>
+      </div>
+      <div class="touch-center-tip" id="touch-weapon-tip">
+        <span id="touch-weapon-name">HANDGUN</span>
+        <button type="button" class="tp-slug hidden" id="btn-touch-slug" data-key="slug">🚜 SV-001</button>
+      </div>
+      <div class="action-cluster">
+        <button type="button" class="tp-act tp-bomb" data-key="bomb"><b>BOMB</b><span>手榴彈</span></button>
+        <button type="button" class="tp-act tp-jump" data-key="jump"><b>JUMP</b><span>跳／上車</span></button>
+        <button type="button" class="tp-act tp-fire" data-key="fire"><b>FIRE</b><span>射擊／刀</span></button>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
