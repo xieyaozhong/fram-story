@@ -68,12 +68,16 @@ export const WEAPON_META = {
   R: { code: 'R', name: 'ROCKET LAUNCHER', zh: '火箭筒', color: '#4ad468', accent: '#eaff92', callout: 'ROCKET LAUNCHER!' },
   F: { code: 'F', name: 'FLAME SHOT', zh: '火焰噴射器', color: '#ff8a1e', accent: '#fff082', callout: 'FLAME SHOT!' },
   L: { code: 'L', name: 'LASER GUN', zh: '雷射光束槍', color: '#3ce6ff', accent: '#ffffff', callout: 'LASER GUN!' },
+  C: { code: 'C', name: 'ENEMY CHASER', zh: '追蹤飛彈', color: '#ff64d8', accent: '#fff0a8', callout: 'ENEMY CHASER!' },
 };
 
 // ==================== ASSET REGISTRY & PRELOADER ====================
 const ASSET_PATHS = {
   bg1: './assets/bg/bg1_jungle.jpg',
+  bg2_city: './assets/bg/bg2_city.jpg',
+  bg3_snow: './assets/bg/bg3_snow.jpg',
   bg2: './assets/bg/bg2_desert.jpg',
+  bg5_metropolis: './assets/bg/bg5_metropolis.jpg',
   bg3: './assets/bg/bg3_citadel.jpg',
   hero_marco: './assets/sprites/hero_marco.png',
   hero_tarma: './assets/sprites/hero_tarma.png',
@@ -87,7 +91,9 @@ const ASSET_PATHS = {
   pow: './assets/sprites/pow.png',
   pow_tied: './assets/sprites/pow_tied.png',
   plat_jungle: './assets/sprites/plat_jungle.png',
+  plat_city: './assets/sprites/plat_city.png',
   plat_desert: './assets/sprites/plat_desert.png',
+  plat_metropolis: './assets/sprites/plat_metropolis.png',
   plat_citadel: './assets/sprites/plat_citadel.png',
   enemy_rifle: './assets/sprites/enemy_rifle.png',
   enemy_shield: './assets/sprites/enemy_shield.png',
@@ -96,7 +102,11 @@ const ASSET_PATHS = {
   enemy_commando: './assets/sprites/enemy_commando.png',
   enemy_officer: './assets/sprites/enemy_officer.png',
   boss1: './assets/sprites/boss1.png',
+  boss_riberts: './assets/sprites/boss_riberts.png',
+  boss_tanioh: './assets/sprites/boss_tanioh.png',
   boss2: './assets/sprites/boss2.png',
+  boss_walker: './assets/sprites/boss_walker.png',
+  boss_allen: './assets/sprites/boss_allen.png',
   boss3: './assets/sprites/boss3.png',
   explosion: './assets/sprites/explosion.png',
   prop_crate: './assets/sprites/prop_crate.png',
@@ -372,15 +382,17 @@ function drawArticulatedChar(ctx, key, targetH, opts) {
   return true;
 }
 
-// ==================== 1. PAINTED 16-BIT NEOGEO RASTER SPLIT-SCROLL PARALLAX ====================
-export function drawMissionBackground(ctx, missionId, camX, time, W, H, groundY) {
-  const bgKey = missionId === 1 ? 'bg1' : (missionId === 2 ? 'bg2' : 'bg3');
-  const bgImg = SPRITES[bgKey];
+// ==================== 1. PAINTED 16-BIT NEOGEO RASTER SPLIT-SCROLL PARALLAX (ALL 6 MISSIONS) ====================
+export function drawMissionBackground(ctx, missionOrId, camX, time, W, H, groundY) {
+  const mission = typeof missionOrId === 'object' && missionOrId
+    ? missionOrId
+    : { id: Number(missionOrId) || 1, bgKey: 'bg1', weather: 'jungle', bridges: [[760, 1120], [1680, 1980]] };
+  const bgKey = mission.bgKey || 'bg1';
+  const bgImg = SPRITES[bgKey] || SPRITES.bg1;
+  const weather = mission.weather || 'jungle';
 
   if (bgImg) {
-    // 1A. Authentic NeoGeo Raster Split-Scroll Parallax!
-    // Upper sky/scenery (0 .. splitY) scrolls at 0.48x depth, while the hand-painted road/ground strip (splitY .. H)
-    // scrolls at TRUE 1.0x world camera speed — preserving 100% painted NeoGeo detail with ZERO foot-sliding!
+    // 1A. Authentic NeoGeo Raster Split-Scroll Parallax (0.48x scenery + 1.0x locked ground!)
     const splitY = groundY - 6;
     const natW = bgImg.naturalWidth || 960;
     const natH = bgImg.naturalHeight || 540;
@@ -416,20 +428,16 @@ export function drawMissionBackground(ctx, missionId, camX, time, W, H, groundY)
     ctx.fillStyle = seamGrad;
     ctx.fillRect(0, splitY - 4, W, 11);
 
-    // 1B. Atmospheric Sunlight, Searchlights & Mist Depth Pass
-    if (missionId === 1) {
+    // 1B. Mission-Specific Atmospheric Depth & Weather Pass
+    if (weather === 'jungle') {
       ctx.save();
       ctx.globalAlpha = 0.08;
       ctx.fillStyle = '#fff5c0';
       for (let i = 0; i < 3; i++) {
         const bx = ((i * 195 - camX * 0.22) % (W + 120) + (W + 120)) % (W + 120) - 60;
         ctx.beginPath();
-        ctx.moveTo(bx, 0);
-        ctx.lineTo(bx + 36, 0);
-        ctx.lineTo(bx - 30, groundY);
-        ctx.lineTo(bx - 64, groundY);
-        ctx.closePath();
-        ctx.fill();
+        ctx.moveTo(bx, 0); ctx.lineTo(bx + 36, 0); ctx.lineTo(bx - 30, groundY); ctx.lineTo(bx - 64, groundY);
+        ctx.closePath(); ctx.fill();
       }
       ctx.restore();
       for (let i = 0; i < 16; i++) {
@@ -437,7 +445,7 @@ export function drawMissionBackground(ctx, missionId, camX, time, W, H, groundY)
         const my = 96 + ((i * 29 + Math.sin(time * 2.2 + i) * 14) % 124);
         px(ctx, mx, my, 2, 2, i % 3 === 0 ? 'rgba(255, 248, 175, 0.5)' : 'rgba(225, 255, 244, 0.42)');
       }
-    } else if (missionId === 2) {
+    } else if (weather === 'desert') {
       const haze = ctx.createLinearGradient(0, groundY - 68, 0, groundY);
       haze.addColorStop(0, 'rgba(255, 168, 68, 0)');
       haze.addColorStop(1, 'rgba(255, 152, 58, 0.2)');
@@ -448,7 +456,20 @@ export function drawMissionBackground(ctx, missionId, camX, time, W, H, groundY)
         const dy = 52 + (i * 31) % (groundY - 60);
         px(ctx, dx, dy, 12 + (i % 3) * 4, 1, 'rgba(255, 232, 172, 0.36)');
       }
+    } else if (weather === 'embers') {
+      // Burning city ash & glowing crimson embers drifting upward across war-torn sky!
+      const glow = ctx.createLinearGradient(0, groundY - 76, 0, groundY);
+      glow.addColorStop(0, 'rgba(255, 86, 28, 0)');
+      glow.addColorStop(1, 'rgba(255, 92, 32, 0.16)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, groundY - 76, W, 76);
+      for (let i = 0; i < 26; i++) {
+        const ex = ((i * 47 - time * (16 + (i % 4) * 6) + Math.sin(time * 2 + i) * 14) % W + W) % W;
+        const ey = (H - ((i * 31 + time * (22 + (i % 3) * 12)) % H));
+        px(ctx, ex, ey, i % 3 === 0 ? 2 : 1, i % 3 === 0 ? 2 : 1, i % 2 === 0 ? 'rgba(255, 168, 56, 0.72)' : 'rgba(255, 94, 42, 0.58)');
+      }
     } else {
+      // Snowy Mountain Ridge & Morden's Final Bridge: Searchlights + Layered Blizzard!
       ctx.save();
       for (let s = 0; s < 2; s++) {
         const baseX = s === 0 ? 110 : 365;
@@ -458,12 +479,9 @@ export function drawMissionBackground(ctx, missionId, camX, time, W, H, groundY)
         g.addColorStop(1, 'rgba(180, 235, 255, 0)');
         ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.moveTo(baseX - 8, groundY);
-        ctx.lineTo(baseX + 8, groundY);
-        ctx.lineTo(baseX + sway + 48, 0);
-        ctx.lineTo(baseX + sway - 48, 0);
-        ctx.closePath();
-        ctx.fill();
+        ctx.moveTo(baseX - 8, groundY); ctx.lineTo(baseX + 8, groundY);
+        ctx.lineTo(baseX + sway + 48, 0); ctx.lineTo(baseX + sway - 48, 0);
+        ctx.closePath(); ctx.fill();
       }
       ctx.restore();
       for (let i = 0; i < 46; i++) {
@@ -474,7 +492,7 @@ export function drawMissionBackground(ctx, missionId, camX, time, W, H, groundY)
       }
     }
 
-    drawWorldLockedGround(ctx, missionId, camX, time, W, H, groundY);
+    drawWorldLockedBridges(ctx, mission, camX, time, W, H, groundY);
     return;
   }
 
@@ -486,14 +504,42 @@ export function drawMissionBackground(ctx, missionId, camX, time, W, H, groundY)
   ctx.fillRect(0, 0, W, H);
 }
 
-function drawWorldLockedGround(ctx, missionId, camX, time, W, H, groundY) {
-  if (missionId === 1) {
-    for (const [bx1, bx2] of [[760, 1120], [1680, 1980]]) {
-      const sx = Math.round(bx1 - camX);
-      const sw = bx2 - bx1;
-      if (sx + sw < 0 || sx > W) continue;
-      ctx.fillStyle = 'rgba(12, 8, 4, 0.52)';
-      ctx.fillRect(sx, groundY + 6, sw, 6);
+function drawWorldLockedBridges(ctx, mission, camX, time, W, H, groundY) {
+  const bridges = mission.bridges || [];
+  const isSteel = mission.id === 6;
+  const isStone = mission.id === 2;
+  for (const [bx1, bx2] of bridges) {
+    const sx = Math.round(bx1 - camX);
+    const sw = bx2 - bx1;
+    if (sx + sw < 0 || sx > W) continue;
+    ctx.fillStyle = 'rgba(12, 8, 4, 0.52)';
+    ctx.fillRect(sx, groundY + 6, sw, 6);
+    if (isSteel) {
+      // Morden's Final Steel Assault Bridge (riveted icy girders + hazard posts!)
+      pxOut(ctx, sx, groundY - 2, sw, 8, '#54687e', '#141e2a');
+      for (let pxX = sx + 2; pxX < sx + sw - 4; pxX += 16) {
+        px(ctx, pxX, groundY - 1, 13, 3, '#a4c0da');
+        px(ctx, pxX + 2, groundY + 1, 2, 1, '#243242');
+      }
+      for (let pxX = sx + 8; pxX <= sx + sw - 8; pxX += 64) {
+        pxOut(ctx, pxX, groundY - 22, 5, 20, '#46586c', '#121a24');
+        px(ctx, pxX + 1, groundY - 19, 3, 4, '#f0c438');
+      }
+      ctx.strokeStyle = '#92b0cc';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(sx + 8, groundY - 18); ctx.lineTo(sx + sw - 8, groundY - 18); ctx.stroke();
+    } else if (isStone) {
+      // Mission 2 Ruined European Stone Canal Bridge parapet!
+      pxOut(ctx, sx, groundY - 2, sw, 8, '#8e867c', '#242020');
+      for (let pxX = sx + 2; pxX < sx + sw - 4; pxX += 18) {
+        px(ctx, pxX, groundY - 1, 15, 3, '#c8c0b4');
+      }
+      for (let pxX = sx + 6; pxX <= sx + sw - 12; pxX += 42) {
+        pxOut(ctx, pxX, groundY - 16, 12, 14, '#9a9288', '#242020');
+        px(ctx, pxX + 1, groundY - 15, 10, 3, '#d4ccc0');
+      }
+    } else {
+      // Mission 1 Iconic Jungle Suspension Bridge with sagging parabolic hemp ropes!
       pxOut(ctx, sx, groundY - 2, sw, 8, '#7a4a22', '#201006');
       for (let pxX = sx + 1; pxX < sx + sw - 2; pxX += 14) {
         px(ctx, pxX, groundY - 1, 12, 3, '#c98d4e');
@@ -501,9 +547,8 @@ function drawWorldLockedGround(ctx, missionId, camX, time, W, H, groundY) {
         px(ctx, pxX + 2, groundY, 2, 1, '#4c2c12');
         px(ctx, pxX + 9, groundY, 2, 1, '#4c2c12');
       }
-      const postStep = 60;
       const posts = [];
-      for (let pxX = sx + 8; pxX <= sx + sw - 8; pxX += postStep) {
+      for (let pxX = sx + 8; pxX <= sx + sw - 8; pxX += 60) {
         posts.push(pxX);
         pxOut(ctx, pxX, groundY - 22, 5, 20, '#6e421e', '#1e1006');
         px(ctx, pxX + 1, groundY - 21, 2, 18, '#a46b38');
@@ -511,34 +556,49 @@ function drawWorldLockedGround(ctx, missionId, camX, time, W, H, groundY) {
       }
       ctx.lineWidth = 1.6;
       for (let i = 0; i < posts.length - 1; i++) {
-        const x0 = posts[i] + 2;
-        const x1 = posts[i + 1] + 2;
-        const xm = (x0 + x1) * 0.5;
+        const x0 = posts[i] + 2, x1 = posts[i + 1] + 2, xm = (x0 + x1) * 0.5;
         ctx.strokeStyle = '#281808';
-        ctx.beginPath();
-        ctx.moveTo(x0, groundY - 18);
-        ctx.quadraticCurveTo(xm, groundY - 12, x1, groundY - 18);
-        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x0, groundY - 18); ctx.quadraticCurveTo(xm, groundY - 12, x1, groundY - 18); ctx.stroke();
         ctx.strokeStyle = '#e0b868';
-        ctx.beginPath();
-        ctx.moveTo(x0, groundY - 19);
-        ctx.quadraticCurveTo(xm, groundY - 13, x1, groundY - 19);
-        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x0, groundY - 19); ctx.quadraticCurveTo(xm, groundY - 13, x1, groundY - 19); ctx.stroke();
         ctx.strokeStyle = 'rgba(196, 152, 82, 0.72)';
-        ctx.beginPath();
-        ctx.moveTo(x0, groundY - 10);
-        ctx.quadraticCurveTo(xm, groundY - 7, x1, groundY - 10);
-        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x0, groundY - 10); ctx.quadraticCurveTo(xm, groundY - 7, x1, groundY - 10); ctx.stroke();
       }
     }
   }
 }
 
+// ==================== 1C. ICONIC REBEL OUTPOST CAMPFIRE ====================
+export function drawCampfire(ctx, x, y, time) {
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  // Warm firelight glow on ground
+  ctx.fillStyle = `rgba(255, 138, 36, ${(0.2 + Math.sin(time * 16) * 0.06).toFixed(2)})`;
+  ctx.beginPath(); ctx.ellipse(0, 0, 22, 5, 0, 0, Math.PI * 2); ctx.fill();
+  // Crossed charred firewood logs & stones
+  pxOut(ctx, -10, -4, 20, 4, '#6e3e1c', '#1e1008');
+  pxOut(ctx, -7, -6, 14, 3, '#8c5228', '#1e1008');
+  px(ctx, -11, -3, 4, 3, '#6e7278');
+  px(ctx, 7, -3, 4, 3, '#6e7278');
+  // Flickering 16-bit layered flames
+  const f1 = 10 + Math.sin(time * 22 + x) * 3;
+  const f2 = 6 + Math.cos(time * 28 + x) * 2;
+  ctx.fillStyle = '#ff4e14';
+  ctx.beginPath(); ctx.moveTo(-7, -5); ctx.lineTo(0, -5 - f1); ctx.lineTo(7, -5); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffaa24';
+  ctx.beginPath(); ctx.moveTo(-4, -5); ctx.lineTo(1, -5 - f2 - 3); ctx.lineTo(4, -5); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#fff6a4';
+  ctx.fillRect(-2, -9, 4, 4);
+  ctx.restore();
+}
+
 // ==================== 1B. DETAILED 16-BIT NEOGEO 3-SLICE ELEVATED PLATFORMS ====================
-export function drawPlatform(ctx, pl, missionId) {
+export function drawPlatform(ctx, pl, missionOrId) {
   const x = Math.round(pl.x), y = Math.round(pl.y), w = Math.round(pl.w);
-  const key = missionId === 3 ? 'plat_citadel' : (missionId === 2 ? 'plat_desert' : 'plat_jungle');
-  const img = SPRITES[key];
+  const key = (typeof missionOrId === 'object' && missionOrId?.platKey)
+    ? missionOrId.platKey
+    : (missionOrId === 3 || missionOrId === 6 ? 'plat_citadel' : (missionOrId === 4 ? 'plat_desert' : 'plat_jungle'));
+  const img = SPRITES[key] || SPRITES.plat_jungle;
 
   if (img) {
     const natW = img.naturalWidth || 160;
@@ -612,15 +672,20 @@ export function drawHero(ctx, p, time) {
   const recoilX = p.fireAnim > 0 ? -2.4 : 0;
   const aimTilt = (!p.crouch && Math.abs(p.aimAngle) > 0.25) ? p.aimAngle * 0.28 : 0;
 
-  // Ground contact shadow (tracks elevation smoothly)
+  // Ground contact shadow (tracks elevation & Fat Mode!)
   if (p.onGround || p.y > 165) {
-    const shScale = Math.max(0.35, 1 - Math.max(0, 232 - p.y) / 140);
+    const shScale = Math.max(0.35, 1 - Math.max(0, 232 - p.y) / 140) * (p.fatTimer > 0 ? 1.28 : 1);
     ctx.fillStyle = 'rgba(0,0,0,0.44)';
     ctx.beginPath();
     ctx.ellipse(0, 0, (mode === 'run' ? 15 : 13.5) * shScale, 3.4 * shScale, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
+  ctx.save();
+  // Iconic Metal Slug FAT MODE! (Chunky puffed-up super-soldier!)
+  if (p.fatTimer > 0) {
+    ctx.scale(1.32, 1.04);
+  }
   const drawn = drawArticulatedChar(ctx, h.spriteKey, 45, {
     fwd: 1,
     mode,
@@ -632,6 +697,7 @@ export function drawHero(ctx, p, time) {
     offsetY: 2,
     breath: idleBreath,
   });
+  ctx.restore();
   if (!drawn) {
     pxOut(ctx, -8, -36, 16, 36, '#d83828');
   }
@@ -763,6 +829,15 @@ export function drawPOW(ctx, pow, time) {
     if (!drawSpriteCentered(ctx, 'pow_tied', 41, false, 1, 2)) {
       drawSpriteCentered(ctx, 'pow', 41, false, 0, 2);
     }
+    // Golden aura around hidden Legendary Hadouken P.O.W. Hyakutaro!
+    if (pow.hyakutaro) {
+      ctx.save();
+      ctx.globalAlpha = 0.25 + Math.sin(time * 9) * 0.12;
+      ctx.strokeStyle = '#68f0ff';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(0, -20, 15, 22, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
     if (Math.floor(time * 3 + pow.id) % 3 === 0) {
       ctx.save();
       if (pow.facing > 0) ctx.scale(-1, 1);
@@ -781,6 +856,42 @@ export function drawPOW(ctx, pow, time) {
     ctx.translate(0, -popBounce);
     drawSpriteCentered(ctx, 'pow', 42, false, 0, 2);
     ctx.restore();
+  }
+  ctx.restore();
+}
+
+// ==================== 4B. LEGENDARY HADOUKEN ALLY — HYAKUTARO ICHIMONJI! ====================
+export function drawHyakutaro(ctx, ally, time) {
+  ctx.save();
+  ctx.translate(Math.round(ally.x), Math.round(ally.y));
+  if (ally.facing > 0) ctx.scale(-1, 1);
+
+  ctx.fillStyle = 'rgba(0,0,0,0.38)';
+  ctx.beginPath(); ctx.ellipse(0, 0, 11, 3, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Subtle heroic cyan-gold ki aura
+  ctx.save();
+  ctx.globalAlpha = 0.2 + Math.sin(time * 11) * 0.08;
+  ctx.fillStyle = '#56ecff';
+  ctx.beginPath(); ctx.ellipse(0, -18, 13, 18, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  const moving = Math.abs(ally.vx) > 8;
+  drawArticulatedChar(ctx, 'pow', 42, {
+    fwd: -1,
+    mode: moving ? 'run' : 'idle',
+    walkPhase: ally.walkPhase || 0,
+    recoilX: ally.castAnim > 0 ? 3.5 : 0,
+    offsetY: 2,
+    breath: Math.sin(time * 6) * 0.7,
+  });
+
+  // Blazing Blue Hadouken Palm Energy Burst!
+  if (ally.castAnim > 0.04) {
+    ctx.fillStyle = '#3ce6ff';
+    ctx.beginPath(); ctx.arc(-16, -21, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(-16, -21, 4.5, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
 }
@@ -1071,6 +1182,21 @@ export function drawPickup(ctx, it, time) {
     px(ctx, -7, -13, 5, 2, '#ffe0b4');
     pxOut(ctx, 5, -12, 8, 5, '#f8f4e8', '#3c3024');
     pxOut(ctx, 11, -14, 3, 9, '#f8f4e8', '#3c3024');
+  } else if (it.kind === 'treasure' && it.item === 'piggy') {
+    // Classic Metal Slug Golden Piggy Bank (+5,000 pts!)
+    pxOut(ctx, -10, -15, 19, 13, '#ffd838', '#4c2c06');
+    px(ctx, -8, -14, 13, 4, '#fff6a8');
+    pxOut(ctx, -12, -12, 4, 5, '#f6b824', '#4c2c06'); // snout
+    px(ctx, -6, -12, 2, 2, '#221406'); // eye
+    px(ctx, -2, -15, 6, 2, '#4c2c06'); // coin slot
+    px(ctx, -8, -2, 3, 3, '#c88814'); px(ctx, 4, -2, 3, 3, '#c88814');
+  } else if (it.kind === 'treasure' && it.item === 'ring') {
+    // Sparkling Diamond Ring (+3,000 pts!)
+    pxOut(ctx, -5, -18, 10, 7, '#64f2ff', '#14344c');
+    px(ctx, -3, -17, 5, 3, '#ffffff');
+    ctx.strokeStyle = '#ffd838';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(0, -8, 6, 0, Math.PI * 2); ctx.stroke();
   } else {
     pxOut(ctx, -4, -22, 8, 6, '#d62828', '#380a0a');
     px(ctx, -1, -21, 2, 5, '#ffe862');
@@ -1085,33 +1211,76 @@ export function drawPickup(ctx, it, time) {
   ctx.restore();
 }
 
-// ==================== 7. THREE COLOSSAL HIGH-DETAIL MECHANICAL BOSSES ====================
+// ==================== 7. ALL 6 COLOSSAL BOSSES + ALLEN O'NEIL GATEKEEPER MINI-BOSS ====================
 export function drawBoss(ctx, boss, time) {
   ctx.save();
   ctx.translate(Math.round(boss.x), Math.round(boss.y));
   const flash = boss.hitFlash > 0;
   const hpRatio = Math.max(0, boss.hp / boss.maxHp);
+  const kind = boss.kind || (boss.missionId === 6 ? 'morden_hido' : 'iron_nokana');
+  const spKey = boss.spriteKey || 'boss1';
 
-  if (boss.missionId === 3) {
+  // Allen O'Neil shout callout bubble ("C'MON BOY!" / "GO HOME!")
+  if (kind === 'allen' && boss.shoutTimer > 0 && boss.shoutText) {
+    pxOut(ctx, -34, -76, 68, 12, '#fff5d4', '#1c0c08');
+    ctx.fillStyle = '#d82018';
+    ctx.font = '900 7.5px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(boss.shoutText, 0, -68);
+  }
+
+  if (kind === 'allen') {
+    // Muscular bald M60 sergeant Allen O'Neil (ground mini-boss!)
+    ctx.fillStyle = 'rgba(0,0,0,0.44)';
+    ctx.beginPath(); ctx.ellipse(0, 0, 18, 4, 0, 0, Math.PI * 2); ctx.fill();
+    const bob = Math.abs(boss.vx || 0) > 8 ? Math.abs(Math.sin(time * 16)) * 3.5 : Math.sin(time * 5) * 0.8;
+    const recoil = boss.fireAnim > 0 ? 3 : 0;
+    ctx.translate(recoil, -bob);
+    if (!drawSpriteCentered(ctx, 'boss_allen', 58, flash, 0, 2)) {
+      drawSpriteCentered(ctx, 'enemy_officer', 56, flash, 0, 2);
+    }
+    if (boss.fireAnim > 0.03) {
+      ctx.fillStyle = '#ff9824';
+      ctx.beginPath(); ctx.ellipse(-30, -30, 10, 5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.ellipse(-26, -30, 5, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
+  const isAerial = kind === 'morden_hido' || kind === 'riberts';
+  if (isAerial) {
     const hover = Math.sin(time * 4.5) * 6;
     ctx.translate(0, Math.round(hover));
-    drawSpriteCentered(ctx, 'boss3', 132, flash, 0, 12);
+    const drawH = kind === 'riberts' ? 124 : 132;
+    if (!drawSpriteCentered(ctx, spKey, drawH, flash, 0, 12)) {
+      drawSpriteCentered(ctx, 'boss3', 132, flash, 0, 12);
+    }
     if (Math.floor(time * 38) % 2 === 0) {
-      px(ctx, -68, -112, 136, 2, 'rgba(225, 244, 255, 0.58)');
+      if (kind === 'riberts') {
+        px(ctx, -64, -98, 46, 2, 'rgba(225, 244, 255, 0.65)');
+        px(ctx, 18, -98, 46, 2, 'rgba(225, 244, 255, 0.65)');
+      } else {
+        px(ctx, -68, -112, 136, 2, 'rgba(225, 244, 255, 0.58)');
+      }
     }
   } else {
     ctx.fillStyle = 'rgba(0,0,0,0.5)';
-    ctx.beginPath(); ctx.ellipse(0, 0, 80, 8.5, 0, 0, Math.PI * 2); ctx.fill();
-    const rumble = Math.sin(time * 18) * 1.2;
+    ctx.beginPath(); ctx.ellipse(0, 0, 82, 8.5, 0, 0, Math.PI * 2); ctx.fill();
+    const rumble = kind === 'walker' ? Math.abs(Math.sin(time * 7)) * -4 : Math.sin(time * 18) * 1.2;
     ctx.translate(0, rumble);
-    drawSpriteCentered(ctx, boss.missionId === 1 ? 'boss1' : 'boss2', 138, flash, 0, 4);
+    const drawH = kind === 'walker' ? 136 : 138;
+    if (!drawSpriteCentered(ctx, spKey, drawH, flash, 0, 4)) {
+      drawSpriteCentered(ctx, kind === 'tanioh' ? 'boss2' : 'boss1', 138, flash, 0, 4);
+    }
   }
 
   if (boss.telegraph > 0) {
-    const tx = boss.missionId === 3 ? -66 : (boss.missionId === 1 ? -86 : -76);
-    const ty = boss.missionId === 3 ? -14 : (boss.missionId === 1 ? -40 : -96);
+    const tx = isAerial ? -64 : (kind === 'iron_nokana' ? -86 : -78);
+    const ty = isAerial ? -16 : (kind === 'iron_nokana' ? -40 : -88);
     const r = 7 + Math.sin(time * 45) * 4;
-    ctx.fillStyle = boss.missionId === 3 ? 'rgba(72, 244, 255, 0.85)' : 'rgba(255, 132, 32, 0.88)';
+    ctx.fillStyle = (kind === 'morden_hido' || kind === 'tanioh') ? 'rgba(72, 244, 255, 0.85)' : 'rgba(255, 132, 32, 0.88)';
     ctx.beginPath(); ctx.arc(tx, ty, r, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.beginPath(); ctx.arc(tx, ty, r * 0.48, 0, Math.PI * 2); ctx.fill();

@@ -14,6 +14,8 @@ const hudLives = $('hud-lives');
 const hudArms = $('hud-arms');
 const hudBombs = $('hud-bombs');
 const hudPows = $('hud-pows');
+const hudFat = $('hud-fat');
+const hudAlly = $('hud-ally');
 const hudTime = $('hud-time');
 const hudProgFill = $('hud-prog-fill');
 const hudProgTank = $('hud-prog-tank');
@@ -50,6 +52,8 @@ const game = new MetalSlugGame(canvas, audio, {
     hudArms.style.color = wm.color;
     hudBombs.textContent = `BOMB ${h.bombs}`;
     hudPows.textContent = `POW ${h.pows}`;
+    if (hudFat) hudFat.classList.toggle('hidden', !h.isFat);
+    if (hudAlly) hudAlly.classList.toggle('hidden', !h.hasHyakutaro);
     hudTime.textContent = String(h.time).padStart(2, '0');
     if (h.mission) hudMissionPill.textContent = `${h.mission.code} · ${h.mission.name}`;
     if (hudProgFill && typeof h.progress === 'number') {
@@ -96,24 +100,33 @@ const game = new MetalSlugGame(canvas, audio, {
   onMissionClear(sum) {
     $('clear-badge').textContent = `★ ${sum.mission.code} COMPLETE! ★`;
     $('clear-title').textContent = `${sum.mission.name} 任務達成！`;
+    const namesHtml = (sum.powNames || []).length
+      ? `<div class="pow-parade">${sum.powNames.map((n) => `<span class="pow-tag${n.includes('HYAKUTARO') ? ' hyakutaro' : ''}">🎖 ${n}</span>`).join('')}</div>`
+      : '';
     $('clear-tally').innerHTML = `
       <div class="tally-row"><span>🎖 營救俘虜數（P.O.W.）</span><strong>${sum.pows} 人 × 10,000 = +${sum.powBonus.toLocaleString()}</strong></div>
+      <div class="tally-row"><span>🛡 零陣亡突襲獎勵（NO MISS）</span><strong>+${(sum.noMissBonus || 0).toLocaleString()}</strong></div>
       <div class="tally-row"><span>🚜 SV-001 戰車生還獎勵</span><strong>+${sum.tankBonus.toLocaleString()}</strong></div>
-      <div class="tally-row"><span>💥 累計擊破叛軍數</span><strong>${sum.kills}</strong></div>
-      <div class="tally-row"><span>🏆 當前總分 / 最高分</span><strong>${sum.score.toLocaleString()} / ${sum.hiScore.toLocaleString()}</strong></div>`;
+      <div class="tally-row"><span>💥 累計擊破叛軍數 ｜ 評價</span><strong class="rank-badge">${sum.kills} ｜ RANK ${sum.rank || 'A'}</strong></div>
+      <div class="tally-row"><span>🏆 當前總分 / 最高分</span><strong>${sum.score.toLocaleString()} / ${sum.hiScore.toLocaleString()}</strong></div>
+      ${namesHtml}`;
     const nxt = $('btn-next-mission');
     nxt.classList.remove('hidden');
-    nxt.textContent = `🚁 前進 MISSION ${sum.mission.id + 1}！`;
+    nxt.textContent = sum.mission.id === 5 ? '🔥 挺進 FINAL MISSION 6！' : `🚁 前進 MISSION ${sum.mission.id + 1}！`;
     clearOverlay.classList.remove('hidden');
   },
   onAllClear(sum) {
     $('clear-badge').textContent = '🏆 MISSION ALL OVER!! 🏆';
-    $('clear-title').textContent = '全三關制霸！擊潰摩登元帥！';
+    $('clear-title').textContent = '全 6 關完全制霸！徹底擊潰摩登元帥！';
+    const namesHtml = (sum.powNames || []).length
+      ? `<div class="pow-parade">${sum.powNames.map((n) => `<span class="pow-tag${n.includes('HYAKUTARO') ? ' hyakutaro' : ''}">🎖 ${n}</span>`).join('')}</div>`
+      : '';
     $('clear-tally').innerHTML = `
-      <div class="tally-row"><span>🎖 本關營救俘虜</span><strong>${sum.pows} 人 (+${sum.powBonus.toLocaleString()})</strong></div>
-      <div class="tally-row"><span>🚜 SV-001 戰車生還獎勵</span><strong>+${sum.tankBonus.toLocaleString()}</strong></div>
-      <div class="tally-row"><span>💥 全程擊破敵軍</span><strong>${sum.kills}</strong></div>
-      <div class="tally-row"><span>👑 傳奇最終總分</span><strong>${sum.score.toLocaleString()}</strong></div>`;
+      <div class="tally-row"><span>🎖 本關營救俘虜 / 全程總計</span><strong>${sum.pows} 人 / 共 ${sum.totalPows || sum.pows} 人</strong></div>
+      <div class="tally-row"><span>🛡 零陣亡獎勵 ＋ 戰車生還</span><strong>+${((sum.noMissBonus || 0) + sum.tankBonus).toLocaleString()}</strong></div>
+      <div class="tally-row"><span>💥 全程擊破敵軍 ｜ 最終評價</span><strong class="rank-badge">${sum.kills} ｜ RANK ${sum.rank || 'S'}</strong></div>
+      <div class="tally-row"><span>👑 傳奇最終總分</span><strong>${sum.score.toLocaleString()}</strong></div>
+      ${namesHtml}`;
     $('btn-next-mission').classList.add('hidden');
     clearOverlay.classList.remove('hidden');
   },

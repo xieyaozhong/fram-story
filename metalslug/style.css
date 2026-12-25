@@ -213,6 +213,8 @@ button, a { touch-action: manipulation; }
 .chip-arms { border-color: var(--gold); color: #ffe868; }
 .chip-bomb { border-color: #7ee868; color: #c8ffba; }
 .chip-pow  { border-color: #78d8ff; color: #c8f2ff; }
+.chip-fat  { border-color: #ff9c24; color: #ffe878; background: rgba(120, 48, 12, 0.88); }
+.chip-ally { border-color: #5ef2ff; color: #c4fcff; background: rgba(14, 62, 88, 0.88); }
 
 .slug-armor-bar {
   display: flex;
@@ -421,9 +423,9 @@ button, a { touch-action: manipulation; }
 .sec-label-inline { font-size: 11.5px; font-weight: 900; color: #e2eaf2; }
 .m-pick {
   font-family: inherit;
-  font-size: 11.5px;
+  font-size: 10.5px;
   font-weight: 900;
-  padding: 4px 10px;
+  padding: 4px 8px;
   border-radius: 5px;
   border: 1.5px solid #607082;
   background: #1b222e;
@@ -498,8 +500,36 @@ button, a { touch-action: manipulation; }
   font-size: 13px;
   text-align: left;
 }
-.tally-row { display: flex; justify-content: space-between; font-weight: 700; }
+.tally-row { display: flex; justify-content: space-between; font-weight: 700; gap: 8px; }
 .tally-row strong { color: var(--gold); font-family: monospace; font-size: 14px; }
+.pow-parade {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(255, 224, 82, 0.35);
+}
+.pow-tag {
+  font-family: monospace;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(46, 74, 96, 0.8);
+  border: 1px solid #78d8ff;
+  color: #e6f8ff;
+}
+.pow-tag.hyakutaro {
+  background: rgba(132, 86, 18, 0.9);
+  border-color: #ffe452;
+  color: #fff6b8;
+}
+.rank-badge {
+  font-family: 'Black Ops One', monospace;
+  font-size: 20px;
+  color: #ffe852;
+  text-shadow: 0 0 12px rgba(255, 200, 40, 0.8);
+}
 .modal-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 
 /* ==================== DUAL-THUMB MOBILE TOUCH ARCADE PAD ==================== */

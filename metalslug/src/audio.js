@@ -176,6 +176,25 @@ export class MetalSlugAudio {
         this.playTone(660, 0.06, 'square', 0.16, 0);
         this.playTone(990, 0.09, 'square', 0.18, 0.05);
         break;
+      case 'C': // Enemy Chaser homing missile launch!
+        this.playTone(320, 0.14, 'triangle', 0.22, 0, 860);
+        this.playNoise(0.16, 2200, 'bandpass', 0.3);
+        break;
+      case 'hadouken': // Hyakutaro blue energy blast!
+        this.playTone(540, 0.18, 'sawtooth', 0.22, 0, 1280);
+        this.playTone(820, 0.16, 'sine', 0.2, 0.04, 1640);
+        break;
+      case 'fat': // Iconic comical Fat Mode power-up chime!
+        this.playTone(220, 0.1, 'square', 0.22, 0, 330);
+        this.playTone(330, 0.1, 'square', 0.24, 0.09, 440);
+        this.playTone(180, 0.18, 'sawtooth', 0.26, 0.18, 120);
+        break;
+      case 'allen_laugh': // Allen O'Neil maniacal staccato battle laugh!
+        this.playTone(310, 0.07, 'sawtooth', 0.24, 0.0, 240);
+        this.playTone(340, 0.07, 'sawtooth', 0.24, 0.09, 260);
+        this.playTone(370, 0.07, 'sawtooth', 0.24, 0.18, 280);
+        this.playTone(410, 0.12, 'sawtooth', 0.26, 0.27, 210);
+        break;
       case 'enemy_ko':
         this.playTone(380, 0.14, 'sawtooth', 0.18, 0, 120);
         break;
@@ -238,7 +257,29 @@ export class MetalSlugAudio {
           N.A2, N.A2, N.E3, N.A2, N.D3, N.D3, N.A2, N.D3, N.B2, N.B2, N.Fs3, N.B2, N.E2, N.G2, N.A2, N.B2,
         ],
       },
-      mission2: { // Desert Phrygian Convoy Groove!
+      mission2: { // Ruined Canal City — Jazzy Funk-Rock Brass Groove (Classic M2 vibe!)
+        bpm: 146,
+        lead: [
+          N.D4, 0, N.F4, N.G4, N.A4, 0, N.C5, N.A4, N.G4, N.F4, N.D4, 0, N.C4, N.D4, N.F4, 0,
+          N.G4, 0, N.Bb4, N.A4, N.G4, N.F4, N.E4, N.D4, N.C4, N.E4, N.G4, N.A4, N.D4, 0, 0, 0,
+        ],
+        bass: [
+          N.D3, N.D3, N.A2, N.D3, N.F2, N.F2, N.C3, N.F2, N.G2, N.G2, N.D3, N.G2, N.A2, N.A2, N.C3, N.A2,
+          N.Bb2, N.Bb2, N.F2, N.Bb2, N.A2, N.A2, N.E3, N.A2, N.G2, N.A2, N.C3, N.A2, N.D3, N.C3, N.A2, N.G2,
+        ],
+      },
+      mission3: { // Snowy Mountain Ridge — Driving Alpine Heroic March!
+        bpm: 156,
+        lead: [
+          N.B4, 0, N.D5, N.E5, N.D5, N.B4, N.A4, 0, N.G4, N.A4, N.B4, N.D5, N.E5, 0, 0, 0,
+          N.G5, 0, N.E5, N.D5, N.B4, N.A4, N.G4, N.A4, N.B4, 0, N.A4, N.G4, N.E4, 0, 0, 0,
+        ],
+        bass: [
+          N.E2, N.E2, N.B2, N.E2, N.G2, N.G2, N.D3, N.G2, N.A2, N.A2, N.E3, N.A2, N.B2, N.B2, N.Fs3, N.B2,
+          N.C3, N.C3, N.G2, N.C3, N.D3, N.D3, N.A2, N.D3, N.B2, N.B2, N.Fs3, N.B2, N.E2, N.G2, N.A2, N.B2,
+        ],
+      },
+      mission4: { // Red Canyon Convoy — Desert Phrygian Groove!
         bpm: 158,
         lead: [
           N.E4, N.F4, N.Ab4, N.A4, N.Ab4, N.F4, N.E4, 0, N.E4, N.F4, N.Ab4, N.B4, N.C5, N.B4, N.Ab4, 0,
@@ -249,8 +290,19 @@ export class MetalSlugAudio {
           N.F2, N.F2, N.C3, N.F2, N.E2, N.E2, N.B2, N.E2, N.D3, N.D3, N.F2, N.F2, N.E2, N.E2, N.E3, N.B2,
         ],
       },
-      mission3: { // Snow Citadel High-Stakes Assault!
-        bpm: 164,
+      mission5: { // War-Torn Metropolis — Urgent Heavy Urban Assault!
+        bpm: 166,
+        lead: [
+          N.C5, N.C5, 0, N.Eb5, N.D5, N.C5, N.Bb4, 0, N.G4, N.Bb4, N.C5, N.Eb5, N.F5, 0, N.Eb5, N.D5,
+          N.C5, 0, N.Bb4, N.G4, N.Ab4, 0, N.G4, N.F4, N.G4, N.Bb4, N.C5, N.D5, N.C5, 0, 0, 0,
+        ],
+        bass: [
+          N.C3, N.C3, N.G2, N.C3, N.Bb2, N.Bb2, N.F2, N.Bb2, N.Ab3, N.Ab3, N.Eb3, N.Ab3, N.G2, N.G2, N.D3, N.G2,
+          N.F2, N.F2, N.C3, N.F2, N.G2, N.G2, N.D3, N.G2, N.Ab3, N.Bb2, N.C3, N.G2, N.C3, N.G2, N.Bb2, N.G2,
+        ],
+      },
+      mission6: { // Final Bridge — Morden's Citadel High-Stakes Finale!
+        bpm: 168,
         lead: [
           N.A4, 0, N.C5, N.D5, N.E5, 0, N.D5, N.C5, N.B4, 0, N.G4, N.A4, N.B4, 0, N.E4, 0,
           N.F4, N.A4, N.C5, N.B4, N.A4, 0, N.G4, N.E4, N.A4, N.C5, N.E5, N.G5, N.A5, 0, 0, 0,
@@ -258,6 +310,15 @@ export class MetalSlugAudio {
         bass: [
           N.A2, N.A2, N.E3, N.A2, N.G2, N.G2, N.D3, N.G2, N.F2, N.F2, N.C3, N.F2, N.E2, N.E2, N.B2, N.E2,
           N.F2, N.F2, N.C3, N.F2, N.G2, N.G2, N.D3, N.G2, N.A2, N.A2, N.E3, N.G2, N.A2, N.E3, N.A2, 0,
+        ],
+      },
+      miniboss: { // Allen O'Neil — Frantic M60 Thrash Riff!
+        bpm: 180,
+        lead: [
+          N.A4, N.A4, N.C5, N.A4, N.Eb5, N.D5, N.C5, N.A4, N.G4, N.A4, N.C5, N.D5, N.E5, N.Eb5, N.D5, N.C5,
+        ],
+        bass: [
+          N.A2, N.A2, N.A2, N.C3, N.A2, N.A2, N.Eb3, N.D3, N.G2, N.G2, N.A2, N.C3, N.E2, N.G2, N.A2, N.G2,
         ],
       },
       boss: { // STEEL BEAST — Heavy Industrial Metal Boss!

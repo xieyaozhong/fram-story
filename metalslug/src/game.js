@@ -4,9 +4,9 @@
 
 import {
   HERO_ROSTER, WEAPON_META,
-  drawMissionBackground, drawPlatform, drawHero, drawMetalSlug, drawPOW, drawEnemy, drawCorpse, drawDebris, drawProp, drawPickup, drawBoss, drawExplosionSprite,
+  drawMissionBackground, drawCampfire, drawPlatform, drawHero, drawMetalSlug, drawPOW, drawHyakutaro, drawEnemy, drawCorpse, drawDebris, drawProp, drawPickup, drawBoss, drawExplosionSprite,
 } from './sprites.js';
-import { WORLD_W, WORLD_H, GROUND_Y, MISSIONS } from './levels.js';
+import { WORLD_W, WORLD_H, GROUND_Y, MISSIONS, POW_CALLSIGNS } from './levels.js';
 
 const GRAVITY = 720;
 
@@ -49,7 +49,12 @@ export class MetalSlugGame {
 
     this.player = null;
     this.tank = null;
+    this.ally = null;
+    this.miniboss = null;
+    this.minibossDefeated = false;
     this.boss = null;
+    this.missionDeaths = 0;
+    this.rescuedPowNames = [];
     this.enemies = [];
     this.pows = [];
     this.props = [];
@@ -124,6 +129,11 @@ export class MetalSlugGame {
     this.goArrowTimer = 0;
     this.shake = 0;
     this.boss = null;
+    this.miniboss = null;
+    this.minibossDefeated = false;
+    this.ally = null;
+    this.missionDeaths = 0;
+    this.rescuedPowNames = [];
     this.bossDeathSeq = 0;
 
     const prevWeapon = this.player?.weapon || this.hero.startWeapon;
@@ -152,6 +162,8 @@ export class MetalSlugGame {
       inTank: false,
       parachuting: false,
       walkPhase: 0,
+      foodEaten: 0,
+      fatTimer: 0,
     };
 
     // SV-001 Metal Slug Tank parked mid-mission waiting to be boarded!
@@ -214,6 +226,7 @@ export class MetalSlugGame {
       state: 'tied', // tied | salute | flee
       timer: 0,
       drop: pw.drop,
+      hyakutaro: !!pw.hyakutaro,
       alive: true,
     }));
 
@@ -301,8 +314,10 @@ export class MetalSlugGame {
       if (pr.hitFlash > 0) pr.hitFlash = Math.max(0, pr.hitFlash - dt);
     }
     this._updateEnemies(dt);
+    this._updateMiniboss(dt);
     this._updateBoss(dt);
     this._updatePOWs(dt);
+    this._updateAlly(dt);
     this._updateBullets(dt);
     this._updateGrenades(dt);
     this._updatePickups(dt);
@@ -359,6 +374,13 @@ export class MetalSlugGame {
     if (p.fireCd > 0) p.fireCd = Math.max(0, p.fireCd - dt);
     if (p.fireAnim > 0) p.fireAnim = Math.max(0, p.fireAnim - dt);
     if (p.knifeTimer > 0) p.knifeTimer = Math.max(0, p.knifeTimer - dt);
+    if (p.fatTimer > 0) {
+      p.fatTimer = Math.max(0, p.fatTimer - dt);
+      if (p.fatTimer <= 0) {
+        p.foodEaten = 0;
+        this._spawnDust(p.x, p.y - 18, 6);
+      }
+    }
 
     // --- RIDING INSIDE SV-001 METAL SLUG TANK! ---
     if (p.inTank && this.tank && this.tank.alive) {
@@ -551,16 +573,18 @@ export class MetalSlugGame {
     // --- BOUNCING GRENADE THROW ---
     if (bombPressed && p.bombs > 0) {
       p.bombs--;
+      const fatMult = p.fatTimer > 0 ? 1.35 : 1;
       this.audio.sfx('grenade_throw');
       this.grenades.push({
         kind: 'grenade',
+        fat: p.fatTimer > 0,
         x: p.x + p.facing * 8,
         y: p.y - (p.crouch ? 16 : 26),
         vx: p.facing * 175 + p.vx * 0.35,
         vy: -215,
         bounces: 1,
-        dmg: 26 * (this.hero.bombMult || 1),
-        radius: 42 * (this.hero.bombMult || 1),
+        dmg: 26 * (this.hero.bombMult || 1) * fatMult,
+        radius: 42 * (this.hero.bombMult || 1) * (p.fatTimer > 0 ? 1.25 : 1),
         life: 1.8,
       });
     }
@@ -585,7 +609,8 @@ export class MetalSlugGame {
 
   _firePlayerWeapon(p) {
     const w = p.weapon;
-    const dm = this.hero.dmgMult || 1;
+    const isFat = p.fatTimer > 0;
+    const dm = (this.hero.dmgMult || 1) * (isFat ? 1.35 : 1);
     const worldAng = p.facing > 0 ? p.aimAngle : (Math.PI - p.aimAngle);
     const originX = p.x + p.facing * 6 + Math.cos(worldAng) * 14;
     const originY = p.y - (p.crouch ? 15 : 22) + Math.sin(worldAng) * 14;
@@ -595,35 +620,40 @@ export class MetalSlugGame {
 
     if (w === 'pistol') {
       p.fireCd = this.hero.id === 'marco' ? 0.12 : 0.15;
-      this._spawnPlayerBullet(originX, originY, worldAng, 420, 3.0 * dm, 'pistol');
+      this._spawnPlayerBullet(originX, originY, worldAng, 420, 3.0 * dm, 'pistol', isFat);
       this._spawnCasing(p.x, p.y - 22, -p.facing);
     } else if (w === 'H') {
       p.fireCd = 0.068;
       p.ammo--;
       const spread = (Math.random() - 0.5) * 0.11;
-      this._spawnPlayerBullet(originX, originY, worldAng + spread, 480, 3.6 * dm, 'H');
+      this._spawnPlayerBullet(originX, originY, worldAng + spread, 480, 3.6 * dm, 'H', isFat);
       this._spawnCasing(p.x, p.y - 22, -p.facing);
     } else if (w === 'S') {
       p.fireCd = 0.42;
       p.ammo--;
       this.shake = Math.max(this.shake, 4.5);
-      // Iconic Metal Slug giant Shotgun blast wave (hits wide cone instantly!)
       this._spawnShotgunBlast(originX, originY, worldAng, 22 * dm);
     } else if (w === 'R') {
       p.fireCd = 0.34;
       p.ammo--;
       this.shake = Math.max(this.shake, 3);
-      this._spawnPlayerBullet(originX, originY, worldAng, 290, 18 * dm, 'R');
+      this._spawnPlayerBullet(originX, originY, worldAng, 290, 18 * dm, 'R', isFat);
     } else if (w === 'F') {
       p.fireCd = 0.16;
       p.ammo--;
       for (let i = 0; i < 2; i++) {
-        this._spawnPlayerBullet(originX, originY, worldAng + (Math.random() - 0.5) * 0.14, 210 + i * 35, 6.5 * dm, 'F');
+        this._spawnPlayerBullet(originX, originY, worldAng + (Math.random() - 0.5) * 0.14, 210 + i * 35, 6.5 * dm, 'F', isFat);
       }
     } else if (w === 'L') {
       p.fireCd = 0.075;
       p.ammo--;
-      this._spawnPlayerBullet(originX, originY, worldAng, 640, 4.6 * dm, 'L');
+      this._spawnPlayerBullet(originX, originY, worldAng, 640, 4.6 * dm, 'L', isFat);
+    } else if (w === 'C') {
+      // Iconic [C] ENEMY CHASER — twin curving homing micro-missiles!
+      p.fireCd = 0.28;
+      p.ammo--;
+      this._spawnPlayerBullet(originX, originY - 3, worldAng - 0.24, 240, 12 * dm, 'C', isFat);
+      this._spawnPlayerBullet(originX, originY + 3, worldAng + 0.24, 240, 12 * dm, 'C', isFat);
     }
 
     if (w !== 'pistol' && p.ammo <= 0) {
@@ -632,17 +662,19 @@ export class MetalSlugGame {
     }
   }
 
-  _spawnPlayerBullet(x, y, ang, speed, dmg, kind) {
+  _spawnPlayerBullet(x, y, ang, speed, dmg, kind, fat = false) {
     this.pBullets.push({
       x, y,
       vx: Math.cos(ang) * speed,
       vy: Math.sin(ang) * speed,
+      speed,
       ang,
       dmg,
       kind,
-      pierce: kind === 'L' || kind === 'F',
+      fat,
+      pierce: kind === 'L' || kind === 'F' || kind === 'hadouken',
       hitIds: new Set(),
-      life: kind === 'F' ? 0.55 : 1.1,
+      life: kind === 'F' ? 0.55 : (kind === 'C' ? 2.1 : 1.15),
     });
   }
 
@@ -694,6 +726,9 @@ export class MetalSlugGame {
     }
     if (this.boss && this.boss.alive && Math.hypot(this.boss.x - cx, (this.boss.y - 54) - cy) < hitR + 68) {
       this._damageBoss(dmg);
+    }
+    if (this.miniboss && this.miniboss.alive && Math.hypot(this.miniboss.x - cx, (this.miniboss.y - 28) - cy) < hitR + 24) {
+      this._damageMiniboss(dmg);
     }
   }
 
@@ -784,14 +819,19 @@ export class MetalSlugGame {
       }
     }
 
-    // Release camera lock when all on-screen / ambush enemies are defeated!
-    if (this.camLockX !== null && !this.boss) {
+    // Release camera lock when all on-screen / ambush enemies & miniboss are defeated!
+    if (this.camLockX !== null && !this.boss && !this.miniboss?.alive) {
       const remaining = this.enemies.filter((e) => e.alive && e.x < this.camLockX + WORLD_W + 140);
       if (remaining.length === 0) {
         this.camLockX = null;
         this.goArrowTimer = 3.2;
         this.audio.sfx('pickup');
       }
+    }
+
+    // Trigger Allen O'Neil Gatekeeper Mini-Boss in Final Mission 6!
+    if (this.mission.minibossX && !this.miniboss && !this.minibossDefeated && this.player.x >= this.mission.minibossX - 240) {
+      this._spawnMiniboss();
     }
 
     // Trigger Mission Boss at end of stage!
@@ -838,8 +878,9 @@ export class MetalSlugGame {
       crouching: false,
       crouchTimer: 0,
       hitFlash: 0,
-      alertTimer: 0.65,
-      alertJump: isVeh ? 0 : 0.22,
+      relaxing: !!spec.relaxing,
+      alertTimer: spec.relaxing ? 0 : 0.65,
+      alertJump: (isVeh || spec.relaxing) ? 0 : 0.22,
       shieldShake: 0,
       flipTimer: 0,
       flipAngle: 0,
@@ -873,6 +914,18 @@ export class MetalSlugGame {
 
       const dx = px - e.x;
       const dist = Math.abs(dx);
+      // Idle campfire lounging soldiers stay relaxed until hero enters sightline!
+      if (e.relaxing) {
+        if (dist < 235 || e.hp < e.maxHp) {
+          e.relaxing = false;
+          e.alertTimer = 0.72;
+          e.alertJump = 0.24;
+          e.facing = dx >= 0 ? 1 : -1;
+        } else {
+          e.vx = 0;
+          continue;
+        }
+      }
       if (e.kind !== 'rshobu' && e.flipTimer <= 0) e.facing = dx >= 0 ? 1 : -1;
 
       if (e.kind === 'rshobu') {
@@ -1072,15 +1125,129 @@ export class MetalSlugGame {
     }
   }
 
+  // ==================== ALLEN O'NEIL GATEKEEPER MINI-BOSS (FINAL MISSION 6!) ====================
+  _spawnMiniboss() {
+    this.camLockX = this.mission.minibossX - 340;
+    this.miniboss = {
+      kind: 'allen',
+      spriteKey: 'boss_allen',
+      name: "SGT. ALLEN O'NEIL · 機關槍狂戰士 艾倫",
+      x: this.mission.minibossX + 40,
+      y: GROUND_Y,
+      vx: 0,
+      hp: 260,
+      maxHp: 260,
+      hitFlash: 0,
+      fireCd: 1.0,
+      fireAnim: 0,
+      burstLeft: 0,
+      burstCd: 0,
+      grenadeCd: 2.6,
+      shoutTimer: 1.6,
+      shoutText: "C'MON BOY!",
+      shoutCd: 3.4,
+      alive: true,
+    };
+    this.showBanner("ALLEN O'NEIL!!", "C'MON BOY!! 狂戰士艾倫攔路！", 2.2, '#ff8a28');
+    this.audio.sfx('allen_laugh');
+    this.audio.playTrack('miniboss');
+    this.audio.announce("Come on boy!");
+    this._emitHud();
+  }
+
+  _updateMiniboss(dt) {
+    const a = this.miniboss;
+    if (!a || !a.alive) return;
+    if (a.hitFlash > 0) a.hitFlash -= dt;
+    if (a.fireAnim > 0) a.fireAnim = Math.max(0, a.fireAnim - dt);
+    if (a.shoutTimer > 0) a.shoutTimer = Math.max(0, a.shoutTimer - dt);
+    a.shoutCd -= dt;
+    if (a.shoutCd <= 0) {
+      a.shoutCd = 3.6;
+      a.shoutTimer = 1.3;
+      a.shoutText = Math.random() < 0.5 ? "C'MON BOY!" : 'HAHAHA!!';
+      this.audio.sfx('allen_laugh');
+    }
+
+    const dx = this.player.x - a.x;
+    const dist = Math.abs(dx);
+    const minX = this.camLockX + 190;
+    const maxX = this.camLockX + WORLD_W - 44;
+    if (dist < 110) a.vx = 78;
+    else if (dist > 220) a.vx = -64;
+    else a.vx = Math.sin(this.time * 2.2) * 32;
+    a.x = Math.max(minX, Math.min(maxX, a.x + a.vx * dt));
+
+    // Sweeping M60 4-round machine gun burst!
+    if (a.burstLeft > 0) {
+      a.burstCd -= dt;
+      if (a.burstCd <= 0) {
+        a.burstLeft--;
+        a.burstCd = 0.11;
+        a.fireAnim = 0.1;
+        this.audio.sfx('H');
+        const spread = (Math.random() - 0.5) * 26;
+        this.eBullets.push({ kind: 'shot', x: a.x - 24, y: a.y - 30, vx: -205, vy: spread, life: 2.5 });
+      }
+    } else {
+      a.fireCd -= dt;
+      if (a.fireCd <= 0) {
+        a.fireCd = a.hp < a.maxHp * 0.5 ? 1.25 : 1.75;
+        a.burstLeft = 4;
+        a.burstCd = 0;
+      }
+    }
+
+    // Iconic Allen bouncing hand grenade toss!
+    a.grenadeCd -= dt;
+    if (a.grenadeCd <= 0) {
+      a.grenadeCd = 2.8;
+      this.audio.sfx('grenade_throw');
+      this.eBullets.push({ kind: 'roller', x: a.x - 16, y: a.y - 36, vx: -145, vy: -170, gravity: 380, life: 3.0 });
+    }
+  }
+
+  _damageMiniboss(dmg) {
+    const a = this.miniboss;
+    if (!a || !a.alive) return;
+    a.hp -= dmg;
+    a.hitFlash = 0.06;
+    if (a.hp <= 0) {
+      a.hp = 0;
+      a.alive = false;
+      this.minibossDefeated = true;
+      this.camLockX = null;
+      this.goArrowTimer = 3.6;
+      this._spawnExplosion(a.x, a.y - 28, 1.8, true);
+      this._spawnDebris(a.x, a.y - 24, 'metal', 10);
+      this.addScore(15000, a.x, a.y - 54, 'SEE YOU IN HELL! +15000');
+      this.showBanner("SEE YOU IN HELL!!", '擊敗狂戰士艾倫！直衝摩登元帥母艦！', 2.0, '#ffe45e');
+      this.audio.sfx('big_explosion');
+      this.audio.announce('See you in hell!');
+      this.audio.playTrack(this.mission.bgm);
+      this.hitstop = 0.055;
+      this.screenFlash = 0.7;
+      this.shake = 10;
+      // Drop generous rewards before General Morden!
+      this.pickups.push({ kind: 'weapon', weapon: 'L', x: a.x - 18, y: a.y - 16, vy: -165, alive: true });
+      this.pickups.push({ kind: 'meat', x: a.x + 18, y: a.y - 16, vy: -155, alive: true });
+      this._emitHud();
+    }
+  }
+
   _spawnBoss() {
     this.camLockX = this.mission.length - WORLD_W;
     const mid = this.mission.id;
+    const kind = this.mission.bossKind || 'iron_nokana';
+    const isAerial = kind === 'morden_hido' || kind === 'riberts';
     this.boss = {
       missionId: mid,
+      kind,
+      spriteKey: this.mission.bossSprite || 'boss1',
       name: this.mission.bossName,
       x: this.mission.bossX + 120,
       targetX: this.mission.length - 102,
-      y: mid === 3 ? 128 : GROUND_Y,
+      y: isAerial ? 124 : GROUND_Y,
       hp: this.mission.bossHp,
       maxHp: this.mission.bossHp,
       hitFlash: 0,
@@ -1102,7 +1269,6 @@ export class MetalSlugGame {
     const b = this.boss;
     if (!b) return;
     if (!b.alive) {
-      // Dramatic NeoGeo slow chain-explosion finale!
       this.bossDeathSeq -= dt;
       if (Math.random() < dt * 14) {
         this._spawnExplosion(b.x + (Math.random() - 0.5) * 140, b.y - 20 - Math.random() * 90, 1.3, true);
@@ -1119,7 +1285,6 @@ export class MetalSlugGame {
     if (b.telegraph > 0) b.telegraph = Math.max(0, b.telegraph - dt);
     b.phaseTimer += dt;
 
-    // Damaged boss hull emits rising dark battle smoke!
     if (b.hp < b.maxHp * 0.6 && Math.random() < dt * 11) {
       this.particles.push({
         x: b.x + (Math.random() - 0.5) * 76,
@@ -1133,22 +1298,23 @@ export class MetalSlugGame {
       });
     }
 
-    // Dramatic entrance roll-in
     if (b.x > b.targetX) {
       b.x = Math.max(b.targetX, b.x - dt * 65);
       this.shake = Math.max(this.shake, 2);
       return;
     }
 
-    // Gentle boss movement
-    if (b.missionId === 3) {
-      b.x = (this.mission.length - 140) + Math.sin(b.phaseTimer * 0.9) * 82;
-      b.y = 122 + Math.cos(b.phaseTimer * 1.4) * 18;
+    const isAerial = b.kind === 'morden_hido' || b.kind === 'riberts';
+    if (isAerial) {
+      b.x = (this.mission.length - 145) + Math.sin(b.phaseTimer * (b.kind === 'riberts' ? 1.05 : 0.9)) * 84;
+      b.y = 120 + Math.cos(b.phaseTimer * 1.45) * 18;
+    } else if (b.kind === 'walker') {
+      b.x = b.targetX - 10 + Math.sin(b.phaseTimer * 1.1) * 44;
     } else {
       b.x = b.targetX + Math.sin(b.phaseTimer * 0.7) * 26;
     }
 
-    // Morden Boss 3 Charging Plasma Beam!
+    // Morden Boss 6 Charging Vertical Mega Plasma Beam!
     if (b.laserCharge > 0) {
       b.laserCharge -= dt;
       if (b.laserCharge <= 0) {
@@ -1159,11 +1325,8 @@ export class MetalSlugGame {
     }
     if (b.laserBeam > 0) {
       b.laserBeam -= dt;
-      // Check beam damage directly underneath boss front cannon
       const bx = b.x - 66;
-      if (Math.abs(this.player.x - bx) < 34) {
-        this._hitPlayer();
-      }
+      if (Math.abs(this.player.x - bx) < 34) this._hitPlayer();
     }
 
     b.attackCd -= dt;
@@ -1173,49 +1336,77 @@ export class MetalSlugGame {
       this.audio.sfx('boss_charge');
     }
     if (b.attackCd <= 0) {
-      b.attackCd = enraged ? 1.45 : 1.95;
+      b.attackCd = enraged ? 1.4 : 1.9;
       const roll = Math.random();
 
-      if (b.missionId === 1) {
-        // Boss 1: Iron Nokana — Mortar salvo OR Front Flamethrower jet!
+      if (b.kind === 'iron_nokana') {
         if (roll < 0.55) {
           this.audio.sfx('cannon');
           for (let i = 0; i < (enraged ? 3 : 2); i++) {
-            this.eBullets.push({
-              kind: 'bomb', x: b.x - 68, y: b.y - 90,
-              vx: -(110 + i * 55 + Math.random() * 25), vy: -195 - i * 22, gravity: 340, life: 3.6,
-            });
+            this.eBullets.push({ kind: 'bomb', x: b.x - 68, y: b.y - 90, vx: -(110 + i * 55 + Math.random() * 25), vy: -195 - i * 22, gravity: 340, life: 3.6 });
           }
         } else {
           this.audio.sfx('F');
           for (let i = 0; i < 4; i++) {
-            this.eBullets.push({
-              kind: 'flame', x: b.x - 94, y: b.y - 38,
-              vx: -(135 + i * 32), vy: (Math.random() - 0.5) * 24, life: 1.8,
-            });
+            this.eBullets.push({ kind: 'flame', x: b.x - 94, y: b.y - 38, vx: -(135 + i * 32), vy: (Math.random() - 0.5) * 24, life: 1.8 });
           }
         }
-      } else if (b.missionId === 2) {
-        // Boss 2: Desert Dreadnought — 4-Rocket Salvo OR Sweeping Vulcan Burst!
+      } else if (b.kind === 'riberts') {
+        // Boss 2: Hairbuster Riberts — Carpet Bomb Run OR Twin Guided Air-to-Ground Missiles!
+        if (roll < 0.52) {
+          this.audio.sfx('cannon');
+          for (let i = 0; i < (enraged ? 4 : 3); i++) {
+            this.eBullets.push({ kind: 'bomb', x: b.x - 36 + i * 28, y: b.y - 6, vx: -35 + (i - 1) * 26, vy: 28, gravity: 240, life: 3.2 });
+          }
+        } else {
+          this.audio.sfx('R');
+          const ang = Math.atan2((this.player.y - 22) - (b.y - 24), this.player.x - (b.x - 42));
+          for (let i = -1; i <= 1; i += 2) {
+            this.eBullets.push({ kind: 'rocket', x: b.x - 42, y: b.y - 24, vx: Math.cos(ang + i * 0.16) * 185, vy: Math.sin(ang + i * 0.16) * 185, life: 3.0 });
+          }
+        }
+      } else if (b.kind === 'tanioh') {
+        // Boss 3: Tani-Oh Mountain Rail Dreadnought — Triple Cyan Rail-Plasma Burst OR High-Arc Mountain Mortars!
+        if (roll < 0.55) {
+          this.audio.sfx('L');
+          for (let i = 0; i < (enraged ? 4 : 3); i++) {
+            this.eBullets.push({ kind: 'plasma', x: b.x - 84, y: b.y - 72 + i * 16, vx: -(195 + i * 14), vy: (i - 1) * 18, life: 3.0 });
+          }
+        } else {
+          this.audio.sfx('cannon');
+          for (let i = 0; i < 3; i++) {
+            this.eBullets.push({ kind: 'shell', x: b.x - 74, y: b.y - 118, vx: -(140 + i * 44), vy: -145, gravity: 280, life: 3.4 });
+          }
+        }
+      } else if (b.kind === 'shoe_karn') {
+        // Boss 4: Shoe & Karn — 4-Rocket Salvo OR Sweeping Heavy Artillery!
         if (roll < 0.5) {
           this.audio.sfx('R');
           for (let i = 0; i < (enraged ? 4 : 3); i++) {
-            this.eBullets.push({
-              kind: 'rocket', x: b.x - 68, y: b.y - 96 + i * 10,
-              vx: -(165 + i * 18), vy: 12 + i * 8, life: 3.2,
-            });
+            this.eBullets.push({ kind: 'rocket', x: b.x - 68, y: b.y - 96 + i * 10, vx: -(165 + i * 18), vy: 12 + i * 8, life: 3.2 });
           }
         } else {
           this.audio.sfx('cannon');
           for (let i = -1; i <= 1; i++) {
-            this.eBullets.push({
-              kind: 'shell', x: b.x - 86, y: b.y - 118,
-              vx: -185, vy: 32 + i * 26, gravity: 70, life: 3.0,
-            });
+            this.eBullets.push({ kind: 'shell', x: b.x - 86, y: b.y - 118, vx: -185, vy: 32 + i * 26, gravity: 70, life: 3.0 });
+          }
+        }
+      } else if (b.kind === 'walker') {
+        // Boss 5: Iron Strider Mech — Bouncing Ground-Pound Rollers OR 5-Way Gatling Fan!
+        if (roll < 0.48) {
+          this.audio.sfx('cannon');
+          this.shake = Math.max(this.shake, 5);
+          for (let i = 0; i < (enraged ? 3 : 2); i++) {
+            this.eBullets.push({ kind: 'roller', x: b.x - 60, y: b.y - 24, vx: -(135 + i * 48), vy: -120, gravity: 360, life: 3.5 });
+          }
+        } else {
+          this.audio.sfx('H');
+          for (let i = -2; i <= 2; i++) {
+            this.eBullets.push({ kind: 'shot', x: b.x - 78, y: b.y - 68, vx: -190, vy: i * 28, life: 2.8 });
           }
         }
       } else {
-        // Boss 3: General Morden's Hi-Do Gunship — Carpet Bombs, Twin Missiles, OR Mega Plasma Beam!
+        // Final Boss 6: General Morden's Hi-Do Gunship — Mega Plasma Beam, 3-Way Plasma, OR Carpet Bombs!
         if (roll < 0.35 && b.laserCharge <= 0 && b.laserBeam <= 0) {
           b.laserCharge = 0.9;
           this.audio.sfx('pickup');
@@ -1223,17 +1414,11 @@ export class MetalSlugGame {
           this.audio.sfx('R');
           const ang = Math.atan2((this.player.y - 20) - (b.y - 20), this.player.x - (b.x - 45));
           for (let i = -1; i <= 1; i++) {
-            this.eBullets.push({
-              kind: 'plasma', x: b.x - 45, y: b.y - 20,
-              vx: Math.cos(ang + i * 0.22) * 185, vy: Math.sin(ang + i * 0.22) * 185, life: 3.0,
-            });
+            this.eBullets.push({ kind: 'plasma', x: b.x - 45, y: b.y - 20, vx: Math.cos(ang + i * 0.22) * 185, vy: Math.sin(ang + i * 0.22) * 185, life: 3.0 });
           }
         } else {
           for (let i = 0; i < 3; i++) {
-            this.eBullets.push({
-              kind: 'bomb', x: b.x - 30 + i * 32, y: b.y - 16,
-              vx: -25 + (i - 1) * 35, vy: 30, gravity: 260, life: 3.2,
-            });
+            this.eBullets.push({ kind: 'bomb', x: b.x - 30 + i * 32, y: b.y - 16, vx: -25 + (i - 1) * 35, vy: 30, gravity: 260, life: 3.2 });
           }
         }
       }
@@ -1263,24 +1448,76 @@ export class MetalSlugGame {
 
   _freePOW(pw) {
     if (pw.state !== 'tied') return;
-    pw.state = 'salute';
-    pw.timer = 0.75;
-    pw.facing = this.player.x >= pw.x ? 1 : -1;
     this.missionPows++;
     this.totalPowsRescued++;
-    this.addScore(1000, pw.x, pw.y - 42, 'THANK YOU!');
     this._spawnDebris(pw.x, pw.y - 18, 'rope', 7);
     this.audio.sfx('pickup');
-    this.audio.announce('Thank you!');
-    // Drop weapon / bomb / treasure item!
+
+    if (pw.hyakutaro) {
+      // LEGENDARY HADOUKEN ALLY HYAKUTARO ICHIMONJI JOINS THE FIGHT!!
+      pw.alive = false;
+      this.rescuedPowNames.push('HYAKUTARO ICHIMONJI');
+      this.ally = {
+        x: pw.x,
+        y: GROUND_Y,
+        vx: 0,
+        facing: 1,
+        walkPhase: 0,
+        castCd: 0.7,
+        castAnim: 0,
+      };
+      this.addScore(2000, pw.x, pw.y - 44, 'HYAKUTARO! 波動拳支援！');
+      this.showBanner('HYAKUTARO JOINS!', '傳說人質「一文字百太郎」發射波動拳助陣！', 2.0, '#62f2ff');
+      this.audio.sfx('hadouken');
+      this.audio.announce('Thank you!');
+    } else {
+      pw.state = 'salute';
+      pw.timer = 0.75;
+      pw.facing = this.player.x >= pw.x ? 1 : -1;
+      const callsign = POW_CALLSIGNS[(this.totalPowsRescued - 1) % POW_CALLSIGNS.length];
+      this.rescuedPowNames.push(callsign);
+      this.addScore(1000, pw.x, pw.y - 42, 'THANK YOU!');
+      this.audio.announce('Thank you!');
+    }
     if (pw.drop) {
       this.pickups.push({
         ...pw.drop,
-        x: pw.x + pw.facing * 14,
+        x: pw.x + (pw.facing || 1) * 14,
         y: pw.y - 14,
         vy: -155,
         alive: true,
       });
+    }
+    this._emitHud();
+  }
+
+  _updateAlly(dt) {
+    const al = this.ally;
+    if (!al) return;
+    if (al.castAnim > 0) al.castAnim = Math.max(0, al.castAnim - dt);
+    const desiredX = Math.max(this.camX + 20, this.player.x - this.player.facing * 36);
+    const dx = desiredX - al.x;
+    if (Math.abs(dx) > 10) {
+      al.vx = Math.sign(dx) * Math.min(145, Math.abs(dx) * 3.8);
+      al.x += al.vx * dt;
+      al.walkPhase += Math.abs(al.vx) * dt * 0.16;
+      al.facing = al.vx >= 0 ? 1 : -1;
+    } else {
+      al.vx = 0;
+      al.facing = this.player.facing;
+    }
+    al.castCd -= dt;
+    if (al.castCd <= 0) {
+      // Find live enemy/miniboss/boss ahead to blast with a blazing blue Hadouken!
+      const hasTarget = this.enemies.some((e) => e.alive && Math.abs(e.x - al.x) < 340)
+        || this.miniboss?.alive || this.boss?.alive;
+      if (hasTarget) {
+        al.castCd = 1.65;
+        al.castAnim = 0.24;
+        al.facing = 1;
+        this.audio.sfx('hadouken');
+        this._spawnPlayerBullet(al.x + 16, al.y - 22, 0, 290, 14, 'hadouken', false);
+      }
     }
   }
 
@@ -1292,11 +1529,38 @@ export class MetalSlugGame {
         b.vx *= (1 + dt * 1.8);
         b.vy *= (1 + dt * 1.8);
         this.particles.push({ x: b.x, y: b.y, vx: 0, vy: -8, size: 4, color: 'rgba(220,224,230,0.65)', life: 0.22, maxLife: 0.22 });
+      } else if (b.kind === 'C') {
+        // [C] ENEMY CHASER smooth homing guidance toward nearest enemy / miniboss / boss!
+        let best = null, bestD = 380;
+        for (const e of this.enemies) {
+          if (!e.alive) continue;
+          const d = Math.hypot(e.x - b.x, (e.y - e.h * 0.5) - b.y);
+          if (d < bestD) { bestD = d; best = { x: e.x, y: e.y - e.h * 0.5 }; }
+        }
+        if (this.miniboss?.alive) {
+          const d = Math.hypot(this.miniboss.x - b.x, (this.miniboss.y - 28) - b.y);
+          if (d < bestD) { bestD = d; best = { x: this.miniboss.x, y: this.miniboss.y - 28 }; }
+        }
+        if (this.boss?.alive) {
+          const d = Math.hypot(this.boss.x - b.x, (this.boss.y - 54) - b.y);
+          if (d < bestD) { bestD = d; best = { x: this.boss.x, y: this.boss.y - 54 }; }
+        }
+        if (best) {
+          const want = Math.atan2(best.y - b.y, best.x - b.x);
+          let diff = want - b.ang;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          b.ang += Math.max(-7.5 * dt, Math.min(7.5 * dt, diff));
+          b.speed = Math.min(360, (b.speed || 250) + dt * 190);
+          b.vx = Math.cos(b.ang) * b.speed;
+          b.vy = Math.sin(b.ang) * b.speed;
+        }
+        this.particles.push({ x: b.x, y: b.y, vx: 0, vy: -6, size: 3.5, color: 'rgba(245,230,255,0.65)', life: 0.22, maxLife: 0.22 });
       }
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       if (b.y >= GROUND_Y + 4) {
-        if (b.kind === 'R') this._detonateRocket(b);
+        if (b.kind === 'R' || b.kind === 'C') this._detonateRocket(b);
         else this._spawnSparks(b.x, GROUND_Y, '#ffe290', 3);
         b.life = 0;
         continue;
@@ -1329,7 +1593,7 @@ export class MetalSlugGame {
       for (const e of this.enemies) {
         if (!e.alive) continue;
         if (Math.abs(b.x - e.x) < e.w * 0.58 && b.y > e.y - e.h - 4 && b.y < e.y + 2) {
-          if (b.kind === 'R') { this._detonateRocket(b); b.life = 0; break; }
+          if (b.kind === 'R' || b.kind === 'C') { this._detonateRocket(b); b.life = 0; break; }
           if (!b.hitIds.has(e.id)) {
             b.hitIds.add(e.id);
             // Shield trooper resists frontal pistol shots!
@@ -1347,12 +1611,27 @@ export class MetalSlugGame {
       }
       if (b.life <= 0) continue;
 
+      // Hit Allen O'Neil Mini-Boss!
+      if (this.miniboss && this.miniboss.alive) {
+        const a = this.miniboss;
+        if (Math.abs(b.x - a.x) < 22 && b.y > a.y - 54 && b.y < a.y + 2) {
+          if (b.kind === 'R' || b.kind === 'C') { this._detonateRocket(b); b.life = 0; }
+          else if (!b.hitIds.has('miniboss')) {
+            b.hitIds.add('miniboss');
+            this._damageMiniboss(b.dmg);
+            this._spawnSparks(b.x, b.y, '#ffe878', 4);
+            if (!b.pierce) b.life = 0;
+          }
+        }
+      }
+      if (b.life <= 0) continue;
+
       // Hit Mission Boss!
       if (this.boss && this.boss.alive) {
         const bo = this.boss;
-        const hitH = bo.missionId === 3 ? 98 : 132;
+        const hitH = (bo.kind === 'morden_hido' || bo.kind === 'riberts') ? 98 : 132;
         if (Math.abs(b.x - bo.x) < 78 && b.y > bo.y - hitH && b.y < bo.y) {
-          if (b.kind === 'R') { this._detonateRocket(b); b.life = 0; }
+          if (b.kind === 'R' || b.kind === 'C') { this._detonateRocket(b); b.life = 0; }
           else if (!b.hitIds.has('boss')) {
             b.hitIds.add('boss');
             this._damageBoss(b.dmg);
@@ -1413,6 +1692,9 @@ export class MetalSlugGame {
     if (this.boss && this.boss.alive && Math.hypot(this.boss.x - b.x, (this.boss.y - 54) - b.y) < R + 68) {
       this._damageBoss(b.dmg);
     }
+    if (this.miniboss && this.miniboss.alive && Math.hypot(this.miniboss.x - b.x, (this.miniboss.y - 28) - b.y) < R + 24) {
+      this._damageMiniboss(b.dmg);
+    }
   }
 
   _updateGrenades(dt) {
@@ -1441,6 +1723,7 @@ export class MetalSlugGame {
         if (e.alive && Math.abs(g.x - e.x) < e.w * 0.55 && g.y > e.y - e.h && g.y < e.y) { boom = true; break; }
       }
       if (!boom && this.boss && this.boss.alive && Math.abs(g.x - this.boss.x) < 74 && g.y > this.boss.y - 120) boom = true;
+      if (!boom && this.miniboss && this.miniboss.alive && Math.abs(g.x - this.miniboss.x) < 24 && g.y > this.miniboss.y - 52) boom = true;
 
       if (boom || g.life <= 0) {
         g.life = 0;
@@ -1459,6 +1742,9 @@ export class MetalSlugGame {
         }
         if (this.boss && this.boss.alive && Math.hypot(this.boss.x - g.x, (this.boss.y - 54) - g.y) < g.radius + 72) {
           this._damageBoss(g.dmg);
+        }
+        if (this.miniboss && this.miniboss.alive && Math.hypot(this.miniboss.x - g.x, (this.miniboss.y - 28) - g.y) < g.radius + 26) {
+          this._damageMiniboss(g.dmg);
         }
       }
     }
@@ -1612,6 +1898,10 @@ export class MetalSlugGame {
     // Hero hit on foot
     p.alive = false;
     this.lives--;
+    this.missionDeaths++;
+    this.ally = null; // Hyakutaro retreats on hero KO, just like original Metal Slug!
+    p.fatTimer = 0;
+    p.foodEaten = 0;
     p.respawnTimer = 1.4;
     this.shake = 8;
     this.audio.sfx('player_die');
@@ -1631,7 +1921,7 @@ export class MetalSlugGame {
         it.alive = false;
         if (it.kind === 'weapon') {
           const m = WEAPON_META[it.weapon] || WEAPON_META.H;
-          const ammoTable = { H: 200, S: 30, R: 30, F: 40, L: 200 };
+          const ammoTable = { H: 200, S: 30, R: 30, F: 40, L: 200, C: 40 };
           if (p.weapon === it.weapon) p.ammo += ammoTable[it.weapon] || 50;
           else { p.weapon = it.weapon; p.ammo = ammoTable[it.weapon] || 50; }
           this.addScore(1000, it.x, it.y - 24, m.callout);
@@ -1644,8 +1934,20 @@ export class MetalSlugGame {
           this.audio.sfx('pickup');
         } else if (it.kind === 'meat') {
           if (p.inTank && this.tank) this.tank.hp = this.tank.maxHp;
+          p.foodEaten = (p.foodEaten || 0) + 1;
           this.addScore(2000, it.x, it.y - 24, 'DELICIOUS +2000');
-          this.audio.sfx('pickup');
+          if (p.foodEaten >= 2) {
+            p.fatTimer = 18;
+            this.showBanner('FAT MODE!!', '吃太飽變胖暴走！彈頭巨大化、火力 +35%！', 1.8, '#ffaa38');
+            this.audio.sfx('fat');
+          } else {
+            this.audio.sfx('pickup');
+          }
+        } else if (it.kind === 'treasure') {
+          const pts = it.item === 'piggy' ? 5000 : 3000;
+          const lbl = it.item === 'piggy' ? 'GOLDEN PIG +5000!' : 'DIAMOND RING +3000!';
+          this.addScore(pts, it.x, it.y - 24, lbl);
+          this.audio.sfx('coin');
         } else {
           this.addScore(1000, it.x, it.y - 24, '+1000');
           this.audio.sfx('coin');
@@ -1658,17 +1960,24 @@ export class MetalSlugGame {
 
   _completeMission() {
     const powBonus = this.missionPows * 10000;
+    const noMissBonus = this.missionDeaths === 0 ? 30000 : 0;
     const tankBonus = (this.player.inTank && this.tank?.alive) ? 20000 : 0;
-    this.addScore(powBonus + tankBonus);
+    this.addScore(powBonus + noMissBonus + tankBonus);
     this.audio.playTrack('victory');
     const isFinal = this.missionIdx >= MISSIONS.length - 1;
     this.state = isFinal ? 'all_clear' : 'mission_clear';
     this.audio.announce(isFinal ? 'Mission all over!' : `Mission ${this.mission.id} complete!`);
+    const rankScore = (this.missionDeaths === 0 ? 2 : 0) + (this.missionPows >= 5 ? 2 : (this.missionPows >= 3 ? 1 : 0)) + (tankBonus > 0 ? 1 : 0);
+    const rank = rankScore >= 4 ? 'S' : (rankScore >= 2 ? 'A' : (rankScore >= 1 ? 'B' : 'C'));
     const summary = {
       mission: this.mission,
       pows: this.missionPows,
+      totalPows: this.totalPowsRescued,
+      powNames: [...this.rescuedPowNames],
       powBonus,
+      noMissBonus,
       tankBonus,
+      rank,
       score: this.score,
       hiScore: this.hiScore,
       kills: this.kills,
@@ -1894,10 +2203,14 @@ export class MetalSlugGame {
       tankHp: this.tank?.alive ? this.tank.hp : 0,
       tankMaxHp: this.tank?.maxHp || 3,
       pows: this.missionPows,
+      isFat: !!(p && p.fatTimer > 0),
+      hasHyakutaro: !!this.ally,
       progress: this.mission ? Math.max(0, Math.min(1, (p?.x || 0) / Math.max(1, this.mission.bossX))) : 0,
       tankProgress: this.mission ? (this.mission.tankSpawnX / Math.max(1, this.mission.bossX)) : 0.45,
       tankAlive: !!this.tank?.alive,
-      boss: this.boss?.alive ? { name: this.boss.name, hp: this.boss.hp, maxHp: this.boss.maxHp } : null,
+      boss: this.boss?.alive
+        ? { name: this.boss.name, hp: this.boss.hp, maxHp: this.boss.maxHp }
+        : (this.miniboss?.alive ? { name: this.miniboss.name, hp: this.miniboss.hp, maxHp: this.miniboss.maxHp } : null),
     });
   }
 
@@ -1921,26 +2234,35 @@ export class MetalSlugGame {
     ctx.save();
     ctx.translate(sx, sy);
 
-    // 1. Parallax Background
-    drawMissionBackground(ctx, this.mission.id, this.camX, this.time, WORLD_W, WORLD_H, GROUND_Y);
+    // 1. Parallax Background (All 6 Missions + Weather + Bridges!)
+    drawMissionBackground(ctx, this.mission, this.camX, this.time, WORLD_W, WORLD_H, GROUND_Y);
 
     // World Space
     ctx.save();
     ctx.translate(-Math.round(this.camX), 0);
 
-    // 2. Elevated Jump-Through Platforms (Mission-Themed Beveled Timber / Sandstone / Icy Girder!)
+    // 1B. Rebel Outpost Campfires
+    for (const cx of (this.mission.campfires || [])) {
+      drawCampfire(ctx, cx, GROUND_Y, this.time);
+    }
+
+    // 2. Elevated Jump-Through Platforms (Mission-Specific 16-Bit 3-Slice Sprites!)
     for (const pl of this.mission.platforms) {
-      drawPlatform(ctx, pl, this.mission.id);
+      drawPlatform(ctx, pl, this.mission);
     }
 
     // 3. Destructible 16-Bit NeoGeo Props
     for (const pr of this.props) if (pr.alive) drawProp(ctx, pr, this.time);
 
-    // 4. P.O.W.s & Item Pickups
+    // 4. P.O.W.s, Hyakutaro Ally & Item Pickups
     for (const pw of this.pows) if (pw.alive) drawPOW(ctx, pw, this.time);
+    if (this.ally) drawHyakutaro(ctx, this.ally, this.time);
     for (const it of this.pickups) if (it.alive) drawPickup(ctx, it, this.time);
 
-    // 5. Boss & Boss Mega Plasma Beam
+    // 5. Allen O'Neil Mini-Boss & Mission Boss + Mega Plasma Beam
+    if (this.miniboss && this.miniboss.alive) {
+      drawBoss(ctx, this.miniboss, this.time);
+    }
     if (this.boss && (this.boss.alive || this.bossDeathSeq > 0)) {
       drawBoss(ctx, this.boss, this.time);
       if (this.boss.alive && this.boss.laserCharge > 0) {
@@ -1990,12 +2312,27 @@ export class MetalSlugGame {
       ctx.fillRect(Math.round(c.x), Math.round(c.y), 2, 1.5);
     }
 
-    // 9. High-Contrast NeoGeo Player & Enemy Projectiles + Grenades
+    // 9. High-Contrast NeoGeo Player & Enemy Projectiles + Grenades (with FAT MODE giant rounds + [C] Chaser + Hadouken!)
     for (const b of this.pBullets) {
       ctx.save();
       ctx.translate(Math.round(b.x), Math.round(b.y));
       ctx.rotate(b.ang);
-      if (b.kind === 'L') {
+      if (b.fat) ctx.scale(1.55, 1.55);
+      if (b.kind === 'hadouken') {
+        // Hyakutaro's blazing blue-white Ki Hadouken Energy Sphere!
+        ctx.fillStyle = 'rgba(48, 224, 255, 0.42)';
+        ctx.beginPath(); ctx.arc(-4, 0, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#3ce8ff';
+        ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(2, 0, 4.5, 0, Math.PI * 2); ctx.fill();
+      } else if (b.kind === 'C') {
+        // [C] ENEMY CHASER homing micro-missile (magenta-gold warhead + thruster!)
+        ctx.fillStyle = '#ff7818'; ctx.fillRect(-11, -2, 5, 4);
+        ctx.fillStyle = '#14161a'; ctx.fillRect(-6, -3.5, 13, 7);
+        ctx.fillStyle = '#f2eef8'; ctx.fillRect(-5, -2.5, 8, 5);
+        ctx.fillStyle = '#ff4cd0'; ctx.fillRect(2, -2.5, 4, 5);
+      } else if (b.kind === 'L') {
         ctx.fillStyle = 'rgba(56, 232, 255, 0.35)'; ctx.fillRect(-20, -5, 40, 10);
         ctx.fillStyle = '#3ce6ff'; ctx.fillRect(-18, -3, 36, 6);
         ctx.fillStyle = '#ffffff'; ctx.fillRect(-16, -1, 32, 2);
