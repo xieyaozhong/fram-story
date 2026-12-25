@@ -7,13 +7,14 @@ export const HERO_ROSTER = [
     name: 'MARCO',
     zhName: '馬可 · 羅西',
     role: '全能突擊隊長',
-    perk: '主武器火力 +15%、手槍射速極快',
+    perk: 'MS6：手槍 2 倍火力、連射極快、全槍傷 +15%',
     spriteKey: 'hero_marco',
     accent: '#ff5238',
     startWeapon: 'pistol',
     startAmmo: Infinity,
     startBombs: 10,
     dmgMult: 1.15,
+    pistolDmgMult: 2.0,
     tankArmorBonus: 0,
   },
   {
@@ -21,13 +22,14 @@ export const HERO_ROSTER = [
     name: 'TARMA',
     zhName: '塔爾馬 · 羅賓',
     role: '戰車王牌技師',
-    perk: 'SV-001 戰車裝甲 +2、載具砲威力 +25%',
+    perk: 'MS6：載具裝甲 +2、載具火力 +30%、抗彈減傷',
     spriteKey: 'hero_tarma',
     accent: '#ffb638',
     startWeapon: 'pistol',
     startAmmo: Infinity,
     startBombs: 10,
     dmgMult: 1.05,
+    slugDmgMult: 1.3,
     tankArmorBonus: 2,
   },
   {
@@ -35,7 +37,7 @@ export const HERO_ROSTER = [
     name: 'ERI',
     zhName: '英里 · 笠本',
     role: '爆破特攻專家',
-    perk: '初始手榴彈 ×20、爆破範圍與威力 +30%',
+    perk: 'MS6：開局手榴彈 ×20、單次雙雷連投、爆破 +30%',
     spriteKey: 'hero_eri',
     accent: '#4ae088',
     startWeapon: 'pistol',
@@ -43,6 +45,7 @@ export const HERO_ROSTER = [
     startBombs: 20,
     dmgMult: 1.0,
     bombMult: 1.3,
+    twinGrenade: true,
     tankArmorBonus: 0,
   },
   {
@@ -50,13 +53,46 @@ export const HERO_ROSTER = [
     name: 'FIO',
     zhName: '菲奧 · 傑爾密',
     role: '重機槍支援手',
-    perk: '開局自帶 [H] HEAVY MACHINE GUN（200發）！',
+    perk: 'MS6：開局自帶 [H] 重機槍、武器補彈量 +50%！',
     spriteKey: 'hero_fio',
     accent: '#5ad4ff',
     startWeapon: 'H',
     startAmmo: 200,
     startBombs: 10,
     dmgMult: 1.0,
+    ammoBonus: 1.5,
+    tankArmorBonus: 0,
+  },
+  {
+    id: 'ralf',
+    name: 'RALF',
+    zhName: '拉爾夫 · 瓊斯',
+    role: '怒隊硬漢突擊',
+    perk: 'MS6：每命硬漢鋼體抗 1 擊 ＋ 機砲拳(近戰破甲)',
+    spriteKey: 'hero_ralf',
+    accent: '#e8382c',
+    startWeapon: 'pistol',
+    startAmmo: Infinity,
+    startBombs: 10,
+    dmgMult: 1.1,
+    toughShield: true,
+    meleeKind: 'vulcan_punch',
+    tankArmorBonus: 0,
+  },
+  {
+    id: 'clark',
+    name: 'CLARK',
+    zhName: '克拉克 · 史提爾',
+    role: '怒隊摔技專家',
+    perk: 'MS6：阿根廷背摔(摔飛敵兵清場) ＋ 連擊分數 ×1.5',
+    spriteKey: 'hero_clark',
+    accent: '#3c94ff',
+    startWeapon: 'pistol',
+    startAmmo: Infinity,
+    startBombs: 10,
+    dmgMult: 1.05,
+    meleeKind: 'backbreaker',
+    comboScoreMult: 1.5,
     tankArmorBonus: 0,
   },
 ];
@@ -92,6 +128,9 @@ const ASSET_PATHS = {
   hero_tarma: './assets/sprites/hero_tarma.png',
   hero_eri: './assets/sprites/hero_eri.png',
   hero_fio: './assets/sprites/hero_fio.png',
+  hero_ralf: './assets/sprites/hero_ralf.png',
+  hero_clark: './assets/sprites/hero_clark.png',
+  pow_rumi: './assets/sprites/pow_rumi.png',
   sv001: './assets/sprites/sv001.png',
   slug_camel: './assets/sprites/slug_camel.png',
   slug_noid: './assets/sprites/slug_noid.png',
@@ -146,6 +185,9 @@ const CHAR_RIGS = {
   hero_tarma:     { waist: 0.64, hipX: -5.8, pants: '#5e6232', pantsHi: '#787c42', pantsLo: '#383d1e', boot: '#2e2a28', bootHi: '#4a4642', thighW: 5.3, shinW: 4.5 },
   hero_eri:       { waist: 0.69, hipX: -3.2, pants: '#c4a66a', pantsHi: '#e0c488', pantsLo: '#7e6234', boot: '#644c2e', bootHi: '#8a6c44', skin: '#f2be8a', skinLo: '#c98e5e', thighW: 4.4, shinW: 3.7 },
   hero_fio:       { waist: 0.64, hipX: -3.8, pants: '#426880', pantsHi: '#5a869e', pantsLo: '#264054', boot: '#56442e', bootHi: '#786244', thighW: 4.6, shinW: 3.9 },
+  hero_ralf:      { waist: 0.64, hipX: -5.8, pants: '#4c545e', pantsHi: '#687280', pantsLo: '#2c323a', boot: '#2a2826', bootHi: '#4a4644', thighW: 5.3, shinW: 4.5 },
+  hero_clark:     { waist: 0.64, hipX: -5.8, pants: '#38568a', pantsHi: '#5276b2', pantsLo: '#20345a', boot: '#2a2826', bootHi: '#4a4644', thighW: 5.3, shinW: 4.5 },
+  pow_rumi:       { waist: 0.69, hipX: 2.0,  pants: '#c4a66a', pantsHi: '#e0c488', pantsLo: '#7e6234', boot: '#644c2e', bootHi: '#8a6c44', skin: '#f2be8a', skinLo: '#c98e5e', thighW: 4.3, shinW: 3.6 },
   enemy_rifle:    { waist: 0.64, hipX: 5.8,  pants: '#5b6633', pantsHi: '#768244', pantsLo: '#353c1e', boot: '#2e2e2a', bootHi: '#4a463c', thighW: 4.9, shinW: 4.2 },
   enemy_shield:   { waist: 0.78, hipX: 4.0,  pants: '#5b6633', pantsHi: '#748042', pantsLo: '#363d1e', boot: '#3c4022', bootHi: '#565a34', thighW: 4.6, shinW: 4.0, shortLegs: true },
   enemy_arab:     { waist: 0.64, hipX: 1.5,  pants: '#c4a66a', pantsHi: '#e4cc92', pantsLo: '#7c5d32', boot: '#644626', bootHi: '#8a663a', thighW: 5.2, shinW: 4.2 },
@@ -628,19 +670,31 @@ function drawWorldLockedBridges(ctx, mission, camX, time, W, H, groundY) {
   }
 }
 
-// ==================== 1C. ICONIC REBEL OUTPOST CAMPFIRE ====================
+// ==================== 1C. ICONIC REBEL OUTPOST CAMPFIRE & SIMMERING SOUP POT ====================
 export function drawCampfire(ctx, x, y, time) {
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
   // Warm firelight glow on ground
-  ctx.fillStyle = `rgba(255, 138, 36, ${(0.2 + Math.sin(time * 16) * 0.06).toFixed(2)})`;
-  ctx.beginPath(); ctx.ellipse(0, 0, 22, 5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = `rgba(255, 138, 36, ${(0.22 + Math.sin(time * 16) * 0.06).toFixed(2)})`;
+  ctx.beginPath(); ctx.ellipse(0, 0, 24, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+  // Classic Metal Slug wooden tripod poles holding simmering iron soup pot!
+  ctx.strokeStyle = '#24140a';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(-14, 0); ctx.lineTo(0, -29); ctx.lineTo(14, 0);
+  ctx.moveTo(0, -29); ctx.lineTo(0, -19);
+  ctx.stroke();
+  ctx.strokeStyle = '#8b582c';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-14, 0); ctx.lineTo(0, -29); ctx.lineTo(14, 0);
+  ctx.stroke();
   // Crossed charred firewood logs & stones
   pxOut(ctx, -10, -4, 20, 4, '#6e3e1c', '#1e1008');
   pxOut(ctx, -7, -6, 14, 3, '#8c5228', '#1e1008');
   px(ctx, -11, -3, 4, 3, '#6e7278');
   px(ctx, 7, -3, 4, 3, '#6e7278');
-  // Flickering 16-bit layered flames
+  // Flickering 16-bit layered flames licking underside of pot
   const f1 = 10 + Math.sin(time * 22 + x) * 3;
   const f2 = 6 + Math.cos(time * 28 + x) * 2;
   ctx.fillStyle = '#ff4e14';
@@ -649,7 +703,73 @@ export function drawCampfire(ctx, x, y, time) {
   ctx.beginPath(); ctx.moveTo(-4, -5); ctx.lineTo(1, -5 - f2 - 3); ctx.lineTo(4, -5); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#fff6a4';
   ctx.fillRect(-2, -9, 4, 4);
+  // Hanging Cast-Iron Camp Stew Cauldron!
+  const potSway = Math.sin(time * 3.2 + x) * 0.8;
+  ctx.save();
+  ctx.translate(potSway, -16);
+  pxOut(ctx, -7, -4, 14, 8, '#363c46', '#101218');
+  px(ctx, -6, -3, 12, 2, '#5c6676');
+  px(ctx, -8, -5, 16, 2, '#22262e'); // rim
+  // Bubbling golden curry / stew gleam + rising savory steam wisps!
+  px(ctx, -5, -5, 10, 1.5, '#f4b848');
+  for (let i = 0; i < 3; i++) {
+    const ph = (time * 1.4 + i * 0.33 + x * 0.01) % 1;
+    ctx.fillStyle = `rgba(245, 248, 255, ${(0.55 * (1 - ph)).toFixed(2)})`;
+    const sx = Math.sin(ph * 6 + i * 2) * 3.5 + (i - 1) * 3;
+    const sy = -7 - ph * 16;
+    ctx.beginPath(); ctx.arc(sx, sy, 1.8 + ph * 2.2, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.restore();
+  ctx.restore();
+}
+
+// Destructible Bridge Scorch Mark & Flickering Charred Planks!
+export function drawBridgeScorch(ctx, bf, time) {
+  ctx.save();
+  ctx.translate(Math.round(bf.x), Math.round(bf.y));
+  const alpha = Math.min(1, bf.life * 0.45);
+  ctx.globalAlpha = alpha;
+  // Charred dark blast scar on bridge planks
+  ctx.fillStyle = 'rgba(18, 12, 8, 0.82)';
+  ctx.fillRect(-13, -2, 26, 7);
+  px(ctx, -10, -1, 20, 3, '#38180c');
+  // Flickering lingering ember flame tongues!
+  for (let i = -1; i <= 1; i++) {
+    const fh = 5 + Math.sin(time * 24 + bf.x + i * 2) * 2.5;
+    ctx.fillStyle = i === 0 ? '#ff6a18' : '#e83814';
+    ctx.beginPath();
+    ctx.moveTo(i * 6 - 3, -1); ctx.lineTo(i * 6, -1 - fh); ctx.lineTo(i * 6 + 3, -1);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffe868';
+    ctx.fillRect(i * 6 - 1, -3, 2, 2);
+  }
+  ctx.restore();
+}
+
+// Hidden Secret Shoot-Spot Golden Glint / Hit Sparkle!
+export function drawSecretGlint(ctx, sec, time) {
+  if (sec.found) return;
+  const rx = Math.round(sec.x), ry = Math.round(sec.y);
+  // Very subtle periodic glint every ~3.2s so observant Metal Slug veterans can spot secrets!
+  const ambientPulse = Math.sin(time * 2.1 + sec.x * 0.1);
+  if (sec.glintTimer > 0) {
+    ctx.save();
+    ctx.translate(rx, ry);
+    const sz = 7 + Math.sin(time * 42) * 3;
+    ctx.fillStyle = 'rgba(255, 232, 82, 0.38)';
+    ctx.beginPath(); ctx.arc(0, 0, sz + 3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff9c4';
+    ctx.fillRect(-sz, -1.5, sz * 2, 3);
+    ctx.fillRect(-1.5, -sz, 3, sz * 2);
+    ctx.restore();
+  } else if (ambientPulse > 0.94) {
+    ctx.save();
+    ctx.globalAlpha = (ambientPulse - 0.94) / 0.06 * 0.72;
+    ctx.fillStyle = '#ffe878';
+    ctx.fillRect(rx - 4, ry, 9, 1);
+    ctx.fillRect(rx, ry - 4, 1, 9);
+    ctx.restore();
+  }
 }
 
 // ==================== 1B. DETAILED 16-BIT NEOGEO 3-SLICE ELEVATED PLATFORMS ====================
@@ -808,9 +928,53 @@ export function drawHero(ctx, p, time) {
     ctx.restore();
   }
 
-  // Dynamic Muzzle Starburst Flash & Steel Knife Slash Arc
+  // Ralf MS6 Tough Armor Shield subtle aura & shockwave block flash!
+  if (p.toughShield && p.mummyTimer <= 0 && p.zombieTimer <= 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.22 + Math.sin(time * 8) * 0.08;
+    ctx.strokeStyle = '#68d4ff';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.ellipse(0, -21, 14, 21, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+  if (p.shieldFlash > 0) {
+    ctx.save();
+    const r = 14 + (0.35 - p.shieldFlash) * 58;
+    ctx.globalAlpha = Math.min(1, p.shieldFlash * 3);
+    ctx.strokeStyle = '#92f4ff';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath(); ctx.arc(0, -22, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Dynamic Muzzle Starburst Flash, Rising Smoke Wisp, Knife Slash, Ralf Vulcan Punch & Clark Backbreaker!
   const ty = p.crouch ? -15 : (-22 - strideBounce);
-  if (p.knifeTimer > 0) {
+  if (p.vulcanPunchTimer > 0) {
+    // RALF JONES ICONIC BLAZING VULCAN PUNCH MULTI-FIST BARRAGE!!
+    ctx.save();
+    for (let i = 0; i < 3; i++) {
+      const fx = 16 + i * 9 + Math.sin(time * 90 + i * 2) * 3;
+      const fy = ty - 6 + i * 6 + Math.cos(time * 80 + i) * 2;
+      ctx.fillStyle = i === 1 ? '#ff3818' : '#ff9c24';
+      ctx.beginPath(); ctx.ellipse(fx, fy, 11, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff498';
+      ctx.beginPath(); ctx.ellipse(fx + 2, fy, 5.5, 3, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(255, 224, 96, 0.9)';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(14, ty, 26, -0.95, 0.95); ctx.stroke();
+    ctx.restore();
+  } else if (p.backbreakerTimer > 0) {
+    // CLARK STILL ICONIC ARGENTINE BACKBREAKER GRAPPLE SHOCKWAVE!!
+    ctx.save();
+    ctx.strokeStyle = '#68d4ff';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(4, ty - 4, 24, -Math.PI * 0.9, 0.4); ctx.stroke();
+    ctx.strokeStyle = '#ffe868';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.arc(6, ty - 4, 19, -Math.PI * 0.85, 0.35); ctx.stroke();
+    ctx.restore();
+  } else if (p.knifeTimer > 0) {
     ctx.save();
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)';
     ctx.lineWidth = 4;
@@ -840,13 +1004,23 @@ export function drawHero(ctx, p, time) {
     ctx.fillStyle = '#ffffff';
     ctx.beginPath(); ctx.ellipse(19, 0, len * 0.45, rad * 0.4, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
+  } else if (p.muzzleSmoke > 0) {
+    // Authentic tiny curled gunsmoke wisp drifting up from warm barrel after firing!
+    ctx.save();
+    const prog = 1 - p.muzzleSmoke / 0.5;
+    ctx.globalAlpha = Math.max(0, (1 - prog) * 0.52);
+    ctx.fillStyle = '#e8ecf2';
+    ctx.beginPath();
+    ctx.arc(20 + Math.sin(prog * 7) * 2.5, ty - 2 - prog * 14, 2.2 + prog * 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   ctx.restore();
 }
 
 // ==================== 3. ALL 4 PLAYABLE SLUGS (SV-001 / CAMEL SLUG / SLUGNOID / ASTRO SLUG) ====================
-export function drawMetalSlug(ctx, tank, time, nearPlayer = false) {
+export function drawMetalSlug(ctx, tank, time, nearPlayer = false, darkStage = false) {
   ctx.save();
   ctx.translate(Math.round(tank.x), Math.round(tank.y));
   const kind = tank.kind || 'sv001';
@@ -870,6 +1044,28 @@ export function drawMetalSlug(ctx, tank, time, nearPlayer = false) {
       : -2);
   const recoil = tank.cannonRecoil > 0 ? -4.5 : 0;
 
+  // Authentic Metal Slug Night-Stage Volumetric Vehicle Headlight Cone!!
+  if (darkStage && !isSpace && tank.occupied && !tank.selfDestruct) {
+    ctx.save();
+    const lampX = kind === 'slugnoid' ? 18 : 24;
+    const lampY = (kind === 'slugnoid' ? -34 : -24) + bounce;
+    const beamGrad = ctx.createLinearGradient(lampX, lampY, lampX + 128, lampY + 18);
+    beamGrad.addColorStop(0, 'rgba(255, 244, 178, 0.36)');
+    beamGrad.addColorStop(0.6, 'rgba(255, 224, 128, 0.14)');
+    beamGrad.addColorStop(1, 'rgba(255, 224, 128, 0)');
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(lampX, lampY - 4);
+    ctx.lineTo(lampX + 132, lampY - 26);
+    ctx.lineTo(lampX + 132, lampY + 30);
+    ctx.lineTo(lampX, lampY + 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fffbe0';
+    ctx.beginPath(); ctx.arc(lampX, lampY, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
   if (!isSpace) {
     ctx.fillStyle = 'rgba(0,0,0,0.5)';
     ctx.beginPath(); ctx.ellipse(0, 0, 35, 5.2, 0, 0, Math.PI * 2); ctx.fill();
@@ -888,6 +1084,17 @@ export function drawMetalSlug(ctx, tank, time, nearPlayer = false) {
   const spH = kind === 'camel' ? 58 : (kind === 'slugnoid' ? 58 : (isSpace ? 44 : 55));
   if (!drawSpriteCentered(ctx, spKey, spH, flash, 0, isSpace ? 22 : 2)) {
     drawSpriteCentered(ctx, 'sv001', 55, flash, 0, 2);
+  }
+
+  // Slugnoid Mech Double-Jump Twin Jet Boost Thruster Flames!!
+  if (kind === 'slugnoid' && tank.jetTimer > 0) {
+    const jf = 14 + Math.sin(time * 55) * 4;
+    for (const jx of [-10, 10]) {
+      ctx.fillStyle = '#38d8ff';
+      ctx.beginPath(); ctx.moveTo(jx - 4, 2); ctx.lineTo(jx, 2 + jf); ctx.lineTo(jx + 4, 2); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.moveTo(jx - 2, 2); ctx.lineTo(jx, 2 + jf * 0.55); ctx.lineTo(jx + 2, 2); ctx.closePath(); ctx.fill();
+    }
   }
 
   // Astro Slug glowing rocket exhaust thruster!
@@ -981,14 +1188,64 @@ export function drawPOW(ctx, pow, time) {
       ctx.restore();
     }
     ctx.restore();
+  } else if (pow.state === 'dig') {
+    // ICONIC METAL SLUG BEAT 2: P.O.W. leans forward & digs deep inside his denim shorts for a surprise gift!!
+    const rummage = Math.sin(time * 48) * 1.8;
+    ctx.save();
+    ctx.translate(rummage * 0.6, 2);
+    ctx.rotate(-0.14);
+    ctx.scale(1.03, 0.94);
+    drawSpriteCentered(ctx, 'pow', 41, false, 0, 2);
+    // Tiny comic rustle lines around pockets!
+    ctx.strokeStyle = '#ffe878';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-11, -13); ctx.lineTo(-15, -16);
+    ctx.moveTo(11, -13); ctx.lineTo(15, -16);
+    ctx.stroke();
+    ctx.restore();
   } else {
-    // Joyful saluting pose immediately after ropes snap off!
-    const popBounce = pow.timer > 0.6 ? Math.sin((0.75 - pow.timer) / 0.15 * Math.PI) * 4 : 0;
+    // Beat 3: Joyful saluting pose immediately after tossing gift!
+    const popBounce = pow.timer > 0.5 ? Math.sin((0.65 - pow.timer) / 0.15 * Math.PI) * 4 : 0;
     ctx.save();
     ctx.translate(0, -popBounce);
     drawSpriteCentered(ctx, 'pow', 42, false, 0, 2);
     ctx.restore();
   }
+  ctx.restore();
+}
+
+// ==================== 4C. ICONIC WANDERING SUPPLY RUNNER — RUMI AIKAWA (相川留美)! ====================
+export function drawRumi(ctx, rumi, time) {
+  ctx.save();
+  ctx.translate(Math.round(rumi.x), Math.round(rumi.y));
+
+  // Speech bubble ("SUPPLY!" / "WHOA! SORRY!")
+  if (rumi.shoutTimer > 0 && rumi.shoutText) {
+    pxOut(ctx, -26, -59, 52, 11, '#fff6e0', '#24140a');
+    ctx.fillStyle = '#d82820';
+    ctx.font = '900 7px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(rumi.shoutText, 0, -51);
+  }
+
+  // pow_rumi faces RIGHT natively; mirror when running LEFT
+  if (rumi.facing < 0) ctx.scale(-1, 1);
+
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  ctx.beginPath(); ctx.ellipse(0, 0, 14, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+
+  const stumble = rumi.stumbleTimer > 0 ? Math.sin(time * 42) * 0.24 : 0;
+  ctx.save();
+  ctx.rotate(stumble);
+  drawArticulatedChar(ctx, 'pow_rumi', 45, {
+    fwd: 1,
+    mode: Math.abs(rumi.vx) > 6 ? 'run' : 'idle',
+    walkPhase: rumi.walkPhase || 0,
+    offsetY: 2,
+    breath: Math.sin(time * 6) * 0.6,
+  });
+  ctx.restore();
   ctx.restore();
 }
 
@@ -1201,21 +1458,83 @@ export function drawEnemy(ctx, e, time) {
       }
     }
 
-    // Comical NeoGeo yellow `!` panic exclamation when first alerted!
+    // Comical NeoGeo yellow `!` panic exclamation OR startled `"AAAH!"` bubble & Scout Binoculars!
+    if (e.relaxing && e.scoutPose && !flash) {
+      // Holding classic 16-bit olive binoculars up to face scanning the horizon!
+      pxOut(ctx, -15, -34, 8, 5, '#3d4c2c', '#12160c');
+      px(ctx, -15, -33, 2, 3, '#88e8ff'); // lens glint
+      if (Math.floor(time * 3 + e.seed) % 2 === 0) {
+        ctx.fillStyle = 'rgba(136, 232, 255, 0.32)';
+        ctx.beginPath(); ctx.moveTo(-16, -32); ctx.lineTo(-34, -39); ctx.lineTo(-34, -25); ctx.closePath(); ctx.fill();
+      }
+    }
     if (e.alertTimer > 0) {
       pxOut(ctx, -2, -56 - jumpLift, 4, 8, '#ffe644', '#220a08');
       pxOut(ctx, -2, -46 - jumpLift, 4, 3, '#ffe644', '#220a08');
+      if (e.panicBubble && e.alertTimer > 0.25) {
+        ctx.save();
+        if (e.facing > 0) ctx.scale(-1, 1);
+        pxOut(ctx, -18, -68 - jumpLift, 36, 10, '#fff7dc', '#1c0c08');
+        ctx.fillStyle = '#d42018';
+        ctx.font = '900 7px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('AAAH!', 0, -61 - jumpLift);
+        ctx.restore();
+      }
     }
   }
 
   ctx.restore();
 }
 
-// ==================== 5B. KNOCKED-BACK REBEL DEATH RAGDOLL & FLYING DEBRIS ====================
-export function drawCorpse(ctx, c) {
+// ==================== 5B. KNOCKED-BACK REBEL DEATHS (FLAME-RUNNING, LASER X-RAY SKELETON & FLYING HELMET!) ====================
+export function drawCorpse(ctx, c, time = 0) {
   ctx.save();
   const alpha = Math.max(0, Math.min(1, c.life * 2.2));
   ctx.globalAlpha = alpha;
+
+  if (c.skeleton) {
+    // ICONIC METAL SLUG [L] LASER X-RAY SKELETON SHOCK DEATH!!
+    const jitter = Math.sin(time * 90 + c.x) * 2.2;
+    ctx.translate(Math.round(c.x + jitter), Math.round(c.y));
+    const zapFlash = Math.floor(time * 36) % 2 === 0;
+    ctx.fillStyle = zapFlash ? 'rgba(64, 240, 255, 0.55)' : 'rgba(20, 48, 86, 0.72)';
+    ctx.beginPath(); ctx.ellipse(0, -19, 13, 21, 0, 0, Math.PI * 2); ctx.fill();
+    const bone = zapFlash ? '#ffffff' : '#8ef8ff';
+    // Glowing skull, jaw, spine, ribcage & limbs
+    pxOut(ctx, -5, -37, 10, 9, bone, '#0b2234');
+    px(ctx, -3, -34, 2, 2, '#0b2234'); px(ctx, 1, -34, 2, 2, '#0b2234'); // eye sockets
+    pxOut(ctx, -2, -28, 4, 15, bone, '#0b2234'); // spine
+    for (let r = 0; r < 3; r++) px(ctx, -6, -26 + r * 4, 12, 2, bone); // ribs
+    px(ctx, -10, -25, 4, 11, bone); px(ctx, 6, -25, 4, 11, bone); // raised shocked arms
+    px(ctx, -5, -12, 3, 12, bone); px(ctx, 2, -12, 3, 12, bone); // legs
+    ctx.restore();
+    return;
+  }
+
+  if (c.burningRunTimer > 0) {
+    // ICONIC METAL SLUG [F] FLAME-SHOT PANIC SPRINTING SOLDIER ENGULFED IN FIRE!!
+    ctx.translate(Math.round(c.x), Math.round(c.y));
+    if (c.facing > 0) ctx.scale(-1, 1);
+    drawArticulatedChar(ctx, c.spriteKey, 42, {
+      fwd: -1,
+      mode: 'run',
+      walkPhase: time * 30,
+      flash: Math.floor(time * 24) % 2 === 0,
+      offsetY: 2,
+    });
+    // Flickering engulfing flames around panicking soldier!
+    for (let i = 0; i < 3; i++) {
+      const fx = Math.sin(time * 28 + i * 2) * 7;
+      const fy = -10 - i * 11;
+      const r = 6.5 + Math.sin(time * 36 + i) * 2.5;
+      ctx.fillStyle = i === 2 ? '#ffe858' : '#ff5a14';
+      ctx.beginPath(); ctx.arc(fx, fy, r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
   ctx.translate(Math.round(c.x), Math.round(c.y - 16));
   ctx.rotate(c.rot);
   if (c.facing > 0) ctx.scale(-1, 1);
@@ -1229,7 +1548,14 @@ export function drawDebris(ctx, d) {
   ctx.globalAlpha = Math.max(0, Math.min(1, d.life * 2.4));
   ctx.translate(Math.round(d.x), Math.round(d.y));
   ctx.rotate(d.rot);
-  if (d.kind === 'wood') {
+  if (d.kind === 'helmet') {
+    // Iconic spinning olive-drab Rebel Steel Helmet flying off KO'd soldiers!
+    ctx.fillStyle = '#14180e';
+    ctx.beginPath(); ctx.arc(0, 0, 5.6, Math.PI, 0); ctx.lineTo(6.5, 1.5); ctx.lineTo(-6.5, 1.5); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#5c7238';
+    ctx.beginPath(); ctx.arc(0, 0, 4.4, Math.PI, 0); ctx.lineTo(5.2, 0.8); ctx.lineTo(-5.2, 0.8); ctx.closePath(); ctx.fill();
+    px(ctx, -2.5, -3.5, 3, 1.5, '#92b05e'); // metallic dome shine
+  } else if (d.kind === 'wood') {
     pxOut(ctx, -d.w * 0.5, -d.h * 0.5, d.w, d.h, '#b47438', '#261408');
     px(ctx, -d.w * 0.5 + 1, -d.h * 0.5 + 1, Math.max(1, d.w - 2), 1, '#e6b26a');
   } else if (d.kind === 'rope') {

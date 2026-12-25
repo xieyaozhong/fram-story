@@ -226,6 +226,48 @@ export class MetalSlugAudio {
       case 'swap': // MS6 dual-weapon quick swap click!
         this.playTone(760, 0.05, 'square', 0.16, 0, 1080);
         break;
+      case 'secret_hit': // Hidden background treasure spot chime!
+        this.playTone(1320, 0.055, 'sine', 0.16, 0, 1760);
+        break;
+      case 'secret_open': // Hidden secret treasure fanfare!
+        this.playTone(784, 0.07, 'square', 0.2, 0);
+        this.playTone(1046, 0.08, 'square', 0.22, 0.06);
+        this.playTone(1568, 0.16, 'square', 0.24, 0.12);
+        break;
+      case 'vulcan_punch': // Ralf MS6 blazing rapid Vulcan Punch!
+        this.playNoise(0.14, 1100, 'bandpass', 0.45);
+        this.playTone(260, 0.07, 'sawtooth', 0.26, 0, 95);
+        this.playTone(320, 0.07, 'sawtooth', 0.26, 0.055, 110);
+        this.playTone(390, 0.09, 'sawtooth', 0.28, 0.11, 80);
+        break;
+      case 'backbreaker': // Clark MS6 Argentine Backbreaker slam!
+        this.playNoise(0.22, 700, 'lowpass', 0.54);
+        this.playTone(240, 0.14, 'triangle', 0.28, 0, 62);
+        this.playTone(540, 0.1, 'square', 0.18, 0.08, 880);
+        break;
+      case 'shield_block': // Ralf Tough Armor Shield deflect!
+        this.playTone(880, 0.08, 'square', 0.22, 0, 440);
+        this.playTone(1320, 0.14, 'triangle', 0.24, 0.05, 1760);
+        this.playNoise(0.08, 2800, 'highpass', 0.26);
+        break;
+      case 'boss_phase2': // Boss 50% HP armor blowout roar!
+        this.playNoise(0.5, 580, 'lowpass', 0.72);
+        this.playTone(440, 0.14, 'sawtooth', 0.26, 0, 880);
+        this.playTone(580, 0.2, 'sawtooth', 0.26, 0.14, 1120);
+        break;
+      case 'rush_up': // MS6 Rush Blaster multiplier level up!
+        this.playTone(880, 0.06, 'square', 0.16, 0, 1174);
+        this.playTone(1174, 0.09, 'square', 0.18, 0.05, 1568);
+        break;
+      case 'rumi_bump': // Rumi Aikawa startled supply drop cascade!
+        this.playTone(920, 0.06, 'triangle', 0.2, 0, 1380);
+        this.playTone(1174, 0.07, 'square', 0.18, 0.06, 1568);
+        this.playTone(784, 0.09, 'square', 0.18, 0.12, 1046);
+        break;
+      case 'jet_boost': // Slugnoid double-jump jet thruster!
+        this.playNoise(0.18, 1600, 'bandpass', 0.36);
+        this.playTone(280, 0.16, 'sawtooth', 0.2, 0, 640);
+        break;
       case 'enemy_ko':
         this.playTone(380, 0.14, 'sawtooth', 0.18, 0, 120);
         break;

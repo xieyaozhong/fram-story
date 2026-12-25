@@ -213,6 +213,7 @@ button, a { touch-action: manipulation; }
 .chip-arms { border-color: var(--gold); color: #ffe868; }
 .chip-bomb { border-color: #7ee868; color: #c8ffba; }
 .chip-pow   { border-color: #78d8ff; color: #c8f2ff; }
+.chip-shield { border-color: #68e0ff; color: #ccf8ff; background: rgba(16, 56, 86, 0.9); box-shadow: 0 0 8px rgba(86, 212, 255, 0.45); }
 .chip-sub   { border-color: #d896ff; color: #f2ccff; cursor: pointer; pointer-events: auto; }
 .chip-sub:hover { filter: brightness(1.2); }
 .chip-fat   { border-color: #ff9c24; color: #ffe878; background: rgba(120, 48, 12, 0.88); }
@@ -298,6 +299,26 @@ button, a { touch-action: manipulation; }
 .lbl-hi { display: block; font-family: 'Black Ops One', monospace; font-size: 11px; color: #ff8c52; text-shadow: 1px 1px 0 #000; }
 .val-hi { font-family: 'Black Ops One', monospace; font-size: 18px; color: #ffe896; text-shadow: 2px 2px 0 #000; }
 
+.hud-rush-box {
+  margin-top: 2px;
+  min-width: 110px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: rgba(18, 12, 24, 0.88);
+  border: 1.5px solid #ffd848;
+  box-shadow: 0 0 10px rgba(255, 196, 48, 0.45);
+}
+.hud-rush-box.is-max {
+  border-color: #ff64e8;
+  box-shadow: 0 0 16px rgba(255, 92, 232, 0.8);
+}
+.rush-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin-bottom: 2px; }
+.rush-lbl { font-family: 'Black Ops One', monospace; font-size: 9.5px; color: #ffd878; letter-spacing: 0.8px; }
+.rush-mult { font-family: 'Black Ops One', monospace; font-size: 12.5px; color: #fff696; text-shadow: 1px 1px 0 #000; }
+.hud-rush-box.is-max .rush-mult { color: #ff86f0; }
+.rush-track { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+.rush-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #ffe048, #ff7828, #ff44d8); transition: width 0.08s linear; }
+
 /* Boss HP Bar */
 .boss-bar {
   position: absolute;
@@ -349,15 +370,15 @@ button, a { touch-action: manipulation; }
   overflow-y: auto;
 }
 .title-card {
-  width: min(94%, 760px);
+  width: min(96%, 840px);
   background: linear-gradient(180deg, rgba(32, 38, 48, 0.96), rgba(16, 20, 28, 0.98));
   border: 2.5px solid #96a4b4;
   border-radius: 12px;
-  padding: 14px 18px;
+  padding: 12px 16px;
   box-shadow: 0 20px 55px rgba(0, 0, 0, 0.92), inset 0 0 0 1px rgba(255, 224, 82, 0.28);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   text-align: center;
 }
 .ms-big-title {
@@ -382,15 +403,15 @@ button, a { touch-action: manipulation; }
 .sec-label { font-size: 12px; font-weight: 900; color: var(--gold); margin-bottom: 6px; letter-spacing: 1px; }
 .hero-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
 }
 .hero-card {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 7px 6px;
+  gap: 3px;
+  padding: 6px 5px;
   border-radius: 8px;
   background: linear-gradient(180deg, #222936, #141922);
   border: 2px solid #566476;
@@ -405,17 +426,17 @@ button, a { touch-action: manipulation; }
   box-shadow: 0 0 18px rgba(255, 214, 72, 0.55);
 }
 .hero-portrait-canvas {
-  width: 72px;
-  height: 76px;
+  width: 60px;
+  height: 64px;
   border-radius: 6px;
   border: 1.5px solid #8a98a8;
   image-rendering: pixelated;
   display: block;
 }
 .hero-card.selected .hero-portrait-canvas { border-color: var(--gold); }
-.hero-en { font-family: 'Black Ops One', monospace; font-size: 13px; color: var(--gold); letter-spacing: 1px; }
-.hero-zh { font-size: 11px; font-weight: 900; color: #fff; }
-.hero-perk { font-size: 9.5px; color: #cad4e0; line-height: 1.28; }
+.hero-en { font-family: 'Black Ops One', monospace; font-size: 12px; color: var(--gold); letter-spacing: 0.8px; }
+.hero-zh { font-size: 10.5px; font-weight: 900; color: #fff; }
+.hero-perk { font-size: 9px; color: #cad4e0; line-height: 1.24; }
 
 .era-tabs-row {
   display: flex;
@@ -697,8 +718,8 @@ button, a { touch-action: manipulation; }
 
   .overlay-screen { position: fixed; padding: 10px; }
   .title-card { padding: 12px 12px; gap: 8px; max-height: 92dvh; overflow-y: auto; }
-  .hero-grid { grid-template-columns: repeat(2, 1fr); gap: 6px; }
-  .hero-portrait-canvas { width: 56px; height: 60px; }
+  .hero-grid { grid-template-columns: repeat(3, 1fr); gap: 5px; }
+  .hero-portrait-canvas { width: 52px; height: 56px; }
   .controls-strip { display: none; }
 }
 

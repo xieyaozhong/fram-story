@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Noto+Sans+TC:wght@700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=anthology2" />
+  <link rel="stylesheet" href="./style.css?v=detail3" />
 </head>
 <body>
   <div id="app">
@@ -53,6 +53,7 @@
               <button type="button" class="hud-chip chip-sub hidden" id="hud-sub-arms" title="按 Q 切換副武器 (MS6 雙武器系統)">SUB [P]</button>
               <span class="hud-chip chip-bomb" id="hud-bombs">BOMB 10</span>
               <span class="hud-chip chip-pow" id="hud-pows">POW 0</span>
+              <span class="hud-chip chip-shield hidden" id="hud-shield">🛡 鋼體護盾</span>
               <span class="hud-chip chip-fat hidden" id="hud-fat">🍖 FAT!</span>
               <span class="hud-chip chip-mummy hidden" id="hud-mummy">🧻 MUMMY</span>
               <span class="hud-chip chip-zombie hidden" id="hud-zombie">🧟 ZOMBIE（按BOMB噴血柱!）</span>
@@ -83,6 +84,13 @@
               <span class="lbl-hi">HI-SCORE</span>
               <span class="val-hi" id="hud-hiscore">050000</span>
             </div>
+            <div class="hud-rush-box hidden" id="hud-rush-box" title="MS6 RUSH 連擊倍率條">
+              <div class="rush-head">
+                <span class="rush-lbl">RUSH</span>
+                <strong class="rush-mult" id="hud-rush-mult">×2</strong>
+              </div>
+              <div class="rush-track"><div class="rush-fill" id="hud-rush-fill"></div></div>
+            </div>
           </div>
         </div>
 
@@ -104,7 +112,7 @@
             </div>
 
             <div class="select-section">
-              <div class="sec-label">🎖 選擇突擊隊員（PLAYER SELECT）</div>
+              <div class="sec-label">🎖 選擇突擊隊員（MS1~MS6 六大傳奇角色 · 專屬特技）</div>
               <div class="hero-grid" id="hero-grid"></div>
             </div>
 
@@ -121,11 +129,11 @@
             </div>
 
             <div class="controls-strip">
-              <span><b>移動／瞄準</b>：WASD / 方向鍵（M10 太空自由飛行）</span>
-              <span><b>射擊／軍刀</b>：J / Z / 空白鍵</span>
-              <span><b>跳躍／上車／滑壘</b>：K / X（↓+跳=MS5滑壘閃避）</span>
+              <span><b>移動／瞄準</b>：WASD / 方向鍵</span>
+              <span><b>射擊／近戰特技</b>：J / Z / 空白（拉爾夫機砲拳 · 克拉克背摔）</span>
+              <span><b>跳躍／滑壘／機甲噴射</b>：K / X（↓+跳=滑壘）</span>
               <span><b>手榴彈／血柱／砲</b>：L / C</span>
-              <span><b>副武器切換(MS6)</b>：Q ｜ <b>載具彈射</b>：E</span>
+              <span><b>換槍</b>：Q ｜ <b>載具彈射</b>：E ｜ <b>背景閃光處可射擊藏寶！</b></span>
             </div>
           </div>
         </section>
@@ -191,6 +199,6 @@
     </footer>
   </div>
 
-  <script type="module" src="./src/main.js?v=anthology2"></script>
+  <script type="module" src="./src/main.js?v=detail3"></script>
 </body>
 </html>

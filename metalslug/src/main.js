@@ -1,8 +1,8 @@
 // METAL SLUG (越南大戰) — UI Controller, Keyboard + Multi-Touch Arcade Pad & Mission Flow
-import { HERO_ROSTER, WEAPON_META, renderHeroPortrait, preloadMetalSlugAssets } from './sprites.js?v=anthology2';
-import { MISSIONS, SERIES_ERAS } from './levels.js?v=anthology2';
-import { MetalSlugAudio } from './audio.js?v=anthology2';
-import { MetalSlugGame } from './game.js?v=anthology2';
+import { HERO_ROSTER, WEAPON_META, renderHeroPortrait, preloadMetalSlugAssets } from './sprites.js?v=detail3';
+import { MISSIONS, SERIES_ERAS } from './levels.js?v=detail3';
+import { MetalSlugAudio } from './audio.js?v=detail3';
+import { MetalSlugGame } from './game.js?v=detail3';
 
 const $ = (id) => document.getElementById(id);
 
@@ -16,10 +16,14 @@ const hudArms = $('hud-arms');
 const hudSubArms = $('hud-sub-arms');
 const hudBombs = $('hud-bombs');
 const hudPows = $('hud-pows');
+const hudShield = $('hud-shield');
 const hudFat = $('hud-fat');
 const hudMummy = $('hud-mummy');
 const hudZombie = $('hud-zombie');
 const hudAlly = $('hud-ally');
+const hudRushBox = $('hud-rush-box');
+const hudRushMult = $('hud-rush-mult');
+const hudRushFill = $('hud-rush-fill');
 const hudTime = $('hud-time');
 const hudProgFill = $('hud-prog-fill');
 const hudProgTank = $('hud-prog-tank');
@@ -70,10 +74,18 @@ const game = new MetalSlugGame(canvas, audio, {
     }
     hudBombs.textContent = `BOMB ${h.bombs}`;
     hudPows.textContent = `POW ${h.pows}`;
+    if (hudShield) hudShield.classList.toggle('hidden', !h.toughShield);
     if (hudFat) hudFat.classList.toggle('hidden', !h.isFat);
     if (hudMummy) hudMummy.classList.toggle('hidden', !h.isMummy);
     if (hudZombie) hudZombie.classList.toggle('hidden', !h.isZombie);
     if (hudAlly) hudAlly.classList.toggle('hidden', !h.hasHyakutaro);
+    if (hudRushBox && hudRushMult && hudRushFill) {
+      const showRush = (h.rushGauge || 0) > 2;
+      hudRushBox.classList.toggle('hidden', !showRush);
+      hudRushBox.classList.toggle('is-max', (h.rushMult || 1) >= 4);
+      hudRushMult.textContent = (h.rushMult || 1) >= 4 ? '×4 MAX!' : `×${h.rushMult || 1}`;
+      hudRushFill.style.width = `${Math.max(0, Math.min(100, h.rushGauge || 0))}%`;
+    }
     hudTime.textContent = String(h.time).padStart(2, '0');
     if (h.mission) hudMissionPill.textContent = `${h.mission.code} · ${h.mission.name}`;
     if (hudProgFill && typeof h.progress === 'number') {
