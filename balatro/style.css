@@ -285,6 +285,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #10161c; f
   border-radius: 14px; padding: 6px 10px; display: flex; align-items: center; justify-content: center;
   gap: 8px; position: relative; box-shadow: inset 0 4px 12px rgba(0,0,0,0.35);
 }
+.card-tray > .g-card { margin: 0 var(--fit-m, 0px); }
 .tray-meta { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.75); padding: 0 6px; }
 .tray-tip { opacity: 0.7; }
 .tray-empty { font-size: 12px; color: rgba(255,255,255,0.32); font-weight: 700; letter-spacing: 1px; }
@@ -404,7 +405,16 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #10161c; f
   display: flex; align-items: flex-end; justify-content: center;
   min-height: 136px; width: 100%; gap: 0;
 }
-.hand-area .g-card { margin: 0 -6px; }
+.hand-area .g-card { margin: 0 var(--fit-m, -6px); }
+/* A very big hand is stacked in tiers: the row in front covers the lower part of the one behind,
+   and a raised card stays within its own tier so it never hides the indices of the tier in front. */
+.hand-area.multi-row { flex-direction: column; align-items: center; justify-content: flex-end; }
+.hand-row { display: flex; align-items: flex-end; justify-content: center; position: relative; z-index: 0; }
+.hand-row + .hand-row { margin-top: var(--tier-lap, -50px); }
+/* Squeezed rows: a raised or hovered card keeps its place in the pile, otherwise it would cover the
+   only strip of its neighbour that can still be seen and tapped. */
+.hand-area.tight .g-card:hover, .hand-area.tight .g-card.selected, .hand-area.tight .g-card.selected:hover,
+.card-tray.tight > .g-card:hover { z-index: auto; }
 .hand-count { font-size: 12px; font-weight: 900; color: rgba(255,255,255,0.8); margin-top: 6px; text-shadow: 0 1px 2px #000; }
 
 .play-controls { display: flex; align-items: center; justify-content: center; gap: 14px; padding-bottom: 4px; }
@@ -493,7 +503,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #10161c; f
 .pack-cards { display: flex; justify-content: center; gap: 18px; padding: 16px 8px 30px; flex-wrap: wrap; }
 .pack-hand-lbl { font-size: 12px; color: #c7d8e8; margin-bottom: 4px; }
 .pack-hand { min-height: 118px; }
-.pack-hand .g-card { width: 72px; height: 100px; margin: 0 -4px; }
+.pack-hand .g-card { width: 72px; height: 100px; margin: 0 var(--fit-m, -4px); }
 
 /* ===== DECK STACK ===== */
 .deck-stack {
@@ -877,12 +887,12 @@ button.coll-item:is(:hover, :focus-visible) { outline: 2px solid var(--gold); }
   .playfield { flex: 1; min-height: 0; height: auto; gap: 6px; }
   .top-trays { height: 102px; gap: 7px; }
   .joker-group { flex: 1.65; }
-  .cons-group { flex: 1; width: auto; }
+  .cons-group { flex: 1; width: auto; min-width: 0; } /* both trays keep their share; extra cards squeeze (fitTray) */
   .card-tray { padding: 5px 6px; gap: 0; border-radius: 11px; overflow: visible; }
   .tray-meta { font-size: 10px; padding: 0 4px; }
   .tray-tip { display: none; }
   .tray-empty { font-size: 11px; letter-spacing: 0; white-space: nowrap; }
-  .top-trays .g-card, .top-trays .g-card.mini { width: 52px; height: 72px; margin: 0 -3px; }
+  .top-trays .g-card, .top-trays .g-card.mini { width: 52px; height: 72px; margin: 0 var(--fit-m, -3px); }
   .top-trays .g-card:hover { --ty: -6px; }
   .card-act-bar { bottom: -26px; }
   .card-act-btn { font-size: 10px; padding: 4px 6px; }
@@ -897,7 +907,7 @@ button.coll-item:is(:hover, :focus-visible) { outline: 2px solid var(--gold); }
      never slide under it; tighter overlap keeps 8 cards in the rest. */
   .hand-wrap { padding: 20px 46px 2px 2px; }
   .hand-area { min-height: 92px; }
-  .hand-area .g-card { width: 56px; height: 78px; margin: 0 -8px; }
+  .hand-area .g-card { width: 56px; height: 78px; margin: 0 var(--fit-m, -8px); }
   .hand-area .g-card:hover { --ty: -8px; }
   .hand-area .g-card.selected { --ty: -18px; }
   .hand-area .g-card.selected:hover { --ty: -20px; }
@@ -947,7 +957,7 @@ button.coll-item:is(:hover, :focus-visible) { outline: 2px solid var(--gold); }
   .pack-cards { gap: 10px; padding: 14px 2px 28px; }
   .pack-cards .g-card { width: 64px; height: 89px; }
   .pack-hand { min-height: 92px; }
-  .pack-hand .g-card { width: 54px; height: 75px; margin: 0 -5px; }
+  .pack-hand .g-card { width: 54px; height: 75px; margin: 0 var(--fit-m, -5px); }
 
   /* --- Title / modal / tooltip --- */
   #title-screen { padding: 8px; }
@@ -983,7 +993,7 @@ button.coll-item:is(:hover, :focus-visible) { outline: 2px solid var(--gold); }
 }
 
 @media (max-width: 700px) and (orientation: portrait) {
-  .top-trays .g-card, .top-trays .g-card.mini { width: 48px; height: 67px; margin: 0 -4px; }
+  .top-trays .g-card, .top-trays .g-card.mini { width: 48px; height: 67px; margin: 0 var(--fit-m, -4px); }
 }
 @media (max-width: 380px) and (orientation: portrait) {
   .side-grid { grid-template-columns: 42px 42px repeat(5, minmax(0, 1fr)); gap: 4px; }

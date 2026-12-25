@@ -907,6 +907,7 @@ function renderTopTrays() {
       ct.appendChild(el);
     });
   }
+  fitTray(jt); fitTray(ct);
 }
 
 function renderDeckStack() {
@@ -998,26 +999,140 @@ function renderBlinds() {
   });
 }
 
+// ===== Fitting cards into their row =====
+// Cards overlap by a fixed amount in CSS, which is sized for the usual hand of 8 and five Jokers.
+// With more than that the row used to grow past its box: cards slid off the left edge of the
+// screen and under the deck. These helpers tighten the overlap just enough that every card stays
+// inside its container, and split a really big hand into two (or three) tiers so each card still
+// shows a strip wide enough to tap.
+const HAND_EDGE_ROT = 9.1;    // degrees the outermost card of the fan leans (what 8 cards always had)
+const HAND_ARC_SPAN = 3.5;    // the fan's arc stops deepening past 8 cards, so edge cards can't sink onto the buttons
+const HAND_MIN_STEP = 0.4;    // each card keeps at least this share of its width uncovered before a new tier is added
+const HAND_SLACK = 8;         // px a row may run over its box before it is squeezed
+const TIGHT_AT = 0.9;         // below this share of the usual spacing, raised cards stop jumping to the front
+const HAND_TIER_LAP = [0.42, 0.55, 0.68]; // share of a card's height the tier in front covers (more on short screens)
+
+function layoutHand(container, cards = [...container.querySelectorAll('.g-card')]) {
+  const n = cards.length;
+  container.style.removeProperty('--fit-m');
+  if (!n) { container.classList.remove('multi-row', 'tight'); delete container.dataset.rows; return; }
+  const first = cards[0];
+  const w = first.offsetWidth, h = first.offsetHeight;
+  const avail = container.clientWidth;
+  const cs = getComputedStyle(first);
+  const defStep = w + (parseFloat(cs.marginLeft) || 0) + (parseFloat(cs.marginRight) || 0);
+
+  // How far apart cards can sit when `count` of them share one row of this width. The usual
+  // spacing is kept whenever the row is no more than a few pixels over (the 8-card hand on a
+  // phone always was, by design); anything wider is squeezed to exactly fill the row.
+  const stepFor = (count) => {
+    if (count < 2 || avail <= 0 || w <= 0) return defStep; // a hidden container is laid out when it is shown
+    const fit = (avail - w) / (count - 1);
+    return defStep <= fit + HAND_SLACK / (count - 1) ? defStep : Math.max(6, fit);
+  };
+
+  // Put the cards in `tiers` rows and fan each one. On a phone the arc is flatter, so edge cards
+  // don't sink down over the hand count and the play / sort / discard buttons.
+  const arcK = phonePortrait() ? 0.5 : 1.4;
+  const arrange = (tiers) => {
+    const per = Math.ceil(n / tiers);
+    const step = stepFor(per);
+    if (step < defStep - 0.01) container.style.setProperty('--fit-m', `${((step - w) / 2).toFixed(2)}px`);
+    else container.style.removeProperty('--fit-m');
+    // Clearly squeezed cards keep their place in the pile when raised, so each one's index stays in view.
+    container.classList.toggle('tight', step < defStep * TIGHT_AT);
+    const rows = [];
+    for (let k = 0; k < n; k += per) rows.push(cards.slice(k, k + per));
+    // Only touch the DOM when the split really changes (a resize must not disturb a tap in progress).
+    const shape = rows.map((r) => r.length).join(',');
+    if (container.dataset.rows !== shape) {
+      container.dataset.rows = shape;
+      container.textContent = '';
+      if (rows.length === 1) container.append(...cards);
+      else for (const r of rows) {
+        const line = document.createElement('div');
+        line.className = 'hand-row';
+        line.append(...r);
+        container.appendChild(line);
+      }
+    }
+    container.classList.toggle('multi-row', rows.length > 1);
+    // Up to 8 cards this is the fan the game always had; beyond that the spread and the arc stop
+    // growing instead of tipping the edge cards over and down.
+    for (const r of rows) {
+      const mid = (r.length - 1) / 2;
+      const maxRot = Math.min(2.6 * mid, HAND_EDGE_ROT);
+      const maxArc = Math.min(mid, HAND_ARC_SPAN) ** 2 * arcK;
+      r.forEach((el, k) => {
+        const t = mid > 0 ? (k - mid) / mid : 0;
+        el.style.setProperty('--rot', `${(t * maxRot).toFixed(1)}deg`);
+        if (el.classList.contains('selected')) el.style.removeProperty('--ty');
+        else el.style.setProperty('--ty', `${(t * t * maxArc).toFixed(1)}px`);
+      });
+    }
+  };
+  const setLap = (lap) => container.style.setProperty('--tier-lap', `${(-h * lap).toFixed(1)}px`);
+
+  // As many tiers as it takes for every card to keep a tappable strip…
+  let tiers = 1;
+  while (tiers < 3 && stepFor(Math.ceil(n / tiers)) < w * HAND_MIN_STEP) tiers++;
+  arrange(tiers);
+  setLap(HAND_TIER_LAP[0]);
+  // …but never at the price of pushing the buttons below off the screen: on a short screen the
+  // tiers are tucked closer together first, and if that is not enough the hand goes back to
+  // fewer tiers with a tighter squeeze.
+  const panel = container.closest('.phase-panel');
+  const spills = () => !!panel && panel.scrollHeight - panel.clientHeight > 1;
+  fit: while (tiers > 1) {
+    for (const lap of HAND_TIER_LAP) { setLap(lap); if (!spills()) break fit; }
+    arrange(--tiers);
+    setLap(HAND_TIER_LAP[0]);
+  }
+}
+
+// One row of cards in a tray (Jokers, consumables): squeeze them together when there are more
+// than the tray is wide enough for, so the last ones don't spill over the tray next door.
+function fitTray(container) {
+  container.style.removeProperty('--fit-m');
+  container.classList.remove('tight');
+  const cards = container.querySelectorAll(':scope > .g-card');
+  const n = cards.length;
+  if (n < 2) return;
+  const box = getComputedStyle(container), c0 = getComputedStyle(cards[0]);
+  const w = cards[0].offsetWidth;
+  const gap = parseFloat(box.columnGap) || 0;
+  const defStep = w + gap + (parseFloat(c0.marginLeft) || 0) + (parseFloat(c0.marginRight) || 0);
+  const avail = container.clientWidth - (parseFloat(box.paddingLeft) || 0) - (parseFloat(box.paddingRight) || 0);
+  if (avail <= 0 || w <= 0) return;
+  const step = Math.max(6, (avail - w) / (n - 1));
+  if (step < defStep - 0.01) container.style.setProperty('--fit-m', `${((step - w - gap) / 2).toFixed(2)}px`);
+  container.classList.toggle('tight', step < defStep * TIGHT_AT);
+}
+
+// The room for cards changes with the window (rotating the phone, resizing the browser).
+function refitCards() {
+  if (!run) return;
+  for (const id of ['hand-area', 'pack-hand']) { const el = $(id); if (el && el.clientWidth > 0) layoutHand(el); }
+  for (const id of ['joker-tray', 'cons-tray']) { const el = $(id); if (el) fitTray(el); }
+}
+let refitTimer = null;
+window.addEventListener('resize', () => { clearTimeout(refitTimer); refitTimer = setTimeout(refitCards, 80); });
+
 function renderHandInto(container, cards, onToggle) {
   container.innerHTML = '';
-  const n = cards.length;
-  cards.forEach((c, i) => {
+  delete container.dataset.rows;
+  const els = cards.map((c) => {
     const el = buildPlayingCardEl(c);
-    const mid = (n - 1) / 2;
-    const rot = (i - mid) * (n > 8 ? 2.0 : 2.6);
-    // Phone: flatten the fan arc so edge cards don't sink down over
-    // the hand count / play-sort-discard controls.
-    const arc = Math.abs(i - mid) * Math.abs(i - mid) * (phonePortrait() ? 0.5 : 1.4);
-    el.style.setProperty('--rot', `${rot.toFixed(1)}deg`);
     if (run.selectedUids.includes(c.uid)) el.classList.add('selected');
-    else el.style.setProperty('--ty', `${arc.toFixed(1)}px`);
     el.onclick = () => {
       if (busy) return;
       audio.unlock();
       onToggle(c, el);
     };
-    container.appendChild(el);
+    container.appendChild(el); // in the document first, so layoutHand can measure it
+    return el;
   });
+  layoutHand(container, els);
 }
 
 function renderPlay() {
