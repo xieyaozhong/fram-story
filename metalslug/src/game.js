@@ -1269,6 +1269,7 @@ export class MetalSlugGame {
     this.missionPows++;
     this.totalPowsRescued++;
     this.addScore(1000, pw.x, pw.y - 42, 'THANK YOU!');
+    this._spawnDebris(pw.x, pw.y - 18, 'rope', 7);
     this.audio.sfx('pickup');
     this.audio.announce('Thank you!');
     // Drop weapon / bomb / treasure item!
@@ -1745,21 +1746,22 @@ export class MetalSlugGame {
   }
 
   _spawnDebris(x, y, kind = 'metal', count = 8) {
-    const colors = kind === 'metal' ? ['#6e7c8c', '#4c5664', '#9aa8b8', '#d46228'] : ['#b47438', '#8a5222'];
+    const colors = kind === 'metal' ? ['#6e7c8c', '#4c5664', '#9aa8b8', '#d46228']
+      : (kind === 'rope' ? ['#cfa056', '#a47234'] : ['#b47438', '#8a5222']);
     for (let i = 0; i < count; i++) {
       this.debris.push({
         kind,
         x: x + (Math.random() - 0.5) * 16,
         y: y + (Math.random() - 0.5) * 14,
-        vx: (Math.random() - 0.5) * 210,
-        vy: -(120 + Math.random() * 170),
-        w: kind === 'wood' ? (7 + Math.random() * 7) : (5 + Math.random() * 6),
-        h: kind === 'wood' ? 3 : (4 + Math.random() * 4),
+        vx: (Math.random() - 0.5) * (kind === 'rope' ? 145 : 210),
+        vy: -(kind === 'rope' ? (75 + Math.random() * 95) : (120 + Math.random() * 170)),
+        w: kind === 'rope' ? (6 + Math.random() * 5) : (kind === 'wood' ? (7 + Math.random() * 7) : (5 + Math.random() * 6)),
+        h: kind === 'rope' ? 2.5 : (kind === 'wood' ? 3 : (4 + Math.random() * 4)),
         rot: Math.random() * Math.PI * 2,
         vrot: (Math.random() - 0.5) * 18,
         color: colors[i % colors.length],
-        bounces: 1,
-        life: 0.9 + Math.random() * 0.45,
+        bounces: kind === 'rope' ? 0 : 1,
+        life: kind === 'rope' ? (0.55 + Math.random() * 0.25) : (0.9 + Math.random() * 0.45),
       });
     }
   }

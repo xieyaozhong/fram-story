@@ -85,6 +85,10 @@ const ASSET_PATHS = {
   enemy_guntruck: './assets/sprites/enemy_guntruck.png',
   rshobu: './assets/sprites/rshobu.png',
   pow: './assets/sprites/pow.png',
+  pow_tied: './assets/sprites/pow_tied.png',
+  plat_jungle: './assets/sprites/plat_jungle.png',
+  plat_desert: './assets/sprites/plat_desert.png',
+  plat_citadel: './assets/sprites/plat_citadel.png',
   enemy_rifle: './assets/sprites/enemy_rifle.png',
   enemy_shield: './assets/sprites/enemy_shield.png',
   enemy_arab: './assets/sprites/enemy_arab.png',
@@ -530,36 +534,40 @@ function drawWorldLockedGround(ctx, missionId, camX, time, W, H, groundY) {
   }
 }
 
-// ==================== 1B. DETAILED ELEVATED PLATFORMS ====================
+// ==================== 1B. DETAILED 16-BIT NEOGEO 3-SLICE ELEVATED PLATFORMS ====================
 export function drawPlatform(ctx, pl, missionId) {
   const x = Math.round(pl.x), y = Math.round(pl.y), w = Math.round(pl.w);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-  ctx.fillRect(x + 2, y + 9, w - 4, 4);
+  const key = missionId === 3 ? 'plat_citadel' : (missionId === 2 ? 'plat_desert' : 'plat_jungle');
+  const img = SPRITES[key];
 
-  if (missionId === 3) {
-    pxOut(ctx, x, y, w, 9, '#4c627a', '#16202c');
-    px(ctx, x + 1, y, w - 2, 3, '#dcf0ff');
-    px(ctx, x + 1, y + 3, w - 2, 2, '#8aa6c2');
-    for (let rx = x + 6; rx < x + w - 6; rx += 14) {
-      px(ctx, rx, y + 6, 3, 2, '#243242');
-      px(ctx, rx, y + 5, 2, 1, '#b8d4ec');
+  if (img) {
+    const natW = img.naturalWidth || 160;
+    const natH = img.naturalHeight || 36;
+    // Draw at 0.62x logical scale (~22px total sprite height including vines/icicles),
+    // aligning walkable top surface (pixel row 4) right onto pl.y!
+    const dstH = 22;
+    const scale = dstH / natH;
+    const topPad = Math.round(4 * scale);
+    const dy = y - topPad;
+    const capSrc = 28;
+    const capDst = Math.min(Math.floor(w * 0.32), Math.round(capSrc * scale));
+    const midDst = Math.max(0, w - capDst * 2);
+
+    // Subtle soft air-depth shadow behind underside beams
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.fillRect(x + 3, y + 9, w - 6, 4);
+
+    // 3-Slice crisp render: Left end-cap (rope/iron/hazard) + Mid plank/stone/truss + Right end-cap!
+    ctx.drawImage(img, 0, 0, capSrc, natH, x, dy, capDst, dstH);
+    if (midDst > 0) {
+      ctx.drawImage(img, capSrc, 0, natW - capSrc * 2, natH, x + capDst, dy, midDst, dstH);
     }
-  } else if (missionId === 2) {
-    pxOut(ctx, x, y, w, 9, '#8c522c', '#261208');
-    px(ctx, x + 1, y, w - 2, 3, '#e2a662');
-    for (let rx = x + 10; rx < x + w - 6; rx += 18) {
-      px(ctx, rx, y + 2, 2, 7, '#542c12');
-    }
-    px(ctx, x + 2, y + 6, w - 4, 2, '#5c3016');
-  } else {
-    pxOut(ctx, x, y, w, 9, '#7a4a22', '#201006');
-    for (let rx = x + 1; rx < x + w - 2; rx += 12) {
-      px(ctx, rx, y + 1, 10, 3, '#d09454');
-      px(ctx, rx, y + 4, 10, 2, '#9a602e');
-    }
-    pxOut(ctx, x, y + 1, 4, 7, '#647282', '#1c2028');
-    pxOut(ctx, x + w - 4, y + 1, 4, 7, '#647282', '#1c2028');
+    ctx.drawImage(img, natW - capSrc, 0, capSrc, natH, x + w - capDst, dy, capDst, dstH);
+    return;
   }
+
+  // Fallback while sprite finishes preloading
+  pxOut(ctx, x, y, w, 9, missionId === 3 ? '#4c627a' : '#7a4a22', '#201006');
 }
 
 // ==================== 2. HIGH-DETAIL 2-PART ARTICULATED HERO (MARCO / TARMA / ERI / FIO) ====================
@@ -743,28 +751,35 @@ export function drawPOW(ctx, pow, time) {
       walkPhase: time * 24,
       offsetY: 2,
     });
-  } else {
-    const tilt = pow.state === 'tied' ? Math.sin(time * 5 + pow.id) * 0.03 : 0;
+  } else if (pow.state === 'tied') {
+    // Dedicated 16-bit braided-rope bound P.O.W. with subtle struggling wriggle!
+    const wrigglePhase = (time * 1.4 + pow.id * 0.7) % 2.4;
+    const struggling = wrigglePhase < 0.45;
+    const tilt = struggling ? Math.sin(time * 38) * 0.065 : Math.sin(time * 3.5 + pow.id) * 0.015;
+    const hop = struggling ? Math.abs(Math.sin(time * 32)) * 1.4 : 0;
     ctx.save();
-    if (pow.state === 'tied') {
-      ctx.scale(0.95, 0.92);
-      ctx.rotate(tilt);
+    ctx.translate(0, -hop);
+    ctx.rotate(tilt);
+    if (!drawSpriteCentered(ctx, 'pow_tied', 41, false, 1, 2)) {
+      drawSpriteCentered(ctx, 'pow', 41, false, 0, 2);
     }
+    if (Math.floor(time * 3 + pow.id) % 3 === 0) {
+      ctx.save();
+      if (pow.facing > 0) ctx.scale(-1, 1);
+      pxOut(ctx, -12, -49, 24, 9, '#fff7dc', '#181410');
+      ctx.fillStyle = '#c82018';
+      ctx.font = '900 6.5px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('HELP!', 0, -42);
+      ctx.restore();
+    }
+    ctx.restore();
+  } else {
+    // Joyful saluting pose immediately after ropes snap off!
+    const popBounce = pow.timer > 0.6 ? Math.sin((0.75 - pow.timer) / 0.15 * Math.PI) * 4 : 0;
+    ctx.save();
+    ctx.translate(0, -popBounce);
     drawSpriteCentered(ctx, 'pow', 42, false, 0, 2);
-    if (pow.state === 'tied') {
-      pxOut(ctx, -11, -24, 22, 3, '#dfb054', '#38240c');
-      pxOut(ctx, -11, -17, 22, 3, '#c49238', '#38240c');
-      if (Math.floor(time * 3 + pow.id) % 3 === 0) {
-        ctx.save();
-        if (pow.facing > 0) ctx.scale(-1, 1);
-        pxOut(ctx, -11, -50, 22, 9, '#fff7dc', '#181410');
-        ctx.fillStyle = '#c82018';
-        ctx.font = '900 6.5px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText('HELP', 0, -43);
-        ctx.restore();
-      }
-    }
     ctx.restore();
   }
   ctx.restore();
@@ -965,6 +980,10 @@ export function drawDebris(ctx, d) {
   if (d.kind === 'wood') {
     pxOut(ctx, -d.w * 0.5, -d.h * 0.5, d.w, d.h, '#b47438', '#261408');
     px(ctx, -d.w * 0.5 + 1, -d.h * 0.5 + 1, Math.max(1, d.w - 2), 1, '#e6b26a');
+  } else if (d.kind === 'rope') {
+    // Snapped braided hemp rope fragment flying off freed P.O.W.!
+    pxOut(ctx, -d.w * 0.5, -d.h * 0.5, d.w, d.h, '#cfa056', '#28180a');
+    px(ctx, -d.w * 0.5 + 1, -d.h * 0.5, Math.max(1, d.w * 0.45), 1, '#f4d488');
   } else {
     pxOut(ctx, -d.w * 0.5, -d.h * 0.5, d.w, d.h, d.color || '#6a7888', '#141820');
     px(ctx, -d.w * 0.5 + 1, -d.h * 0.5 + 1, Math.max(1, d.w - 2), 1, '#d2e2f2');
