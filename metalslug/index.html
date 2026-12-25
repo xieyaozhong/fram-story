@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Noto+Sans+TC:wght@700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./style.css?v=anthology2" />
 </head>
 <body>
   <div id="app">
@@ -50,13 +50,16 @@
             <div class="hud-meters">
               <span class="hud-chip chip-life" id="hud-lives">♥ ×3</span>
               <span class="hud-chip chip-arms" id="hud-arms">ARMS ∞</span>
+              <button type="button" class="hud-chip chip-sub hidden" id="hud-sub-arms" title="按 Q 切換副武器 (MS6 雙武器系統)">SUB [P]</button>
               <span class="hud-chip chip-bomb" id="hud-bombs">BOMB 10</span>
               <span class="hud-chip chip-pow" id="hud-pows">POW 0</span>
               <span class="hud-chip chip-fat hidden" id="hud-fat">🍖 FAT!</span>
+              <span class="hud-chip chip-mummy hidden" id="hud-mummy">🧻 MUMMY</span>
+              <span class="hud-chip chip-zombie hidden" id="hud-zombie">🧟 ZOMBIE（按BOMB噴血柱!）</span>
               <span class="hud-chip chip-ally hidden" id="hud-ally">⚡ 百太郎</span>
             </div>
             <div class="slug-armor-bar hidden" id="hud-tank-bar">
-              <span>SV-001</span>
+              <span id="hud-tank-label">SV-001</span>
               <div class="armor-track"><div class="armor-fill" id="hud-tank-fill"></div></div>
             </div>
           </div>
@@ -97,7 +100,7 @@
           <div class="title-card">
             <div class="title-emblem">
               <h1 class="ms-big-title">METAL SLUG</h1>
-              <div class="ms-big-sub">越 南 大 戰 · SUPER VEHICLE-001</div>
+              <div class="ms-big-sub">越 南 大 戰 · 歷 代 全 集 ANTHOLOGY（MS1 ~ MS6 全 12 關）</div>
             </div>
 
             <div class="select-section">
@@ -105,26 +108,24 @@
               <div class="hero-grid" id="hero-grid"></div>
             </div>
 
-            <div class="mission-select-row">
-              <span class="sec-label-inline">🗺 起始戰區（全 6 關）：</span>
-              <button type="button" class="m-pick active" data-mission="0">M1 叢林大橋</button>
-              <button type="button" class="m-pick" data-mission="1">M2 廢墟古城</button>
-              <button type="button" class="m-pick" data-mission="2">M3 冰封雪山</button>
-              <button type="button" class="m-pick" data-mission="3">M4 紅砂峽谷</button>
-              <button type="button" class="m-pick" data-mission="4">M5 戰火都市</button>
-              <button type="button" class="m-pick" data-mission="5">M6 摩登決戰</button>
+            <div class="era-tabs-row" id="era-tabs-row">
+              <button type="button" class="era-tab active" data-era="ms1">🎖 MS1 經典六關</button>
+              <button type="button" class="era-tab" data-era="ms2">🛸 MS2/X 火星篇</button>
+              <button type="button" class="era-tab" data-era="ms3">🧟 MS3 喪屍與宇宙</button>
+              <button type="button" class="era-tab" data-era="ms56">🔥 MS4·5·6 終極篇</button>
             </div>
+            <div class="mission-select-row" id="mission-select-row"></div>
 
             <div class="title-actions">
               <button type="button" id="btn-start-mission" class="start-cta">🔥 MISSION START！（開始出擊）</button>
             </div>
 
             <div class="controls-strip">
-              <span><b>移動／瞄準</b>：WASD / 方向鍵（↑朝天、↓蹲下／空中朝下）</span>
-              <span><b>射擊／近戰軍刀</b>：J / Z / 空白鍵</span>
-              <span><b>跳躍／上戰車</b>：K / X</span>
-              <span><b>手榴彈／戰車主砲</b>：L / C</span>
-              <span><b>戰車彈射自爆</b>：↓+跳 或 E</span>
+              <span><b>移動／瞄準</b>：WASD / 方向鍵（M10 太空自由飛行）</span>
+              <span><b>射擊／軍刀</b>：J / Z / 空白鍵</span>
+              <span><b>跳躍／上車／滑壘</b>：K / X（↓+跳=MS5滑壘閃避）</span>
+              <span><b>手榴彈／血柱／砲</b>：L / C</span>
+              <span><b>副武器切換(MS6)</b>：Q ｜ <b>載具彈射</b>：E</span>
             </div>
           </div>
         </section>
@@ -179,6 +180,7 @@
       </div>
       <div class="touch-center-tip" id="touch-weapon-tip">
         <span id="touch-weapon-name">HANDGUN</span>
+        <button type="button" class="tp-swap hidden" id="btn-touch-swap">🔄 換槍</button>
         <button type="button" class="tp-slug hidden" id="btn-touch-slug" data-key="slug">🚜 SV-001</button>
       </div>
       <div class="action-cluster">
@@ -189,6 +191,6 @@
     </footer>
   </div>
 
-  <script type="module" src="./src/main.js"></script>
+  <script type="module" src="./src/main.js?v=anthology2"></script>
 </body>
 </html>

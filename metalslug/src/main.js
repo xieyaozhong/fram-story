@@ -1,7 +1,8 @@
 // METAL SLUG (越南大戰) — UI Controller, Keyboard + Multi-Touch Arcade Pad & Mission Flow
-import { HERO_ROSTER, WEAPON_META, renderHeroPortrait, preloadMetalSlugAssets } from './sprites.js';
-import { MetalSlugAudio } from './audio.js';
-import { MetalSlugGame } from './game.js';
+import { HERO_ROSTER, WEAPON_META, renderHeroPortrait, preloadMetalSlugAssets } from './sprites.js?v=anthology2';
+import { MISSIONS, SERIES_ERAS } from './levels.js?v=anthology2';
+import { MetalSlugAudio } from './audio.js?v=anthology2';
+import { MetalSlugGame } from './game.js?v=anthology2';
 
 const $ = (id) => document.getElementById(id);
 
@@ -12,15 +13,19 @@ const hudScore = $('hud-score');
 const hudHiScore = $('hud-hiscore');
 const hudLives = $('hud-lives');
 const hudArms = $('hud-arms');
+const hudSubArms = $('hud-sub-arms');
 const hudBombs = $('hud-bombs');
 const hudPows = $('hud-pows');
 const hudFat = $('hud-fat');
+const hudMummy = $('hud-mummy');
+const hudZombie = $('hud-zombie');
 const hudAlly = $('hud-ally');
 const hudTime = $('hud-time');
 const hudProgFill = $('hud-prog-fill');
 const hudProgTank = $('hud-prog-tank');
 const hudMissionPill = $('hud-mission-pill');
 const hudTankBar = $('hud-tank-bar');
+const hudTankLabel = $('hud-tank-label');
 const hudTankFill = $('hud-tank-fill');
 const bossBar = $('boss-bar');
 const bossName = $('boss-name');
@@ -33,12 +38,15 @@ const pauseOverlay = $('pause-overlay');
 const clearOverlay = $('clear-overlay');
 const gameoverOverlay = $('gameover-overlay');
 const heroGrid = $('hero-grid');
+const missionSelectRow = $('mission-select-row');
 const btnTouchSlug = $('btn-touch-slug');
+const btnTouchSwap = $('btn-touch-swap');
 const btnTouchFire = $('btn-touch-fire');
 const touchWeaponName = $('touch-weapon-name');
 
 const audio = new MetalSlugAudio();
 let selectedHeroId = 'marco';
+let selectedEraId = 'ms1';
 let selectedMissionIdx = 0;
 
 const game = new MetalSlugGame(canvas, audio, {
@@ -50,9 +58,21 @@ const game = new MetalSlugGame(canvas, audio, {
     const wm = WEAPON_META[h.weapon] || WEAPON_META.pistol;
     hudArms.textContent = h.weapon === 'pistol' ? 'ARMS ∞' : `[${wm.code}] ${h.ammo}`;
     hudArms.style.color = wm.color;
+    if (hudSubArms) {
+      const hasSub = !!(h.subWeapon && h.subWeapon !== 'pistol' && h.subAmmo > 0);
+      hudSubArms.classList.toggle('hidden', !hasSub);
+      if (hasSub) {
+        const swm = WEAPON_META[h.subWeapon] || WEAPON_META.H;
+        hudSubArms.textContent = `Q:[${swm.code}] ${h.subAmmo}`;
+        hudSubArms.style.color = swm.color;
+      }
+      if (btnTouchSwap) btnTouchSwap.classList.toggle('hidden', !hasSub);
+    }
     hudBombs.textContent = `BOMB ${h.bombs}`;
     hudPows.textContent = `POW ${h.pows}`;
     if (hudFat) hudFat.classList.toggle('hidden', !h.isFat);
+    if (hudMummy) hudMummy.classList.toggle('hidden', !h.isMummy);
+    if (hudZombie) hudZombie.classList.toggle('hidden', !h.isZombie);
     if (hudAlly) hudAlly.classList.toggle('hidden', !h.hasHyakutaro);
     hudTime.textContent = String(h.time).padStart(2, '0');
     if (h.mission) hudMissionPill.textContent = `${h.mission.code} · ${h.mission.name}`;
@@ -64,8 +84,11 @@ const game = new MetalSlugGame(canvas, audio, {
       hudProgTank.style.opacity = h.tankAlive ? '1' : '0.32';
     }
 
+    const slugTitle = h.slugKind === 'camel' ? 'CAMEL SLUG'
+      : (h.slugKind === 'slugnoid' ? 'SLUGNOID' : (h.slugKind === 'astro' ? 'ASTRO SLUG' : 'SV-001'));
     if (h.inTank) {
       hudTankBar.classList.remove('hidden');
+      if (hudTankLabel) hudTankLabel.textContent = slugTitle;
       hudTankFill.style.width = `${Math.max(0, (h.tankHp / h.tankMaxHp) * 100)}%`;
     } else {
       hudTankBar.classList.add('hidden');
@@ -83,16 +106,16 @@ const game = new MetalSlugGame(canvas, audio, {
     }
 
     if (touchWeaponName) {
-      touchWeaponName.textContent = h.inTank ? 'SV-001 VULCAN' : `${wm.name}${h.weapon === 'pistol' ? '' : ` (${h.ammo})`}`;
+      touchWeaponName.textContent = h.inTank ? `${slugTitle} VULCAN` : `${wm.name}${h.weapon === 'pistol' ? '' : ` (${h.ammo})`}`;
       touchWeaponName.style.color = h.inTank ? '#8beeff' : wm.color;
     }
     if (btnTouchFire) {
       btnTouchFire.style.borderColor = h.inTank ? '#8beeff' : wm.color;
     }
     if (btnTouchSlug) {
-      const showSlug = h.inTank || h.nearTank;
+      const showSlug = (h.inTank && !h.spaceMode) || h.nearTank;
       btnTouchSlug.classList.toggle('hidden', !showSlug);
-      btnTouchSlug.textContent = h.inTank ? '💥 彈射自爆' : '🚜 搭乘 SV-001';
+      btnTouchSlug.textContent = h.inTank ? '💥 彈射自爆' : `🚜 搭乘 ${slugTitle}`;
     }
 
     pauseOverlay.classList.toggle('hidden', h.state !== 'paused');
@@ -112,12 +135,13 @@ const game = new MetalSlugGame(canvas, audio, {
       ${namesHtml}`;
     const nxt = $('btn-next-mission');
     nxt.classList.remove('hidden');
-    nxt.textContent = sum.mission.id === 5 ? '🔥 挺進 FINAL MISSION 6！' : `🚁 前進 MISSION ${sum.mission.id + 1}！`;
+    const nextM = MISSIONS[sum.mission.id];
+    nxt.textContent = nextM ? `🚁 前進 ${nextM.shortLabel}！` : `🚁 前進 MISSION ${sum.mission.id + 1}！`;
     clearOverlay.classList.remove('hidden');
   },
   onAllClear(sum) {
-    $('clear-badge').textContent = '🏆 MISSION ALL OVER!! 🏆';
-    $('clear-title').textContent = '全 6 關完全制霸！徹底擊潰摩登元帥！';
+    $('clear-badge').textContent = '🏆 METAL SLUG ANTHOLOGY ALL OVER!! 🏆';
+    $('clear-title').textContent = '歷代全 12 關完全制霸！銀河英雄傳說誕生！';
     const namesHtml = (sum.powNames || []).length
       ? `<div class="pow-parade">${sum.powNames.map((n) => `<span class="pow-tag${n.includes('HYAKUTARO') ? ' hyakutaro' : ''}">🎖 ${n}</span>`).join('')}</div>`
       : '';
@@ -161,14 +185,42 @@ function renderHeroSelect() {
   }
 }
 
-document.querySelectorAll('.m-pick').forEach((btn) => {
-  btn.onclick = () => {
+function renderMissionPicker() {
+  if (!missionSelectRow) return;
+  const era = SERIES_ERAS.find((e) => e.id === selectedEraId) || SERIES_ERAS[0];
+  const [startIdx, endIdx] = era.range;
+  if (selectedMissionIdx < startIdx || selectedMissionIdx > endIdx) {
+    selectedMissionIdx = startIdx;
+  }
+  missionSelectRow.innerHTML = `<span class="sec-label-inline">🗺 ${era.subtitle}：</span>`;
+  for (let i = startIdx; i <= endIdx; i++) {
+    const m = MISSIONS[i];
+    if (!m) continue;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'm-pick' + (i === selectedMissionIdx ? ' active' : '');
+    btn.dataset.mission = String(i);
+    btn.textContent = m.shortLabel || `M${m.id}`;
+    btn.onclick = () => {
+      audio.unlock();
+      audio.sfx('select');
+      selectedMissionIdx = i;
+      renderMissionPicker();
+    };
+    missionSelectRow.appendChild(btn);
+  }
+}
+
+document.querySelectorAll('.era-tab').forEach((tab) => {
+  tab.onclick = () => {
     audio.unlock();
     audio.sfx('select');
-    selectedMissionIdx = Number(btn.dataset.mission || 0);
-    document.querySelectorAll('.m-pick').forEach((b) => b.classList.toggle('active', b === btn));
+    selectedEraId = tab.dataset.era || 'ms1';
+    document.querySelectorAll('.era-tab').forEach((t) => t.classList.toggle('active', t === tab));
+    renderMissionPicker();
   };
 });
+renderMissionPicker();
 
 function launchSelectedMission() {
   audio.unlock();
@@ -246,9 +298,16 @@ const KEY_MAP = {
   KeyE: 'slug', ShiftLeft: 'slug', ShiftRight: 'slug',
 };
 
+if (hudSubArms) hudSubArms.onclick = () => { if (game.state === 'playing') game.swapWeapon(); };
+if (btnTouchSwap) btnTouchSwap.onclick = () => { if (game.state === 'playing') game.swapWeapon(); };
+
 window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyP' || e.code === 'Escape') {
     if (game.state === 'playing' || game.state === 'paused') game.togglePause();
+    return;
+  }
+  if (e.code === 'KeyQ' || e.code === 'Tab') {
+    if (game.state === 'playing') { e.preventDefault(); game.swapWeapon(); }
     return;
   }
   if (e.code === 'Enter' && game.state === 'title') {

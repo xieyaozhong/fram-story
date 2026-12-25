@@ -212,9 +212,13 @@ button, a { touch-action: manipulation; }
 .chip-life { border-color: #ff5c5c; color: #ffd4d4; }
 .chip-arms { border-color: var(--gold); color: #ffe868; }
 .chip-bomb { border-color: #7ee868; color: #c8ffba; }
-.chip-pow  { border-color: #78d8ff; color: #c8f2ff; }
-.chip-fat  { border-color: #ff9c24; color: #ffe878; background: rgba(120, 48, 12, 0.88); }
-.chip-ally { border-color: #5ef2ff; color: #c4fcff; background: rgba(14, 62, 88, 0.88); }
+.chip-pow   { border-color: #78d8ff; color: #c8f2ff; }
+.chip-sub   { border-color: #d896ff; color: #f2ccff; cursor: pointer; pointer-events: auto; }
+.chip-sub:hover { filter: brightness(1.2); }
+.chip-fat   { border-color: #ff9c24; color: #ffe878; background: rgba(120, 48, 12, 0.88); }
+.chip-mummy { border-color: #d4b8ff; color: #f4e8ff; background: rgba(84, 38, 118, 0.9); }
+.chip-zombie { border-color: #ff4848; color: #ffd4d4; background: rgba(118, 16, 22, 0.92); }
+.chip-ally  { border-color: #5ef2ff; color: #c4fcff; background: rgba(14, 62, 88, 0.88); }
 
 .slug-armor-bar {
   display: flex;
@@ -413,6 +417,32 @@ button, a { touch-action: manipulation; }
 .hero-zh { font-size: 11px; font-weight: 900; color: #fff; }
 .hero-perk { font-size: 9.5px; color: #cad4e0; line-height: 1.28; }
 
+.era-tabs-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.era-tab {
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1.5px solid #5c6c7e;
+  background: linear-gradient(180deg, #242d3b, #161c26);
+  color: #bfd0e2;
+  cursor: pointer;
+  transition: border-color 0.12s ease, filter 0.12s ease;
+}
+.era-tab:hover { border-color: var(--gold); filter: brightness(1.14); }
+.era-tab.active {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, #5c4218, #2c1e0c);
+  color: #fff6b8;
+  box-shadow: 0 0 12px rgba(255, 214, 72, 0.4);
+}
 .mission-select-row {
   display: flex;
   align-items: center;
@@ -582,6 +612,16 @@ button, a { touch-action: manipulation; }
   color: var(--gold);
   text-align: center;
 }
+.tp-swap {
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1.5px solid #d896ff;
+  background: linear-gradient(180deg, #683092, #381654);
+  color: #fff;
+}
 .tp-slug {
   font-family: inherit;
   font-size: 11px;
@@ -676,7 +716,17 @@ button, a { touch-action: manipulation; }
     padding: 6px 12px;
     z-index: 9;
   }
-  .dpad-cluster, .action-cluster, .tp-slug { pointer-events: auto; opacity: 0.72; }
+  .dpad-cluster, .action-cluster, .tp-swap {
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1.5px solid #d896ff;
+  background: linear-gradient(180deg, #683092, #381654);
+  color: #fff;
+}
+.tp-slug { pointer-events: auto; opacity: 0.72; }
   .dpad-cluster { width: 110px; height: 110px; }
   .tp-dir { width: 38px; height: 38px; font-size: 14px; }
   .tp-up { left: 36px; } .tp-down { left: 36px; } .tp-left { top: 36px; } .tp-right { top: 36px; }

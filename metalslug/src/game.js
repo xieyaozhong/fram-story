@@ -5,8 +5,8 @@
 import {
   HERO_ROSTER, WEAPON_META,
   drawMissionBackground, drawCampfire, drawPlatform, drawHero, drawMetalSlug, drawPOW, drawHyakutaro, drawEnemy, drawCorpse, drawDebris, drawProp, drawPickup, drawBoss, drawExplosionSprite,
-} from './sprites.js';
-import { WORLD_W, WORLD_H, GROUND_Y, MISSIONS, POW_CALLSIGNS } from './levels.js';
+} from './sprites.js?v=anthology2';
+import { WORLD_W, WORLD_H, GROUND_Y, MISSIONS, POW_CALLSIGNS } from './levels.js?v=anthology2';
 
 const GRAVITY = 720;
 
@@ -106,10 +106,19 @@ export class MetalSlugGame {
     this.state = 'playing';
     this.player.alive = true;
     this.player.invuln = 2.8;
-    this.player.y = GROUND_Y - 145;
-    this.player.vy = 55;
-    this.player.onGround = false;
-    this.player.parachuting = true;
+    if (this.mission?.spaceMode && this.tank) {
+      this.player.inTank = true;
+      this.tank.alive = true;
+      this.tank.occupied = true;
+      this.tank.hp = this.tank.maxHp;
+      this.tank.y = WORLD_H * 0.5;
+      this.player.y = WORLD_H * 0.5;
+    } else {
+      this.player.y = GROUND_Y - 145;
+      this.player.vy = 55;
+      this.player.onGround = false;
+      this.player.parachuting = true;
+    }
     this.player.weapon = this.hero.startWeapon;
     this.player.ammo = this.hero.startAmmo;
     this.player.bombs = Math.max(this.player.bombs, this.hero.startBombs);
@@ -138,20 +147,26 @@ export class MetalSlugGame {
 
     const prevWeapon = this.player?.weapon || this.hero.startWeapon;
     const prevAmmo = this.player?.ammo ?? this.hero.startAmmo;
+    const prevSubW = this.player?.subWeapon || null;
+    const prevSubA = this.player?.subAmmo || 0;
     const prevBombs = Math.max(this.hero.startBombs, this.player?.bombs || this.hero.startBombs);
+    const isSpace = !!this.mission.spaceMode;
+    const slugKind = this.mission.slugKind || 'sv001';
 
     this.player = {
       hero: this.hero,
-      x: 74,
-      y: GROUND_Y,
+      x: isSpace ? 92 : 74,
+      y: isSpace ? WORLD_H * 0.5 : GROUND_Y,
       vx: 0,
       vy: 0,
       facing: 1,
-      onGround: true,
+      onGround: !isSpace,
       crouch: false,
       aimAngle: 0,
       weapon: idx === 0 ? this.hero.startWeapon : prevWeapon,
       ammo: idx === 0 ? this.hero.startAmmo : prevAmmo,
+      subWeapon: idx === 0 ? null : prevSubW,
+      subAmmo: idx === 0 ? 0 : prevSubA,
       bombs: idx === 0 ? this.hero.startBombs : prevBombs,
       fireCd: 0,
       fireAnim: 0,
@@ -159,25 +174,31 @@ export class MetalSlugGame {
       invuln: 2.0,
       alive: true,
       respawnTimer: 0,
-      inTank: false,
+      inTank: isSpace,
       parachuting: false,
       walkPhase: 0,
       foodEaten: 0,
       fatTimer: 0,
+      mummyTimer: 0,
+      zombieTimer: 0,
+      bloodBeamTimer: 0,
+      slideTimer: 0,
+      slideCd: 0,
     };
 
-    // SV-001 Metal Slug Tank parked mid-mission waiting to be boarded!
+    const baseHp = isSpace ? 5 : 3;
     this.tank = {
-      x: this.mission.tankSpawnX,
-      y: GROUND_Y,
+      kind: slugKind,
+      x: isSpace ? 92 : this.mission.tankSpawnX,
+      y: isSpace ? WORLD_H * 0.5 : GROUND_Y,
       vx: 0,
       vy: 0,
       facing: 1,
-      onGround: true,
+      onGround: !isSpace,
       crouch: false,
-      hp: 3 + (this.hero.tankArmorBonus || 0),
-      maxHp: 3 + (this.hero.tankArmorBonus || 0),
-      occupied: false,
+      hp: baseHp + (this.hero.tankArmorBonus || 0),
+      maxHp: baseHp + (this.hero.tankArmorBonus || 0),
+      occupied: isSpace,
       alive: true,
       vulcanAngle: 0,
       vulcanCd: 0,
@@ -209,7 +230,7 @@ export class MetalSlugGame {
       id: i,
       kind: pr.kind,
       x: pr.x,
-      y: GROUND_Y,
+      y: pr.y ?? GROUND_Y,
       w: pr.kind === 'tower' ? 54 : (pr.kind === 'sandbag' ? 36 : 26),
       h: pr.kind === 'tower' ? 88 : (pr.kind === 'sandbag' ? 16 : 28),
       hp: pr.kind === 'tower' ? 28 : (pr.kind === 'barrel' ? 4 : 10),
@@ -221,7 +242,7 @@ export class MetalSlugGame {
     this.pows = this.mission.pows.map((pw, i) => ({
       id: i,
       x: pw.x,
-      y: GROUND_Y,
+      y: pw.y ?? GROUND_Y,
       facing: -1,
       state: 'tied', // tied | salute | flee
       timer: 0,
@@ -281,6 +302,27 @@ export class MetalSlugGame {
   togglePause() {
     if (this.state === 'playing') this.state = 'paused';
     else if (this.state === 'paused') this.state = 'playing';
+    this._emitHud();
+  }
+
+  // Classic MS6 Dual-Weapon Stock Quick Swap (Q / Tab / HUD Button!)
+  swapWeapon() {
+    const p = this.player;
+    if (!p || !p.alive || !p.subWeapon || p.subAmmo <= 0) return;
+    const oldW = p.weapon;
+    const oldA = p.ammo;
+    p.weapon = p.subWeapon;
+    p.ammo = p.subAmmo;
+    if (oldW && oldW !== 'pistol' && oldA > 0) {
+      p.subWeapon = oldW;
+      p.subAmmo = oldA;
+    } else {
+      p.subWeapon = null;
+      p.subAmmo = 0;
+    }
+    this.audio.sfx('swap');
+    const wm = WEAPON_META[p.weapon] || WEAPON_META.pistol;
+    this.addPopup(p.x, p.y - 44, `SWAP -> [${wm.code}]`, wm.color);
     this._emitHud();
   }
 
@@ -374,6 +416,34 @@ export class MetalSlugGame {
     if (p.fireCd > 0) p.fireCd = Math.max(0, p.fireCd - dt);
     if (p.fireAnim > 0) p.fireAnim = Math.max(0, p.fireAnim - dt);
     if (p.knifeTimer > 0) p.knifeTimer = Math.max(0, p.knifeTimer - dt);
+    if (p.slideCd > 0) p.slideCd = Math.max(0, p.slideCd - dt);
+    if (p.slideTimer > 0) {
+      p.slideTimer = Math.max(0, p.slideTimer - dt);
+      if (Math.random() < dt * 26) this._spawnDust(p.x - p.facing * 8, p.y - 1, 1);
+    }
+    if (p.mummyTimer > 0) {
+      p.mummyTimer = Math.max(0, p.mummyTimer - dt);
+      if (p.mummyTimer <= 0) { this.audio.sfx('cure'); this._spawnSparks(p.x, p.y - 20, '#8effdf', 8); }
+    }
+    if (p.zombieTimer > 0) {
+      p.zombieTimer = Math.max(0, p.zombieTimer - dt);
+      if (p.zombieTimer <= 0) { this.audio.sfx('cure'); this._spawnSparks(p.x, p.y - 20, '#8effdf', 8); }
+    }
+    if (p.bloodBeamTimer > 0) {
+      p.bloodBeamTimer = Math.max(0, p.bloodBeamTimer - dt);
+      const beamEnd = p.x + p.facing * 390;
+      const xMin = Math.min(p.x, beamEnd), xMax = Math.max(p.x, beamEnd);
+      for (const e of this.enemies) {
+        if (e.alive && e.x >= xMin && e.x <= xMax && Math.abs(e.y - p.y) < 62) {
+          this._damageEnemy(e, 140 * dt, p.facing, true, 'blood');
+        }
+      }
+      for (const pr of this.props) {
+        if (pr.alive && pr.x >= xMin && pr.x <= xMax && Math.abs(pr.y - p.y) < 62) this._damageProp(pr, 80 * dt);
+      }
+      if (this.boss?.alive && this.boss.x >= xMin - 60 && this.boss.x <= xMax + 60) this._damageBoss(110 * dt);
+      if (this.miniboss?.alive && this.miniboss.x >= xMin - 24 && this.miniboss.x <= xMax + 24) this._damageMiniboss(110 * dt);
+    }
     if (p.fatTimer > 0) {
       p.fatTimer = Math.max(0, p.fatTimer - dt);
       if (p.fatTimer <= 0) {
@@ -382,9 +452,59 @@ export class MetalSlugGame {
       }
     }
 
-    // --- RIDING INSIDE SV-001 METAL SLUG TANK! ---
+    // --- RIDING INSIDE SLUG VEHICLE (SV-001 / CAMEL SLUG / SLUGNOID / ASTRO SLUG SPACE ROCKET!) ---
     if (p.inTank && this.tank && this.tank.alive) {
       const tk = this.tank;
+      if (this.mission.spaceMode) {
+        const spX = 165, spY = 148;
+        tk.vx = inp.left ? -spX : (inp.right ? spX : tk.vx * 0.78);
+        tk.vy = inp.up ? -spY : (inp.down ? spY : tk.vy * 0.78);
+        if (Math.abs(tk.vx) < 4) tk.vx = 0;
+        if (Math.abs(tk.vy) < 4) tk.vy = 0;
+        tk.facing = 1;
+        tk.x += tk.vx * dt;
+        tk.y += tk.vy * dt;
+        const maxRight = this.camLockX !== null ? this.camLockX + WORLD_W - 28 : this.mission.length - 28;
+        tk.x = Math.max(this.camX + 26, Math.min(maxRight, tk.x));
+        tk.y = Math.max(36, Math.min(WORLD_H - 28, tk.y));
+
+        if (inp.fire && tk.vulcanCd <= 0) {
+          tk.vulcanCd = 0.085;
+          tk.vulcanFlash = 0.06;
+          const useW = (p.weapon && p.weapon !== 'pistol' && p.ammo > 0) ? p.weapon : 'vulcan';
+          this.audio.sfx(useW === 'vulcan' ? 'H' : useW);
+          if (useW === 'L') {
+            p.ammo--;
+            this._spawnPlayerBullet(tk.x + 28, tk.y, 0, 640, 5.4, 'L', false);
+          } else if (useW === 'C') {
+            p.ammo--;
+            this._spawnPlayerBullet(tk.x + 22, tk.y - 8, -0.25, 260, 12, 'C', false);
+            this._spawnPlayerBullet(tk.x + 22, tk.y + 8, 0.25, 260, 12, 'C', false);
+            tk.vulcanCd = 0.22;
+          } else if (useW === 'G') {
+            p.ammo--;
+            this._spawnPlayerBullet(tk.x + 26, tk.y, 0, 340, 26, 'G', false);
+            tk.vulcanCd = 0.26;
+          } else {
+            this._spawnPlayerBullet(tk.x + 28, tk.y - 6, 0, 490, 4.4, 'vulcan', false);
+            this._spawnPlayerBullet(tk.x + 28, tk.y + 6, 0, 490, 4.4, 'vulcan', false);
+          }
+          if (useW !== 'vulcan' && p.ammo <= 0) { p.weapon = 'pistol'; p.ammo = Infinity; }
+        }
+        if (bombPressed && tk.cannonCd <= 0 && p.bombs > 0) {
+          p.bombs--;
+          tk.cannonCd = 0.36;
+          tk.cannonRecoil = 0.2;
+          this.audio.sfx('R');
+          this._spawnPlayerBullet(tk.x + 28, tk.y - 4, -0.06, 330, 30, 'R', true);
+          this._spawnPlayerBullet(tk.x + 28, tk.y + 4, 0.06, 330, 30, 'R', true);
+        }
+        p.x = tk.x;
+        p.y = tk.y;
+        p.facing = 1;
+        return;
+      }
+
       if (inp.left) { tk.vx = -108; tk.facing = -1; }
       else if (inp.right) { tk.vx = 108; tk.facing = 1; }
       else { tk.vx *= 0.72; if (Math.abs(tk.vx) < 4) tk.vx = 0; }
@@ -464,19 +584,23 @@ export class MetalSlugGame {
       return;
     }
 
-    // --- ON-FOOT MOVEMENT & 8-WAY AIMING ---
-    p.crouch = inp.down && p.onGround;
-    const speed = p.crouch ? 58 : 138;
-    if (inp.left) { p.vx = -speed; p.facing = -1; }
-    else if (inp.right) { p.vx = speed; p.facing = 1; }
-    else { p.vx = 0; }
+    // --- ON-FOOT MOVEMENT, MS5 SLIDE & 8-WAY AIMING ---
+    const isTransformed = p.mummyTimer > 0 || p.zombieTimer > 0;
+    p.crouch = inp.down && p.onGround && !isTransformed && p.slideTimer <= 0;
+    if (p.slideTimer > 0) {
+      p.vx = p.facing * 245;
+    } else {
+      const speed = isTransformed ? 82 : (p.crouch ? 58 : 138);
+      if (inp.left) { p.vx = -speed; p.facing = -1; }
+      else if (inp.right) { p.vx = speed; p.facing = 1; }
+      else { p.vx = 0; }
+    }
     if (p.onGround && Math.abs(p.vx) > 5) {
       p.walkPhase = (p.walkPhase || 0) + Math.abs(p.vx) * dt * (p.crouch ? 0.14 : 0.155);
     } else if (p.onGround) {
       p.walkPhase = 0;
     }
 
-    // Smooth 8-way aim angle (with diagonal sweep for Heavy Machine Gun!)
     let targetAim = 0;
     if (inp.up && (inp.left || inp.right)) targetAim = -Math.PI / 4;
     else if (inp.up) targetAim = -Math.PI / 2;
@@ -484,21 +608,26 @@ export class MetalSlugGame {
     const aimSpeed = p.weapon === 'H' ? 14 : 30;
     p.aimAngle += (targetAim - p.aimAngle) * Math.min(1, dt * aimSpeed);
 
-    // Jump OR Board parked SV-001 Tank!
     if (jumpPressed || slugPressed) {
-      if (this.tank && this.tank.alive && !this.tank.occupied && !this.tank.selfDestruct && Math.abs(p.x - this.tank.x) < 38 && Math.abs(p.y - this.tank.y) < 36) {
-        // BOARD THE METAL SLUG!
+      if (this.tank && this.tank.alive && !this.tank.occupied && !this.tank.selfDestruct && !isTransformed && Math.abs(p.x - this.tank.x) < 38 && Math.abs(p.y - this.tank.y) < 36) {
         p.inTank = true;
         this.tank.occupied = true;
         p.x = this.tank.x;
         p.y = this.tank.y;
         this.audio.sfx('tank_board');
-        this.showBanner('SV-001 METAL SLUG!', '已駕駛合金彈頭戰車！（↓+跳躍 或 SLUG 鍵彈射自爆）', 1.8, '#8be8ff');
+        const sName = this.tank.kind === 'camel' ? 'CAMEL SLUG!' : (this.tank.kind === 'slugnoid' ? 'SLUGNOID MECH!' : 'SV-001 METAL SLUG!');
+        this.showBanner(sName, '已搭乘經典戰車！（↓+跳躍 或 E 鍵彈射自爆）', 1.8, '#8be8ff');
         this._emitHud();
         return;
       }
-      if (jumpPressed && p.onGround) {
-        p.vy = -318;
+      if (jumpPressed && inp.down && p.onGround && !isTransformed && p.slideCd <= 0) {
+        p.slideTimer = 0.34;
+        p.slideCd = 0.72;
+        p.invuln = Math.max(p.invuln, 0.32);
+        this.audio.sfx('slide');
+        this._spawnDust(p.x, p.y - 1, 6);
+      } else if (jumpPressed && p.onGround) {
+        p.vy = isTransformed ? -245 : -318;
         p.onGround = false;
         this.audio.sfx('jump');
       }
@@ -570,8 +699,13 @@ export class MetalSlugGame {
       }
     }
 
-    // --- BOUNCING GRENADE THROW ---
-    if (bombPressed && p.bombs > 0) {
+    // --- BOUNCING GRENADE THROW OR LEGENDARY MS3 ZOMBIE BLOOD-VOMIT BEAM!! ---
+    if (bombPressed && p.zombieTimer > 0 && p.bloodBeamTimer <= 0) {
+      p.bloodBeamTimer = 0.68;
+      this.shake = 10;
+      this.audio.sfx('blood_vomit');
+      this.addPopup(p.x, p.y - 46, 'BLOOD VOMIT BEAM!!', '#ff3848');
+    } else if (bombPressed && p.bombs > 0) {
       p.bombs--;
       const fatMult = p.fatTimer > 0 ? 1.35 : 1;
       this.audio.sfx('grenade_throw');
@@ -608,7 +742,7 @@ export class MetalSlugGame {
   }
 
   _firePlayerWeapon(p) {
-    const w = p.weapon;
+    const w = (p.mummyTimer > 0 || p.zombieTimer > 0) ? 'pistol' : p.weapon;
     const isFat = p.fatTimer > 0;
     const dm = (this.hero.dmgMult || 1) * (isFat ? 1.35 : 1);
     const worldAng = p.facing > 0 ? p.aimAngle : (Math.PI - p.aimAngle);
@@ -619,7 +753,7 @@ export class MetalSlugGame {
     this.audio.sfx(w);
 
     if (w === 'pistol') {
-      p.fireCd = this.hero.id === 'marco' ? 0.12 : 0.15;
+      p.fireCd = (p.mummyTimer > 0 || p.zombieTimer > 0) ? 0.28 : (this.hero.id === 'marco' ? 0.12 : 0.15);
       this._spawnPlayerBullet(originX, originY, worldAng, 420, 3.0 * dm, 'pistol', isFat);
       this._spawnCasing(p.x, p.y - 22, -p.facing);
     } else if (w === 'H') {
@@ -649,16 +783,46 @@ export class MetalSlugGame {
       p.ammo--;
       this._spawnPlayerBullet(originX, originY, worldAng, 640, 4.6 * dm, 'L', isFat);
     } else if (w === 'C') {
-      // Iconic [C] ENEMY CHASER — twin curving homing micro-missiles!
       p.fireCd = 0.28;
       p.ammo--;
       this._spawnPlayerBullet(originX, originY - 3, worldAng - 0.24, 240, 12 * dm, 'C', isFat);
       this._spawnPlayerBullet(originX, originY + 3, worldAng + 0.24, 240, 12 * dm, 'C', isFat);
+    } else if (w === 'I') {
+      p.fireCd = 0.28;
+      p.ammo--;
+      this._spawnPlayerBullet(originX, originY + 4, p.facing > 0 ? 0.18 : Math.PI - 0.18, 250, 20 * dm, 'I', isFat);
+    } else if (w === 'D') {
+      p.fireCd = 0.26;
+      p.ammo--;
+      this.grenades.push({
+        kind: 'dropshot',
+        fat: isFat,
+        x: originX,
+        y: originY,
+        vx: p.facing * 165,
+        vy: -135,
+        bounces: 3,
+        dmg: 22 * dm,
+        radius: 38 * (isFat ? 1.25 : 1),
+        life: 2.2,
+      });
+    } else if (w === 'G') {
+      p.fireCd = 0.3;
+      p.ammo--;
+      this.shake = Math.max(this.shake, 3.5);
+      this._spawnPlayerBullet(originX, originY, worldAng, 340, 26 * dm, 'G', isFat);
     }
 
     if (w !== 'pistol' && p.ammo <= 0) {
-      p.weapon = 'pistol';
-      p.ammo = Infinity;
+      if (p.subWeapon && p.subAmmo > 0) {
+        p.weapon = p.subWeapon;
+        p.ammo = p.subAmmo;
+        p.subWeapon = null;
+        p.subAmmo = 0;
+      } else {
+        p.weapon = 'pistol';
+        p.ammo = Infinity;
+      }
     }
   }
 
@@ -740,6 +904,7 @@ export class MetalSlugGame {
     if (tk.cannonCd > 0) tk.cannonCd -= dt;
     if (tk.cannonRecoil > 0) tk.cannonRecoil -= dt;
     if (tk.invuln > 0) tk.invuln -= dt;
+    if (this.mission.spaceMode) return;
 
     tk.vy += GRAVITY * dt;
     tk.x += tk.vx * dt;
@@ -849,6 +1014,10 @@ export class MetalSlugGame {
       bazooka:  { hp: 5, w: 20, h: 36, score: 200 },
       commando: { hp: 8, w: 20, h: 36, score: 350 },
       officer:  { hp: 8, w: 20, h: 36, score: 500 },
+      mummy:    { hp: 7, w: 20, h: 36, score: 300 },
+      mars:     { hp: 6, w: 22, h: 34, score: 400 },
+      zombie:   { hp: 9, w: 20, h: 36, score: 350 },
+      invader:  { hp: 11, w: 24, h: 36, score: 550 },
       guntruck: { hp: 30, w: 68, h: 38, score: 1000 },
       sarubia:  { hp: 36, w: 56, h: 42, score: 1500 },
       dicokka:  { hp: 48, w: 66, h: 42, score: 2000 },
@@ -1029,20 +1198,23 @@ export class MetalSlugGame {
           }
         }
 
-        // Arabian fighter acrobatic flip-lunge!
-        if (e.kind === 'arab') {
+        // Arabian fighter & MS6 Venusian Invader acrobatic flip-lunge!
+        if (e.kind === 'arab' || e.kind === 'invader') {
           e.flipCd -= dt;
-          if (e.flipCd <= 0 && dist > 68 && dist < 240) {
-            e.flipCd = 2.6 + Math.random() * 1.4;
+          if (e.flipCd <= 0 && dist > 68 && dist < 245 && !this.mission.spaceMode) {
+            e.flipCd = e.kind === 'invader' ? 2.1 : (2.6 + Math.random() * 1.4);
             e.flipTimer = 0.52;
             e.flipAngle = 0;
-            e.vx = e.facing * 125;
+            e.vx = e.facing * (e.kind === 'invader' ? 148 : 125);
             this._spawnDust(e.x, GROUND_Y - 1, 4);
             continue;
           }
         }
 
-        // Periodic crouch-aim stance for Rifleman / Commando / Officer
+        if (e.kind === 'mars' && this.mission.spaceMode) {
+          e.y = (e.baseY || 120) + Math.sin(this.time * 2.2 + e.seed) * 28;
+        }
+
         if (e.crouchTimer > 0) {
           e.crouchTimer -= dt;
           if (e.crouchTimer <= 0) e.crouching = false;
@@ -1051,8 +1223,10 @@ export class MetalSlugGame {
         if (e.crouching) {
           e.vx = 0;
         } else if (dist > 170 && dist < 380) {
-          e.vx = e.facing * (e.kind === 'arab' ? 74 : (e.kind === 'shield' ? 38 : (e.kind === 'commando' ? 62 : 52)));
-        } else if (dist < 58 && e.kind !== 'shield' && e.kind !== 'arab') {
+          const sp = e.kind === 'mummy' || e.kind === 'zombie' ? 36
+            : (e.kind === 'invader' ? 86 : (e.kind === 'arab' ? 74 : (e.kind === 'shield' ? 38 : (e.kind === 'commando' ? 62 : 52))));
+          e.vx = e.facing * sp;
+        } else if (dist < 58 && !['shield', 'arab', 'mummy', 'zombie', 'invader'].includes(e.kind)) {
           e.vx = -e.facing * 44;
         } else {
           e.vx = 0;
@@ -1106,6 +1280,25 @@ export class MetalSlugGame {
             } else {
               this.eBullets.push({ kind: 'bomb', x: e.x + e.facing * 8, y: e.y - 24, vx: e.facing * 125, vy: -165, gravity: 360, life: 2.8 });
             }
+          } else if (e.kind === 'mummy') {
+            e.fireCd = 2.1;
+            e.fireAnim = 0.2;
+            this.eBullets.push({ kind: 'mummy_gas', x: e.x + e.facing * 14, y: e.y - 24, vx: e.facing * 108, vy: -8, life: 2.6 });
+          } else if (e.kind === 'zombie') {
+            e.fireCd = 2.0;
+            e.fireAnim = 0.22;
+            this.eBullets.push({ kind: 'zombie_acid', x: e.x + e.facing * 12, y: e.y - 26, vx: e.facing * 125, vy: -115, gravity: 320, life: 2.4 });
+          } else if (e.kind === 'mars') {
+            e.fireCd = 1.65;
+            e.fireAnim = 0.16;
+            const ang = Math.atan2((py - 20) - (e.y - 22), px - e.x);
+            this.eBullets.push({ kind: 'plasma', x: e.x + e.facing * 14, y: e.y - 22, vx: Math.cos(ang) * 170, vy: Math.sin(ang) * 170, life: 3.0 });
+          } else if (e.kind === 'invader') {
+            e.fireCd = 1.45;
+            e.fireAnim = 0.16;
+            const ang = Math.atan2((py - 20) - (e.y - 22), px - e.x);
+            this.eBullets.push({ kind: 'plasma', x: e.x + e.facing * 14, y: e.y - 22, vx: Math.cos(ang - 0.1) * 195, vy: Math.sin(ang - 0.1) * 195, life: 2.8 });
+            this.eBullets.push({ kind: 'plasma', x: e.x + e.facing * 14, y: e.y - 22, vx: Math.cos(ang + 0.1) * 195, vy: Math.sin(ang + 0.1) * 195, life: 2.8 });
           } else if (e.kind === 'commando') {
             e.fireCd = 1.55;
             e.burstLeft = 2;
@@ -1239,7 +1432,7 @@ export class MetalSlugGame {
     this.camLockX = this.mission.length - WORLD_W;
     const mid = this.mission.id;
     const kind = this.mission.bossKind || 'iron_nokana';
-    const isAerial = kind === 'morden_hido' || kind === 'riberts';
+    const isAerial = ['morden_hido', 'riberts', 'ufo_rugname', 'root_mars', 'avatar_evil'].includes(kind);
     this.boss = {
       missionId: mid,
       kind,
@@ -1247,7 +1440,7 @@ export class MetalSlugGame {
       name: this.mission.bossName,
       x: this.mission.bossX + 120,
       targetX: this.mission.length - 102,
-      y: isAerial ? 124 : GROUND_Y,
+      y: isAerial ? (this.mission.spaceMode ? 136 : 124) : GROUND_Y,
       hp: this.mission.bossHp,
       maxHp: this.mission.bossHp,
       hitFlash: 0,
@@ -1304,12 +1497,12 @@ export class MetalSlugGame {
       return;
     }
 
-    const isAerial = b.kind === 'morden_hido' || b.kind === 'riberts';
+    const isAerial = ['morden_hido', 'riberts', 'ufo_rugname', 'root_mars', 'avatar_evil'].includes(b.kind);
     if (isAerial) {
       b.x = (this.mission.length - 145) + Math.sin(b.phaseTimer * (b.kind === 'riberts' ? 1.05 : 0.9)) * 84;
-      b.y = 120 + Math.cos(b.phaseTimer * 1.45) * 18;
-    } else if (b.kind === 'walker') {
-      b.x = b.targetX - 10 + Math.sin(b.phaseTimer * 1.1) * 44;
+      b.y = (this.mission.spaceMode ? 132 : 120) + Math.cos(b.phaseTimer * 1.45) * 24;
+    } else if (b.kind === 'walker' || b.kind === 'huge_hermit') {
+      b.x = b.targetX - 10 + Math.sin(b.phaseTimer * 1.1) * 48;
     } else {
       b.x = b.targetX + Math.sin(b.phaseTimer * 0.7) * 26;
     }
@@ -1403,6 +1596,83 @@ export class MetalSlugGame {
           this.audio.sfx('H');
           for (let i = -2; i <= 2; i++) {
             this.eBullets.push({ kind: 'shot', x: b.x - 78, y: b.y - 68, vx: -190, vy: i * 28, life: 2.8 });
+          }
+        }
+      } else if (b.kind === 'aeshi') {
+        if (roll < 0.45 && b.laserCharge <= 0 && b.laserBeam <= 0) {
+          b.laserCharge = 0.85;
+          this.audio.sfx('boss_charge');
+        } else {
+          this.audio.sfx('F');
+          for (let i = 0; i < (enraged ? 4 : 3); i++) {
+            this.eBullets.push({ kind: 'roller', x: b.x - 76, y: b.y - 98, vx: -(125 + i * 38), vy: -115 + i * 20, gravity: 320, life: 3.4 });
+          }
+        }
+      } else if (b.kind === 'ufo_rugname') {
+        if (roll < 0.38 && b.laserCharge <= 0 && b.laserBeam <= 0) {
+          b.laserCharge = 0.9;
+          this.audio.sfx('boss_charge');
+        } else if (roll < 0.75) {
+          this.audio.sfx('L');
+          for (let i = -2; i <= 2; i++) {
+            this.eBullets.push({ kind: 'plasma', x: b.x - 40, y: b.y - 12, vx: -155 + i * 22, vy: 85 + Math.abs(i) * 16, life: 3.2 });
+          }
+        } else {
+          if (this.enemies.filter((e) => e.alive).length < 2) this._spawnEnemy({ kind: 'mars', x: b.x - 20, y: GROUND_Y });
+          this.audio.sfx('R');
+        }
+      } else if (b.kind === 'huge_hermit') {
+        if (roll < 0.5) {
+          this.audio.sfx('cannon');
+          for (let i = 0; i < (enraged ? 4 : 3); i++) {
+            this.eBullets.push({ kind: 'shell', x: b.x - 72, y: b.y - 94, vx: -(145 + i * 42), vy: -140, gravity: 290, life: 3.4 });
+          }
+        } else {
+          this.audio.sfx('F');
+          for (let i = -1; i <= 1; i++) {
+            this.eBullets.push({ kind: 'flame', x: b.x - 84, y: b.y - 44, vx: -175, vy: i * 24, life: 2.2 });
+          }
+        }
+      } else if (b.kind === 'root_mars') {
+        if (roll < 0.55) {
+          this.audio.sfx('L');
+          const ang = Math.atan2(this.player.y - (b.y - 30), this.player.x - (b.x - 45));
+          for (let i = -2; i <= 2; i++) {
+            this.eBullets.push({ kind: 'plasma', x: b.x - 45, y: b.y - 30, vx: Math.cos(ang + i * 0.22) * 185, vy: Math.sin(ang + i * 0.22) * 185, life: 3.2 });
+          }
+        } else {
+          this.audio.sfx('R');
+          for (let i = 0; i < (enraged ? 4 : 3); i++) {
+            this.eBullets.push({ kind: 'rocket', x: b.x - 50, y: 50 + i * 56, vx: -195, vy: (Math.random() - 0.5) * 28, life: 3.0 });
+          }
+        }
+      } else if (b.kind === 'avatar_evil') {
+        if (roll < 0.52) {
+          this.audio.sfx('F');
+          for (let i = 0; i < 5; i++) {
+            this.eBullets.push({ kind: 'flame', x: b.x - 68, y: b.y - 30 + (i - 2) * 26, vx: -(165 + i * 14), vy: (i - 2) * 16, life: 2.4 });
+          }
+        } else {
+          this.audio.sfx('L');
+          const ang = Math.atan2((this.player.y - 20) - (b.y - 36), this.player.x - (b.x - 52));
+          for (let i = -1; i <= 1; i++) {
+            this.eBullets.push({ kind: 'plasma', x: b.x - 52, y: b.y - 36, vx: Math.cos(ang + i * 0.24) * 190, vy: Math.sin(ang + i * 0.24) * 190, life: 3.0 });
+          }
+        }
+      } else if (b.kind === 'invader_queen') {
+        if (roll < 0.34 && b.laserCharge <= 0 && b.laserBeam <= 0) {
+          b.laserCharge = 0.85;
+          this.audio.sfx('boss_charge');
+        } else if (roll < 0.74) {
+          this.audio.sfx('L');
+          const ang = Math.atan2((this.player.y - 20) - (b.y - 54), this.player.x - (b.x - 64));
+          for (let i = -2; i <= 2; i++) {
+            this.eBullets.push({ kind: 'plasma', x: b.x - 64, y: b.y - 54, vx: Math.cos(ang + i * 0.18) * 195, vy: Math.sin(ang + i * 0.18) * 195, life: 3.0 });
+          }
+        } else {
+          if (this.enemies.filter((e) => e.alive).length < 2) this._spawnEnemy({ kind: 'invader', x: b.x - 36, y: GROUND_Y });
+          for (let i = 0; i < 3; i++) {
+            this.eBullets.push({ kind: 'roller', x: b.x - 62, y: b.y - 40, vx: -(140 + i * 44), vy: -120, gravity: 320, life: 3.4 });
           }
         }
       } else {
@@ -1556,11 +1826,15 @@ export class MetalSlugGame {
           b.vy = Math.sin(b.ang) * b.speed;
         }
         this.particles.push({ x: b.x, y: b.y, vx: 0, vy: -6, size: 3.5, color: 'rgba(245,230,255,0.65)', life: 0.22, maxLife: 0.22 });
+      } else if (b.kind === 'I') {
+        if (b.y < GROUND_Y - 5) { b.vy += 420 * dt; }
+        else { b.y = GROUND_Y - 5; b.vy = 0; b.vx = Math.sign(b.vx || 1) * 320; b.ang = b.vx >= 0 ? 0 : Math.PI; }
+        this.particles.push({ x: b.x, y: b.y, vx: 0, vy: -10, size: 3.5, color: '#ffae28', life: 0.16, maxLife: 0.16 });
       }
       b.x += b.vx * dt;
       b.y += b.vy * dt;
-      if (b.y >= GROUND_Y + 4) {
-        if (b.kind === 'R' || b.kind === 'C') this._detonateRocket(b);
+      if (b.y >= GROUND_Y + 4 && b.kind !== 'I' && !this.mission.spaceMode) {
+        if (b.kind === 'R' || b.kind === 'C' || b.kind === 'G') this._detonateRocket(b);
         else this._spawnSparks(b.x, GROUND_Y, '#ffe290', 3);
         b.life = 0;
         continue;
@@ -1593,7 +1867,7 @@ export class MetalSlugGame {
       for (const e of this.enemies) {
         if (!e.alive) continue;
         if (Math.abs(b.x - e.x) < e.w * 0.58 && b.y > e.y - e.h - 4 && b.y < e.y + 2) {
-          if (b.kind === 'R' || b.kind === 'C') { this._detonateRocket(b); b.life = 0; break; }
+          if (b.kind === 'R' || b.kind === 'C' || b.kind === 'I' || b.kind === 'G') { this._detonateRocket(b); b.life = 0; break; }
           if (!b.hitIds.has(e.id)) {
             b.hitIds.add(e.id);
             // Shield trooper resists frontal pistol shots!
@@ -1629,9 +1903,9 @@ export class MetalSlugGame {
       // Hit Mission Boss!
       if (this.boss && this.boss.alive) {
         const bo = this.boss;
-        const hitH = (bo.kind === 'morden_hido' || bo.kind === 'riberts') ? 98 : 132;
-        if (Math.abs(b.x - bo.x) < 78 && b.y > bo.y - hitH && b.y < bo.y) {
-          if (b.kind === 'R' || b.kind === 'C') { this._detonateRocket(b); b.life = 0; }
+        const hitH = ['morden_hido', 'riberts', 'ufo_rugname', 'root_mars', 'avatar_evil'].includes(bo.kind) ? 112 : 138;
+        if (Math.abs(b.x - bo.x) < 78 && b.y > bo.y - hitH && b.y < bo.y + 18) {
+          if (b.kind === 'R' || b.kind === 'C' || b.kind === 'I' || b.kind === 'G') { this._detonateRocket(b); b.life = 0; }
           else if (!b.hitIds.has('boss')) {
             b.hitIds.add('boss');
             this._damageBoss(b.dmg);
@@ -1667,10 +1941,27 @@ export class MetalSlugGame {
           continue;
         }
       }
-      if (p.alive && Math.abs(eb.x - p.x) < hitW + 4 && eb.y > p.y - hitH && eb.y < p.y) {
+      if (p.alive && Math.abs(eb.x - p.x) < hitW + 4 && eb.y > p.y - hitH && eb.y < p.y + (this.mission.spaceMode ? 18 : 2)) {
         eb.life = 0;
-        this._spawnExplosion(eb.x, eb.y, 0.55, false);
-        this._hitPlayer();
+        if (eb.kind === 'mummy_gas' && !p.inTank && p.mummyTimer <= 0 && p.zombieTimer <= 0) {
+          p.mummyTimer = 14;
+          p.invuln = 1.2;
+          this.audio.sfx('transform');
+          this.showBanner('MUMMY MODE!', '木乃伊詛咒！撿取綠色解藥瓶即可解毒！', 1.8, '#d4b8ff');
+          this._emitHud();
+        } else if (eb.kind === 'zombie_acid' && !p.inTank && p.zombieTimer <= 0) {
+          p.zombieTimer = 16;
+          p.mummyTimer = 0;
+          p.invuln = 1.4;
+          this.audio.sfx('transform');
+          this.showBanner('ZOMBIE MODE!', '喪屍化！免疫普通子彈，按 BOMB 鍵噴射全畫面血柱！', 2.0, '#ff5454');
+          this._emitHud();
+        } else if (p.zombieTimer > 0 && eb.kind === 'shot') {
+          this._spawnSparks(eb.x, eb.y, '#82ff98', 4);
+        } else {
+          this._spawnExplosion(eb.x, eb.y, 0.55, false);
+          this._hitPlayer();
+        }
       }
     }
     this.eBullets = this.eBullets.filter((b) => b.life > 0 && b.x > this.camX - 60 && b.x < this.camX + WORLD_W + 80);
@@ -1781,6 +2072,10 @@ export class MetalSlugGame {
           : e.kind === 'bazooka' ? 'enemy_bazooka'
           : e.kind === 'commando' ? 'enemy_commando'
           : e.kind === 'officer' ? 'enemy_officer'
+          : e.kind === 'mummy' ? 'enemy_mummy'
+          : e.kind === 'mars' ? 'enemy_mars'
+          : e.kind === 'zombie' ? 'enemy_zombie'
+          : e.kind === 'invader' ? 'enemy_invader'
           : 'enemy_rifle';
         const power = (explosive || srcKind === 'S' || srcKind === 'crush') ? 1.45 : 1.0;
         this.corpses.push({
@@ -1881,15 +2176,34 @@ export class MetalSlugGame {
       this.audio.sfx('explosion');
       this._spawnSparks(this.tank.x, this.tank.y - 24, '#ffe668', 12);
       if (this.tank.hp <= 0) {
-        // Tank destroyed — auto-eject hero safely with invulnerability!
-        p.inTank = false;
-        this.tank.occupied = false;
-        this.tank.alive = false;
-        p.vy = -250;
-        p.onGround = false;
-        p.invuln = 1.8;
-        this._spawnExplosion(this.tank.x, this.tank.y - 20, 1.8, true);
+        this._spawnExplosion(this.tank.x, this.tank.y - (this.mission.spaceMode ? 0 : 20), 1.8, true);
         this.audio.sfx('big_explosion');
+        if (this.mission.spaceMode) {
+          // Space stage: Astro Slug destroyed -> deduct 1 life & relaunch fresh Astro Slug!
+          this.lives--;
+          this.missionDeaths++;
+          if (this.lives > 0) {
+            this.tank.hp = this.tank.maxHp;
+            this.tank.invuln = 2.4;
+            p.invuln = 2.4;
+            this.showBanner('ASTRO SLUG RELAUNCH!', '備用太空戰機緊急出擊！', 1.4, '#8be8ff');
+          } else {
+            p.alive = false;
+            this.tank.alive = false;
+            this.state = 'gameover';
+            this.audio.stopTrack();
+            this.audio.announce('Game Over!');
+            this.hooks.onGameOver?.();
+          }
+        } else {
+          // Ground stage: auto-eject hero safely with invulnerability!
+          p.inTank = false;
+          this.tank.occupied = false;
+          this.tank.alive = false;
+          p.vy = -250;
+          p.onGround = false;
+          p.invuln = 1.8;
+        }
       }
       this._emitHud();
       return;
@@ -1913,21 +2227,36 @@ export class MetalSlugGame {
     const p = this.player;
     for (const it of this.pickups) {
       if (!it.alive) continue;
-      it.vy += GRAVITY * 0.7 * dt;
-      it.y += it.vy * dt;
-      if (it.y >= GROUND_Y) { it.y = GROUND_Y; it.vy = 0; }
+      if (!this.mission.spaceMode) {
+        it.vy += GRAVITY * 0.7 * dt;
+        it.y += it.vy * dt;
+        if (it.y >= GROUND_Y) { it.y = GROUND_Y; it.vy = 0; }
+      }
 
-      if (p.alive && Math.abs(it.x - p.x) < (p.inTank ? 36 : 22) && Math.abs(it.y - p.y) < 34) {
+      if (p.alive && Math.abs(it.x - p.x) < (p.inTank ? 38 : 22) && Math.abs(it.y - p.y) < (this.mission.spaceMode ? 36 : 34)) {
         it.alive = false;
         if (it.kind === 'weapon') {
           const m = WEAPON_META[it.weapon] || WEAPON_META.H;
-          const ammoTable = { H: 200, S: 30, R: 30, F: 40, L: 200, C: 40 };
-          if (p.weapon === it.weapon) p.ammo += ammoTable[it.weapon] || 50;
-          else { p.weapon = it.weapon; p.ammo = ammoTable[it.weapon] || 50; }
+          const ammoTable = { H: 200, S: 30, R: 30, F: 40, L: 200, C: 40, I: 30, D: 30, G: 25 };
+          if (p.weapon === it.weapon) {
+            p.ammo += ammoTable[it.weapon] || 50;
+          } else {
+            if (p.weapon && p.weapon !== 'pistol' && p.ammo > 0) {
+              p.subWeapon = p.weapon;
+              p.subAmmo = p.ammo;
+            }
+            p.weapon = it.weapon;
+            p.ammo = ammoTable[it.weapon] || 50;
+          }
           this.addScore(1000, it.x, it.y - 24, m.callout);
-          this.showBanner(m.callout, `${m.zh} 裝彈完畢！`, 1.4, m.color);
+          this.showBanner(m.callout, `${m.zh} 裝彈完畢！（按 Q 可切換副武器）`, 1.4, m.color);
           this.audio.sfx('pickup');
           this.audio.announce(m.callout);
+        } else if (it.kind === 'antidote') {
+          p.mummyTimer = 0;
+          p.zombieTimer = 0;
+          this.addScore(1500, it.x, it.y - 24, 'CURED! +1500');
+          this.audio.sfx('cure');
         } else if (it.kind === 'bomb') {
           p.bombs += 10;
           this.addScore(500, it.x, it.y - 24, 'BOMB +10');
@@ -2194,16 +2523,22 @@ export class MetalSlugGame {
       lives: this.lives,
       weapon: p?.weapon || 'pistol',
       ammo: p?.ammo ?? Infinity,
+      subWeapon: p?.subWeapon || null,
+      subAmmo: p?.subAmmo || 0,
       bombs: p?.bombs ?? 0,
       time: Math.ceil(this.missionTimer),
       mission: this.mission,
       hero: this.hero,
       inTank: !!p?.inTank,
+      slugKind: this.tank?.kind || 'sv001',
+      spaceMode: !!this.mission?.spaceMode,
       nearTank: !!(p && !p.inTank && this.tank?.alive && !this.tank.occupied && Math.abs(p.x - this.tank.x) < 52),
       tankHp: this.tank?.alive ? this.tank.hp : 0,
       tankMaxHp: this.tank?.maxHp || 3,
       pows: this.missionPows,
       isFat: !!(p && p.fatTimer > 0),
+      isMummy: !!(p && p.mummyTimer > 0),
+      isZombie: !!(p && p.zombieTimer > 0),
       hasHyakutaro: !!this.ally,
       progress: this.mission ? Math.max(0, Math.min(1, (p?.x || 0) / Math.max(1, this.mission.bossX))) : 0,
       tankProgress: this.mission ? (this.mission.tankSpawnX / Math.max(1, this.mission.bossX)) : 0.45,
@@ -2326,6 +2661,16 @@ export class MetalSlugGame {
         ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.beginPath(); ctx.arc(2, 0, 4.5, 0, Math.PI * 2); ctx.fill();
+      } else if (b.kind === 'I') {
+        ctx.fillStyle = '#ff7818'; ctx.fillRect(-10, -2, 4, 4);
+        ctx.fillStyle = '#141c12'; ctx.fillRect(-6, -3.5, 13, 7);
+        ctx.fillStyle = '#9ce64e'; ctx.fillRect(-5, -2.5, 9, 5);
+        ctx.fillStyle = '#ffe858'; ctx.fillRect(3, -2.5, 3, 5);
+      } else if (b.kind === 'G') {
+        ctx.fillStyle = '#ff6818'; ctx.fillRect(-13, -3, 6, 6);
+        ctx.fillStyle = '#1a1214'; ctx.fillRect(-7, -4.5, 15, 9);
+        ctx.fillStyle = '#ff4438'; ctx.fillRect(-6, -3.5, 12, 7);
+        ctx.fillStyle = '#ffe878'; ctx.fillRect(-2, -2, 7, 3);
       } else if (b.kind === 'C') {
         // [C] ENEMY CHASER homing micro-missile (magenta-gold warhead + thruster!)
         ctx.fillStyle = '#ff7818'; ctx.fillRect(-11, -2, 5, 4);
@@ -2380,7 +2725,18 @@ export class MetalSlugGame {
     for (const eb of this.eBullets) {
       const rx = Math.round(eb.x), ry = Math.round(eb.y);
       const pulse = Math.floor(this.time * 24) % 2 === 0;
-      if (eb.kind === 'plasma') {
+      if (eb.kind === 'mummy_gas') {
+        ctx.fillStyle = 'rgba(176, 72, 236, 0.78)';
+        ctx.beginPath(); ctx.arc(rx, ry, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f0b8ff';
+        ctx.beginPath(); ctx.arc(rx - 2, ry - 2, 3.2, 0, Math.PI * 2); ctx.fill();
+      } else if (eb.kind === 'zombie_acid') {
+        ctx.fillStyle = '#38080c';
+        ctx.beginPath(); ctx.arc(rx, ry, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = pulse ? '#ff2438' : '#b81024';
+        ctx.beginPath(); ctx.arc(rx, ry, 4.6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffa4ae'; ctx.fillRect(rx - 1.5, ry - 1.5, 3, 3);
+      } else if (eb.kind === 'plasma') {
         ctx.fillStyle = '#0e1824';
         ctx.beginPath(); ctx.arc(rx, ry, 5.5, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = pulse ? '#48f0ff' : '#92ffff';

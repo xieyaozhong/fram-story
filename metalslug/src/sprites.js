@@ -69,6 +69,9 @@ export const WEAPON_META = {
   F: { code: 'F', name: 'FLAME SHOT', zh: '火焰噴射器', color: '#ff8a1e', accent: '#fff082', callout: 'FLAME SHOT!' },
   L: { code: 'L', name: 'LASER GUN', zh: '雷射光束槍', color: '#3ce6ff', accent: '#ffffff', callout: 'LASER GUN!' },
   C: { code: 'C', name: 'ENEMY CHASER', zh: '追蹤飛彈', color: '#ff64d8', accent: '#fff0a8', callout: 'ENEMY CHASER!' },
+  I: { code: 'I', name: 'IRON LIZARD', zh: '自走地雷車', color: '#a8e858', accent: '#fff488', callout: 'IRON LIZARD!' },
+  D: { code: 'D', name: 'DROP SHOT', zh: '彈跳地雷槍', color: '#ffa842', accent: '#fff2a0', callout: 'DROP SHOT!' },
+  G: { code: 'G', name: 'SUPER GRENADE', zh: '超級榴彈砲', color: '#ff5252', accent: '#ffe668', callout: 'SUPER GRENADE!' },
 };
 
 // ==================== ASSET REGISTRY & PRELOADER ====================
@@ -79,11 +82,20 @@ const ASSET_PATHS = {
   bg2: './assets/bg/bg2_desert.jpg',
   bg5_metropolis: './assets/bg/bg5_metropolis.jpg',
   bg3: './assets/bg/bg3_citadel.jpg',
+  bg7_pyramid: './assets/bg/bg7_pyramid.jpg',
+  bg8_mothership: './assets/bg/bg8_mothership.jpg',
+  bg9_zombie: './assets/bg/bg9_zombie.jpg',
+  bg10_space: './assets/bg/bg10_space.jpg',
+  bg11_temple: './assets/bg/bg11_temple.jpg',
+  bg12_hive: './assets/bg/bg12_hive.jpg',
   hero_marco: './assets/sprites/hero_marco.png',
   hero_tarma: './assets/sprites/hero_tarma.png',
   hero_eri: './assets/sprites/hero_eri.png',
   hero_fio: './assets/sprites/hero_fio.png',
   sv001: './assets/sprites/sv001.png',
+  slug_camel: './assets/sprites/slug_camel.png',
+  slug_noid: './assets/sprites/slug_noid.png',
+  slug_astro: './assets/sprites/slug_astro.png',
   dicokka: './assets/sprites/dicokka.png',
   enemy_sarubia: './assets/sprites/enemy_sarubia.png',
   enemy_guntruck: './assets/sprites/enemy_guntruck.png',
@@ -95,12 +107,19 @@ const ASSET_PATHS = {
   plat_desert: './assets/sprites/plat_desert.png',
   plat_metropolis: './assets/sprites/plat_metropolis.png',
   plat_citadel: './assets/sprites/plat_citadel.png',
+  plat_pyramid: './assets/sprites/plat_pyramid.png',
+  plat_alien: './assets/sprites/plat_alien.png',
+  plat_temple: './assets/sprites/plat_temple.png',
   enemy_rifle: './assets/sprites/enemy_rifle.png',
   enemy_shield: './assets/sprites/enemy_shield.png',
   enemy_arab: './assets/sprites/enemy_arab.png',
   enemy_bazooka: './assets/sprites/enemy_bazooka.png',
   enemy_commando: './assets/sprites/enemy_commando.png',
   enemy_officer: './assets/sprites/enemy_officer.png',
+  enemy_mummy: './assets/sprites/enemy_mummy.png',
+  enemy_mars: './assets/sprites/enemy_mars.png',
+  enemy_zombie: './assets/sprites/enemy_zombie.png',
+  enemy_invader: './assets/sprites/enemy_invader.png',
   boss1: './assets/sprites/boss1.png',
   boss_riberts: './assets/sprites/boss_riberts.png',
   boss_tanioh: './assets/sprites/boss_tanioh.png',
@@ -108,6 +127,12 @@ const ASSET_PATHS = {
   boss_walker: './assets/sprites/boss_walker.png',
   boss_allen: './assets/sprites/boss_allen.png',
   boss3: './assets/sprites/boss3.png',
+  boss_aeshi: './assets/sprites/boss_aeshi.png',
+  boss_ufo: './assets/sprites/boss_ufo.png',
+  boss_hermit: './assets/sprites/boss_hermit.png',
+  boss_rootmars: './assets/sprites/boss_rootmars.png',
+  boss_avatar: './assets/sprites/boss_avatar.png',
+  boss_queen: './assets/sprites/boss_queen.png',
   explosion: './assets/sprites/explosion.png',
   prop_crate: './assets/sprites/prop_crate.png',
   prop_barrel: './assets/sprites/prop_barrel.png',
@@ -116,7 +141,6 @@ const ASSET_PATHS = {
 };
 
 // ==================== 2-PART NEOGEO ARTICULATED WALK/RUN/CROUCH/JUMP RIGS ====================
-// Exact pixel-measured waist ratios, hip X centers, and sampled pants/boots/skin palettes for seamless stride animation!
 const CHAR_RIGS = {
   hero_marco:     { waist: 0.64, hipX: -5.2, pants: '#74663f', pantsHi: '#948652', pantsLo: '#4a3d24', boot: '#524028', bootHi: '#745e3c', thighW: 5.2, shinW: 4.4 },
   hero_tarma:     { waist: 0.64, hipX: -5.8, pants: '#5e6232', pantsHi: '#787c42', pantsLo: '#383d1e', boot: '#2e2a28', bootHi: '#4a4642', thighW: 5.3, shinW: 4.5 },
@@ -128,6 +152,9 @@ const CHAR_RIGS = {
   enemy_bazooka:  { waist: 0.64, hipX: 6.2,  pants: '#494a30', pantsHi: '#626442', pantsLo: '#2c2d1c', boot: '#2e2a26', bootHi: '#4a453c', thighW: 5.0, shinW: 4.2 },
   enemy_commando: { waist: 0.64, hipX: 4.5,  pants: '#c2d2dc', pantsHi: '#edf5fa', pantsLo: '#6e8292', boot: '#3d4c54', bootHi: '#647680', kneePad: '#4c5b68', thighW: 5.0, shinW: 4.2 },
   enemy_officer:  { waist: 0.66, hipX: 5.4,  pants: '#64602e', pantsHi: '#7c783e', pantsLo: '#3e3d1e', boot: '#422e1e', bootHi: '#624630', thighW: 4.8, shinW: 4.0 },
+  enemy_mummy:    { waist: 0.62, hipX: 3.0,  pants: '#d2c098', pantsHi: '#f0e2be', pantsLo: '#8c7a56', boot: '#a6946e', bootHi: '#d4c49c', thighW: 4.6, shinW: 3.9 },
+  enemy_zombie:   { waist: 0.64, hipX: 4.0,  pants: '#5c663a', pantsHi: '#7a844e', pantsLo: '#384024', boot: '#4a3622', bootHi: '#6e5234', thighW: 4.8, shinW: 4.1 },
+  enemy_invader:  { waist: 0.66, hipX: 2.0,  pants: '#683878', pantsHi: '#9656a8', pantsLo: '#3e1e4c', boot: '#482258', bootHi: '#7c4290', thighW: 4.8, shinW: 3.8 },
   pow:            { waist: 0.76, hipX: 0.0,  pants: '#455e72', pantsHi: '#628096', pantsLo: '#283d4c', boot: '#b8b2a4', bootHi: '#eef0ec', skin: '#e8aa72', skinLo: '#b87a48', thighW: 3.6, shinW: 3.0, shortLegs: true },
 };
 
@@ -149,7 +176,14 @@ function buildWhiteMask(img) {
 
 export function preloadMetalSlugAssets(onReady) {
   if (!preloadPromise) {
-    const jobs = Object.entries(ASSET_PATHS).map(([key, url]) => new Promise((resolve) => {
+    // Load through a clean 6-worker concurrency queue (heroes & common assets first!) so 59 sprites never saturate HTTP connections!
+    const entries = Object.entries(ASSET_PATHS);
+    entries.sort(([a], [b]) => {
+      const rank = (k) => (k.startsWith('hero_') ? 0 : (k === 'bg1' || k === 'explosion' || k === 'sv001' ? 1 : 2));
+      return rank(a) - rank(b);
+    });
+    let cursor = 0;
+    const loadOne = ([key, url]) => new Promise((resolve) => {
       const img = new Image();
       img.onload = () => {
         SPRITES[key] = img;
@@ -160,8 +194,15 @@ export function preloadMetalSlugAssets(onReady) {
       };
       img.onerror = () => resolve(null);
       img.src = url;
-    }));
-    preloadPromise = Promise.all(jobs);
+    });
+    const worker = async () => {
+      while (cursor < entries.length) {
+        const item = entries[cursor++];
+        await loadOne(item);
+      }
+    };
+    const workers = Array.from({ length: 6 }, () => worker());
+    preloadPromise = Promise.all(workers);
   }
   if (onReady) preloadPromise.then(onReady);
   return preloadPromise;
@@ -418,6 +459,18 @@ export function drawMissionBackground(ctx, missionOrId, camX, time, W, H, ground
       }
     };
 
+    if (weather === 'space') {
+      // Full-frame deep cosmic space scroll (NO ground split!) + blazing starfield warp streaks!
+      drawMirroredBand(0.45, 0, natH, 0, H);
+      for (let i = 0; i < 42; i++) {
+        const speed = i % 3 === 0 ? 190 : 85;
+        const sx = W - (((time * speed + i * 67) % (W + 40)) - 20);
+        const sy = (i * 29) % H;
+        px(ctx, sx, sy, i % 3 === 0 ? 9 : 2, 1, i % 4 === 0 ? '#86f2ff' : '#ffffff');
+      }
+      return;
+    }
+
     drawMirroredBand(0.48, 0, srcSplitY + 8, 0, splitY + 4);
     drawMirroredBand(1.0, srcSplitY, natH - srcSplitY, splitY, H - splitY);
 
@@ -429,7 +482,14 @@ export function drawMissionBackground(ctx, missionOrId, camX, time, W, H, ground
     ctx.fillRect(0, splitY - 4, W, 11);
 
     // 1B. Mission-Specific Atmospheric Depth & Weather Pass
-    if (weather === 'jungle') {
+    if (weather === 'cosmic') {
+      // Glowing cyan & alien-violet spores drifting across Martian Mothership & Venusian Hive!
+      for (let i = 0; i < 24; i++) {
+        const cx = ((i * 59 - time * 24 + Math.sin(time * 2 + i) * 16) % W + W) % W;
+        const cy = (i * 37 + Math.cos(time * 1.8 + i) * 18) % (groundY - 8);
+        px(ctx, cx, cy, 2, 2, i % 2 === 0 ? 'rgba(92, 246, 255, 0.65)' : 'rgba(220, 96, 255, 0.58)');
+      }
+    } else if (weather === 'jungle') {
       ctx.save();
       ctx.globalAlpha = 0.08;
       ctx.fillStyle = '#fff5c0';
@@ -682,24 +742,70 @@ export function drawHero(ctx, p, time) {
   }
 
   ctx.save();
-  // Iconic Metal Slug FAT MODE! (Chunky puffed-up super-soldier!)
-  if (p.fatTimer > 0) {
+  // Iconic Series Transformations: FAT MODE, MUMMY MODE, ZOMBIE MODE & MS5 COMBAT SLIDE!
+  if (p.slideTimer > 0) {
+    ctx.translate(4, 3);
+    ctx.rotate(-0.48);
+    ctx.scale(1.06, 0.72);
+  } else if (p.fatTimer > 0) {
     ctx.scale(1.32, 1.04);
   }
-  const drawn = drawArticulatedChar(ctx, h.spriteKey, 45, {
-    fwd: 1,
-    mode,
-    walkPhase: p.crouch ? (Math.abs(p.vx) > 5 ? (p.walkPhase || 0) : 0) : (p.walkPhase || 0),
-    aimTilt,
-    recoilX,
-    flash: false,
-    offsetX: 2,
-    offsetY: 2,
-    breath: idleBreath,
-  });
+
+  let drawn = false;
+  if (p.mummyTimer > 0 && SPRITES.enemy_mummy) {
+    // MS2/X Bandaged Mummy Transformation!
+    ctx.save();
+    ctx.scale(-1, 1); // enemy_mummy faces left; mirror so hero mummy faces right!
+    drawn = drawArticulatedChar(ctx, 'enemy_mummy', 44, {
+      fwd: -1,
+      mode: mode === 'jump' ? 'jump' : (running ? 'run' : 'idle'),
+      walkPhase: (p.walkPhase || 0) * 0.75,
+      offsetY: 2,
+      breath: idleBreath,
+    });
+    ctx.restore();
+  } else if (p.zombieTimer > 0 && SPRITES.enemy_zombie) {
+    // MS3 Infected Undead Zombie Transformation!
+    ctx.save();
+    ctx.scale(-1, 1);
+    drawn = drawArticulatedChar(ctx, 'enemy_zombie', 44, {
+      fwd: -1,
+      mode: mode === 'jump' ? 'jump' : (running ? 'run' : 'idle'),
+      walkPhase: (p.walkPhase || 0) * 0.75,
+      offsetY: 2,
+      breath: idleBreath,
+    });
+    ctx.restore();
+  } else {
+    drawn = drawArticulatedChar(ctx, h.spriteKey, 45, {
+      fwd: 1,
+      mode,
+      walkPhase: p.crouch ? (Math.abs(p.vx) > 5 ? (p.walkPhase || 0) : 0) : (p.walkPhase || 0),
+      aimTilt,
+      recoilX,
+      flash: false,
+      offsetX: 2,
+      offsetY: 2,
+      breath: idleBreath,
+    });
+  }
   ctx.restore();
   if (!drawn) {
     pxOut(ctx, -8, -36, 16, 36, '#d83828');
+  }
+
+  // LEGENDARY MS3 ZOMBIE FULL-SCREEN CRIMSON BLOOD-VOMIT BEAM!!
+  if (p.bloodBeamTimer > 0) {
+    ctx.save();
+    const beamW = 390;
+    const pulse = 18 + Math.sin(time * 48) * 5;
+    ctx.fillStyle = 'rgba(180, 12, 24, 0.86)';
+    ctx.fillRect(10, -28 - pulse * 0.5, beamW, pulse + 16);
+    ctx.fillStyle = '#ff2838';
+    ctx.fillRect(10, -24 - pulse * 0.35, beamW, pulse * 0.7 + 8);
+    ctx.fillStyle = '#ffa8b0';
+    ctx.fillRect(10, -20, beamW, 5);
+    ctx.restore();
   }
 
   // Dynamic Muzzle Starburst Flash & Steel Knife Slash Arc
@@ -739,12 +845,14 @@ export function drawHero(ctx, p, time) {
   ctx.restore();
 }
 
-// ==================== 3. HIGH-DETAIL SV-001 METAL SLUG TANK ====================
+// ==================== 3. ALL 4 PLAYABLE SLUGS (SV-001 / CAMEL SLUG / SLUGNOID / ASTRO SLUG) ====================
 export function drawMetalSlug(ctx, tank, time, nearPlayer = false) {
   ctx.save();
   ctx.translate(Math.round(tank.x), Math.round(tank.y));
+  const kind = tank.kind || 'sv001';
+  const isSpace = kind === 'astro';
 
-  if (nearPlayer && !tank.occupied && !tank.selfDestruct) {
+  if (nearPlayer && !tank.occupied && !tank.selfDestruct && !isSpace) {
     ctx.save();
     ctx.globalAlpha = 0.28 + Math.sin(time * 9) * 0.14;
     ctx.fillStyle = '#68f0ff';
@@ -752,29 +860,53 @@ export function drawMetalSlug(ctx, tank, time, nearPlayer = false) {
     ctx.restore();
   }
 
-  if (tank.facing < 0) ctx.scale(-1, 1);
+  if (tank.facing < 0 && !isSpace) ctx.scale(-1, 1);
 
   const moving = Math.abs(tank.vx) > 8;
-  const bounce = tank.onGround
-    ? (moving ? Math.sin(time * 26) * 1.9 : Math.sin(time * 6) * 0.55) + (tank.crouch ? 5 : 0)
-    : -2;
+  const bounce = isSpace
+    ? Math.sin(time * 8) * 2.2
+    : (tank.onGround
+      ? (moving ? Math.sin(time * (kind === 'camel' ? 18 : 26)) * (kind === 'slugnoid' ? 2.6 : 1.9) : Math.sin(time * 6) * 0.55) + (tank.crouch ? 5 : 0)
+      : -2);
   const recoil = tank.cannonRecoil > 0 ? -4.5 : 0;
 
-  ctx.fillStyle = 'rgba(0,0,0,0.5)';
-  ctx.beginPath(); ctx.ellipse(0, 0, 35, 5.2, 0, 0, Math.PI * 2); ctx.fill();
+  if (!isSpace) {
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.beginPath(); ctx.ellipse(0, 0, 35, 5.2, 0, 0, Math.PI * 2); ctx.fill();
+  }
 
   ctx.save();
   ctx.translate(recoil, bounce);
-  if (tank.crouch) ctx.scale(1.04, 0.87);
+  if (isSpace) {
+    ctx.rotate((tank.vy || 0) * 0.0011);
+  } else if (tank.crouch) {
+    ctx.scale(1.04, 0.87);
+  }
   const flash = tank.invuln > 0.7;
-  drawSpriteCentered(ctx, 'sv001', 55, flash, 0, 2);
+  const spKey = kind === 'camel' ? 'slug_camel'
+    : (kind === 'slugnoid' ? 'slug_noid' : (isSpace ? 'slug_astro' : 'sv001'));
+  const spH = kind === 'camel' ? 58 : (kind === 'slugnoid' ? 58 : (isSpace ? 44 : 55));
+  if (!drawSpriteCentered(ctx, spKey, spH, flash, 0, isSpace ? 22 : 2)) {
+    drawSpriteCentered(ctx, 'sv001', 55, flash, 0, 2);
+  }
+
+  // Astro Slug glowing rocket exhaust thruster!
+  if (isSpace) {
+    const fl = 14 + Math.sin(time * 42) * 5;
+    ctx.fillStyle = '#ff6818';
+    ctx.beginPath(); ctx.ellipse(-34 - fl * 0.35, 0, fl * 0.7, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff498';
+    ctx.beginPath(); ctx.ellipse(-30, 0, fl * 0.38, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+  }
 
   if (tank.occupied) {
     ctx.save();
-    ctx.translate(10, -24);
+    ctx.translate(isSpace ? 12 : 10, isSpace ? 2 : -24);
     ctx.rotate(tank.vulcanAngle || 0);
-    pxOut(ctx, 2, -2, 13, 4, '#92a4b8', '#141820');
-    px(ctx, 4, -1, 9, 1, '#e6f2ff');
+    if (!isSpace) {
+      pxOut(ctx, 2, -2, 13, 4, '#92a4b8', '#141820');
+      px(ctx, 4, -1, 9, 1, '#e6f2ff');
+    }
     if (tank.vulcanFlash > 0) {
       ctx.fillStyle = '#ffe868';
       ctx.beginPath(); ctx.ellipse(20, 0, 9, 4.5, 0, 0, Math.PI * 2); ctx.fill();
@@ -787,15 +919,15 @@ export function drawMetalSlug(ctx, tank, time, nearPlayer = false) {
 
   if (tank.cannonRecoil > 0.11) {
     ctx.fillStyle = '#ff7818';
-    ctx.beginPath(); ctx.arc(36, -32 + bounce, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(36, (isSpace ? 0 : -32) + bounce, 13, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#fff8b8';
-    ctx.beginPath(); ctx.arc(33, -32 + bounce, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(33, (isSpace ? 0 : -32) + bounce, 7, 0, Math.PI * 2); ctx.fill();
   }
 
   if (tank.selfDestruct) {
     drawExplosionSprite(ctx, -6, -26, 48, 0.82);
   } else if (tank.hp <= 1 && Math.floor(time * 10) % 2 === 0) {
-    drawExplosionSprite(ctx, -4, -40, 24, 0.86);
+    drawExplosionSprite(ctx, -4, isSpace ? -14 : -40, 24, 0.86);
   }
 
   ctx.restore();
@@ -911,7 +1043,7 @@ export function drawEnemy(ctx, e, time) {
   ctx.translate(Math.round(e.x), Math.round(e.y));
 
   // Un-mirrored mini HP bar for damaged armored/elite units!
-  if (e.isVehicle || e.kind === 'shield' || e.kind === 'commando' || e.kind === 'officer') {
+  if (e.isVehicle || e.kind === 'shield' || e.kind === 'commando' || e.kind === 'officer' || e.kind === 'invader') {
     drawEnemyHpBar(ctx, e, e.kind === 'rshobu' ? -48 : (e.isVehicle ? -58 : -52));
   }
 
@@ -990,12 +1122,21 @@ export function drawEnemy(ctx, e, time) {
       : e.kind === 'bazooka' ? 'enemy_bazooka'
       : e.kind === 'commando' ? 'enemy_commando'
       : e.kind === 'officer' ? 'enemy_officer'
+      : e.kind === 'mummy' ? 'enemy_mummy'
+      : e.kind === 'mars' ? 'enemy_mars'
+      : e.kind === 'zombie' ? 'enemy_zombie'
+      : e.kind === 'invader' ? 'enemy_invader'
       : 'enemy_rifle';
 
     ctx.save();
     ctx.translate(shieldVib, -jumpLift);
 
-    if (e.flipTimer > 0) {
+    if (e.kind === 'mars') {
+      // Hovering Martian octopus invader bobbing smoothly!
+      const bob = Math.sin(time * 7 + e.seed) * 4;
+      ctx.translate(recoil, bob - 6);
+      drawSpriteCentered(ctx, 'enemy_mars', 42, flash, 0, 2);
+    } else if (e.flipTimer > 0) {
       // Acrobatic Arabian Scimitar Front-Flip!!
       ctx.translate(0, -22);
       ctx.rotate(-e.flipAngle);
@@ -1176,6 +1317,18 @@ export function drawPickup(ctx, it, time) {
     ctx.fillText('BOMB', 1, -5.5);
     ctx.fillStyle = '#ffe868';
     ctx.fillText('BOMB', 0, -6.5);
+  } else if (it.kind === 'antidote') {
+    // MS2/3 Holy Antidote / Medkit Cure Bottle (cures Mummy & Zombie!)
+    ctx.save();
+    ctx.globalAlpha = 0.25 + Math.sin(time * 9) * 0.1;
+    ctx.fillStyle = '#4effc4';
+    ctx.beginPath(); ctx.arc(0, -11, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    pxOut(ctx, -3, -23, 6, 4, '#e6eef4', '#16242c'); // cork/neck
+    pxOut(ctx, -7, -19, 14, 16, '#28d8a2', '#10342a');
+    px(ctx, -5, -17, 10, 6, '#8effdf');
+    px(ctx, -1, -15, 2, 8, '#ffffff'); // medical cross
+    px(ctx, -4, -12, 8, 2, '#ffffff');
   } else if (it.kind === 'meat') {
     pxOut(ctx, -11, -15, 17, 12, '#be4c24', '#2c0e06');
     px(ctx, -9, -14, 11, 4, '#f49a5c');
@@ -1249,28 +1402,30 @@ export function drawBoss(ctx, boss, time) {
     return;
   }
 
-  const isAerial = kind === 'morden_hido' || kind === 'riberts';
+  const isAerial = ['morden_hido', 'riberts', 'ufo_rugname', 'root_mars', 'avatar_evil'].includes(kind);
   if (isAerial) {
-    const hover = Math.sin(time * 4.5) * 6;
+    const hover = Math.sin(time * (kind === 'avatar_evil' ? 3.5 : 4.5)) * 7;
     ctx.translate(0, Math.round(hover));
-    const drawH = kind === 'riberts' ? 124 : 132;
-    if (!drawSpriteCentered(ctx, spKey, drawH, flash, 0, 12)) {
+    const drawH = kind === 'riberts' ? 124 : (kind === 'ufo_rugname' ? 128 : (kind === 'avatar_evil' ? 148 : 138));
+    if (!drawSpriteCentered(ctx, spKey, drawH, flash, 0, 14)) {
       drawSpriteCentered(ctx, 'boss3', 132, flash, 0, 12);
     }
     if (Math.floor(time * 38) % 2 === 0) {
       if (kind === 'riberts') {
         px(ctx, -64, -98, 46, 2, 'rgba(225, 244, 255, 0.65)');
         px(ctx, 18, -98, 46, 2, 'rgba(225, 244, 255, 0.65)');
-      } else {
+      } else if (kind === 'morden_hido') {
         px(ctx, -68, -112, 136, 2, 'rgba(225, 244, 255, 0.58)');
       }
     }
   } else {
     ctx.fillStyle = 'rgba(0,0,0,0.5)';
-    ctx.beginPath(); ctx.ellipse(0, 0, 82, 8.5, 0, 0, Math.PI * 2); ctx.fill();
-    const rumble = kind === 'walker' ? Math.abs(Math.sin(time * 7)) * -4 : Math.sin(time * 18) * 1.2;
+    ctx.beginPath(); ctx.ellipse(0, 0, 84, 8.5, 0, 0, Math.PI * 2); ctx.fill();
+    const rumble = (kind === 'walker' || kind === 'huge_hermit')
+      ? Math.abs(Math.sin(time * 8)) * -4
+      : Math.sin(time * 18) * 1.2;
     ctx.translate(0, rumble);
-    const drawH = kind === 'walker' ? 136 : 138;
+    const drawH = kind === 'invader_queen' ? 148 : (kind === 'aeshi' ? 142 : 138);
     if (!drawSpriteCentered(ctx, spKey, drawH, flash, 0, 4)) {
       drawSpriteCentered(ctx, kind === 'tanioh' ? 'boss2' : 'boss1', 138, flash, 0, 4);
     }
@@ -1278,9 +1433,10 @@ export function drawBoss(ctx, boss, time) {
 
   if (boss.telegraph > 0) {
     const tx = isAerial ? -64 : (kind === 'iron_nokana' ? -86 : -78);
-    const ty = isAerial ? -16 : (kind === 'iron_nokana' ? -40 : -88);
+    const ty = isAerial ? -18 : (kind === 'iron_nokana' ? -40 : -88);
     const r = 7 + Math.sin(time * 45) * 4;
-    ctx.fillStyle = (kind === 'morden_hido' || kind === 'tanioh') ? 'rgba(72, 244, 255, 0.85)' : 'rgba(255, 132, 32, 0.88)';
+    const isCyan = ['morden_hido', 'tanioh', 'aeshi', 'ufo_rugname', 'root_mars'].includes(kind);
+    ctx.fillStyle = isCyan ? 'rgba(72, 244, 255, 0.85)' : 'rgba(255, 132, 32, 0.88)';
     ctx.beginPath(); ctx.arc(tx, ty, r, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.beginPath(); ctx.arc(tx, ty, r * 0.48, 0, Math.PI * 2); ctx.fill();

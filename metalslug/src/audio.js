@@ -195,6 +195,37 @@ export class MetalSlugAudio {
         this.playTone(370, 0.07, 'sawtooth', 0.24, 0.18, 280);
         this.playTone(410, 0.12, 'sawtooth', 0.26, 0.27, 210);
         break;
+      case 'I': // Iron Lizard skittering rocket launch!
+        this.playNoise(0.14, 1900, 'bandpass', 0.32);
+        this.playTone(280, 0.12, 'sawtooth', 0.18, 0, 520);
+        break;
+      case 'D': // Drop Shot bouncy mine pop!
+        this.playTone(460, 0.09, 'triangle', 0.22, 0, 220);
+        break;
+      case 'G': // Super Grenade thunderous thump!
+        this.playNoise(0.2, 650, 'lowpass', 0.52);
+        this.playTone(170, 0.16, 'sawtooth', 0.28, 0, 54);
+        break;
+      case 'transform': // Mummy / Zombie curse eerie chime!
+        this.playTone(520, 0.14, 'sawtooth', 0.2, 0, 210);
+        this.playTone(390, 0.2, 'triangle', 0.2, 0.1, 140);
+        break;
+      case 'cure': // Antidote / Medkit cure sparkle!
+        this.playTone(587, 0.08, 'sine', 0.2, 0);
+        this.playTone(880, 0.1, 'sine', 0.22, 0.07);
+        this.playTone(1318, 0.16, 'sine', 0.24, 0.14);
+        break;
+      case 'blood_vomit': // Iconic MS3 Zombie full-screen crimson blood beam!
+        this.playNoise(0.62, 420, 'lowpass', 0.78);
+        this.playTone(165, 0.55, 'sawtooth', 0.36, 0, 48);
+        break;
+      case 'slide': // MS5 combat dodge slide whoosh!
+        this.playNoise(0.14, 2400, 'bandpass', 0.28);
+        this.playTone(360, 0.1, 'triangle', 0.14, 0, 140);
+        break;
+      case 'swap': // MS6 dual-weapon quick swap click!
+        this.playTone(760, 0.05, 'square', 0.16, 0, 1080);
+        break;
       case 'enemy_ko':
         this.playTone(380, 0.14, 'sawtooth', 0.18, 0, 120);
         break;
@@ -319,6 +350,72 @@ export class MetalSlugAudio {
         ],
         bass: [
           N.A2, N.A2, N.A2, N.C3, N.A2, N.A2, N.Eb3, N.D3, N.G2, N.G2, N.A2, N.C3, N.E2, N.G2, N.A2, N.G2,
+        ],
+      },
+      ms2_pyramid: { // MS2/X — Mysterious Egyptian Tomb Percussion & Phrygian Hook!
+        bpm: 148,
+        lead: [
+          N.D4, N.Eb4, N.Fs4, N.G4, N.Fs4, N.Eb4, N.D4, 0, N.A4, N.Bb4, N.A4, N.G4, N.Fs4, N.Eb4, N.D4, 0,
+          N.G4, N.A4, N.Bb4, N.A4, N.G4, N.Fs4, N.Eb4, N.D4, N.Fs4, N.G4, N.Fs4, N.Eb4, N.D4, 0, 0, 0,
+        ],
+        bass: [
+          N.D3, N.D3, N.Eb3, N.D3, N.D3, N.A2, N.Eb3, N.D3, N.G2, N.G2, N.D3, N.G2, N.A2, N.A2, N.D3, N.A2,
+          N.Bb2, N.Bb2, N.F2, N.Bb2, N.A2, N.A2, N.Eb3, N.D3, N.G2, N.A2, N.Bb2, N.A2, N.D3, N.C3, N.A2, N.D3,
+        ],
+      },
+      ms2_ufo: { // MS2/X — Martian Mothership Sci-Fi Synth March!
+        bpm: 162,
+        lead: [
+          N.E5, 0, N.G5, N.Fs4, N.E5, 0, N.C5, N.B4, N.A4, N.C5, N.E5, N.D5, N.C5, N.B4, N.A4, 0,
+          N.B4, N.D5, N.Fs4, N.G4, N.B4, N.E5, N.D5, N.C5, N.B4, N.A4, N.G4, N.Fs4, N.E4, 0, 0, 0,
+        ],
+        bass: [
+          N.E2, N.E3, N.E2, N.G2, N.A2, N.A2, N.E3, N.A2, N.C3, N.C3, N.G2, N.C3, N.B2, N.B2, N.Fs3, N.B2,
+          N.G2, N.G2, N.D3, N.G2, N.A2, N.A2, N.E3, N.A2, N.B2, N.C3, N.B2, N.A2, N.E2, N.G2, N.B2, N.E3,
+        ],
+      },
+      ms3_zombie: { // MS3 — Midnight Horror Synth-Rock!
+        bpm: 152,
+        lead: [
+          N.C4, N.Eb4, N.G4, N.Fs4, N.G4, 0, N.Eb4, N.C4, N.Ab4, N.G4, N.F4, N.Eb4, N.D4, 0, N.G4, 0,
+          N.C5, 0, N.Bb4, N.Ab4, N.G4, N.F4, N.Eb4, N.D4, N.Eb4, N.G4, N.F4, N.D4, N.C4, 0, 0, 0,
+        ],
+        bass: [
+          N.C3, N.C3, N.G2, N.C3, N.Ab3, N.Ab3, N.Eb3, N.Ab3, N.F2, N.F2, N.C3, N.F2, N.G2, N.G2, N.D3, N.G2,
+          N.C3, N.C3, N.Bb2, N.Ab3, N.G2, N.G2, N.F2, N.G2, N.Ab3, N.Bb2, N.G2, N.D3, N.C3, N.G2, N.C3, 0,
+        ],
+      },
+      ms3_space: { // MS3 Final Mission — Iconic Heroic Cosmic Space Assault!
+        bpm: 170,
+        lead: [
+          N.A4, N.E5, N.D5, N.C5, N.B4, N.C5, N.D5, N.E5, N.F5, 0, N.E5, N.D5, N.C5, N.B4, N.A4, 0,
+          N.G4, N.B4, N.D5, N.G5, N.F5, N.E5, N.D5, N.C5, N.E5, N.G5, N.A5, 0, N.E5, 0, 0, 0,
+        ],
+        bass: [
+          N.A2, N.A2, N.E3, N.A2, N.G2, N.G2, N.D3, N.G2, N.F2, N.F2, N.C3, N.F2, N.E2, N.E2, N.B2, N.E2,
+          N.G2, N.G2, N.D3, N.G2, N.C3, N.C3, N.G2, N.C3, N.D3, N.E3, N.A2, N.E3, N.A2, N.G2, N.E2, 0,
+        ],
+      },
+      ms5_temple: { // MS5 — Heavy Metal Guitar Shred (Iconic MS5 Heavy Rock!)
+        bpm: 176,
+        lead: [
+          N.E4, N.G4, N.A4, N.Bb4, N.A4, N.G4, N.E4, N.D4, N.E4, N.G4, N.B4, N.A4, N.G4, N.Fs4, N.E4, 0,
+          N.C5, N.B4, N.A4, N.G4, N.Fs4, N.G4, N.A4, N.B4, N.E5, N.D5, N.B4, N.A4, N.E4, 0, 0, 0,
+        ],
+        bass: [
+          N.E2, N.E2, N.E2, N.G2, N.A2, N.A2, N.G2, N.E2, N.E2, N.E2, N.B2, N.A2, N.G2, N.Fs3, N.E2, N.D3,
+          N.C3, N.C3, N.B2, N.A2, N.G2, N.G2, N.A2, N.B2, N.E2, N.G2, N.B2, N.A2, N.E2, N.E2, N.B2, N.E2,
+        ],
+      },
+      ms6_hive: { // MS6 — Final Alien Hive Climax!
+        bpm: 180,
+        lead: [
+          N.D5, 0, N.F5, N.E5, N.D5, N.C5, N.Bb4, N.A4, N.G4, N.Bb4, N.D5, N.F5, N.G5, 0, N.F5, N.E5,
+          N.D5, N.C5, N.Bb4, N.A4, N.G4, N.A4, N.Bb4, N.C5, N.D5, N.F5, N.A5, 0, N.D5, 0, 0, 0,
+        ],
+        bass: [
+          N.D3, N.D3, N.A2, N.D3, N.C3, N.C3, N.G2, N.C3, N.Bb2, N.Bb2, N.F2, N.Bb2, N.A2, N.A2, N.E3, N.A2,
+          N.G2, N.G2, N.D3, N.G2, N.A2, N.A2, N.E3, N.A2, N.Bb2, N.C3, N.D3, N.A2, N.D3, N.A2, N.F2, 0,
         ],
       },
       boss: { // STEEL BEAST — Heavy Industrial Metal Boss!

@@ -17,6 +17,13 @@ export const POW_CALLSIGNS = [
   'CPL. OMAR', 'SGT. NOVAK', 'PVT. LIN', 'LT. HAWKINS', 'SGT. ROSSI',
 ];
 
+export const SERIES_ERAS = [
+  { id: 'ms1', label: 'MS1 經典六關', subtitle: '摩登叛亂篇 (M1–M6)', range: [0, 5] },
+  { id: 'ms2', label: 'MS2/X 火星篇', subtitle: '木乃伊與飛碟 (M7–M8)', range: [6, 7] },
+  { id: 'ms3', label: 'MS3 宇宙決戰', subtitle: '喪屍與根源之腦 (M9–M10)', range: [8, 9] },
+  { id: 'ms56', label: 'MS4·5·6 終極篇', subtitle: '邪神與金星女王 (M11–M12)', range: [10, 11] },
+];
+
 export const MISSIONS = [
   // ==================== MISSION 1: JUNGLE BRIDGE ====================
   {
@@ -434,6 +441,413 @@ export const MISSIONS = [
       { triggerX: 2160, lockX: 2180, enemies: [
         { kind: 'commando', x: 2440 }, { kind: 'bazooka', x: 2500 },
         { kind: 'dicokka', x: 2560 }, { kind: 'rshobu', x: 2450, y: 64 }, { kind: 'rshobu', x: 2580, y: 80 },
+      ] },
+    ],
+  },
+
+  // ==================== ACT II: METAL SLUG 2 / X ====================
+  // MISSION 7: EGYPTIAN MUMMY PYRAMID (Camel Slug, Mummy Transformation, [I] Iron Lizard, Aeshi Nero!)
+  {
+    id: 7,
+    era: 'ms2',
+    code: 'MS2/X · MISSION 7',
+    shortLabel: 'M7 法老金字塔',
+    name: '沙漠古墓與木乃伊金字塔',
+    enName: 'PHARAOH MUMMY PYRAMID',
+    bgm: 'ms2_pyramid',
+    bgKey: 'bg7_pyramid',
+    platKey: 'plat_pyramid',
+    weather: 'desert',
+    slugKind: 'camel',
+    bridges: [],
+    campfires: [430, 1520],
+    length: 2660,
+    bossX: 2550,
+    bossKind: 'aeshi',
+    bossSprite: 'boss_aeshi',
+    bossName: 'AESHI NERO · 法老古墓巨蛇石像機甲',
+    bossHp: 640,
+    tankSpawnX: 1120,
+    platforms: [
+      { x: 420, y: 172, w: 86 },
+      { x: 890, y: 168, w: 94 },
+      { x: 1460, y: 170, w: 92 },
+      { x: 2140, y: 168, w: 92 },
+    ],
+    props: [
+      { kind: 'crate', x: 240, drop: { kind: 'weapon', weapon: 'I' } },
+      { kind: 'barrel', x: 470 },
+      { kind: 'crate', x: 640, drop: { kind: 'antidote' } },
+      { kind: 'sandbag', x: 820 },
+      { kind: 'crate', x: 1020, drop: { kind: 'weapon', weapon: 'F' } },
+      { kind: 'barrel', x: 1360 },
+      { kind: 'crate', x: 1520, drop: { kind: 'antidote' } },
+      { kind: 'tower', x: 1720, drop: { kind: 'meat' } },
+      { kind: 'crate', x: 1960, drop: { kind: 'treasure', item: 'piggy' } },
+      { kind: 'crate', x: 2210, drop: { kind: 'weapon', weapon: 'I' } },
+    ],
+    pows: [
+      { x: 340, drop: { kind: 'weapon', weapon: 'H' } },
+      { x: 740, drop: { kind: 'antidote' } },
+      { x: 1080, drop: { kind: 'weapon', weapon: 'S' } },
+      { x: 1560, drop: { kind: 'meat' } },
+      { x: 1920, drop: { kind: 'weapon', weapon: 'L' } },
+      { x: 2240, drop: { kind: 'antidote' } },
+    ],
+    spawns: [
+      { triggerX: 150, enemies: [
+        { kind: 'mummy', x: 390 }, { kind: 'mummy', x: 460 }, { kind: 'arab', x: 525 },
+      ] },
+      { triggerX: 460, enemies: [
+        { kind: 'mummy', x: 730 }, { kind: 'mummy', x: 795 }, { kind: 'officer', x: 860 },
+      ] },
+      { triggerX: 820, lockX: 840, enemies: [
+        { kind: 'mummy', x: 1090 }, { kind: 'mummy', x: 1150 },
+        { kind: 'sarubia', x: 1210 }, { kind: 'arab', x: 1255 },
+      ] },
+      { triggerX: 1320, enemies: [
+        { kind: 'mummy', x: 1580 }, { kind: 'mummy', x: 1640 }, { kind: 'dicokka', x: 1740 },
+      ] },
+      { triggerX: 1780, lockX: 1800, enemies: [
+        { kind: 'mummy', x: 2050 }, { kind: 'mummy', x: 2110 }, { kind: 'bazooka', x: 2170 },
+        { kind: 'dicokka', x: 2220 }, { kind: 'rshobu', x: 2120, y: 70 },
+      ] },
+    ],
+  },
+
+  // MISSION 8: MARTIAN MOTHERSHIP BETRAYAL ([D] Drop Shot, Mars People, Dai-Manji UFO Mothership!)
+  {
+    id: 8,
+    era: 'ms2',
+    code: 'MS2/X · MISSION 8',
+    shortLabel: 'M8 火星人母艦',
+    name: '摩登遭背叛！火星飛碟大侵攻',
+    enName: 'MARTIAN MOTHERSHIP INVASION',
+    bgm: 'ms2_ufo',
+    bgKey: 'bg8_mothership',
+    platKey: 'plat_alien',
+    weather: 'cosmic',
+    slugKind: 'sv001',
+    bridges: [],
+    campfires: [],
+    length: 2720,
+    bossX: 2600,
+    bossKind: 'ufo_rugname',
+    bossSprite: 'boss_ufo',
+    bossName: 'DAI-MANJI & RUGNAME · 火星人巨型飛碟母艦',
+    bossHp: 720,
+    tankSpawnX: 1180,
+    platforms: [
+      { x: 400, y: 170, w: 92 },
+      { x: 920, y: 166, w: 96 },
+      { x: 1520, y: 168, w: 94 },
+      { x: 2200, y: 166, w: 96 },
+    ],
+    props: [
+      { kind: 'crate', x: 230, drop: { kind: 'weapon', weapon: 'D' } },
+      { kind: 'barrel', x: 480 },
+      { kind: 'crate', x: 680, drop: { kind: 'weapon', weapon: 'L' } },
+      { kind: 'sandbag', x: 860 },
+      { kind: 'barrel', x: 1050 },
+      { kind: 'crate', x: 1380, drop: { kind: 'meat' } },
+      { kind: 'barrel', x: 1560 },
+      { kind: 'crate', x: 1840, drop: { kind: 'weapon', weapon: 'C' } },
+      { kind: 'crate', x: 2040, drop: { kind: 'treasure', item: 'ring' } },
+      { kind: 'crate', x: 2280, drop: { kind: 'weapon', weapon: 'L' } },
+    ],
+    pows: [
+      { x: 340, drop: { kind: 'weapon', weapon: 'H' } },
+      { x: 760, drop: { kind: 'weapon', weapon: 'D' } },
+      { x: 1120, hyakutaro: true, drop: { kind: 'bomb' } },
+      { x: 1620, drop: { kind: 'meat' } },
+      { x: 1980, drop: { kind: 'weapon', weapon: 'R' } },
+      { x: 2250, drop: { kind: 'weapon', weapon: 'L' } },
+    ],
+    spawns: [
+      { triggerX: 150, enemies: [
+        { kind: 'mars', x: 390 }, { kind: 'mars', x: 455 }, { kind: 'mars', x: 520 },
+      ] },
+      { triggerX: 480, enemies: [
+        { kind: 'mars', x: 740 }, { kind: 'mars', x: 805 }, { kind: 'commando', x: 870 },
+      ] },
+      { triggerX: 840, lockX: 860, enemies: [
+        { kind: 'mars', x: 1110 }, { kind: 'mars', x: 1170 }, { kind: 'mars', x: 1230 },
+        { kind: 'rshobu', x: 1140, y: 68 },
+      ] },
+      { triggerX: 1340, enemies: [
+        { kind: 'mars', x: 1600 }, { kind: 'mars', x: 1660 }, { kind: 'dicokka', x: 1750 },
+      ] },
+      { triggerX: 1800, lockX: 1820, enemies: [
+        { kind: 'mars', x: 2060 }, { kind: 'mars', x: 2120 }, { kind: 'mars', x: 2180 },
+        { kind: 'mars', x: 2240 }, { kind: 'rshobu', x: 2160, y: 64 },
+      ] },
+    ],
+  },
+
+  // ==================== ACT III: METAL SLUG 3 ====================
+  // MISSION 9: ZOMBIE CITY & HUGE HERMIT (Zombie Mode + Blood Vomit Beam, Slugnoid Mech, Huge Hermit!)
+  {
+    id: 9,
+    era: 'ms3',
+    code: 'MS3 · MISSION 9',
+    shortLabel: 'M9 喪屍與巨蟹',
+    name: '喪屍感染都市與深海巨蟹戰車',
+    enName: 'ZOMBIE CITY & HUGE HERMIT',
+    bgm: 'ms3_zombie',
+    bgKey: 'bg9_zombie',
+    platKey: 'plat_metropolis',
+    weather: 'embers',
+    slugKind: 'slugnoid',
+    bridges: [],
+    campfires: [540, 1660],
+    length: 2740,
+    bossX: 2620,
+    bossKind: 'huge_hermit',
+    bossSprite: 'boss_hermit',
+    bossName: 'HUGE HERMIT · 深海巨蟹裝甲砲艦',
+    bossHp: 740,
+    tankSpawnX: 1200,
+    platforms: [
+      { x: 410, y: 170, w: 92 },
+      { x: 920, y: 166, w: 96 },
+      { x: 1520, y: 168, w: 94 },
+      { x: 2220, y: 166, w: 96 },
+    ],
+    props: [
+      { kind: 'crate', x: 230, drop: { kind: 'weapon', weapon: 'S' } },
+      { kind: 'barrel', x: 460 },
+      { kind: 'crate', x: 650, drop: { kind: 'antidote' } },
+      { kind: 'sandbag', x: 840 },
+      { kind: 'barrel', x: 1030 },
+      { kind: 'crate', x: 1380, drop: { kind: 'antidote' } },
+      { kind: 'tower', x: 1620, drop: { kind: 'weapon', weapon: 'F' } },
+      { kind: 'crate', x: 1860, drop: { kind: 'meat' } },
+      { kind: 'barrel', x: 2040 },
+      { kind: 'crate', x: 2280, drop: { kind: 'weapon', weapon: 'G' } },
+    ],
+    pows: [
+      { x: 340, drop: { kind: 'weapon', weapon: 'H' } },
+      { x: 750, drop: { kind: 'antidote' } },
+      { x: 1120, drop: { kind: 'weapon', weapon: 'F' } },
+      { x: 1580, drop: { kind: 'antidote' } },
+      { x: 1960, drop: { kind: 'meat' } },
+      { x: 2250, drop: { kind: 'weapon', weapon: 'R' } },
+    ],
+    spawns: [
+      { triggerX: 150, enemies: [
+        { kind: 'zombie', x: 390 }, { kind: 'zombie', x: 455 }, { kind: 'zombie', x: 520 },
+      ] },
+      { triggerX: 480, enemies: [
+        { kind: 'zombie', x: 740 }, { kind: 'zombie', x: 805 }, { kind: 'officer', x: 870 },
+      ] },
+      { triggerX: 840, lockX: 860, enemies: [
+        { kind: 'zombie', x: 1100 }, { kind: 'zombie', x: 1160 }, { kind: 'zombie', x: 1220 },
+        { kind: 'guntruck', x: 1265 },
+      ] },
+      { triggerX: 1340, enemies: [
+        { kind: 'zombie', x: 1600 }, { kind: 'zombie', x: 1665 }, { kind: 'sarubia', x: 1750 },
+      ] },
+      { triggerX: 1820, lockX: 1840, enemies: [
+        { kind: 'zombie', x: 2080 }, { kind: 'zombie', x: 2140 }, { kind: 'zombie', x: 2200 },
+        { kind: 'dicokka', x: 2250 }, { kind: 'rshobu', x: 2150, y: 66 },
+      ] },
+    ],
+  },
+
+  // MISSION 10: MS3 COSMIC SPACE ASSAULT (FREE-FLIGHT ASTRO SLUG SPACE SHOOTER -> ROOT MARS!!)
+  {
+    id: 10,
+    era: 'ms3',
+    code: 'MS3 · FINAL MISSION 10',
+    shortLabel: 'M10 宇宙根源之腦',
+    name: '宇宙飛船突擊與火星根源之腦',
+    enName: 'ASTRO SLUG SPACE ASSAULT & ROOT MARS',
+    bgm: 'ms3_space',
+    bgKey: 'bg10_space',
+    platKey: 'plat_alien',
+    weather: 'space',
+    spaceMode: true,
+    slugKind: 'astro',
+    bridges: [],
+    campfires: [],
+    length: 2680,
+    bossX: 2560,
+    bossKind: 'root_mars',
+    bossSprite: 'boss_rootmars',
+    bossName: 'ROOT MARS · 火星人終極主腦「根源之腦」',
+    bossHp: 780,
+    tankSpawnX: 99999, // Starts directly inside Astro Slug Space Rocket!
+    platforms: [],
+    props: [
+      { kind: 'crate', x: 520, y: 120, drop: { kind: 'weapon', weapon: 'L' } },
+      { kind: 'crate', x: 1180, y: 150, drop: { kind: 'weapon', weapon: 'C' } },
+      { kind: 'crate', x: 1840, y: 110, drop: { kind: 'weapon', weapon: 'G' } },
+    ],
+    pows: [
+      { x: 760, y: 135, drop: { kind: 'bomb' } },
+      { x: 1480, y: 125, drop: { kind: 'weapon', weapon: 'L' } },
+      { x: 2060, y: 145, drop: { kind: 'meat' } },
+    ],
+    spawns: [
+      { triggerX: 160, enemies: [
+        { kind: 'mars', x: 430, y: 95 }, { kind: 'mars', x: 480, y: 165 }, { kind: 'rshobu', x: 530, y: 125 },
+      ] },
+      { triggerX: 540, enemies: [
+        { kind: 'mars', x: 820, y: 82 }, { kind: 'mars', x: 870, y: 145 }, { kind: 'mars', x: 920, y: 195 },
+        { kind: 'rshobu', x: 960, y: 110 },
+      ] },
+      { triggerX: 980, lockX: 1000, enemies: [
+        { kind: 'mars', x: 1260, y: 86 }, { kind: 'mars', x: 1320, y: 150 }, { kind: 'mars', x: 1370, y: 200 },
+        { kind: 'rshobu', x: 1300, y: 95 }, { kind: 'rshobu', x: 1410, y: 175 },
+      ] },
+      { triggerX: 1520, enemies: [
+        { kind: 'mars', x: 1800, y: 85 }, { kind: 'mars', x: 1860, y: 145 }, { kind: 'mars', x: 1920, y: 205 },
+        { kind: 'rshobu', x: 1880, y: 115 },
+      ] },
+      { triggerX: 1900, lockX: 1920, enemies: [
+        { kind: 'mars', x: 2180, y: 80 }, { kind: 'mars', x: 2240, y: 140 }, { kind: 'mars', x: 2300, y: 195 },
+        { kind: 'rshobu', x: 2220, y: 90 }, { kind: 'rshobu', x: 2330, y: 165 },
+      ] },
+    ],
+  },
+
+  // ==================== ACT IV: METAL SLUG 4 / 5 / 6 ====================
+  // MISSION 11: MS5 FLAME CORRIDOR & AVATAR OF EVIL ([G] Super Grenade, Slugnoid, Avatar of Evil!)
+  {
+    id: 11,
+    era: 'ms56',
+    code: 'MS5 · MISSION 11',
+    shortLabel: 'M11 托勒密邪神殿',
+    name: '火焰神殿與托勒密邪神降臨',
+    enName: 'FLAME CORRIDOR & AVATAR OF EVIL',
+    bgm: 'ms5_temple',
+    bgKey: 'bg11_temple',
+    platKey: 'plat_temple',
+    weather: 'embers',
+    slugKind: 'slugnoid',
+    bridges: [],
+    campfires: [470, 1580],
+    length: 2780,
+    bossX: 2660,
+    bossKind: 'avatar_evil',
+    bossSprite: 'boss_avatar',
+    bossName: 'AVATAR OF EVIL · 托勒密邪神巨型死神幻影',
+    bossHp: 820,
+    tankSpawnX: 1220,
+    platforms: [
+      { x: 420, y: 170, w: 92 },
+      { x: 960, y: 166, w: 96 },
+      { x: 1560, y: 168, w: 94 },
+      { x: 2240, y: 166, w: 96 },
+    ],
+    props: [
+      { kind: 'crate', x: 240, drop: { kind: 'weapon', weapon: 'G' } },
+      { kind: 'barrel', x: 480 },
+      { kind: 'tower', x: 680, drop: { kind: 'weapon', weapon: 'I' } },
+      { kind: 'sandbag', x: 880 },
+      { kind: 'barrel', x: 1080 },
+      { kind: 'crate', x: 1420, drop: { kind: 'meat' } },
+      { kind: 'tower', x: 1700, drop: { kind: 'weapon', weapon: 'L' } },
+      { kind: 'crate', x: 1960, drop: { kind: 'treasure', item: 'piggy' } },
+      { kind: 'barrel', x: 2120 },
+      { kind: 'crate', x: 2320, drop: { kind: 'weapon', weapon: 'G' } },
+    ],
+    pows: [
+      { x: 350, drop: { kind: 'weapon', weapon: 'H' } },
+      { x: 780, drop: { kind: 'weapon', weapon: 'C' } },
+      { x: 1140, drop: { kind: 'bomb' } },
+      { x: 1600, hyakutaro: true, drop: { kind: 'weapon', weapon: 'S' } },
+      { x: 2020, drop: { kind: 'meat' } },
+      { x: 2300, drop: { kind: 'weapon', weapon: 'G' } },
+    ],
+    spawns: [
+      { triggerX: 150, enemies: [
+        { kind: 'commando', x: 390 }, { kind: 'shield', x: 455 }, { kind: 'officer', x: 520 },
+      ] },
+      { triggerX: 490, enemies: [
+        { kind: 'bazooka', x: 760 }, { kind: 'commando', x: 825 }, { kind: 'guntruck', x: 900 },
+      ] },
+      { triggerX: 860, lockX: 880, enemies: [
+        { kind: 'officer', x: 1140 }, { kind: 'commando', x: 1200 },
+        { kind: 'sarubia', x: 1255 }, { kind: 'dicokka', x: 1320 },
+      ] },
+      { triggerX: 1380, enemies: [
+        { kind: 'commando', x: 1640 }, { kind: 'shield', x: 1700 }, { kind: 'dicokka', x: 1790 },
+      ] },
+      { triggerX: 1840, lockX: 1860, enemies: [
+        { kind: 'officer', x: 2120 }, { kind: 'commando', x: 2180 }, { kind: 'bazooka', x: 2240 },
+        { kind: 'dicokka', x: 2290 }, { kind: 'rshobu', x: 2160, y: 66 }, { kind: 'rshobu', x: 2290, y: 80 },
+      ] },
+    ],
+  },
+
+  // MISSION 12: MS6 GRAND FINALE — VENUSIAN INVADER HIVE & INVADER QUEEN!!
+  {
+    id: 12,
+    era: 'ms56',
+    code: 'MS6 · GRAND FINAL MISSION 12',
+    shortLabel: 'M12 金星終極女王',
+    name: '終極異星巢穴與金星寄生女王',
+    enName: 'VENUSIAN HIVE · INVADER QUEEN',
+    bgm: 'ms6_hive',
+    bgKey: 'bg12_hive',
+    platKey: 'plat_alien',
+    weather: 'cosmic',
+    slugKind: 'sv001',
+    bridges: [],
+    campfires: [],
+    length: 2920,
+    bossX: 2800,
+    bossKind: 'invader_queen',
+    bossSprite: 'boss_queen',
+    bossName: 'INVADER QUEEN · 金星終極寄生母體女王',
+    bossHp: 940,
+    tankSpawnX: 1260,
+    platforms: [
+      { x: 430, y: 170, w: 92 },
+      { x: 980, y: 166, w: 96 },
+      { x: 1600, y: 168, w: 94 },
+      { x: 2180, y: 166, w: 96 },
+      { x: 2480, y: 166, w: 96 },
+    ],
+    props: [
+      { kind: 'crate', x: 230, drop: { kind: 'weapon', weapon: 'L' } },
+      { kind: 'barrel', x: 480 },
+      { kind: 'crate', x: 700, drop: { kind: 'weapon', weapon: 'G' } },
+      { kind: 'barrel', x: 980 },
+      { kind: 'crate', x: 1140, drop: { kind: 'meat' } },
+      { kind: 'barrel', x: 1480 },
+      { kind: 'crate', x: 1640, drop: { kind: 'weapon', weapon: 'C' } },
+      { kind: 'crate', x: 1980, drop: { kind: 'meat' } },
+      { kind: 'barrel', x: 2160 },
+      { kind: 'crate', x: 2340, drop: { kind: 'treasure', item: 'ring' } },
+      { kind: 'crate', x: 2520, drop: { kind: 'weapon', weapon: 'L' } },
+    ],
+    pows: [
+      { x: 340, drop: { kind: 'weapon', weapon: 'H' } },
+      { x: 780, drop: { kind: 'weapon', weapon: 'I' } },
+      { x: 1180, drop: { kind: 'weapon', weapon: 'D' } },
+      { x: 1580, hyakutaro: true, drop: { kind: 'weapon', weapon: 'G' } },
+      { x: 2040, drop: { kind: 'bomb' } },
+      { x: 2420, drop: { kind: 'weapon', weapon: 'L' } },
+    ],
+    spawns: [
+      { triggerX: 150, enemies: [
+        { kind: 'invader', x: 390 }, { kind: 'invader', x: 460 }, { kind: 'mars', x: 525 },
+      ] },
+      { triggerX: 480, enemies: [
+        { kind: 'invader', x: 750 }, { kind: 'invader', x: 815 }, { kind: 'invader', x: 880 },
+      ] },
+      { triggerX: 860, lockX: 880, enemies: [
+        { kind: 'invader', x: 1130 }, { kind: 'invader', x: 1190 }, { kind: 'mars', x: 1245 },
+        { kind: 'invader', x: 1300 }, { kind: 'rshobu', x: 1180, y: 66 },
+      ] },
+      { triggerX: 1400, enemies: [
+        { kind: 'invader', x: 1660 }, { kind: 'invader', x: 1720 }, { kind: 'mars', x: 1785 }, { kind: 'dicokka', x: 1860 },
+      ] },
+      { triggerX: 1960, lockX: 1980, enemies: [
+        { kind: 'invader', x: 2240 }, { kind: 'invader', x: 2300 }, { kind: 'invader', x: 2360 },
+        { kind: 'mars', x: 2420 }, { kind: 'rshobu', x: 2280, y: 64 }, { kind: 'rshobu', x: 2420, y: 80 },
       ] },
     ],
   },
