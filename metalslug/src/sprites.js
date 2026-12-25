@@ -1,5 +1,5 @@
-// METAL SLUG (越南大戰) — High-Detail 16-Bit NeoGeo Pixel-Art Sprite, 1.0x Ground & Painted Backdrop Renderer
-// Loads 20 chroma-keyed transparent PNG sprites + 3 wide painted NeoGeo battlefields with instant white hit-flash masks!
+// METAL SLUG (越南大戰) — High-Detail 16-Bit NeoGeo Pixel-Art Sprite, 2-Part Articulated Stride & Raster Split-Scroll Renderer
+// Loads 24 chroma-keyed transparent PNG sprites + 3 wide painted NeoGeo battlefields with instant white hit-flash masks!
 
 export const HERO_ROSTER = [
   {
@@ -81,12 +81,16 @@ const ASSET_PATHS = {
   hero_fio: './assets/sprites/hero_fio.png',
   sv001: './assets/sprites/sv001.png',
   dicokka: './assets/sprites/dicokka.png',
+  enemy_sarubia: './assets/sprites/enemy_sarubia.png',
+  enemy_guntruck: './assets/sprites/enemy_guntruck.png',
   rshobu: './assets/sprites/rshobu.png',
   pow: './assets/sprites/pow.png',
   enemy_rifle: './assets/sprites/enemy_rifle.png',
   enemy_shield: './assets/sprites/enemy_shield.png',
   enemy_arab: './assets/sprites/enemy_arab.png',
   enemy_bazooka: './assets/sprites/enemy_bazooka.png',
+  enemy_commando: './assets/sprites/enemy_commando.png',
+  enemy_officer: './assets/sprites/enemy_officer.png',
   boss1: './assets/sprites/boss1.png',
   boss2: './assets/sprites/boss2.png',
   boss3: './assets/sprites/boss3.png',
@@ -95,6 +99,22 @@ const ASSET_PATHS = {
   prop_barrel: './assets/sprites/prop_barrel.png',
   prop_sandbag: './assets/sprites/prop_sandbag.png',
   prop_tower: './assets/sprites/prop_tower.png',
+};
+
+// ==================== 2-PART NEOGEO ARTICULATED WALK/RUN/CROUCH/JUMP RIGS ====================
+// Exact pixel-measured waist ratios, hip X centers, and sampled pants/boots/skin palettes for seamless stride animation!
+const CHAR_RIGS = {
+  hero_marco:     { waist: 0.64, hipX: -5.2, pants: '#74663f', pantsHi: '#948652', pantsLo: '#4a3d24', boot: '#524028', bootHi: '#745e3c', thighW: 5.2, shinW: 4.4 },
+  hero_tarma:     { waist: 0.64, hipX: -5.8, pants: '#5e6232', pantsHi: '#787c42', pantsLo: '#383d1e', boot: '#2e2a28', bootHi: '#4a4642', thighW: 5.3, shinW: 4.5 },
+  hero_eri:       { waist: 0.69, hipX: -3.2, pants: '#c4a66a', pantsHi: '#e0c488', pantsLo: '#7e6234', boot: '#644c2e', bootHi: '#8a6c44', skin: '#f2be8a', skinLo: '#c98e5e', thighW: 4.4, shinW: 3.7 },
+  hero_fio:       { waist: 0.64, hipX: -3.8, pants: '#426880', pantsHi: '#5a869e', pantsLo: '#264054', boot: '#56442e', bootHi: '#786244', thighW: 4.6, shinW: 3.9 },
+  enemy_rifle:    { waist: 0.64, hipX: 5.8,  pants: '#5b6633', pantsHi: '#768244', pantsLo: '#353c1e', boot: '#2e2e2a', bootHi: '#4a463c', thighW: 4.9, shinW: 4.2 },
+  enemy_shield:   { waist: 0.78, hipX: 4.0,  pants: '#5b6633', pantsHi: '#748042', pantsLo: '#363d1e', boot: '#3c4022', bootHi: '#565a34', thighW: 4.6, shinW: 4.0, shortLegs: true },
+  enemy_arab:     { waist: 0.64, hipX: 1.5,  pants: '#c4a66a', pantsHi: '#e4cc92', pantsLo: '#7c5d32', boot: '#644626', bootHi: '#8a663a', thighW: 5.2, shinW: 4.2 },
+  enemy_bazooka:  { waist: 0.64, hipX: 6.2,  pants: '#494a30', pantsHi: '#626442', pantsLo: '#2c2d1c', boot: '#2e2a26', bootHi: '#4a453c', thighW: 5.0, shinW: 4.2 },
+  enemy_commando: { waist: 0.64, hipX: 4.5,  pants: '#c2d2dc', pantsHi: '#edf5fa', pantsLo: '#6e8292', boot: '#3d4c54', bootHi: '#647680', kneePad: '#4c5b68', thighW: 5.0, shinW: 4.2 },
+  enemy_officer:  { waist: 0.66, hipX: 5.4,  pants: '#64602e', pantsHi: '#7c783e', pantsLo: '#3e3d1e', boot: '#422e1e', bootHi: '#624630', thighW: 4.8, shinW: 4.0 },
+  pow:            { waist: 0.76, hipX: 0.0,  pants: '#455e72', pantsHi: '#628096', pantsLo: '#283d4c', boot: '#b8b2a4', bootHi: '#eef0ec', skin: '#e8aa72', skinLo: '#b87a48', thighW: 3.6, shinW: 3.0, shortLegs: true },
 };
 
 export const SPRITES = {};
@@ -158,6 +178,196 @@ function drawSpriteCentered(ctx, key, targetH, flash = false, offsetX = 0, offse
   return true;
 }
 
+// Draw crisp dark-outlined 2-joint pixel leg (hip -> knee -> ankle + combat boot!)
+function drawPixelLeg(ctx, hipX, hipY, thighAng, kneeBend, L1, L2, rig, fwd, isBack, flash) {
+  const kx = hipX + Math.sin(thighAng) * L1;
+  const ky = hipY + Math.cos(thighAng) * L1;
+  let ax = kx + Math.sin(thighAng + kneeBend) * L2;
+  let ay = ky + Math.cos(thighAng + kneeBend) * L2;
+  // Softly plant boot sole above ground line y = -2.2
+  if (ay > -2.2) {
+    ay = -2.2;
+  }
+
+  const outlineCol = flash ? '#fff8dc' : '#141218';
+  const thighCol = flash ? '#fff8dc' : (isBack ? rig.pantsLo : rig.pants);
+  const thighHi = flash ? '#fff8dc' : (isBack ? rig.pants : rig.pantsHi);
+  const shinCol = flash ? '#fff8dc' : (rig.skin ? (isBack ? rig.skinLo : rig.skin) : thighCol);
+  const bootCol = flash ? '#fff8dc' : (isBack ? '#201c1a' : rig.boot);
+  const bootHi = flash ? '#fff8dc' : (isBack ? rig.boot : rig.bootHi);
+
+  const drawLimbSeg = (x0, y0, x1, y1, width, fill, hi) => {
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = outlineCol;
+    ctx.lineWidth = width + 2.2;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+
+    ctx.strokeStyle = fill;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+
+    if (hi && !flash) {
+      ctx.strokeStyle = hi;
+      ctx.lineWidth = Math.max(1.2, width * 0.34);
+      ctx.beginPath();
+      ctx.moveTo(x0 + fwd * 0.6, y0 - 0.3);
+      ctx.lineTo(x1 + fwd * 0.6, y1 - 0.3);
+      ctx.stroke();
+    }
+  };
+
+  // Thigh segment
+  drawLimbSeg(hipX, hipY, kx, ky, rig.thighW, thighCol, thighHi);
+  // Shin / calf segment
+  drawLimbSeg(kx, ky, ax, ay, rig.shinW, shinCol, rig.skin ? null : thighHi);
+
+  // Kneepad accent (Arctic Commando!)
+  if (rig.kneePad && !flash) {
+    ctx.fillStyle = outlineCol;
+    ctx.beginPath();
+    ctx.arc(kx + fwd * 0.8, ky, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = isBack ? '#34404a' : rig.kneePad;
+    ctx.beginPath();
+    ctx.arc(kx + fwd * 0.8, ky, 1.7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Chunky NeoGeo Pixel Combat Boot at ankle (oriented forward along stride!)
+  const bootTilt = (thighAng + kneeBend) * 0.28;
+  ctx.save();
+  ctx.translate(ax, ay);
+  ctx.rotate(-bootTilt);
+  ctx.fillStyle = outlineCol;
+  ctx.fillRect(fwd > 0 ? -2.8 : -5.6, -2.2, 8.4, 5.2);
+  ctx.fillStyle = bootCol;
+  ctx.fillRect(fwd > 0 ? -2.0 : -4.8, -1.4, 6.8, 3.6);
+  if (!flash) {
+    // Lighter toe cap & dark boot tread sole
+    ctx.fillStyle = bootHi;
+    ctx.fillRect(fwd > 0 ? 1.2 : -4.6, -1.2, 3.2, 1.7);
+    ctx.fillStyle = '#141216';
+    ctx.fillRect(fwd > 0 ? -2.0 : -4.8, 1.4, 6.8, 1.0);
+  }
+  ctx.restore();
+}
+
+// Draw full 2-part Metal Slug character:
+// - Standing idle -> 100% untouched original sprite + gentle breathing
+// - Running / Crouching / Jumping -> Articulated 2-joint pixel legs + seamlessly mounted Upper Torso slice!
+function drawArticulatedChar(ctx, key, targetH, opts) {
+  const {
+    fwd = 1,            // +1 if sprite faces RIGHT (heroes), -1 if sprite faces LEFT (enemies/POW)
+    mode = 'idle',      // 'idle' | 'run' | 'crouch' | 'jump'
+    walkPhase = 0,      // distance-driven stride phase in radians
+    aimTilt = 0,        // upper torso aim rotation
+    recoilX = 0,        // gunshot kickback along -fwd
+    flash = false,      // white hit-flash silhouette
+    offsetX = 0,
+    offsetY = 2,
+    breath = 0,
+  } = opts;
+
+  const img = SPRITES[key];
+  const rig = CHAR_RIGS[key];
+  if (!img) return false;
+  const src = flash && WHITE_MASKS[key] ? WHITE_MASKS[key] : img;
+  const natW = img.naturalWidth || img.width;
+  const natH = img.naturalHeight || img.height;
+  const ratio = natW / Math.max(1, natH);
+  const w = targetH * ratio;
+  const h = targetH;
+
+  // Standing idle -> crisp untouched full sprite with subtle idle breathing & upper lean!
+  if (!rig || mode === 'idle') {
+    ctx.save();
+    ctx.translate(recoilX, -breath);
+    if (Math.abs(aimTilt) > 0.01) ctx.rotate(aimTilt);
+    ctx.drawImage(src, -w * 0.5 + offsetX, -h + offsetY, w, h);
+    ctx.restore();
+    return true;
+  }
+
+  const waist = rig.waist;
+  const upperH = h * waist;
+  const legZoneH = h * (1 - waist);
+  const baseHipY = -legZoneH + offsetY;
+  const hipX = rig.hipX + offsetX;
+  const L1 = rig.shortLegs ? Math.max(4.6, legZoneH * 0.52) : Math.max(6.8, legZoneH * 0.54);
+  const L2 = rig.shortLegs ? Math.max(4.4, legZoneH * 0.48) : Math.max(6.4, legZoneH * 0.49);
+
+  let hipY = baseHipY;
+  let torsoLean = 0;
+  let bThigh = 0, bKnee = 0, fThigh = 0, fKnee = 0;
+
+  if (mode === 'run') {
+    // Classic snappy Metal Slug 8-phase high-knee sprint stride!
+    const bounce = Math.abs(Math.cos(walkPhase)) * (rig.shortLegs ? 1.8 : 2.6);
+    hipY = baseHipY - bounce;
+    torsoLean = fwd * (0.075 + Math.sin(walkPhase * 2) * 0.025);
+
+    const calcStride = (ph) => {
+      const s = Math.sin(ph);
+      const lift = Math.max(0, Math.cos(ph));
+      const th = fwd * (s * (rig.shortLegs ? 0.68 : 0.88) + 0.1);
+      const kn = -fwd * (0.24 + lift * 0.92 + Math.max(0, -s) * 0.54);
+      return [th, kn];
+    };
+    [bThigh, bKnee] = calcStride(walkPhase + Math.PI);
+    [fThigh, fKnee] = calcStride(walkPhase);
+  } else if (mode === 'crouch') {
+    // Tactical Metal Slug low crouch & commando shuffle crawl!
+    const shuffle = Math.sin(walkPhase * 1.15);
+    const crawl = Math.abs(walkPhase) > 0.001 ? shuffle : 0;
+    hipY = baseHipY + (rig.shortLegs ? 3.5 : 5.8) - Math.abs(crawl) * 0.9;
+    torsoLean = fwd * 0.05;
+    // Front leg planted forward with sharp bent knee, back leg tucked low behind
+    fThigh = fwd * (0.98 + crawl * 0.24);
+    fKnee = -fwd * (1.28 + crawl * 0.15);
+    bThigh = -fwd * (0.45 - crawl * 0.26);
+    bKnee = -fwd * (0.95 + crawl * 0.15);
+  } else {
+    // Iconic Metal Slug mid-air tucked-knee jump silhouette!
+    hipY = baseHipY - 2.2;
+    torsoLean = -fwd * 0.06;
+    fThigh = fwd * 1.02;
+    fKnee = -fwd * 1.38;
+    bThigh = -fwd * 0.48;
+    bKnee = -fwd * 0.72;
+  }
+
+  // 1. Back leg (slightly darker depth tone)
+  drawPixelLeg(ctx, hipX - fwd * 1.4, hipY + 1.0, bThigh, bKnee, L1, L2, rig, fwd, true, flash);
+  // 1B. Solid pelvis bridge behind belt so widest sprint splits never show a waist gap!
+  if (!rig.shortLegs) {
+    pxOut(ctx, hipX - 4.2, hipY - 1.2, 8.4, 3.8, flash ? '#fff8dc' : rig.pantsLo, flash ? '#fff8dc' : '#141218');
+  }
+  // 2. Front leg (full vivid palette + knee/boot highlights)
+  drawPixelLeg(ctx, hipX + fwd * 1.0, hipY + 0.8, fThigh, fKnee, L1, L2, rig, fwd, false, flash);
+
+  // 3. Upper Torso Slice (0 .. waist + tiny 2.5px belt overlap so waist is 100% seamless!)
+  const overlapPx = 2.4;
+  const srcCutH = Math.min(natH, Math.round(natH * waist) + 5);
+  const dstCutH = upperH + overlapPx;
+
+  ctx.save();
+  ctx.translate(hipX + recoilX, hipY + 1.5);
+  ctx.rotate(torsoLean + aimTilt);
+  ctx.drawImage(
+    src,
+    0, 0, natW, srcCutH,
+    -w * 0.5 + offsetX - hipX, -dstCutH + 1.5, w, dstCutH,
+  );
+  ctx.restore();
+  return true;
+}
+
 // ==================== 1. PAINTED 16-BIT NEOGEO RASTER SPLIT-SCROLL PARALLAX ====================
 export function drawMissionBackground(ctx, missionId, camX, time, W, H, groundY) {
   const bgKey = missionId === 1 ? 'bg1' : (missionId === 2 ? 'bg2' : 'bg3');
@@ -192,12 +402,9 @@ export function drawMissionBackground(ctx, missionId, camX, time, W, H, groundY)
       }
     };
 
-    // Upper parallax scenery (0.48x)
     drawMirroredBand(0.48, 0, srcSplitY + 8, 0, splitY + 4);
-    // Lower hand-painted road & foreground grass (TRUE 1.0x world-locked!)
     drawMirroredBand(1.0, srcSplitY, natH - srcSplitY, splitY, H - splitY);
 
-    // Subtle 8px soft ambient ground-horizon shadow seam blend between 0.48x & 1.0x bands
     const seamGrad = ctx.createLinearGradient(0, splitY - 4, 0, splitY + 7);
     seamGrad.addColorStop(0, 'rgba(14, 12, 10, 0)');
     seamGrad.addColorStop(0.5, 'rgba(14, 12, 10, 0.24)');
@@ -207,7 +414,6 @@ export function drawMissionBackground(ctx, missionId, camX, time, W, H, groundY)
 
     // 1B. Atmospheric Sunlight, Searchlights & Mist Depth Pass
     if (missionId === 1) {
-      // Soft slanted tropical sunbeams
       ctx.save();
       ctx.globalAlpha = 0.08;
       ctx.fillStyle = '#fff5c0';
@@ -222,14 +428,12 @@ export function drawMissionBackground(ctx, missionId, camX, time, W, H, groundY)
         ctx.fill();
       }
       ctx.restore();
-      // Shimmering waterfall mist specks & jungle fireflies
       for (let i = 0; i < 16; i++) {
         const mx = ((i * 67 + time * 16 - camX * 0.3) % W + W) % W;
         const my = 96 + ((i * 29 + Math.sin(time * 2.2 + i) * 14) % 124);
         px(ctx, mx, my, 2, 2, i % 3 === 0 ? 'rgba(255, 248, 175, 0.5)' : 'rgba(225, 255, 244, 0.42)');
       }
     } else if (missionId === 2) {
-      // Warm amber sunset horizon glow + blowing desert dust streaks
       const haze = ctx.createLinearGradient(0, groundY - 68, 0, groundY);
       haze.addColorStop(0, 'rgba(255, 168, 68, 0)');
       haze.addColorStop(1, 'rgba(255, 152, 58, 0.2)');
@@ -241,7 +445,6 @@ export function drawMissionBackground(ctx, missionId, camX, time, W, H, groundY)
         px(ctx, dx, dy, 12 + (i % 3) * 4, 1, 'rgba(255, 232, 172, 0.36)');
       }
     } else {
-      // Drifting Rebel Citadel anti-aircraft searchlight beams + layered snow blizzard!
       ctx.save();
       for (let s = 0; s < 2; s++) {
         const baseX = s === 0 ? 110 : 365;
@@ -267,12 +470,10 @@ export function drawMissionBackground(ctx, missionId, camX, time, W, H, groundY)
       }
     }
 
-    // 1C. 1.0x WORLD-LOCKED NEOGEO GROUND ROAD STRIP (Eliminates parallax foot-sliding completely!)
     drawWorldLockedGround(ctx, missionId, camX, time, W, H, groundY);
     return;
   }
 
-  // Fallback gradient while BG finishes loading (~50ms)
   const sky = ctx.createLinearGradient(0, 0, 0, H);
   sky.addColorStop(0, '#20384c');
   sky.addColorStop(0.82, '#4a6852');
@@ -282,16 +483,13 @@ export function drawMissionBackground(ctx, missionId, camX, time, W, H, groundY)
 }
 
 function drawWorldLockedGround(ctx, missionId, camX, time, W, H, groundY) {
-  // Mission 1 Iconic Suspension Bridges (Beveled planks, steel pins & sagging parabolic rope cables!)
   if (missionId === 1) {
     for (const [bx1, bx2] of [[760, 1120], [1680, 1980]]) {
       const sx = Math.round(bx1 - camX);
       const sw = bx2 - bx1;
       if (sx + sw < 0 || sx > W) continue;
-      // Dark underside shadow beneath wooden bridge deck
       ctx.fillStyle = 'rgba(12, 8, 4, 0.52)';
       ctx.fillRect(sx, groundY + 6, sw, 6);
-      // Heavy timber beams + beveled planks
       pxOut(ctx, sx, groundY - 2, sw, 8, '#7a4a22', '#201006');
       for (let pxX = sx + 1; pxX < sx + sw - 2; pxX += 14) {
         px(ctx, pxX, groundY - 1, 12, 3, '#c98d4e');
@@ -299,7 +497,6 @@ function drawWorldLockedGround(ctx, missionId, camX, time, W, H, groundY) {
         px(ctx, pxX + 2, groundY, 2, 1, '#4c2c12');
         px(ctx, pxX + 9, groundY, 2, 1, '#4c2c12');
       }
-      // Vertical timber railing posts + parabolic sagging suspension ropes!
       const postStep = 60;
       const posts = [];
       for (let pxX = sx + 8; pxX <= sx + sw - 8; pxX += postStep) {
@@ -336,21 +533,18 @@ function drawWorldLockedGround(ctx, missionId, camX, time, W, H, groundY) {
 // ==================== 1B. DETAILED ELEVATED PLATFORMS ====================
 export function drawPlatform(ctx, pl, missionId) {
   const x = Math.round(pl.x), y = Math.round(pl.y), w = Math.round(pl.w);
-  // Under-shadow & steel side brackets
   ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
   ctx.fillRect(x + 2, y + 9, w - 4, 4);
 
   if (missionId === 3) {
-    // Riveted icy steel girder platform
     pxOut(ctx, x, y, w, 9, '#4c627a', '#16202c');
-    px(ctx, x + 1, y, w - 2, 3, '#dcf0ff'); // snow crust
+    px(ctx, x + 1, y, w - 2, 3, '#dcf0ff');
     px(ctx, x + 1, y + 3, w - 2, 2, '#8aa6c2');
     for (let rx = x + 6; rx < x + w - 6; rx += 14) {
       px(ctx, rx, y + 6, 3, 2, '#243242');
       px(ctx, rx, y + 5, 2, 1, '#b8d4ec');
     }
   } else if (missionId === 2) {
-    // Weathered canyon sandstone & riveted iron rail
     pxOut(ctx, x, y, w, 9, '#8c522c', '#261208');
     px(ctx, x + 1, y, w - 2, 3, '#e2a662');
     for (let rx = x + 10; rx < x + w - 6; rx += 18) {
@@ -358,7 +552,6 @@ export function drawPlatform(ctx, pl, missionId) {
     }
     px(ctx, x + 2, y + 6, w - 4, 2, '#5c3016');
   } else {
-    // Jungle timber scaffold with planks & iron end caps
     pxOut(ctx, x, y, w, 9, '#7a4a22', '#201006');
     for (let rx = x + 1; rx < x + w - 2; rx += 12) {
       px(ctx, rx, y + 1, 10, 3, '#d09454');
@@ -369,7 +562,7 @@ export function drawPlatform(ctx, pl, missionId) {
   }
 }
 
-// ==================== 2. HIGH-DETAIL HERO SPRITE (MARCO / TARMA / ERI / FIO) ====================
+// ==================== 2. HIGH-DETAIL 2-PART ARTICULATED HERO (MARCO / TARMA / ERI / FIO) ====================
 export function drawHero(ctx, p, time) {
   const h = p.hero;
   ctx.save();
@@ -380,7 +573,6 @@ export function drawHero(ctx, p, time) {
     ctx.save();
     const sway = Math.sin(time * 6) * 0.08;
     ctx.rotate(sway);
-    // Taut parachute rigging lines
     ctx.strokeStyle = '#d8d2be';
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -389,28 +581,13 @@ export function drawHero(ctx, p, time) {
     ctx.moveTo(9, -66); ctx.lineTo(2, -34);
     ctx.moveTo(22, -64); ctx.lineTo(5, -34);
     ctx.stroke();
-    // Ribbed cream-olive NeoGeo canopy dome
     ctx.fillStyle = '#1c2218';
-    ctx.beginPath();
-    ctx.arc(0, -64, 25, Math.PI, 0);
-    ctx.closePath();
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -64, 25, Math.PI, 0); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#ede6cc';
-    ctx.beginPath();
-    ctx.arc(0, -64, 23, Math.PI, 0);
-    ctx.closePath();
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -64, 23, Math.PI, 0); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#6c8048';
-    ctx.beginPath();
-    ctx.arc(0, -64, 23, Math.PI + 0.55, Math.PI + 1.25);
-    ctx.lineTo(0, -64);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(0, -64, 23, -1.25, -0.55);
-    ctx.lineTo(0, -64);
-    ctx.closePath();
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -64, 23, Math.PI + 0.55, Math.PI + 1.25); ctx.lineTo(0, -64); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -64, 23, -1.25, -0.55); ctx.lineTo(0, -64); ctx.closePath(); ctx.fill();
     ctx.restore();
   }
 
@@ -420,54 +597,47 @@ export function drawHero(ctx, p, time) {
     ctx.globalAlpha = 0.45;
   }
 
-  const running = Math.abs(p.vx) > 12 && p.onGround && !p.crouch;
-  const idleBreath = (!running && p.onGround && !p.crouch) ? Math.sin(time * 4.6) * 0.65 : 0;
-  const runBob = running ? Math.abs(Math.sin(time * 21)) * 3.5 : 0;
-  const runTilt = running ? Math.sin(time * 21) * 0.07 : 0;
+  const running = Math.abs(p.vx) > 10 && p.onGround && !p.crouch;
+  const mode = !p.onGround ? 'jump' : (p.crouch ? 'crouch' : (running ? 'run' : 'idle'));
+  const idleBreath = mode === 'idle' ? Math.sin(time * 4.6) * 0.65 : 0;
+  const strideBounce = mode === 'run' ? Math.abs(Math.cos(p.walkPhase || 0)) * 2.6 : 0;
   const recoilX = p.fireAnim > 0 ? -2.4 : 0;
+  const aimTilt = (!p.crouch && Math.abs(p.aimAngle) > 0.25) ? p.aimAngle * 0.28 : 0;
 
-  // Ground contact shadow (shrinks gracefully as hero jumps higher!)
+  // Ground contact shadow (tracks elevation smoothly)
   if (p.onGround || p.y > 165) {
     const shScale = Math.max(0.35, 1 - Math.max(0, 232 - p.y) / 140);
     ctx.fillStyle = 'rgba(0,0,0,0.44)';
     ctx.beginPath();
-    ctx.ellipse(0, Math.max(0, 232 - p.y) > 4 && !p.onGround ? 0 : 0, 14 * shScale, 3.4 * shScale, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, (mode === 'run' ? 15 : 13.5) * shScale, 3.4 * shScale, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  ctx.save();
-  ctx.translate(recoilX, -runBob - idleBreath);
-  if (p.crouch) {
-    ctx.scale(1.06, 0.76);
-  } else if (!p.onGround) {
-    ctx.rotate(p.vy < 0 ? -0.1 : 0.06);
-  } else {
-    ctx.rotate(runTilt);
-  }
-  if (Math.abs(p.aimAngle) > 0.35 && !p.crouch) {
-    ctx.rotate(p.aimAngle * 0.16);
-  }
-
-  const drawn = drawSpriteCentered(ctx, h.spriteKey, 45, false, 2, 2);
+  const drawn = drawArticulatedChar(ctx, h.spriteKey, 45, {
+    fwd: 1,
+    mode,
+    walkPhase: p.crouch ? (Math.abs(p.vx) > 5 ? (p.walkPhase || 0) : 0) : (p.walkPhase || 0),
+    aimTilt,
+    recoilX,
+    flash: false,
+    offsetX: 2,
+    offsetY: 2,
+    breath: idleBreath,
+  });
   if (!drawn) {
     pxOut(ctx, -8, -36, 16, 36, '#d83828');
   }
-  ctx.restore();
 
   // Dynamic Muzzle Starburst Flash & Steel Knife Slash Arc
-  const ty = p.crouch ? -15 : (-22 - runBob);
+  const ty = p.crouch ? -15 : (-22 - strideBounce);
   if (p.knifeTimer > 0) {
     ctx.save();
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)';
     ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(10, ty, 22, -1.32, 1.2);
-    ctx.stroke();
+    ctx.beginPath(); ctx.arc(10, ty, 22, -1.32, 1.2); ctx.stroke();
     ctx.strokeStyle = '#7ee8ff';
     ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.arc(8, ty, 16, -1.2, 1.08);
-    ctx.stroke();
+    ctx.beginPath(); ctx.arc(8, ty, 16, -1.2, 1.08); ctx.stroke();
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(26, ty - 2, 5, 4);
     ctx.restore();
@@ -478,7 +648,6 @@ export function drawHero(ctx, p, time) {
     const col = p.weapon === 'L' ? '#52f4ff' : (p.weapon === 'F' ? '#ff7818' : (p.weapon === 'S' ? '#ff9628' : '#ffe868'));
     const len = p.weapon === 'S' ? 16 : (p.weapon === 'H' ? 12 : 9);
     const rad = p.weapon === 'S' ? 8 : 5;
-    // Starburst outer spikes
     ctx.fillStyle = col;
     ctx.beginPath();
     ctx.moveTo(14, -rad * 0.9);
@@ -487,14 +656,9 @@ export function drawHero(ctx, p, time) {
     ctx.lineTo(18, 0);
     ctx.closePath();
     ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(21, 0, len * 0.85, rad * 0.72, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // Bright incandescent white core
+    ctx.beginPath(); ctx.ellipse(21, 0, len * 0.85, rad * 0.72, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.ellipse(19, 0, len * 0.45, rad * 0.4, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.ellipse(19, 0, len * 0.45, rad * 0.4, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
@@ -506,14 +670,11 @@ export function drawMetalSlug(ctx, tank, time, nearPlayer = false) {
   ctx.save();
   ctx.translate(Math.round(tank.x), Math.round(tank.y));
 
-  // Subtle boarding invitation glow beneath parked SV-001 when player is nearby
   if (nearPlayer && !tank.occupied && !tank.selfDestruct) {
     ctx.save();
     ctx.globalAlpha = 0.28 + Math.sin(time * 9) * 0.14;
     ctx.fillStyle = '#68f0ff';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 38, 7, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 0, 38, 7, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
@@ -526,9 +687,7 @@ export function drawMetalSlug(ctx, tank, time, nearPlayer = false) {
   const recoil = tank.cannonRecoil > 0 ? -4.5 : 0;
 
   ctx.fillStyle = 'rgba(0,0,0,0.5)';
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 35, 5.2, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, 0, 35, 5.2, 0, 0, Math.PI * 2); ctx.fill();
 
   ctx.save();
   ctx.translate(recoil, bounce);
@@ -536,7 +695,6 @@ export function drawMetalSlug(ctx, tank, time, nearPlayer = false) {
   const flash = tank.invuln > 0.7;
   drawSpriteCentered(ctx, 'sv001', 55, flash, 0, 2);
 
-  // Rotating side-mounted Vulcan Gatling barrel indicator when occupied!
   if (tank.occupied) {
     ctx.save();
     ctx.translate(10, -24);
@@ -545,31 +703,21 @@ export function drawMetalSlug(ctx, tank, time, nearPlayer = false) {
     px(ctx, 4, -1, 9, 1, '#e6f2ff');
     if (tank.vulcanFlash > 0) {
       ctx.fillStyle = '#ffe868';
-      ctx.beginPath();
-      ctx.ellipse(20, 0, 9, 4.5, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.ellipse(20, 0, 9, 4.5, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.ellipse(17, 0, 5, 2.2, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.ellipse(17, 0, 5, 2.2, 0, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
   }
   ctx.restore();
 
-  // Main AP Cannon Muzzle Blast!
   if (tank.cannonRecoil > 0.11) {
     ctx.fillStyle = '#ff7818';
-    ctx.beginPath();
-    ctx.arc(36, -32 + bounce, 13, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(36, -32 + bounce, 13, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#fff8b8';
-    ctx.beginPath();
-    ctx.arc(33, -32 + bounce, 7, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(33, -32 + bounce, 7, 0, Math.PI * 2); ctx.fill();
   }
 
-  // Self-Destruct Flaming Slug Attack Aura or Low-HP Damage Flame!
   if (tank.selfDestruct) {
     drawExplosionSprite(ctx, -6, -26, 48, 0.82);
   } else if (tank.hp <= 1 && Math.floor(time * 10) % 2 === 0) {
@@ -579,113 +727,217 @@ export function drawMetalSlug(ctx, tank, time, nearPlayer = false) {
   ctx.restore();
 }
 
-// ==================== 4. HIGH-DETAIL BEARDED P.O.W. PRISONER ====================
+// ==================== 4. HIGH-DETAIL BEARDED P.O.W. PRISONER (WITH FRANTIC FLEE STRIDE!) ====================
 export function drawPOW(ctx, pow, time) {
   ctx.save();
   ctx.translate(Math.round(pow.x), Math.round(pow.y));
   if (pow.facing > 0) ctx.scale(-1, 1);
 
   ctx.fillStyle = 'rgba(0,0,0,0.38)';
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 10, 3, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, 0, 10, 3, 0, 0, Math.PI * 2); ctx.fill();
 
-  const bob = pow.state === 'flee' ? Math.abs(Math.sin(time * 22)) * 3.8 : 0;
-  const tilt = pow.state === 'flee' ? Math.sin(time * 22) * 0.11 : (pow.state === 'tied' ? Math.sin(time * 5 + pow.id) * 0.03 : 0);
-  ctx.save();
-  ctx.translate(0, -bob);
-  if (pow.state === 'tied') {
-    ctx.scale(0.95, 0.92);
-    ctx.rotate(tilt);
+  if (pow.state === 'flee') {
+    drawArticulatedChar(ctx, 'pow', 42, {
+      fwd: -1,
+      mode: 'run',
+      walkPhase: time * 24,
+      offsetY: 2,
+    });
   } else {
-    ctx.rotate(tilt);
-  }
-  drawSpriteCentered(ctx, 'pow', 42, false, 0, 2);
-  if (pow.state === 'tied') {
-    pxOut(ctx, -11, -24, 22, 3, '#dfb054', '#38240c');
-    pxOut(ctx, -11, -17, 22, 3, '#c49238', '#38240c');
-    // Tiny floating "HELP!" indicator blinking subtly when player gets close
-    if (Math.floor(time * 3 + pow.id) % 3 === 0) {
-      ctx.save();
-      if (pow.facing > 0) ctx.scale(-1, 1);
-      pxOut(ctx, -11, -50, 22, 9, '#fff7dc', '#181410');
-      ctx.fillStyle = '#c82018';
-      ctx.font = '900 6.5px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('HELP', 0, -43);
-      ctx.restore();
+    const tilt = pow.state === 'tied' ? Math.sin(time * 5 + pow.id) * 0.03 : 0;
+    ctx.save();
+    if (pow.state === 'tied') {
+      ctx.scale(0.95, 0.92);
+      ctx.rotate(tilt);
     }
+    drawSpriteCentered(ctx, 'pow', 42, false, 0, 2);
+    if (pow.state === 'tied') {
+      pxOut(ctx, -11, -24, 22, 3, '#dfb054', '#38240c');
+      pxOut(ctx, -11, -17, 22, 3, '#c49238', '#38240c');
+      if (Math.floor(time * 3 + pow.id) % 3 === 0) {
+        ctx.save();
+        if (pow.facing > 0) ctx.scale(-1, 1);
+        pxOut(ctx, -11, -50, 22, 9, '#fff7dc', '#181410');
+        ctx.fillStyle = '#c82018';
+        ctx.font = '900 6.5px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('HELP', 0, -43);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
   }
-  ctx.restore();
   ctx.restore();
 }
 
-// ==================== 5. HIGH-DETAIL REBEL ARMY (SOLDIERS, TANKS, HELICOPTER) ====================
+// ==================== 5. ULTRA-DETAILED REBEL ARMY (SOLDIERS, OFFICER, TANKS, HELICOPTER) ====================
+function drawEnemyHpBar(ctx, e, barY) {
+  if (e.hp >= e.maxHp) return;
+  const bw = e.isVehicle ? 36 : 22;
+  const ratio = Math.max(0, e.hp / e.maxHp);
+  pxOut(ctx, -bw * 0.5, barY, bw, 3, '#1a1216', '#0a080c');
+  const col = ratio > 0.5 ? '#5ae868' : (ratio > 0.25 ? '#ffd438' : '#ff3a28');
+  px(ctx, -bw * 0.5, barY, Math.max(1, Math.round(bw * ratio)), 3, col);
+}
+
 export function drawEnemy(ctx, e, time) {
   ctx.save();
   ctx.translate(Math.round(e.x), Math.round(e.y));
+
+  // Un-mirrored mini HP bar for damaged armored/elite units!
+  if (e.isVehicle || e.kind === 'shield' || e.kind === 'commando' || e.kind === 'officer') {
+    drawEnemyHpBar(ctx, e, e.kind === 'rshobu' ? -48 : (e.isVehicle ? -58 : -52));
+  }
+
+  // Un-mirrored Rebel Officer tactical command bubble ("FIRE!" / "CHARGE!")
+  if (e.shoutTimer > 0 && e.shoutText) {
+    ctx.save();
+    const bob = Math.sin(time * 18) * 1.5;
+    pxOut(ctx, -20, -64 + bob, 40, 11, '#fff6d8', '#1c1008');
+    ctx.fillStyle = '#d42018';
+    ctx.font = '900 7.5px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(e.shoutText, 0, -56 + bob);
+    ctx.restore();
+  }
+
+  // All enemy sprites face LEFT by default; mirror ONLY when e.facing > 0
   if (e.facing > 0) ctx.scale(-1, 1);
 
   const flash = e.hitFlash > 0;
-  const walkBob = (!e.isVehicle && Math.abs(e.vx) > 8) ? Math.abs(Math.sin(time * 16 + e.seed)) * 2.5 : 0;
-  const walkTilt = (!e.isVehicle && Math.abs(e.vx) > 8) ? Math.sin(time * 16 + e.seed) * 0.065 : 0;
+  const recoil = e.fireAnim > 0 ? 3.2 : 0; // kicks RIGHT (+X) when firing LEFT (-X)
 
   if (e.kind === 'rshobu') {
     const hover = Math.sin(time * 9 + e.seed) * 3;
     ctx.translate(0, Math.round(hover));
+    ctx.rotate(e.bankAngle || 0);
     drawSpriteCentered(ctx, 'rshobu', 52, flash, 0, 8);
+    // Shimmering rotor wash disc
     if (Math.floor(time * 34) % 2 === 0) {
-      px(ctx, -34, -41, 68, 2, 'rgba(235, 246, 255, 0.58)');
+      px(ctx, -35, -41, 70, 2, 'rgba(235, 246, 255, 0.62)');
+    }
+    // Authentic red/green wingtip aviation navigation strobe!
+    if (!flash && Math.floor(time * 6) % 2 === 0) {
+      px(ctx, -26, -15, 2, 2, '#ff3434');
+      px(ctx, 25, -24, 2, 2, '#48ff78');
+    }
+    if (e.fireAnim > 0.04) {
+      ctx.fillStyle = '#ffe868';
+      ctx.beginPath(); ctx.arc(-20, -8, 6, 0, Math.PI * 2); ctx.fill();
     }
     if (e.hp < e.maxHp * 0.45 && Math.floor(time * 10) % 2 === 0) {
       drawExplosionSprite(ctx, 8, -22, 18, 0.8);
     }
   } else if (e.isVehicle) {
     ctx.fillStyle = 'rgba(0,0,0,0.46)';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 34, 5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    const rumble = Math.abs(e.vx) > 5 ? Math.sin(time * 22 + e.seed) * 1.2 : 0;
-    ctx.translate(0, rumble);
-    if (e.kind === 'sarubia') {
-      ctx.save();
-      ctx.scale(0.88, 1.06);
-      drawSpriteCentered(ctx, 'dicokka', 52, flash, 0, 2);
-      ctx.restore();
-    } else if (e.kind === 'guntruck') {
-      ctx.save();
-      ctx.scale(1.08, 0.88);
-      drawSpriteCentered(ctx, 'dicokka', 50, flash, 0, 2);
-      ctx.restore();
-    } else {
-      drawSpriteCentered(ctx, 'dicokka', 54, flash, 0, 2);
+    ctx.beginPath(); ctx.ellipse(0, 0, 35, 5, 0, 0, Math.PI * 2); ctx.fill();
+    const rumble = Math.abs(e.vx) > 5 ? Math.sin(time * 24 + e.seed) * 1.2 : Math.sin(time * 6 + e.seed) * 0.4;
+    ctx.translate(recoil, rumble);
+
+    const vehKey = e.kind === 'sarubia' ? 'enemy_sarubia'
+      : (e.kind === 'guntruck' ? 'enemy_guntruck' : 'dicokka');
+    const vehH = e.kind === 'sarubia' ? 56 : (e.kind === 'guntruck' ? 48 : 54);
+    drawSpriteCentered(ctx, vehKey, vehH, flash, 0, 2);
+
+    // Cannon / Heavy MG Muzzle Blast Flash!
+    if (e.fireAnim > 0.03) {
+      const mx = e.kind === 'guntruck' ? -24 : (e.kind === 'sarubia' ? -28 : -38);
+      const my = e.kind === 'guntruck' ? -38 : (e.kind === 'sarubia' ? -36 : -36);
+      ctx.fillStyle = '#ff7818';
+      ctx.beginPath(); ctx.arc(mx, my, e.kind === 'guntruck' ? 7 : 11, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff8c4';
+      ctx.beginPath(); ctx.arc(mx + 2, my, e.kind === 'guntruck' ? 4 : 6, 0, Math.PI * 2); ctx.fill();
     }
     if (e.hp < e.maxHp * 0.45 && Math.floor(time * 11) % 2 === 0) {
       drawExplosionSprite(ctx, 6, -30, 20, 0.82);
     }
   } else {
-    ctx.fillStyle = 'rgba(0,0,0,0.38)';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 12, 3, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // INFANTRY SOLDIERS (True 2-Part Articulated Stride, Crouch-Aim, Startled Jump & Acrobatic Flip!)
+    const jumpLift = e.alertJump > 0 ? Math.sin((e.alertJump / 0.22) * Math.PI) * 8 : 0;
+    const shieldVib = e.shieldShake > 0 ? Math.sin(time * 120) * 2.2 : 0;
 
-    ctx.save();
-    ctx.translate(0, -walkBob);
-    ctx.rotate(walkTilt);
+    ctx.fillStyle = 'rgba(0,0,0,0.38)';
+    ctx.beginPath(); ctx.ellipse(0, 0, 12.5, 3, 0, 0, Math.PI * 2); ctx.fill();
+
     const key = e.kind === 'shield' ? 'enemy_shield'
       : e.kind === 'arab' ? 'enemy_arab'
       : e.kind === 'bazooka' ? 'enemy_bazooka'
+      : e.kind === 'commando' ? 'enemy_commando'
+      : e.kind === 'officer' ? 'enemy_officer'
       : 'enemy_rifle';
-    if (e.kind === 'commando') {
-      ctx.filter = 'hue-rotate(120deg) saturate(1.25) brightness(1.08)';
+
+    ctx.save();
+    ctx.translate(shieldVib, -jumpLift);
+
+    if (e.flipTimer > 0) {
+      // Acrobatic Arabian Scimitar Front-Flip!!
+      ctx.translate(0, -22);
+      ctx.rotate(-e.flipAngle);
+      drawSpriteCentered(ctx, key, 43, flash, 0, 22);
+    } else {
+      const moving = Math.abs(e.vx) > 6;
+      const mode = jumpLift > 1 ? 'jump' : (e.crouching ? 'crouch' : (moving ? 'run' : 'idle'));
+      const breath = mode === 'idle' ? Math.sin(time * 4.2 + e.seed) * 0.55 : 0;
+
+      drawArticulatedChar(ctx, key, 44, {
+        fwd: -1,
+        mode,
+        walkPhase: e.walkPhase || 0,
+        recoilX: recoil,
+        flash,
+        offsetY: 2,
+        breath,
+      });
+
+      // Shield trooper cracked armor dents when below 50% HP!
+      if (e.kind === 'shield' && e.hp < e.maxHp * 0.55 && !flash) {
+        ctx.strokeStyle = '#181c22';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-14, -28); ctx.lineTo(-8, -22); ctx.lineTo(-11, -16);
+        ctx.stroke();
+      }
     }
-    drawSpriteCentered(ctx, key, 43, flash, 0, 2);
-    ctx.filter = 'none';
     ctx.restore();
 
+    // Telegraph glint on gun barrel just before enemy fires (0.2s readable tell!)
+    const muzY = e.crouching ? -17 : (e.kind === 'bazooka' ? -27 : -23);
+    const muzX = e.kind === 'bazooka' ? -21 : (e.kind === 'officer' ? -20 : -22);
+    if (e.aimTelegraph > 0) {
+      ctx.fillStyle = '#fff49c';
+      ctx.fillRect(muzX - 3, muzY - 1, 6, 2);
+      ctx.fillRect(muzX - 1, muzY - 3, 2, 6);
+    }
+
+    // Vivid Enemy Muzzle Flash / RPG Backblast / Arab Scimitar Slash Arc!
+    if (e.fireAnim > 0.03) {
+      if (e.kind === 'arab') {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(-10, -22, 18, Math.PI * 0.65, Math.PI * 1.45); ctx.stroke();
+        ctx.strokeStyle = '#ffe478';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(-10, -22, 14, Math.PI * 0.72, Math.PI * 1.38); ctx.stroke();
+      } else {
+        const fCol = e.kind === 'commando' ? '#52f4ff' : '#ff9824';
+        ctx.fillStyle = fCol;
+        ctx.beginPath(); ctx.ellipse(muzX - 4, muzY, 7, 4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.ellipse(muzX - 2, muzY, 3.5, 2, 0, 0, Math.PI * 2); ctx.fill();
+        // Bazooka RPG rear exhaust backblast!
+        if (e.kind === 'bazooka') {
+          ctx.fillStyle = '#ff7818';
+          ctx.beginPath(); ctx.ellipse(22, muzY, 8, 4, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffe878';
+          ctx.beginPath(); ctx.ellipse(20, muzY, 4, 2, 0, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+
+    // Comical NeoGeo yellow `!` panic exclamation when first alerted!
     if (e.alertTimer > 0) {
-      pxOut(ctx, -2, -55, 4, 8, '#ffe644', '#220a08');
-      pxOut(ctx, -2, -45, 4, 3, '#ffe644', '#220a08');
+      pxOut(ctx, -2, -56 - jumpLift, 4, 8, '#ffe644', '#220a08');
+      pxOut(ctx, -2, -46 - jumpLift, 4, 3, '#ffe644', '#220a08');
     }
   }
 
@@ -700,10 +952,8 @@ export function drawCorpse(ctx, c) {
   ctx.translate(Math.round(c.x), Math.round(c.y - 16));
   ctx.rotate(c.rot);
   if (c.facing > 0) ctx.scale(-1, 1);
-  if (c.commando) ctx.filter = 'hue-rotate(120deg) saturate(1.25) brightness(1.08)';
   const flash = c.life > c.maxLife - 0.1;
   drawSpriteCentered(ctx, c.spriteKey, 40, flash, 0, 20);
-  ctx.filter = 'none';
   ctx.restore();
 }
 
@@ -730,9 +980,7 @@ export function drawProp(ctx, prop, time = 0) {
   const flash = prop.hitFlash > 0;
 
   ctx.fillStyle = 'rgba(0,0,0,0.4)';
-  ctx.beginPath();
-  ctx.ellipse(0, 0, prop.w * 0.56, 3.8, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, 0, prop.w * 0.56, 3.8, 0, 0, Math.PI * 2); ctx.fill();
 
   const spec = {
     crate:   { key: 'prop_crate',   h: 31, oy: 2 },
@@ -745,7 +993,6 @@ export function drawProp(ctx, prop, time = 0) {
     pxOut(ctx, -14, -26, 28, 26, flash ? '#fff' : '#b47638', '#2a1608');
   }
 
-  // Danger spark on damaged explosive fuel barrel!
   if (prop.kind === 'barrel' && prop.hp < 4 && Math.floor(time * 16) % 2 === 0) {
     drawExplosionSprite(ctx, 2, -28, 14, 0.88);
   }
@@ -757,33 +1004,24 @@ export function drawPickup(ctx, it, time) {
   const bob = Math.sin(time * 7 + it.x) * 2.6;
   ctx.translate(Math.round(it.x), Math.round(it.y + bob));
 
-  // Ground shadow beneath floating pickup
   ctx.fillStyle = 'rgba(0,0,0,0.34)';
-  ctx.beginPath();
-  ctx.ellipse(0, -bob, 10, 2.6, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, -bob, 10, 2.6, 0, 0, Math.PI * 2); ctx.fill();
 
   if (it.kind === 'weapon') {
     const m = WEAPON_META[it.weapon] || WEAPON_META.H;
-    // Soft glowing weapon-colored aura
     ctx.save();
     ctx.globalAlpha = 0.24 + Math.sin(time * 10) * 0.1;
     ctx.fillStyle = m.color;
-    ctx.beginPath();
-    ctx.arc(0, -11, 14, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -11, 14, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
-    // NeoGeo riveted steel military badge plaque!
     pxOut(ctx, -12, -22, 24, 22, '#9aa8b8', '#12141c');
-    px(ctx, -11, -21, 22, 2, '#eef6ff'); // top steel bevel
-    px(ctx, -11, -2, 22, 2, '#4a5666'); // bottom bevel
+    px(ctx, -11, -21, 22, 2, '#eef6ff');
+    px(ctx, -11, -2, 22, 2, '#4a5666');
     px(ctx, -9, -19, 18, 16, '#181c28');
-    // 4 tiny corner steel rivets
     px(ctx, -11, -20, 2, 2, '#3a424e'); px(ctx, 9, -20, 2, 2, '#3a424e');
     px(ctx, -11, -3, 2, 2, '#3a424e');  px(ctx, 9, -3, 2, 2, '#3a424e');
 
-    // Traveling specular metallic sheen sweep
     const sweep = ((time * 36 + it.x) % 44) - 16;
     if (sweep > -10 && sweep < 10) {
       ctx.fillStyle = 'rgba(255,255,255,0.22)';
@@ -809,14 +1047,12 @@ export function drawPickup(ctx, it, time) {
     ctx.fillStyle = '#ffe868';
     ctx.fillText('BOMB', 0, -6.5);
   } else if (it.kind === 'meat') {
-    // Classic NeoGeo juicy roast drumstick
     pxOut(ctx, -11, -15, 17, 12, '#be4c24', '#2c0e06');
     px(ctx, -9, -14, 11, 4, '#f49a5c');
     px(ctx, -7, -13, 5, 2, '#ffe0b4');
     pxOut(ctx, 5, -12, 8, 5, '#f8f4e8', '#3c3024');
     pxOut(ctx, 11, -14, 3, 9, '#f8f4e8', '#3c3024');
   } else {
-    // Spinning Golden NeoGeo Medal with crimson ribbon & sparkle
     pxOut(ctx, -4, -22, 8, 6, '#d62828', '#380a0a');
     px(ctx, -1, -21, 2, 5, '#ffe862');
     const spin = Math.max(3, Math.round(Math.abs(Math.cos(time * 8 + it.x)) * 13));
@@ -846,30 +1082,22 @@ export function drawBoss(ctx, boss, time) {
     }
   } else {
     ctx.fillStyle = 'rgba(0,0,0,0.5)';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 80, 8.5, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 0, 80, 8.5, 0, 0, Math.PI * 2); ctx.fill();
     const rumble = Math.sin(time * 18) * 1.2;
     ctx.translate(0, rumble);
     drawSpriteCentered(ctx, boss.missionId === 1 ? 'boss1' : 'boss2', 138, flash, 0, 4);
   }
 
-  // Telegraph Attack Charge Glint (so players can read & dodge Boss special attacks!)
   if (boss.telegraph > 0) {
     const tx = boss.missionId === 3 ? -66 : (boss.missionId === 1 ? -86 : -76);
     const ty = boss.missionId === 3 ? -14 : (boss.missionId === 1 ? -40 : -96);
     const r = 7 + Math.sin(time * 45) * 4;
     ctx.fillStyle = boss.missionId === 3 ? 'rgba(72, 244, 255, 0.85)' : 'rgba(255, 132, 32, 0.88)';
-    ctx.beginPath();
-    ctx.arc(tx, ty, r, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(tx, ty, r, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(tx, ty, r * 0.48, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(tx, ty, r * 0.48, 0, Math.PI * 2); ctx.fill();
   }
 
-  // Fiery battle-damage blasts flickering on heavily damaged boss hull!
   if (hpRatio < 0.6 && Math.floor(time * 9) % 2 === 0) {
     drawExplosionSprite(ctx, -28, -58, 34, 0.85);
   }
@@ -889,9 +1117,7 @@ export function drawExplosionSprite(ctx, x, y, size, alpha = 1) {
     ctx.drawImage(img, Math.round(x - size * 0.5), Math.round(y - size * 0.5), Math.round(size), Math.round(size));
   } else {
     ctx.fillStyle = '#ff8820';
-    ctx.beginPath();
-    ctx.arc(Math.round(x), Math.round(y), size * 0.4, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(Math.round(x), Math.round(y), size * 0.4, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
 }
@@ -906,10 +1132,8 @@ export function renderHeroPortrait(canvas, hero) {
   g.addColorStop(1, '#121824');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
-  // Subtle diagonal tactical stripes
   ctx.fillStyle = 'rgba(255,224,108,0.08)';
   for (let i = -H; i < W; i += 14) ctx.fillRect(i, 0, 5, H);
-  // Hero color top accent strip
   ctx.fillStyle = hero.accent || '#ffe052';
   ctx.fillRect(0, 0, W, 3);
 

@@ -151,6 +151,7 @@ export class MetalSlugGame {
       respawnTimer: 0,
       inTank: false,
       parachuting: false,
+      walkPhase: 0,
     };
 
     // SV-001 Metal Slug Tank parked mid-mission waiting to be boarded!
@@ -447,6 +448,11 @@ export class MetalSlugGame {
     if (inp.left) { p.vx = -speed; p.facing = -1; }
     else if (inp.right) { p.vx = speed; p.facing = 1; }
     else { p.vx = 0; }
+    if (p.onGround && Math.abs(p.vx) > 5) {
+      p.walkPhase = (p.walkPhase || 0) + Math.abs(p.vx) * dt * (p.crouch ? 0.14 : 0.155);
+    } else if (p.onGround) {
+      p.walkPhase = 0;
+    }
 
     // Smooth 8-way aim angle (with diagonal sweep for Heavy Machine Gun!)
     let targetAim = 0;
@@ -801,7 +807,8 @@ export class MetalSlugGame {
       arab:     { hp: 4, w: 18, h: 36, score: 150 },
       shield:   { hp: 10, w: 22, h: 36, score: 250 },
       bazooka:  { hp: 5, w: 20, h: 36, score: 200 },
-      commando: { hp: 7, w: 20, h: 36, score: 300 },
+      commando: { hp: 8, w: 20, h: 36, score: 350 },
+      officer:  { hp: 8, w: 20, h: 36, score: 500 },
       guntruck: { hp: 30, w: 68, h: 38, score: 1000 },
       sarubia:  { hp: 36, w: 56, h: 42, score: 1500 },
       dicokka:  { hp: 48, w: 66, h: 42, score: 2000 },
@@ -814,6 +821,7 @@ export class MetalSlugGame {
       isVehicle: isVeh,
       x: spec.x,
       y: spec.y ?? GROUND_Y,
+      baseY: spec.y ?? GROUND_Y,
       vx: 0,
       vy: 0,
       facing: -1,
@@ -822,9 +830,26 @@ export class MetalSlugGame {
       w: stats.w,
       h: stats.h,
       score: stats.score,
-      fireCd: 0.7 + Math.random() * 1.1,
+      fireCd: 0.75 + Math.random() * 1.0,
+      fireAnim: 0,
+      aimTelegraph: 0,
+      burstLeft: 0,
+      burstCd: 0,
+      crouching: false,
+      crouchTimer: 0,
       hitFlash: 0,
-      alertTimer: 0.55,
+      alertTimer: 0.65,
+      alertJump: isVeh ? 0 : 0.22,
+      shieldShake: 0,
+      flipTimer: 0,
+      flipAngle: 0,
+      flipCd: 1.6 + Math.random() * 1.8,
+      shoutTimer: spec.kind === 'officer' ? 1.1 : 0,
+      shoutText: spec.kind === 'officer' ? 'FIRE!' : '',
+      shoutCd: 3.0,
+      walkPhase: Math.random() * 6,
+      bankAngle: 0,
+      dustCd: 0,
       seed: Math.random() * 10,
       alive: true,
     });
@@ -838,64 +863,209 @@ export class MetalSlugGame {
       if (!e.alive) continue;
       if (e.hitFlash > 0) e.hitFlash -= dt;
       if (e.alertTimer > 0) e.alertTimer -= dt;
+      if (e.alertJump > 0) e.alertJump = Math.max(0, e.alertJump - dt);
+      if (e.fireAnim > 0) e.fireAnim = Math.max(0, e.fireAnim - dt);
+      if (e.aimTelegraph > 0) e.aimTelegraph = Math.max(0, e.aimTelegraph - dt);
+      if (e.shieldShake > 0) e.shieldShake = Math.max(0, e.shieldShake - dt);
+      if (e.shoutTimer > 0) e.shoutTimer = Math.max(0, e.shoutTimer - dt);
+      if (e.dustCd > 0) e.dustCd -= dt;
       e.fireCd -= dt;
 
       const dx = px - e.x;
       const dist = Math.abs(dx);
-      if (e.kind !== 'rshobu') e.facing = dx >= 0 ? 1 : -1;
+      if (e.kind !== 'rshobu' && e.flipTimer <= 0) e.facing = dx >= 0 ? 1 : -1;
 
       if (e.kind === 'rshobu') {
-        // Hovering helicopter sweeps overhead dropping bombs!
         const targetX = Math.max(this.camX + 60, Math.min(this.camX + WORLD_W - 60, px + Math.sin(this.time * 1.4 + e.seed) * 110));
         e.vx = (targetX - e.x) * 1.4;
         e.x += e.vx * dt;
         e.facing = e.vx <= 0 ? -1 : 1;
+        // Authentic nose-down bank angle in flight direction
+        const wantBank = Math.max(-0.22, Math.min(0.22, -Math.abs(e.vx) * 0.0018));
+        e.bankAngle += (wantBank - e.bankAngle) * Math.min(1, dt * 8);
+        if (e.hp < e.maxHp * 0.5 && Math.random() < dt * 10) {
+          this.particles.push({
+            x: e.x + 8, y: e.y - 16, vx: -e.vx * 0.15, vy: -22 - Math.random() * 14,
+            size: 6, color: 'rgba(42, 42, 50, 0.7)', life: 0.5, maxLife: 0.5,
+          });
+        }
         if (e.fireCd <= 0 && dist < 300) {
           e.fireCd = 1.65;
-          // Drop helicopter bomb + angled cannon shot!
+          e.fireAnim = 0.16;
           this.eBullets.push({ kind: 'bomb', x: e.x, y: e.y + 4, vx: e.vx * 0.25, vy: 20, gravity: 240, life: 3.0 });
           const ang = Math.atan2((py - 20) - e.y, px - e.x);
           this.eBullets.push({ kind: 'shot', x: e.x, y: e.y, vx: Math.cos(ang) * 155, vy: Math.sin(ang) * 155, life: 3.0 });
         }
       } else if (e.isVehicle) {
-        // Armored vehicles advance to ideal engagement range
         if (dist > 205) e.vx = e.facing * 42;
         else if (dist < 110) e.vx = -e.facing * 24;
         else e.vx = 0;
         e.x += e.vx * dt;
-        if (e.fireCd <= 0 && dist < 340) {
+        // Diesel exhaust smoke & caterpillar tread dust!
+        if (Math.abs(e.vx) > 10 && e.dustCd <= 0) {
+          e.dustCd = 0.14;
+          this._spawnDust(e.x - e.facing * 24, e.y - 2, 2);
+          this.particles.push({
+            x: e.x - e.facing * 18, y: e.y - 42,
+            vx: -e.facing * 14 + (Math.random() - 0.5) * 10, vy: -26 - Math.random() * 14,
+            size: 5, color: 'rgba(72, 76, 84, 0.62)', life: 0.42, maxLife: 0.42,
+          });
+        }
+        if (e.hp < e.maxHp * 0.5 && Math.random() < dt * 9) {
+          this.particles.push({
+            x: e.x + (Math.random() - 0.5) * 28, y: e.y - 32,
+            vx: (Math.random() - 0.5) * 12, vy: -32,
+            size: 6, color: 'rgba(40, 38, 46, 0.72)', life: 0.52, maxLife: 0.52,
+          });
+        }
+        if (e.burstLeft > 0) {
+          e.burstCd -= dt;
+          if (e.burstCd <= 0) {
+            e.burstLeft--;
+            e.burstCd = 0.16;
+            e.fireAnim = 0.12;
+            this.eBullets.push({ kind: 'shot', x: e.x + e.facing * 24, y: e.y - 36, vx: e.facing * 185, vy: (Math.random() - 0.5) * 10, life: 2.8 });
+          }
+        } else if (e.fireCd <= 0 && dist < 340) {
           if (e.kind === 'sarubia') {
-            e.fireCd = 2.0;
-            this.eBullets.push({ kind: 'roller', x: e.x + e.facing * 26, y: e.y - 16, vx: e.facing * 125, vy: -95, gravity: 380, life: 3.6 });
+            e.fireCd = 2.05;
+            e.fireAnim = 0.2;
+            this.audio.sfx('cannon');
+            this.eBullets.push({ kind: 'roller', x: e.x + e.facing * 26, y: e.y - 18, vx: e.facing * 125, vy: -95, gravity: 380, life: 3.6 });
           } else if (e.kind === 'dicokka') {
             e.fireCd = 2.1;
+            e.fireAnim = 0.22;
             this.audio.sfx('cannon');
             this.eBullets.push({ kind: 'shell', x: e.x + e.facing * 36, y: e.y - 34, vx: e.facing * 195, vy: -22, gravity: 45, life: 3.2 });
+            this._spawnDust(e.x + e.facing * 34, e.y - 34, 4);
           } else {
-            e.fireCd = 1.25;
-            this.eBullets.push({ kind: 'shot', x: e.x + e.facing * 24, y: e.y - 34, vx: e.facing * 180, vy: -8, life: 2.8 });
+            // Guntruck fires crisp 2-round heavy MG burst!
+            e.fireCd = 1.45;
+            e.burstLeft = 2;
+            e.burstCd = 0;
           }
         }
       } else {
-        // Rebel Infantry AI!
-        if (dist > 175 && dist < 380) e.vx = e.facing * (e.kind === 'arab' ? 68 : 48);
-        else if (dist < 62 && e.kind !== 'shield' && e.kind !== 'arab') e.vx = -e.facing * 42;
-        else e.vx = 0;
+        // --- REBEL INFANTRY AI (Articulated Stride, Crouch-Aim, Arab Front-Flip & Officer Rally!) ---
+        if (e.kind === 'arab' && e.flipTimer > 0) {
+          e.flipTimer -= dt;
+          e.flipAngle += dt * 13.5;
+          e.x += e.vx * dt;
+          const t = Math.max(0, Math.min(1, 1 - e.flipTimer / 0.52));
+          e.y = GROUND_Y - Math.sin(t * Math.PI) * 44;
+          if (e.flipTimer <= 0) {
+            e.y = GROUND_Y;
+            e.flipAngle = 0;
+            this._spawnDust(e.x, GROUND_Y - 1, 4);
+          }
+          continue;
+        }
+
+        // Rebel Field Officer periodic squad rally command!
+        if (e.kind === 'officer') {
+          e.shoutCd -= dt;
+          if (e.shoutCd <= 0 && dist < 340) {
+            e.shoutCd = 4.2;
+            e.shoutTimer = 1.25;
+            e.shoutText = Math.random() < 0.5 ? 'FIRE!' : 'CHARGE!';
+            for (const ally of this.enemies) {
+              if (ally.alive && ally !== e && !ally.isVehicle && Math.abs(ally.x - e.x) < 160) {
+                ally.fireCd = Math.min(ally.fireCd, 0.45);
+              }
+            }
+          }
+        }
+
+        // Arabian fighter acrobatic flip-lunge!
+        if (e.kind === 'arab') {
+          e.flipCd -= dt;
+          if (e.flipCd <= 0 && dist > 68 && dist < 240) {
+            e.flipCd = 2.6 + Math.random() * 1.4;
+            e.flipTimer = 0.52;
+            e.flipAngle = 0;
+            e.vx = e.facing * 125;
+            this._spawnDust(e.x, GROUND_Y - 1, 4);
+            continue;
+          }
+        }
+
+        // Periodic crouch-aim stance for Rifleman / Commando / Officer
+        if (e.crouchTimer > 0) {
+          e.crouchTimer -= dt;
+          if (e.crouchTimer <= 0) e.crouching = false;
+        }
+
+        if (e.crouching) {
+          e.vx = 0;
+        } else if (dist > 170 && dist < 380) {
+          e.vx = e.facing * (e.kind === 'arab' ? 74 : (e.kind === 'shield' ? 38 : (e.kind === 'commando' ? 62 : 52)));
+        } else if (dist < 58 && e.kind !== 'shield' && e.kind !== 'arab') {
+          e.vx = -e.facing * 44;
+        } else {
+          e.vx = 0;
+        }
         e.x += e.vx * dt;
 
-        if (e.fireCd <= 0 && dist < 310) {
+        // Distance-driven crisp articulated foot stride + boot dust!
+        if (Math.abs(e.vx) > 6) {
+          e.walkPhase += Math.abs(e.vx) * dt * 0.145;
+          if (e.dustCd <= 0) {
+            e.dustCd = 0.22;
+            this._spawnDust(e.x - e.facing * 4, e.y - 1, 1);
+          }
+        }
+
+        // Readable 0.22s gun-barrel glint telegraph before infantry shots!
+        if (e.fireCd <= 0.22 && e.fireCd > 0 && dist < 310 && e.aimTelegraph <= 0) {
+          e.aimTelegraph = 0.22;
+          if ((e.kind === 'rifleman' || e.kind === 'commando') && Math.abs(e.vx) < 8 && Math.random() < 0.45) {
+            e.crouching = true;
+            e.crouchTimer = 0.95;
+          }
+        }
+
+        // Multi-round bursts (Officer & Commando!)
+        if (e.burstLeft > 0) {
+          e.burstCd -= dt;
+          if (e.burstCd <= 0) {
+            e.burstLeft--;
+            e.burstCd = 0.18;
+            e.fireAnim = 0.13;
+            const sy = e.crouching ? e.y - 16 : e.y - 22;
+            const bKind = e.kind === 'commando' ? 'plasma' : 'shot';
+            this.eBullets.push({ kind: bKind, x: e.x + e.facing * 16, y: sy, vx: e.facing * (e.kind === 'commando' ? 205 : 178), vy: 0, life: 2.7 });
+            this._spawnCasing(e.x, sy, -e.facing);
+          }
+        } else if (e.fireCd <= 0 && dist < 310) {
+          const sy = e.crouching ? e.y - 16 : e.y - 22;
           if (e.kind === 'bazooka') {
-            e.fireCd = 2.1;
-            this.eBullets.push({ kind: 'rocket', x: e.x + e.facing * 14, y: e.y - 26, vx: e.facing * 165, vy: -6, life: 3.0 });
+            e.fireCd = 2.15;
+            e.fireAnim = 0.18;
+            this.eBullets.push({ kind: 'rocket', x: e.x + e.facing * 16, y: e.y - 27, vx: e.facing * 165, vy: -6, life: 3.0 });
+            // RPG rear backblast smoke puff!
+            this._spawnDust(e.x - e.facing * 18, e.y - 26, 4);
           } else if (e.kind === 'arab') {
-            e.fireCd = 1.5;
-            this.eBullets.push({ kind: 'bomb', x: e.x + e.facing * 8, y: e.y - 24, vx: e.facing * 125, vy: -165, gravity: 360, life: 2.8 });
+            e.fireCd = 1.45;
+            e.fireAnim = 0.2;
+            if (dist < 46) {
+              // Close-range curved scimitar slash!
+              if (Math.abs(py - e.y) < 34) this._hitPlayer();
+            } else {
+              this.eBullets.push({ kind: 'bomb', x: e.x + e.facing * 8, y: e.y - 24, vx: e.facing * 125, vy: -165, gravity: 360, life: 2.8 });
+            }
           } else if (e.kind === 'commando') {
-            e.fireCd = 1.35;
-            this.eBullets.push({ kind: 'plasma', x: e.x + e.facing * 14, y: e.y - 20, vx: e.facing * 200, vy: 0, life: 2.6 });
+            e.fireCd = 1.55;
+            e.burstLeft = 2;
+            e.burstCd = 0;
+          } else if (e.kind === 'officer') {
+            e.fireCd = 1.7;
+            e.burstLeft = 2;
+            e.burstCd = 0;
           } else {
             e.fireCd = 1.65 + Math.random() * 0.6;
-            this.eBullets.push({ kind: 'shot', x: e.x + e.facing * 14, y: e.y - 20, vx: e.facing * 162, vy: 0, life: 2.8 });
+            e.fireAnim = 0.13;
+            this.eBullets.push({ kind: 'shot', x: e.x + e.facing * 16, y: sy, vx: e.facing * 162, vy: 0, life: 2.8 });
+            this._spawnCasing(e.x, sy, -e.facing);
           }
         }
       }
@@ -1164,8 +1334,12 @@ export class MetalSlugGame {
             // Shield trooper resists frontal pistol shots!
             const frontalShield = e.kind === 'shield' && (b.vx * e.facing < 0) && (b.kind === 'pistol' || b.kind === 'H');
             this._damageEnemy(e, frontalShield ? b.dmg * 0.35 : b.dmg, b.vx >= 0 ? 1 : -1, b.kind === 'F' || b.kind === 'L', b.kind);
-            this._spawnSparks(b.x, b.y, frontalShield ? '#8ae6ff' : '#ffe868', 4);
-            if (frontalShield) this.audio.sfx('hit_metal');
+            this._spawnSparks(b.x, b.y, frontalShield ? '#8ae6ff' : '#ffe868', frontalShield ? 7 : 4);
+            if (frontalShield) {
+              e.shieldShake = 0.16;
+              this.audio.sfx('hit_metal');
+              if (Math.random() < 0.32) this.addPopup(e.x, e.y - 44, 'CLANG!', '#92e8ff');
+            }
             if (!b.pierce) { b.life = 0; break; }
           }
         }
@@ -1314,15 +1488,16 @@ export class MetalSlugGame {
         this.screenFlash = Math.max(this.screenFlash, 0.35);
         this.shake = Math.max(this.shake, 6.5);
       } else {
-        // Dramatic Metal Slug tumbling knockback corpse!
+        // Dramatic Metal Slug tumbling knockback corpse (uses dedicated Commando & Officer sprites!)
         const spKey = e.kind === 'shield' ? 'enemy_shield'
           : e.kind === 'arab' ? 'enemy_arab'
           : e.kind === 'bazooka' ? 'enemy_bazooka'
+          : e.kind === 'commando' ? 'enemy_commando'
+          : e.kind === 'officer' ? 'enemy_officer'
           : 'enemy_rifle';
         const power = (explosive || srcKind === 'S' || srcKind === 'crush') ? 1.45 : 1.0;
         this.corpses.push({
           spriteKey: spKey,
-          commando: e.kind === 'commando',
           burning: srcKind === 'F',
           x: e.x,
           y: e.y - 4,
@@ -1335,6 +1510,9 @@ export class MetalSlugGame {
           life: 0.85,
           maxLife: 0.85,
         });
+        if (e.kind === 'officer') {
+          this.pickups.push({ kind: Math.random() < 0.65 ? 'coin' : 'bomb', x: e.x, y: e.y - 16, vy: -150, alive: true });
+        }
         if (explosive) {
           this._spawnExplosion(e.x, e.y - e.h * 0.5, 0.95, true);
           this.audio.sfx('explosion');

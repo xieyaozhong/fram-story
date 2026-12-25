@@ -44,16 +44,16 @@ export const MISSIONS = [
       { x: 2120, drop: { kind: 'weapon', weapon: 'H' } },
     ],
     spawns: [
-      // Opening jungle skirmish
+      // Opening jungle skirmish led by Rebel Field Officer!
       { triggerX: 160, enemies: [
-        { kind: 'rifleman', x: 380 }, { kind: 'rifleman', x: 430 }, { kind: 'rifleman', x: 495 },
+        { kind: 'rifleman', x: 380 }, { kind: 'rifleman', x: 435 }, { kind: 'officer', x: 500 },
       ] },
       { triggerX: 400, enemies: [
-        { kind: 'shield', x: 640 }, { kind: 'rifleman', x: 690 }, { kind: 'bazooka', x: 745 },
+        { kind: 'shield', x: 640 }, { kind: 'rifleman', x: 695 }, { kind: 'bazooka', x: 750 },
       ] },
-      // Bridge battle + Helicopter R-Shobu!
+      // Bridge battle + Sarubia Armored Tank & Helicopter R-Shobu!
       { triggerX: 740, lockX: 760, enemies: [
-        { kind: 'rifleman', x: 1030 }, { kind: 'rifleman', x: 1080 },
+        { kind: 'rifleman', x: 1030 }, { kind: 'officer', x: 1085 },
         { kind: 'sarubia', x: 1130 }, { kind: 'rshobu', x: 1060, y: 74 },
       ] },
       // Post-bridge SV-001 Tank Rampage!
@@ -110,7 +110,7 @@ export const MISSIONS = [
         { kind: 'arab', x: 390 }, { kind: 'arab', x: 450 }, { kind: 'bazooka', x: 520 },
       ] },
       { triggerX: 460, enemies: [
-        { kind: 'guntruck', x: 740 }, { kind: 'arab', x: 790 }, { kind: 'shield', x: 840 },
+        { kind: 'guntruck', x: 740 }, { kind: 'arab', x: 790 }, { kind: 'officer', x: 845 },
       ] },
       { triggerX: 800, lockX: 820, enemies: [
         { kind: 'arab', x: 1080 }, { kind: 'sarubia', x: 1150 },
@@ -165,7 +165,7 @@ export const MISSIONS = [
     ],
     spawns: [
       { triggerX: 150, enemies: [
-        { kind: 'commando', x: 390 }, { kind: 'commando', x: 455 }, { kind: 'shield', x: 520 },
+        { kind: 'commando', x: 390 }, { kind: 'commando', x: 455 }, { kind: 'officer', x: 520 },
       ] },
       { triggerX: 480, enemies: [
         { kind: 'commando', x: 750 }, { kind: 'bazooka', x: 810 }, { kind: 'dicokka', x: 890 },
