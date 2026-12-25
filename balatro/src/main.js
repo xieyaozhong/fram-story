@@ -1175,8 +1175,10 @@ async function handlePlayHand() {
   // Render played cards in center area & remaining hand below
   const pa = $('played-area');
   pa.innerHTML = '';
+  // A card this hand turns to stone or cracks open is laid down as it was; it changes when its moment comes.
+  const looksBefore = plan.looksBefore || {};
   run.played.forEach((c) => {
-    const el = buildPlayingCardEl(c);
+    const el = buildPlayingCardEl(looksBefore[c.uid] ? { ...c, ...looksBefore[c.uid] } : c);
     if (!plan.evalResult.scoringIds.has(c.uid)) el.classList.add('non-scoring');
     pa.appendChild(el);
   });
@@ -1211,6 +1213,19 @@ async function handlePlayHand() {
     } else if (ev.kind === 'shatter') {
       audio.play('shatter');
       if (el) { el.classList.add('shattering'); spawnPop(el, ev.text, 'pop-mult'); }
+    } else if (ev.kind === 'card_change') {
+      // Fossil / Geode: swap in the card as it looks now
+      const card = run.played.find((c) => c.uid === ev.uid);
+      let now = el;
+      if (el && card) {
+        now = buildPlayingCardEl(card);
+        if (el.classList.contains('non-scoring')) now.classList.add('non-scoring');
+        el.replaceWith(now);
+        now.classList.add('scoring-hit');
+        setTimeout(() => now.classList.remove('scoring-hit'), 220);
+      }
+      audio.play(card && card.enh === 'stone' && !card.ed ? 'card' : 'retrigger');
+      spawnPop(now, ev.text, 'pop-info');
     } else {
       if (el) {
         el.classList.remove('scoring-hit');

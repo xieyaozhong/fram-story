@@ -416,6 +416,15 @@ export const JOKERS = [
   { id: 'ladder',       name: '步步高升', rarity: 'rare',     cost: 8, bg: '#fff7ed', ac: '#c2410c', ac2: '#0ea5e9', desc: () => '打出的牌型比本回合 <span class="kw-o">上一手更大</span> 時 <span class="kw-x">×2.5 倍率</span>' },
   { id: 'prophet',      name: '先知',     rarity: 'uncommon', cost: 6, bg: '#eef2ff', ac: '#3730a3', ac2: '#f5c23b', desc: (_, run) => `每回合預言一種牌型${run && run.prophetHand ? `（這回合：<span class="kw-o">${HANDS[run.prophetHand].name}</span>）` : ''}；本回合第一次打出它時，該牌型 <span class="kw-p">永久升 1 級</span>` },
   { id: 'parasite',     name: '寄生蟲',   rarity: 'uncommon', cost: 5, bg: '#ecfccb', ac: '#3f6212', ac2: '#a21caf', init: { mult: 0 }, desc: (j) => `每過 1 關吸走 <span class="kw-o">右邊</span> 那張小丑 <span class="kw-g">$1</span> 售價，自己永久 <span class="kw-m">+3 倍率</span>（目前 <span class="kw-m">+${j.state?.mult || 0}</span>）` },
+  // --- Stone build: eight Jokers that live off Stone cards ---
+  { id: 'fossil',         name: '化石',     rarity: 'uncommon', cost: 6, bg: '#292524', ac: '#d6a756', ac2: '#34d399', dark: true, desc: () => '每回合 <span class="kw-o">第一手</span>：打出卻 <span class="kw-o">沒有計分</span> 的牌會變成 <span class="kw-o">石頭牌</span>' },
+  { id: 'pet_rock',       name: '寵物石頭', rarity: 'common',   cost: 5, bg: '#fdf2f8', ac: '#78716c', ac2: '#e11d48', init: { mult: 0 }, desc: (j) => `每張計分的 <span class="kw-o">石頭牌</span> 使此牌永久 <span class="kw-m">+1 倍率</span>（目前 <span class="kw-m">+${j.state?.mult ?? 0}</span>）` },
+  { id: 'golem',          name: '石魔像',   rarity: 'uncommon', cost: 7, bg: '#1c1917', ac: '#a8a29e', ac2: '#f97316', dark: true, desc: () => '每張計分的 <span class="kw-o">石頭牌</span> 給予 <span class="kw-x">×1.25 倍率</span>' },
+  { id: 'moai',           name: '摩艾',     rarity: 'rare',     cost: 8, bg: '#fed7aa', ac: '#57534e', ac2: '#0d9488', desc: () => '每張留在手中的 <span class="kw-o">石頭牌</span> 給予 <span class="kw-x">×1.35 倍率</span>' },
+  { id: 'stonehenge',     name: '巨石陣',   rarity: 'rare',     cost: 8, bg: '#1e1b4b', ac: '#a8a29e', ac2: '#fbbf24', dark: true, desc: () => '<span class="kw-o">石頭牌</span> 彼此算作 <span class="kw-o">同一種點數</span>，可以湊成對子、三條、葫蘆、四條、五條（仍然沒有花色，也排不進順子）' },
+  { id: 'geode',          name: '晶洞',     rarity: 'uncommon', cost: 6, bg: '#2e1065', ac: '#c084fc', ac2: '#f5d0fe', dark: true, desc: () => '計分的 <span class="kw-o">石頭牌</span> 有 <span class="kw-o">1/5 機率</span> 裂出水晶，永久獲得隨機版本（<span class="kw-p">閃卡／全息／多彩</span>）' },
+  { id: 'skipping_stone', name: '打水漂',   rarity: 'uncommon', cost: 6, bg: '#e0f2fe', ac: '#0369a1', ac2: '#f59e0b', desc: () => '計分的 <span class="kw-o">石頭牌</span> 額外 <span class="kw-o">重新觸發 1 次</span>' },
+  { id: 'sisyphus',       name: '薛西弗斯', rarity: 'rare',     cost: 8, bg: '#431407', ac: '#fb923c', ac2: '#fde047', dark: true, desc: () => '打出的 <span class="kw-o">石頭牌</span> 不進棄牌堆，而是 <span class="kw-o">滾回牌堆頂</span>，補牌時馬上又抽到' },
 ];
 export const JOKER_MAP = Object.fromEntries(JOKERS.map(j => [j.id, j]));
 
@@ -612,7 +621,7 @@ export const EVENTS = [
 ];
 export const EVENT_MAP = Object.fromEntries(EVENTS.map((e) => [e.id, e]));
 
-// ===== Builds: ten play styles a run can be built around =====
+// ===== Builds: the play styles a run can be built around =====
 // core = Jokers that define the style, support = Jokers that feed it. Used by the build guide,
 // the Joker codex filter and the shop's "fits your build" hint.
 export const BUILDS = [
@@ -646,6 +655,8 @@ export const BUILDS = [
     core: ['loyalty', 'selzer', 'trousers', 'regular', 'beat', 'snowball', 'echo_chamber', 'jenga', 'yo_yo'], support: ['card_sharp', 'obelisk', 'runner', 'acrobat', 'ice_cream', 'popcorn', 'sprout', 'black_cat', 'sundial', 'chain_letter'], tip: '藍色牌組每回合多一手，集點卡轉得更快；氣泡水配重新觸發的小丑牌最划算。' },
   { id: 'hands', name: '牌型流', color: '#64748b', how: '認定一種牌型打到底：同一種牌型的籌碼、倍率和乘法小丑可以一路疊上去。',
     core: ['wily', 'clever', 'devious', 'todo', 'topple', 'magnet', 'staircase', 'symphony', 'ladder'], support: ['jolly', 'zany', 'mad', 'crazy', 'droll', 'sly', 'crafty', 'duo', 'trio', 'family', 'order', 'tribe', 'supernova', 'prophet'], tip: '用星球牌把那一種牌型升級，再配備用長褲或超新星，同一手牌越打越重。' },
+  { id: 'stone', name: '石頭流', color: '#78716c', how: '把牌一張張變成石頭：沒有點數、沒有花色，但打出去一定計分——再讓石頭自己長出倍率。',
+    core: ['marble', 'stone_joker', 'fossil', 'pet_rock', 'golem', 'moai', 'stonehenge', 'geode', 'skipping_stone', 'sisyphus'], support: ['hiker', 'mime', 'dice', 'dna', 'juggler'], tip: '高塔塔羅牌能把任何一張牌變成石頭牌。打出去的走石魔像和打水漂，留在手上的走摩艾和默劇演員；有了巨石陣，五張石頭就是五條。' },
 ];
 export const BUILD_MAP = Object.fromEntries(BUILDS.map((b) => [b.id, b]));
 // Joker id -> builds it belongs to (core first).

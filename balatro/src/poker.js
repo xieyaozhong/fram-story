@@ -65,12 +65,12 @@ function findStraight(cards, needed) {
 }
 
 export function evaluateHand(allCards, opts = {}) {
-  const { fourFingers = false } = opts;
+  const { fourFingers = false, stoneRank = false } = opts;
   if (!allCards || allCards.length === 0) return null;
   const needed = fourFingers ? 4 : 5;
   // Stone cards never help form a hand, but every played Stone card scores.
   const cards = allCards.filter((c) => !isStone(c));
-  if (cards.length === 0) {
+  if (cards.length === 0 && !stoneRank) {
     return {
       id: 'high_card', info: HANDS.high_card,
       scoringIds: new Set(allCards.map((c) => c.uid)), scoringCards: [...allCards],
@@ -78,12 +78,15 @@ export function evaluateHand(allCards, opts = {}) {
     };
   }
 
+  // Stonehenge (stoneRank): Stone cards match each other like one more rank, below the 2.
+  // They still have no suit and no place in a straight.
+  const rankOf = (c) => (isStone(c) ? 0 : c.rank);
   const groups = new Map();
-  for (const c of cards) {
-    if (!groups.has(c.rank)) groups.set(c.rank, []);
-    groups.get(c.rank).push(c);
+  for (const c of stoneRank ? allCards : cards) {
+    if (!groups.has(rankOf(c))) groups.set(rankOf(c), []);
+    groups.get(rankOf(c)).push(c);
   }
-  const sortedGroups = [...groups.values()].sort((a, b) => b.length - a.length || b[0].rank - a[0].rank);
+  const sortedGroups = [...groups.values()].sort((a, b) => b.length - a.length || rankOf(b[0]) - rankOf(a[0]));
   const counts = sortedGroups.map((g) => g.length);
 
   const flushCards = findFlush(cards, needed);
@@ -137,7 +140,7 @@ export function evaluateHand(allCards, opts = {}) {
   } else if (counts[0] === 2 && counts[1] === 2) {
     handId = 'two_pair';
     const set = new Set([...sortedGroups[0], ...sortedGroups[1]]);
-    scoring = cards.filter((c) => set.has(c));
+    scoring = allCards.filter((c) => set.has(c));
   } else if (counts[0] === 2) {
     handId = 'pair';
     scoring = [...sortedGroups[0]];
@@ -145,7 +148,7 @@ export function evaluateHand(allCards, opts = {}) {
     handId = 'high_card';
     let best = cards[0];
     for (const c of cards) if (c.rank > best.rank) best = c;
-    scoring = [best];
+    scoring = best ? [best] : [];
   }
 
   if (cards.length !== allCards.length) {

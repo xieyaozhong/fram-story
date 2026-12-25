@@ -245,7 +245,7 @@ export class BalatroRun {
     if (!card || this.phase !== 'play') return null;
     if (boss === 'head') return card.uid === this.headKeyUid ? '🔑' : null;
     if (boss === 'puppet') return card.uid === this.puppetUid ? '🧵' : null;
-    if (boss === 'spider') return (this.stuckUids || []).includes(card.uid) ? '🕸' : null;
+    if (boss === 'spider') return this.isStuck(card.uid) ? '🕸' : null;
     if (boss === 'hook') return this._hookTargets(this.hand.filter((c) => !this.selectedUids.includes(c.uid))).includes(card) ? '🪝' : null;
     return null;
   }
@@ -299,6 +299,8 @@ export class BalatroRun {
   _rollCraps() { this.crapsFace = 1 + Math.floor(Math.random() * 6); return this.crapsFace; }
   crapsFactor(face = this.crapsFace) { return [1, 0.5, 0.5, 0.75, 1, 1.25, 2][face] || 1; }
   hasJoker(id) { return this.jokers.some((j) => j.id === id && !this.isJokerDisabled(j)); }
+  // How hands are read right now: Four Fingers shortens straights and flushes, Stonehenge gives Stone cards a rank of their own.
+  _evalOpts() { return { fourFingers: this.hasJoker('four_fingers'), stoneRank: this.hasJoker('stonehenge') }; }
   countJoker(id) { return this.jokers.filter((j) => j.id === id && !this.isJokerDisabled(j)).length; }
 
   // Active Boss id for the round in play, or null (not a Boss round / tamed / knocked out).
@@ -740,7 +742,11 @@ export class BalatroRun {
   dominoLinks(rank) {
     return (this.dominoRanks || []).some((r) => { const d = Math.abs(r - rank); return d <= 1 || d === 12; });
   }
-  isStuck(uid) { return this.bossId() === 'spider' && (this.stuckUids || []).includes(uid); }
+  // A web never holds the whole hand: when every card left is stuck (say the free ones were just destroyed), none of them is.
+  isStuck(uid) {
+    const st = this.stuckUids || [];
+    return this.bossId() === 'spider' && st.includes(uid) && this.hand.some((c) => !st.includes(c.uid));
+  }
   getSelectedCards(source = this.hand) {
     // Preserve left-to-right visual order from hand
     const set = new Set(this.selectedUids);
@@ -751,7 +757,7 @@ export class BalatroRun {
     const sel = this.getSelectedCards();
     if (sel.length === 0) return null;
     if (sel.some((c) => this.isFaceDown(c))) return { hidden: true };
-    const ev = evaluateHand(sel, { fourFingers: this.hasJoker('four_fingers') });
+    const ev = evaluateHand(sel, this._evalOpts());
     if (!ev) return null;
     const st = this.getHandStats(ev.id);
     if (this.bossId() === 'flint') {
@@ -873,7 +879,7 @@ export class BalatroRun {
         events.push({ kind: 'joker_info', uid: j.uid, text: '+$5' });
       }
       if (j.id === 'burnt' && firstDiscard) {
-        const dev = evaluateHand(sel, { fourFingers: this.hasJoker('four_fingers') });
+        const dev = evaluateHand(sel, this._evalOpts());
         if (dev) {
           this.handLevels[dev.id] = (this.handLevels[dev.id] || 1) + 1;
           events.push({ kind: 'joker_info', uid: j.uid, text: `${HANDS[dev.id].name} Lv.${this.handLevels[dev.id]}` });
@@ -925,7 +931,7 @@ export class BalatroRun {
     const isFinalHand = this.handsLeft === 0;
     const events = [];
 
-    const ev = evaluateHand(played, { fourFingers: this.hasJoker('four_fingers') });
+    const ev = evaluateHand(played, this._evalOpts());
     this.lastHandId = ev.id;
     // Splash: every played card scores, whether or not it is part of the hand
     if (this.jokers.some((j) => j.id === 'splash' && !this.isJokerDisabled(j))) {
@@ -1039,6 +1045,7 @@ export class BalatroRun {
     }
     const startChips = chips, startMult = mult;
     const rule = this.stageRuleId();
+    const looksBefore = {}; // uid -> { enh } or { ed }: what a played card looked like before this hand changed it
 
     if (blockMsg) {
       events.push({ kind: 'banner', text: blockMsg, chips: 0, mult: 0 });
@@ -1188,6 +1195,7 @@ export class BalatroRun {
       const mimeCount = countEff('mime');
       const selzerCount = countEff('selzer');
       const toppleCount = ev.contains.straight ? countEff('topple') : 0;
+      const skipCount = countEff('skipping_stone');
       const discoHits = {};
 
       // DNA: a lone card played as the round's first hand is cloned into the deck and the hand
@@ -1225,7 +1233,8 @@ export class BalatroRun {
           + (isFaceCard(c) ? sockCount : 0)
           + duskCount + phantomCount
           + (rule === 'mirror' && sIdx === 0 ? 1 : 0)
-          + selzerCount + toppleCount;
+          + selzerCount + toppleCount
+          + (stone ? skipCount : 0);
         for (let rep = 0; rep < reps; rep++) {
           if (rep > 0) events.push({ kind: 'retrigger', target: 'card', uid: c.uid, text: '再次觸發！', chips, mult });
           const baseC = (stone ? 50 : (RANK_CHIPS[c.rank] || 0)) + (c.extraChips || 0);
@@ -1338,6 +1347,20 @@ export class BalatroRun {
               mult = +(mult * 1.5).toFixed(2);
               events.push({ kind: 'xmult', target: 'joker', uid: j.uid, text: '×1.5', chips, mult });
             }
+            if (eff.id === 'golem' && stone) {
+              mult = +(mult * 1.25).toFixed(2);
+              events.push({ kind: 'xmult', target: 'joker', uid: j.uid, text: '×1.25', chips, mult });
+            }
+            if (j.id === 'pet_rock' && stone) {
+              j.state.mult = (j.state.mult || 0) + 1;
+              events.push({ kind: 'joker_info', uid: j.uid, text: '+1 倍率' });
+            }
+            if (eff.id === 'geode' && stone && !c.ed && this.luck(1 / 5)) {
+              if (!(c.uid in looksBefore)) looksBefore[c.uid] = { ed: null };
+              c.ed = pick(RANDOM_EDITIONS);
+              events.push({ kind: 'card_change', uid: c.uid, text: `裂出${EDITIONS[c.ed].name}！` });
+              events.push({ kind: 'joker_info', uid: j.uid, text: '水晶！' });
+            }
             if (j.id === 'beehive' && rk === 6) {
               j.state.chips = (j.state.chips || 0) + 6;
               events.push({ kind: 'joker_info', uid: j.uid, text: '+6 籌碼' });
@@ -1381,6 +1404,10 @@ export class BalatroRun {
             if (eff.id === 'baron' && hc.rank === 13 && !isStone(hc)) {
               mult = +(mult * 1.5).toFixed(2);
               events.push({ kind: 'xmult', target: 'joker', uid: j.uid, text: '×1.5', chips, mult });
+            }
+            if (eff.id === 'moai' && isStone(hc)) {
+              mult = +(mult * 1.35).toFixed(2);
+              events.push({ kind: 'xmult', target: 'joker', uid: j.uid, text: '×1.35', chips, mult });
             }
             if (eff.id === 'reserved' && isFaceCard(hc) && this.luck(0.5)) {
               this.money += 1;
@@ -1573,6 +1600,7 @@ export class BalatroRun {
             case 'vampire': mulM(eff.state?.xmult || 1); break;
             case 'ladder': { const u = this.usedHandsThisRound; if (u.length >= 2 && HAND_ORDER.indexOf(u[u.length - 1]) < HAND_ORDER.indexOf(u[u.length - 2])) mulM(2.5); break; }
             case 'parasite': addM(eff.state?.mult || 0); break;
+            case 'pet_rock': addM(eff.state?.mult || 0); break;
             case 'matador':
               if (isBossRound) {
                 this.money += 3;
@@ -1592,6 +1620,21 @@ export class BalatroRun {
         mult = +(mult * 1.5).toFixed(2);
         events.push({ kind: 'xmult', text: '孤注一擲 ×1.5', chips, mult });
       }
+
+      // Fossil: what was played in the round's first hand and left out of the scoring turns to stone
+      const fossil = firstHand ? this.jokers.find((j) => j.id === 'fossil' && !off(j)) : null;
+      if (fossil) {
+        const turned = played.filter((c) => !ev.scoringIds.has(c.uid) && !isStone(c));
+        for (const c of turned) {
+          looksBefore[c.uid] = { enh: c.enh };
+          c.enh = 'stone';
+          events.push({ kind: 'card_change', uid: c.uid, text: '石化！' });
+        }
+        if (turned.length) events.push({ kind: 'joker_info', uid: fossil.uid, text: `石化 ${turned.length} 張` });
+      }
+      // Sisyphus: say so now, the stones roll back when the hand is cleared away
+      const rolling = played.filter((c) => isStone(c) && !glassBrokenUids.has(c.uid)).length;
+      if (rolling) for (const j of this.jokers) if (j.id === 'sisyphus' && !off(j)) { events.push({ kind: 'joker_info', uid: j.uid, text: `${rolling} 顆滾回牌堆頂` }); break; }
 
       // Glass shatter events
       for (const uid of glassBrokenUids) {
@@ -1724,6 +1767,7 @@ export class BalatroRun {
       finalMult: mult,
       handTotal,
       events,
+      looksBefore,
     };
   }
 
@@ -1732,9 +1776,11 @@ export class BalatroRun {
     const broken = this._pendingBrokenUids instanceof Set ? this._pendingBrokenUids : new Set();
     const boomerangs = this.jokers.filter((j) => j.id === 'boomerang' && !this.isJokerDisabled(j)).length;
     const caught = [];
+    const uphill = this.hasJoker('sisyphus');
     for (const c of this.played) {
       if (broken.has(c.uid)) continue;
-      if (boomerangs && this.luck(Math.min(1, boomerangs / 4))) { this.hand.push(c); caught.push(c); }
+      if (uphill && isStone(c)) this.drawPile.push(c); // Sisyphus: back on top of the pile, to be drawn again
+      else if (boomerangs && this.luck(Math.min(1, boomerangs / 4))) { this.hand.push(c); caught.push(c); }
       else this.discardPile.push(c);
     }
     this.played = [];
@@ -2350,6 +2396,7 @@ export class BalatroRun {
     if (this.phase === 'play') {
       this.selectedUids = this.selectedUids.filter((u) => this.hand.some((c) => c.uid === u));
       if (this._checkOutOfCards()) return { ...res, outcome: 'gameover' };
+      this._refreshBossMarks(); // the hand may have changed under a Boss's marks
       this._ensureForced();
     }
     this.save();

@@ -15,6 +15,7 @@ const sheets = {
   "jokers-8": "detective umbrella lighthouse trophy chameleon yinyang lantern reflection beat snowball sprout piggy pawn_ticket roulette abacus topple beehive sculptor gravekeeper candle",
   "jokers-9": "echo_chamber pinata time_capsule magnet curtain_call paper_crane blackjack black_cat shapeshifter stamp_album vending disco boomerang chain_letter hot_potato jack_box sundial tightrope last_will gacha",
   "jokers-10": "jenga cuckoo loan_shark odd_one staircase gambler_fallacy symphony understudy hydra magnifier yo_yo lottery stock butterfly nesting_doll compass vampire ladder prophet parasite",
+  "jokers-11": "fossil pet_rock golem moai stonehenge geode skipping_stone sisyphus",
   "court": "S14 H14 C14 D14 S11 H11 C11 D11 S12 H12 C12 D12 S13 H13 C13 D13",
   "arcana": "magician empress emperor hierophant lovers chariot justice hermit wheel strength hanged death temperance devil priestess star moon sun world fool tower judgement",
   "spectral": "talisman deja_vu trance medium aura cryptid familiar grim sigil immolate wraith ectoplasm hex black_hole soul",
