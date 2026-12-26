@@ -268,6 +268,18 @@ export class MetalSlugAudio {
         this.playNoise(0.18, 1600, 'bandpass', 0.36);
         this.playTone(280, 0.16, 'sawtooth', 0.2, 0, 640);
         break;
+      case 'chute_cut': // Parachute shroud-line snap & billowing fabric rip!
+        this.playNoise(0.16, 2200, 'bandpass', 0.34);
+        this.playTone(540, 0.08, 'triangle', 0.16, 0, 190);
+        break;
+      case 'item_bounce': // Classic subtle NeoGeo item ground bounce clink!
+        this.playTone(520, 0.045, 'triangle', 0.11, 0, 310);
+        break;
+      case 'food_eat': // Crunchy juicy arcade food bite chime!
+        this.playNoise(0.06, 1800, 'bandpass', 0.2);
+        this.playTone(440, 0.06, 'square', 0.16, 0, 660);
+        this.playTone(660, 0.08, 'square', 0.16, 0.055, 880);
+        break;
       case 'enemy_ko':
         this.playTone(380, 0.14, 'sawtooth', 0.18, 0, 120);
         break;

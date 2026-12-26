@@ -1081,6 +1081,25 @@ for (const m of MISSIONS) {
   const isSpace = !!m.spaceMode;
   const weapons = ['H', 'S', 'R', 'F', 'L', 'C', 'I', 'D', 'G'];
   const pickW = (n) => weapons[(m.id * 3 + n) % weapons.length];
+  const foods = ['meat', 'canned', 'burger', 'fish', 'banana', 'apple'];
+  const pickFood = (n) => foods[(m.id + n) % foods.length];
+  const treasures = [
+    { kind: 'treasure', item: 'piggy' },
+    { kind: 'treasure', item: 'bear' },
+    { kind: 'treasure', item: 'gem' },
+    { kind: 'treasure', item: 'ring' },
+    { kind: 'medal' },
+    { kind: 'treasure', item: 'idol' },
+  ];
+  const pickTr = (n) => treasures[(m.id * 2 + n) % treasures.length];
+
+  // Scripted Red-White Parachute Air-Drop Supply Deliveries throughout every ground mission!
+  m.airdrops = isSpace ? [] : [
+    { triggerX: 95, x: 255, drop: { kind: 'weapon', weapon: m.id === 1 ? 'H' : pickW(0) } },
+    { triggerX: 880, x: 1090, drop: { kind: m.id % 2 === 0 ? 'gas' : 'ammo' } },
+    { triggerX: flow.chase.startX + 320, x: flow.chase.startX + 540, drop: { kind: 'weapon', weapon: pickW(2) } },
+    { triggerX: bossZoneX - 260, x: bossZoneX - 48, drop: { kind: 'gas' } },
+  ];
 
   if (!isSpace) {
     m.platforms.push(
@@ -1098,28 +1117,33 @@ for (const m of MISSIONS) {
     { kind: 'crate', x: z2Start + 160, y: isSpace ? 130 : undefined, drop: { kind: 'weapon', weapon: pickW(1) } },
     { kind: 'barrel', x: z2Start + 460, y: isSpace ? 160 : undefined },
     { kind: 'sandbag', x: z2Start + 720, y: isSpace ? 110 : undefined },
-    { kind: 'crate', x: z2Start + 1040, y: isSpace ? 140 : undefined, drop: { kind: 'meat' } },
+    { kind: 'crate', x: z2Start + 1040, y: isSpace ? 140 : undefined, drop: { kind: pickFood(1) } },
     { kind: 'barrel', x: z2Start + 1320, y: isSpace ? 120 : undefined },
     { kind: 'tower', x: z2Start + 1580, y: isSpace ? 150 : undefined, drop: { kind: 'weapon', weapon: pickW(2) } },
-    { kind: 'crate', x: z2Start + 1920, y: isSpace ? 130 : undefined, drop: { kind: 'treasure', item: 'piggy' } },
-    { kind: 'crate', x: bossZoneX - 90, y: isSpace ? 125 : undefined, drop: { kind: 'weapon', weapon: pickW(3) } },
+    { kind: 'crate', x: z2Start + 1920, y: isSpace ? 130 : undefined, drop: pickTr(1) },
+    { kind: 'crate', x: bossZoneX - 90, y: isSpace ? 125 : undefined, drop: { kind: 'ammo' } },
   );
 
   m.pows.push(
     { x: z2Start + 320, y: isSpace ? 125 : undefined, drop: { kind: 'weapon', weapon: pickW(4) } },
     { x: z2Start + 1120, y: isSpace ? 150 : undefined, drop: { kind: 'bomb' } },
-    { x: z2Start + 1780, y: isSpace ? 120 : undefined, drop: { kind: 'meat' } },
+    { x: z2Start + 1780, y: isSpace ? 120 : undefined, drop: { kind: pickFood(2) } },
     { x: bossZoneX - 150, y: isSpace ? 140 : undefined, drop: { kind: 'weapon', weapon: 'H' } },
   );
 
   if (m.secrets) {
     m.secrets.push(
-      { x: z2Start + 960, y: isSpace ? 90 : 114, drop: { kind: 'treasure', item: 'ring' }, label: '二區隱藏寶石！' },
-      { x: bossZoneX + 120, y: isSpace ? 86 : 108, drop: { kind: 'weapon', weapon: 'L' }, label: '魔王戰場秘密補給！' },
+      { x: z2Start + 960, y: isSpace ? 90 : 114, drop: pickTr(3), label: '二區隱藏寶物！' },
+      { x: bossZoneX + 120, y: isSpace ? 86 : 108, drop: { kind: 'treasure', item: 'idol' }, label: '魔王戰場黃金雕像！' },
     );
   }
 
-  // Add 4 dynamic Zone 2 & Chase-sequence ambush waves leading seamlessly up to the Boss Arena!
+  // Enrich Zone 1 early crates with classic Metal Slug food variety (canned rations / fish / banana / burger)!
+  if (!isSpace && m.props.length > 5 && m.props[5].drop?.kind === 'meat') {
+    m.props[5].drop = { kind: pickFood(3) };
+  }
+
+  // Add 4 dynamic Zone 2 & Chase-sequence ambush waves (including Rebel Paratroopers!) leading seamlessly up to the Boss Arena!
   const pool = flow.z2Enemies;
   const pickE = (n) => pool[n % pool.length];
   const z2Waves = [
@@ -1127,29 +1151,33 @@ for (const m of MISSIONS) {
       triggerX: z2Start + 60,
       enemies: isSpace
         ? [{ kind: 'mars', x: z2Start + 340, y: 86 }, { kind: 'mars', x: z2Start + 400, y: 168 }, { kind: 'rshobu', x: z2Start + 460, y: 120 }]
-        : [{ kind: pickE(0), x: z2Start + 340 }, { kind: pickE(1), x: z2Start + 410 }, { kind: pickE(2), x: z2Start + 480 }],
+        : [{ kind: pickE(0), x: z2Start + 340 }, { kind: pickE(1), x: z2Start + 410, parachuting: true }, { kind: pickE(2), x: z2Start + 480 }],
     },
     {
       triggerX: flow.chase.startX + 140,
       enemies: isSpace
         ? [{ kind: 'mars', x: flow.chase.startX + 420, y: 92 }, { kind: 'rshobu', x: flow.chase.startX + 490, y: 156 }, { kind: 'mars', x: flow.chase.startX + 550, y: 122 }]
-        : [{ kind: pickE(0), x: flow.chase.startX + 410 }, { kind: pickE(1), x: flow.chase.startX + 470 }, { kind: pickE(3), x: flow.chase.startX + 540 }],
+        : [{ kind: pickE(0), x: flow.chase.startX + 410, parachuting: true }, { kind: pickE(1), x: flow.chase.startX + 470 }, { kind: pickE(3), x: flow.chase.startX + 540 }],
     },
     {
       triggerX: flow.chase.startX + 760,
       enemies: isSpace
         ? [{ kind: 'mars', x: flow.chase.startX + 1040, y: 82 }, { kind: 'mars', x: flow.chase.startX + 1110, y: 184 }, { kind: 'rshobu', x: flow.chase.startX + 1180, y: 126 }]
-        : [{ kind: pickE(1), x: flow.chase.startX + 1030 }, { kind: pickE(2), x: flow.chase.startX + 1095 }, { kind: pickE(4), x: flow.chase.startX + 1165 }],
+        : [{ kind: pickE(1), x: flow.chase.startX + 1030 }, { kind: pickE(2), x: flow.chase.startX + 1095, parachuting: true }, { kind: pickE(4), x: flow.chase.startX + 1165 }],
     },
     {
       triggerX: flow.chase.endX + 40,
       lockX: flow.chase.endX + 60,
       enemies: isSpace
         ? [{ kind: 'mars', x: flow.chase.endX + 330, y: 80 }, { kind: 'mars', x: flow.chase.endX + 390, y: 145 }, { kind: 'rshobu', x: flow.chase.endX + 430, y: 100 }, { kind: 'rshobu', x: flow.chase.endX + 480, y: 185 }]
-        : [{ kind: pickE(0), x: flow.chase.endX + 330 }, { kind: pickE(2), x: flow.chase.endX + 390 }, { kind: pickE(3), x: flow.chase.endX + 450 }, { kind: 'rshobu', x: flow.chase.endX + 410, y: 68 }],
+        : [{ kind: pickE(0), x: flow.chase.endX + 330 }, { kind: pickE(2), x: flow.chase.endX + 390, parachuting: true }, { kind: pickE(3), x: flow.chase.endX + 450 }, { kind: 'rshobu', x: flow.chase.endX + 410, y: 68 }],
     },
   ];
   // Remove any old late spawn waves past z2Start to avoid duplicates, then append full Zone 2 waves!
   m.spawns = m.spawns.filter((w) => w.triggerX < oldLen - 400);
+  // Add an iconic Rebel Paratrooper drop into early Wave 2 on ground missions!
+  if (!isSpace && m.spawns[1]?.enemies && !m.spawns[1].enemies.some((e) => e.parachuting)) {
+    m.spawns[1].enemies.push({ kind: m.id >= 7 ? pickE(0) : 'rifleman', x: (m.spawns[1].enemies[0]?.x || 650) + 45, parachuting: true });
+  }
   m.spawns.push(...z2Waves);
 }

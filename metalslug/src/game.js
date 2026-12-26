@@ -4,9 +4,9 @@
 
 import {
   HERO_ROSTER, WEAPON_META,
-  drawMissionBackground, drawBossArena, drawCampfire, drawBridgeScorch, drawSecretGlint, drawGroundTrack, drawMotionTrail, drawPursuer, drawPlatform, drawHero, drawMetalSlug, drawPOW, drawHyakutaro, drawRumi, drawEnemy, drawCorpse, drawDebris, drawProp, drawPickup, drawBoss, drawExplosionSprite,
-} from './sprites.js?v=motion4';
-import { WORLD_W, WORLD_H, GROUND_Y, MISSIONS, POW_CALLSIGNS } from './levels.js?v=motion4';
+  drawMissionBackground, drawBossArena, drawCampfire, drawBridgeScorch, drawSecretGlint, drawCollapsedChute, drawGroundTrack, drawMotionTrail, drawPursuer, drawPlatform, drawHero, drawMetalSlug, drawPOW, drawHyakutaro, drawRumi, drawEnemy, drawCorpse, drawDebris, drawProp, drawPickup, drawBoss, drawExplosionSprite,
+} from './sprites.js?v=chute5';
+import { WORLD_W, WORLD_H, GROUND_Y, MISSIONS, POW_CALLSIGNS } from './levels.js?v=chute5';
 
 const GRAVITY = 720;
 
@@ -54,6 +54,9 @@ export class MetalSlugGame {
     this.rumiSpawned = false;
     this.secrets = [];
     this.bridgeFires = [];
+    this.chutes = [];
+    this.airdrops = [];
+    this.bossDropCd = 16;
     this.groundTracks = [];
     this.motionTrails = [];
     this.activeZoneIdx = 0;
@@ -157,6 +160,9 @@ export class MetalSlugGame {
     this.rumi = null;
     this.rumiSpawned = false;
     this.bridgeFires = [];
+    this.chutes = [];
+    this.airdrops = (this.mission.airdrops || []).map((a) => ({ ...a, spawned: false }));
+    this.bossDropCd = 15;
     this.groundTracks = [];
     this.motionTrails = [];
     this.activeZoneIdx = 0;
@@ -188,11 +194,11 @@ export class MetalSlugGame {
     this.player = {
       hero: this.hero,
       x: isSpace ? 92 : 74,
-      y: isSpace ? WORLD_H * 0.5 : GROUND_Y,
+      y: isSpace ? WORLD_H * 0.5 : GROUND_Y - 122,
       vx: 0,
-      vy: 0,
+      vy: isSpace ? 0 : 46,
       facing: 1,
-      onGround: !isSpace,
+      onGround: false,
       crouch: false,
       aimAngle: 0,
       weapon: idx === 0 ? this.hero.startWeapon : prevWeapon,
@@ -208,11 +214,11 @@ export class MetalSlugGame {
       backbreakerTimer: 0,
       toughShield: !!this.hero.toughShield,
       shieldFlash: 0,
-      invuln: 2.0,
+      invuln: 2.2,
       alive: true,
       respawnTimer: 0,
       inTank: isSpace,
-      parachuting: false,
+      parachuting: !isSpace,
       walkPhase: 0,
       trackCd: 0,
       trailCd: 0,
@@ -353,6 +359,48 @@ export class MetalSlugGame {
       life: spec.life ?? 0.22,
       maxLife: spec.life ?? 0.22,
       ...spec,
+    });
+  }
+
+  // Authentic NeoGeo Detached / Collapsing / Shot-Off Parachute Canopy!
+  _detachChute(x, y, theme = 'hero', radius = 24, cut = false) {
+    if (this.chutes.length > 24) this.chutes.shift();
+    this.chutes.push({
+      x,
+      y,
+      theme,
+      radius,
+      cut,
+      vx: cut ? ((Math.random() - 0.5) * 32 - 14) : (-16 + (Math.random() - 0.5) * 14),
+      vy: cut ? -34 : 38,
+      tilt: (Math.random() - 0.5) * 0.28,
+      rot: 0,
+      vrot: cut ? ((Math.random() < 0.5 ? -1 : 1) * 1.4) : 0,
+      life: cut ? 0.95 : 1.05,
+      maxLife: cut ? 0.95 : 1.05,
+    });
+    if (cut) {
+      this._spawnDebris(x, y + 12, 'rope', 4);
+      this.audio.sfx('chute_cut');
+    }
+  }
+
+  // Unified Original Metal Slug Item Drop Spawner (2-Bounce Arc OR Red-White Parachute Airdrop!)
+  _spawnPickup(spec) {
+    const isChute = !!spec.parachuting && !this.mission?.spaceMode;
+    this.pickups.push({
+      ...spec,
+      x: spec.x,
+      y: isChute ? (spec.y ?? 28) : (spec.y ?? GROUND_Y - 16),
+      vx: isChute ? 0 : (spec.vx ?? ((Math.random() - 0.5) * 62)),
+      vy: isChute ? 32 : (spec.vy ?? -165),
+      parachuting: isChute,
+      bounces: isChute ? 1 : 2,
+      onGround: false,
+      chuteFlash: 0,
+      seed: Math.random() * 10,
+      life: 32,
+      alive: true,
     });
   }
 
@@ -878,12 +926,16 @@ export class MetalSlugGame {
       }
     }
 
-    // Physics & jump-through platforms (with iconic gentle parachute glide on respawn!)
+    // Physics & jump-through platforms (with authentic NeoGeo parachute detach & collapse on landing!)
     const prevY = p.y;
     const wasOnGround = p.onGround;
-    if (p.parachuting && (inp.down || inp.fire)) p.parachuting = false;
+    if (p.parachuting && (inp.down || inp.fire)) {
+      p.parachuting = false;
+      this._detachChute(p.x, p.y - 62, 'hero', 25, true);
+    }
     if (p.parachuting) {
-      p.vy = Math.min(82, p.vy + GRAVITY * 0.22 * dt);
+      p.vy = Math.min(72, p.vy + GRAVITY * 0.2 * dt);
+      p.x += Math.sin(this.time * 4.5) * 14 * dt;
     } else {
       p.vy += GRAVITY * dt;
     }
@@ -895,6 +947,7 @@ export class MetalSlugGame {
     if (p.vy >= 0 && !inp.down) {
       for (const pl of this.mission.platforms) {
         if (p.x >= pl.x - 8 && p.x <= pl.x + pl.w + 8 && prevY <= pl.y + 4 && p.y >= pl.y) {
+          if (p.parachuting) this._detachChute(p.x, p.y - 54, 'hero', 25, false);
           p.y = pl.y;
           p.vy = 0;
           p.onGround = true;
@@ -904,6 +957,7 @@ export class MetalSlugGame {
       }
     }
     if (p.y >= GROUND_Y) {
+      if (p.parachuting) this._detachChute(p.x, GROUND_Y - 52, 'hero', 25, false);
       p.y = GROUND_Y;
       p.vy = 0;
       p.onGround = true;
@@ -1233,7 +1287,7 @@ export class MetalSlugGame {
       this._spawnSparks(sec.x, sec.y, '#fff8c8', 14);
       this.addScore(3000, sec.x, sec.y - 10, `${sec.label} +3000`);
       if (sec.drop) {
-        this.pickups.push({ ...sec.drop, x: sec.x, y: sec.y, vy: -110, alive: true });
+        this._spawnPickup({ ...sec.drop, x: sec.x, y: sec.y, vy: -120 });
       }
       this._emitHud();
     } else {
@@ -1361,6 +1415,15 @@ export class MetalSlugGame {
       }
     }
 
+    // Trigger scripted Red-White Parachute Air-Drop Supply Deliveries!
+    for (const ad of this.airdrops) {
+      if (!ad.spawned && this.player.x >= ad.triggerX) {
+        ad.spawned = true;
+        this._spawnPickup({ ...ad.drop, x: ad.x, y: 26, parachuting: true });
+        this.addPopup(ad.x, 42, 'SUPPLY DROP!', '#ffe878');
+      }
+    }
+
     // Trigger wandering supply runner Rumi Aikawa (相川留美)!
     if (this.mission.rumiX && !this.rumiSpawned && this.player.x >= this.mission.rumiX - 240) {
       this.rumiSpawned = true;
@@ -1408,15 +1471,18 @@ export class MetalSlugGame {
       rshobu:   { hp: 34, w: 56, h: 32, score: 2000 },
     }[spec.kind] || { hp: 4, w: 18, h: 36, score: 100 };
 
+    const isPara = !!spec.parachuting && !isVeh && !this.mission?.spaceMode;
     this.enemies.push({
       id: Math.random().toString(36).slice(2),
       kind: spec.kind,
       isVehicle: isVeh,
+      parachuting: isPara,
+      chuteCut: false,
       x: spec.x,
-      y: spec.y ?? GROUND_Y,
+      y: isPara ? 26 : (spec.y ?? GROUND_Y),
       baseY: spec.y ?? GROUND_Y,
       vx: 0,
-      vy: 0,
+      vy: isPara ? 36 : 0,
       facing: -1,
       hp: stats.hp,
       maxHp: stats.hp,
@@ -1469,6 +1535,32 @@ export class MetalSlugGame {
 
       const dx = px - e.x;
       const dist = Math.abs(dx);
+      // Iconic Rebel Paratrooper gentle swaying descent & landing detach (or plummeting when chute shot!)
+      if (e.parachuting) {
+        e.facing = dx >= 0 ? 1 : -1;
+        e.x += Math.sin(this.time * 4.2 + e.seed) * 24 * dt;
+        e.y += 38 * dt;
+        if (e.y >= GROUND_Y) {
+          e.y = GROUND_Y;
+          e.vy = 0;
+          e.parachuting = false;
+          this._detachChute(e.x, GROUND_Y - 52, 'rebel', 23, false);
+          this._spawnDust(e.x, GROUND_Y - 1, 4);
+        }
+        continue;
+      }
+      if (e.chuteCut && e.y < GROUND_Y) {
+        e.vy += GRAVITY * dt;
+        e.y += e.vy * dt;
+        if (e.y >= GROUND_Y) {
+          e.y = GROUND_Y;
+          e.vy = 0;
+          e.chuteCut = false;
+          this._spawnDust(e.x, GROUND_Y - 1, 6);
+          this._damageEnemy(e, 99, e.facing, false, 'crush');
+        }
+        continue;
+      }
       // Idle campfire lounging soldiers stay relaxed until hero enters sightline!
       if (e.relaxing) {
         if (dist < 235 || e.hp < e.maxHp) {
@@ -1817,8 +1909,8 @@ export class MetalSlugGame {
       this.screenFlash = 0.7;
       this.shake = 10;
       // Drop generous rewards before General Morden!
-      this.pickups.push({ kind: 'weapon', weapon: 'L', x: a.x - 18, y: a.y - 16, vy: -165, alive: true });
-      this.pickups.push({ kind: 'meat', x: a.x + 18, y: a.y - 16, vy: -155, alive: true });
+      this._spawnPickup({ kind: 'weapon', weapon: 'L', x: a.x - 18, y: a.y - 16, vx: -42, vy: -175 });
+      this._spawnPickup({ kind: 'burger', x: a.x + 18, y: a.y - 16, vx: 42, vy: -165 });
       this._emitHud();
     }
   }
@@ -1872,6 +1964,24 @@ export class MetalSlugGame {
     if (b.hitFlash > 0) b.hitFlash -= dt;
     if (b.telegraph > 0) b.telegraph = Math.max(0, b.telegraph - dt);
     b.phaseTimer += dt;
+
+    // Periodic Boss-Fight Red-White Parachute Supply Drop so players can resupply mid-boss battle!
+    if (!this.mission.spaceMode) {
+      this.bossDropCd -= dt;
+      if (this.bossDropCd <= 0) {
+        this.bossDropCd = 16;
+        const dropX = this.camX + 90 + Math.random() * 190;
+        const pool = [
+          { kind: 'weapon', weapon: 'H' },
+          { kind: 'weapon', weapon: 'R' },
+          { kind: 'bomb' },
+          { kind: 'ammo' },
+          { kind: 'gas' },
+        ];
+        this._spawnPickup({ ...pool[Math.floor(Math.random() * pool.length)], x: dropX, y: 26, parachuting: true });
+        this.addPopup(dropX, 42, 'BOSS RESUPPLY!', '#ffe878');
+      }
+    }
 
     if (b.hp < b.maxHp * 0.6 && Math.random() < dt * 11) {
       this.particles.push({
@@ -2116,12 +2226,12 @@ export class MetalSlugGame {
           pw.state = 'salute';
           pw.timer = 0.65;
           if (pw.drop) {
-            this.pickups.push({
+            this._spawnPickup({
               ...pw.drop,
               x: pw.x + (pw.facing || 1) * 14,
               y: pw.y - 16,
-              vy: -165,
-              alive: true,
+              vx: (pw.facing || 1) * 48,
+              vy: -175,
             });
           }
           this.addScore(1000, pw.x, pw.y - 42, 'THANK YOU!');
@@ -2162,7 +2272,7 @@ export class MetalSlugGame {
         castAnim: 0,
       };
       if (pw.drop) {
-        this.pickups.push({ ...pw.drop, x: pw.x + 14, y: pw.y - 14, vy: -155, alive: true });
+        this._spawnPickup({ ...pw.drop, x: pw.x + 14, y: pw.y - 14, vx: 45, vy: -165 });
       }
       this.addScore(2000, pw.x, pw.y - 44, 'HYAKUTARO! 波動拳支援！');
       this.showBanner('HYAKUTARO JOINS!', '傳說人質「一文字百太郎」發射波動拳助陣！', 2.0, '#62f2ff');
@@ -2202,9 +2312,12 @@ export class MetalSlugGame {
       this.audio.sfx('rumi_bump');
       const pool = ['H', 'S', 'R', 'F', 'L', 'C', 'G'];
       const wPick = pool[Math.floor(Math.random() * pool.length)];
-      this.pickups.push({ kind: 'weapon', weapon: wPick, x: rm.x - 14, y: rm.y - 22, vy: -185, alive: true });
-      this.pickups.push({ kind: 'bomb', x: rm.x, y: rm.y - 26, vy: -210, alive: true });
-      this.pickups.push({ kind: 'meat', x: rm.x + 14, y: rm.y - 22, vy: -175, alive: true });
+      const foods = ['meat', 'burger', 'canned', 'fish', 'banana'];
+      const fPick = foods[Math.floor(Math.random() * foods.length)];
+      this._spawnPickup({ kind: 'weapon', weapon: wPick, x: rm.x - 14, y: rm.y - 22, vx: -58, vy: -195 });
+      this._spawnPickup({ kind: 'bomb', x: rm.x, y: rm.y - 26, vx: 0, vy: -220 });
+      this._spawnPickup({ kind: fPick, x: rm.x + 14, y: rm.y - 22, vx: 58, vy: -185 });
+      this._spawnPickup({ kind: 'treasure', item: 'bear', x: rm.x + 4, y: rm.y - 24, vx: 26, vy: -210 });
       this.addScore(2000, rm.x, rm.y - 46, '相川留美補給箱 +2000!');
       this.showBanner('RUMI AIKAWA!!', '撞見迷糊補給兵相川留美！撒出滿滿軍火補給！', 1.7, '#ffe878');
       this._emitHud();
@@ -2323,6 +2436,19 @@ export class MetalSlugGame {
       }
       if (b.life <= 0) continue;
 
+      // Shootable Mid-Air Supply Parachute Canopies (cuts chute so item drops fast!)
+      for (const it of this.pickups) {
+        if (it.alive && it.parachuting && Math.abs(b.x - it.x) < 22 && b.y >= it.y - 78 && b.y <= it.y - 26) {
+          it.parachuting = false;
+          it.vy = 32;
+          it.chuteFlash = 0.1;
+          this._detachChute(it.x, it.y - 52, 'supply', 23, true);
+          this.addPopup(it.x, it.y - 46, 'CHUTE CUT!', '#fff4a8');
+          if (!b.pierce) { b.life = 0; break; }
+        }
+      }
+      if (b.life <= 0) continue;
+
       // Hit tied P.O.W. ropes!
       for (const pw of this.pows) {
         if (pw.alive && pw.state === 'tied' && Math.abs(b.x - pw.x) < 14 && b.y > pw.y - 38 && b.y < pw.y) {
@@ -2346,9 +2472,20 @@ export class MetalSlugGame {
       }
       if (b.life <= 0) continue;
 
-      // Hit enemies
+      // Hit enemies (AND shootable Rebel Paratrooper canopies!)
       for (const e of this.enemies) {
         if (!e.alive) continue;
+        if (e.parachuting && Math.abs(b.x - e.x) < 22 && b.y >= e.y - 88 && b.y <= e.y - 36) {
+          e.parachuting = false;
+          e.chuteCut = true;
+          e.vy = 18;
+          e.alertTimer = 0.9;
+          e.panicBubble = true;
+          this._detachChute(e.x, e.y - 62, 'rebel', 23, true);
+          this.addScore(300, e.x, e.y - 56, 'CHUTE SHOT! +300');
+          if (!b.pierce) { b.life = 0; break; }
+          continue;
+        }
         if (Math.abs(b.x - e.x) < e.w * 0.58 && b.y > e.y - e.h - 4 && b.y < e.y + 2) {
           if (b.kind === 'R' || b.kind === 'C' || b.kind === 'I' || b.kind === 'G') { this._detonateRocket(b); b.life = 0; break; }
           if (!b.hitIds.has(e.id)) {
@@ -2549,7 +2686,7 @@ export class MetalSlugGame {
       const pts = Math.round(e.score * mult);
       this.addScore(pts, e.x, e.y - e.h - 4, mult > 1 ? `+${pts} ×${mult.toFixed(mult % 1 ? 1 : 0)}` : `+${pts}`);
       if (this.rushMult >= 4 && !e.isVehicle && Math.random() < 0.45) {
-        this.pickups.push({ kind: 'coin', x: e.x, y: e.y - 16, vy: -155, alive: true });
+        this._spawnPickup({ kind: Math.random() < 0.5 ? 'coin' : 'medal', x: e.x, y: e.y - 16, vy: -155 });
       }
       if (this.comboCount === 3 || this.comboCount === 5 || this.comboCount === 8) {
         const tag = this.comboCount >= 8 ? 'UNSTOPPABLE! +1500' : (this.comboCount >= 5 ? 'AWESOME! +1000' : 'GREAT! +500');
@@ -2615,7 +2752,8 @@ export class MetalSlugGame {
           });
         }
         if (e.kind === 'officer') {
-          this.pickups.push({ kind: Math.random() < 0.65 ? 'coin' : 'bomb', x: e.x, y: e.y - 16, vy: -150, alive: true });
+          const drops = [{ kind: 'medal' }, { kind: 'treasure', item: 'gem' }, { kind: 'bomb' }, { kind: 'canned' }];
+          this._spawnPickup({ ...drops[Math.floor(Math.random() * drops.length)], x: e.x, y: e.y - 16, vy: -165 });
         }
         if (explosive) {
           this._spawnExplosion(e.x, e.y - e.h * 0.5, 0.95, true);
@@ -2626,9 +2764,10 @@ export class MetalSlugGame {
           this._spawnSparks(e.x, e.y - 18, '#ff7848', 8);
         }
       }
-      // Vehicles occasionally drop bonus coins / bombs!
+      // Vehicles occasionally drop bonus fuel cans, medals, ammo or bombs!
       if (e.isVehicle && Math.random() < 0.65) {
-        this.pickups.push({ kind: Math.random() < 0.5 ? 'bomb' : 'coin', x: e.x, y: e.y - 14, vy: -140, alive: true });
+        const vDrops = [{ kind: 'bomb' }, { kind: 'gas' }, { kind: 'medal' }, { kind: 'ammo' }];
+        this._spawnPickup({ ...vDrops[Math.floor(Math.random() * vDrops.length)], x: e.x, y: e.y - 14, vy: -155 });
       }
     } else if (e.isVehicle) {
       this.audio.sfx('hit_metal');
@@ -2659,7 +2798,7 @@ export class MetalSlugGame {
         this.audio.sfx('crate_break');
       }
       if (pr.drop) {
-        this.pickups.push({ ...pr.drop, x: pr.x, y: pr.y - 16, vy: -140, alive: true });
+        this._spawnPickup({ ...pr.drop, x: pr.x, y: pr.y - 16, vy: -155 });
       }
     }
   }
@@ -2782,16 +2921,103 @@ export class MetalSlugGame {
 
   _updatePickups(dt) {
     const p = this.player;
+    const FOODS = {
+      meat:   { pts: 2000, lbl: 'ROAST MEAT +2000' },
+      burger: { pts: 1000, lbl: 'BURGER +1000' },
+      canned: { pts: 1000, lbl: 'C-RATION +1000' },
+      fish:   { pts: 500,  lbl: 'SALTED FISH +500' },
+      banana: { pts: 500,  lbl: 'BANANA +500' },
+      apple:  { pts: 500,  lbl: 'APPLE +500' },
+    };
+    const TREASURES = {
+      idol:  { pts: 10000, lbl: 'GOLDEN IDOL +10000!!' },
+      piggy: { pts: 5000,  lbl: 'GOLDEN PIG +5000!' },
+      bear:  { pts: 5000,  lbl: 'TEDDY BEAR +5000!' },
+      ring:  { pts: 3000,  lbl: 'DIAMOND RING +3000!' },
+      gem:   { pts: 2000,  lbl: 'JEWEL +2000!' },
+    };
+
     for (const it of this.pickups) {
       if (!it.alive) continue;
-      if (!this.mission.spaceMode) {
-        it.vy += GRAVITY * 0.7 * dt;
-        it.y += it.vy * dt;
-        if (it.y >= GROUND_Y) { it.y = GROUND_Y; it.vy = 0; }
+      if (it.chuteFlash > 0) it.chuteFlash = Math.max(0, it.chuteFlash - dt);
+      if (it.life !== undefined && !it.parachuting) {
+        it.life -= dt;
+        if (it.life <= 0) { it.alive = false; continue; }
       }
 
-      if (p.alive && Math.abs(it.x - p.x) < (p.inTank ? 38 : 22) && Math.abs(it.y - p.y) < (this.mission.spaceMode ? 36 : 34)) {
+      if (!this.mission.spaceMode) {
+        if (it.parachuting) {
+          // Authentic NeoGeo gentle swaying parachute glide!
+          it.x += Math.sin(this.time * 4.0 + (it.seed || 0)) * 22 * dt;
+          it.y += 34 * dt;
+          // Land gently on elevated platform OR ground -> detach billowing red-white chute!
+          let landedY = null;
+          for (const pl of this.mission.platforms) {
+            if (it.x >= pl.x + 4 && it.x <= pl.x + pl.w - 4 && it.y >= pl.y && it.y <= pl.y + 8) {
+              landedY = pl.y;
+              break;
+            }
+          }
+          if (it.y >= GROUND_Y) landedY = GROUND_Y;
+          if (landedY !== null) {
+            it.y = landedY;
+            it.vy = 0;
+            it.vx = 0;
+            it.parachuting = false;
+            it.onGround = true;
+            this._detachChute(it.x, landedY - 46, 'supply', 23, false);
+            this._spawnDust(it.x, landedY - 1, 4);
+            this.audio.sfx('item_bounce');
+          }
+        } else if (!it.onGround) {
+          // Classic Metal Slug 2-Bounce Arcade Drop Arc!
+          const prevY = it.y;
+          it.vy += GRAVITY * 0.78 * dt;
+          it.x += (it.vx || 0) * dt;
+          it.y += it.vy * dt;
+          if (it.y >= GROUND_Y) {
+            it.y = GROUND_Y;
+            if ((it.bounces || 0) > 0) {
+              it.bounces--;
+              it.vy = it.bounces === 1 ? -96 : -44;
+              it.vx = (it.vx || 0) * 0.56;
+              this._spawnDust(it.x, GROUND_Y - 1, 3);
+              this.audio.sfx('item_bounce');
+            } else {
+              it.vy = 0;
+              it.vx = 0;
+              it.onGround = true;
+            }
+          } else if (it.vy > 0) {
+            for (const pl of this.mission.platforms) {
+              if (it.x >= pl.x && it.x <= pl.x + pl.w && prevY <= pl.y + 4 && it.y >= pl.y) {
+                it.y = pl.y;
+                if ((it.bounces || 0) > 0) {
+                  it.bounces--;
+                  it.vy = -78;
+                  it.vx = (it.vx || 0) * 0.5;
+                  this.audio.sfx('item_bounce');
+                } else {
+                  it.vy = 0;
+                  it.vx = 0;
+                  it.onGround = true;
+                }
+                break;
+              }
+            }
+          }
+        }
+      }
+
+      if (p.alive && Math.abs(it.x - p.x) < (p.inTank ? 38 : 22) && Math.abs(it.y - p.y) < (this.mission.spaceMode ? 36 : 36)) {
+        // If caught mid-air while parachuting -> detach the supply canopy gracefully!
+        if (it.parachuting) {
+          this._detachChute(it.x, it.y - 48, 'supply', 23, true);
+        }
         it.alive = false;
+        this._spawnSparks(it.x, it.y - 12, '#fff6a8', 9);
+        this._addMotionTrail({ kind: 'ring', x: it.x, y: it.y - 12, r0: 6, rGrow: 18, color: '#ffe868', squash: 1, life: 0.22 });
+
         if (it.kind === 'weapon') {
           const m = WEAPON_META[it.weapon] || WEAPON_META.H;
           const ammoTable = { H: 200, S: 30, R: 30, F: 40, L: 200, C: 40, I: 30, D: 30, G: 25 };
@@ -2810,6 +3036,28 @@ export class MetalSlugGame {
           this.showBanner(m.callout, `${m.zh} 裝彈完畢！（按 Q 可切換副武器）`, 1.4, m.color);
           this.audio.sfx('pickup');
           this.audio.announce(m.callout);
+        } else if (it.kind === 'ammo') {
+          if (p.weapon !== 'pistol') {
+            const ammoTable = { H: 120, S: 18, R: 18, F: 24, L: 120, C: 24, I: 18, D: 18, G: 15 };
+            const add = Math.round((ammoTable[p.weapon] || 40) * (this.hero.ammoBonus || 1));
+            p.ammo += add;
+            this.addScore(1000, it.x, it.y - 24, `OK! AMMO +${add}`);
+          } else {
+            p.weapon = 'H';
+            p.ammo = Math.round(150 * (this.hero.ammoBonus || 1));
+            this.addScore(1000, it.x, it.y - 24, 'OK! [H] +150');
+          }
+          this.audio.sfx('pickup');
+          this.audio.announce('Okay!');
+        } else if (it.kind === 'gas') {
+          if (this.tank?.alive) {
+            this.tank.hp = Math.min(this.tank.maxHp, this.tank.hp + 2);
+            this.addScore(1500, it.x, it.y - 24, 'GAS! SLUG REPAIR +2');
+          } else {
+            this.addScore(1500, it.x, it.y - 24, 'FUEL CAN +1500');
+          }
+          this.audio.sfx('pickup');
+          this.audio.announce('Okay!');
         } else if (it.kind === 'antidote') {
           p.mummyTimer = 0;
           p.zombieTimer = 0;
@@ -2819,21 +3067,24 @@ export class MetalSlugGame {
           p.bombs += 10;
           this.addScore(500, it.x, it.y - 24, 'BOMB +10');
           this.audio.sfx('pickup');
-        } else if (it.kind === 'meat') {
-          if (p.inTank && this.tank) this.tank.hp = this.tank.maxHp;
+        } else if (FOODS[it.kind]) {
+          const f = FOODS[it.kind];
+          if (p.inTank && this.tank) this.tank.hp = Math.min(this.tank.maxHp, this.tank.hp + 1);
           p.foodEaten = (p.foodEaten || 0) + 1;
-          this.addScore(2000, it.x, it.y - 24, 'DELICIOUS +2000');
+          this.addScore(f.pts, it.x, it.y - 24, f.lbl);
           if (p.foodEaten >= 2) {
             p.fatTimer = 18;
             this.showBanner('FAT MODE!!', '吃太飽變胖暴走！彈頭巨大化、火力 +35%！', 1.8, '#ffaa38');
             this.audio.sfx('fat');
           } else {
-            this.audio.sfx('pickup');
+            this.audio.sfx('food_eat');
           }
-        } else if (it.kind === 'treasure') {
-          const pts = it.item === 'piggy' ? 5000 : 3000;
-          const lbl = it.item === 'piggy' ? 'GOLDEN PIG +5000!' : 'DIAMOND RING +3000!';
-          this.addScore(pts, it.x, it.y - 24, lbl);
+        } else if (it.kind === 'treasure' && TREASURES[it.item]) {
+          const t = TREASURES[it.item];
+          this.addScore(t.pts, it.x, it.y - 24, t.lbl);
+          this.audio.sfx('coin');
+        } else if (it.kind === 'medal') {
+          this.addScore(1000, it.x, it.y - 24, 'MEDAL +1000');
           this.audio.sfx('coin');
         } else {
           this.addScore(1000, it.x, it.y - 24, '+1000');
@@ -3093,6 +3344,19 @@ export class MetalSlugGame {
     this.groundTracks = this.groundTracks.filter((tr) => tr.life > 0);
     for (const mt of this.motionTrails) mt.life -= dt;
     this.motionTrails = this.motionTrails.filter((mt) => mt.life > 0);
+    for (const ch of this.chutes) {
+      ch.life -= dt;
+      ch.x += ch.vx * dt;
+      if (ch.cut) {
+        ch.y += ch.vy * dt;
+        ch.vy -= 18 * dt;
+        ch.rot += ch.vrot * dt;
+      } else {
+        ch.y = Math.min(GROUND_Y, ch.y + ch.vy * dt);
+        ch.vx *= 0.94;
+      }
+    }
+    this.chutes = this.chutes.filter((ch) => ch.life > 0);
 
     for (const pt of this.particles) {
       pt.life -= dt;
@@ -3228,11 +3492,12 @@ export class MetalSlugGame {
     // 3. Destructible 16-Bit NeoGeo Props
     for (const pr of this.props) if (pr.alive) drawProp(ctx, pr, this.time);
 
-    // 4. P.O.W.s, Hyakutaro Ally, Wandering Rumi Aikawa & Item Pickups
+    // 4. Detached Collapsing Parachutes, P.O.W.s, Hyakutaro Ally, Wandering Rumi Aikawa & 15 Iconic Pickups!
+    for (const ch of this.chutes) drawCollapsedChute(ctx, ch, this.time);
     for (const pw of this.pows) if (pw.alive) drawPOW(ctx, pw, this.time);
     if (this.ally) drawHyakutaro(ctx, this.ally, this.time);
     if (this.rumi && this.rumi.alive) drawRumi(ctx, this.rumi, this.time);
-    for (const it of this.pickups) if (it.alive) drawPickup(ctx, it, this.time);
+    for (const it of this.pickups) if (it.alive) drawPickup(ctx, it, this.time, GROUND_Y);
 
     // 5. Allen O'Neil Mini-Boss & Mission Boss + Mega Plasma Beam
     if (this.miniboss && this.miniboss.alive) {

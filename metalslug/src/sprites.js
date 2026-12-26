@@ -1167,33 +1167,210 @@ export function drawPlatform(ctx, pl, missionOrId) {
   pxOut(ctx, x, y, w, 9, missionId === 3 ? '#4c627a' : '#7a4a22', '#201006');
 }
 
-// ==================== 2. HIGH-DETAIL 2-PART ARTICULATED HERO (MARCO / TARMA / ERI / FIO) ====================
+// ==================== 1D. AUTHENTIC NEOGEO 5-PANEL MILITARY PARACHUTE & COLLAPSING CHUTE ANIMATION ====================
+export function drawParachuteCanopy(ctx, opts = {}) {
+  const {
+    theme = 'hero',      // 'hero' (cream/olive) | 'supply' (crimson/ivory) | 'rebel' (olive/sage)
+    time = 0,
+    seed = 0,
+    topY = -66,          // canopy base Y relative to entity feet
+    attachY = -34,       // where shroud lines connect to harness/crate
+    radius = 25,
+    swayAmp = 0.14,
+    flash = false,
+  } = opts;
+
+  const palettes = {
+    hero:   { a: '#f0e7c8', b: '#697f46', hi: '#fffbe8', inner: '#394626', bar: '#8c683c' },
+    supply: { a: '#e03428', b: '#fff6de', hi: '#ff7a68', inner: '#661614', bar: '#a67a42' },
+    rebel:  { a: '#5e7238', b: '#8aa058', hi: '#b4c878', inner: '#2c381c', bar: '#6e5834' },
+  };
+  const pal = palettes[theme] || palettes.hero;
+  const sway = Math.sin(time * 5.0 + seed) * swayAmp;
+  const breathe = 1 + Math.sin(time * 8.2 + seed) * 0.035;
+
+  ctx.save();
+  ctx.translate(0, attachY);
+  ctx.rotate(sway);
+  const dy = topY - attachY;
+  const R = radius;
+
+  // 1. 6 Taut Converging Shroud Lines + Spreader Harness Bar!
+  const attachHalf = Math.max(4, R * 0.24);
+  const tips = [-0.96, -0.58, -0.2, 0.2, 0.58, 0.96];
+  ctx.strokeStyle = 'rgba(20, 18, 14, 0.55)';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  for (let i = 0; i < tips.length; i++) {
+    const tx = tips[i] * R * breathe;
+    const bx = ((i / (tips.length - 1)) * 2 - 1) * attachHalf;
+    ctx.moveTo(tx, dy + 1);
+    ctx.lineTo(bx, -1);
+  }
+  ctx.stroke();
+
+  ctx.strokeStyle = flash ? '#ffffff' : '#dfd7be';
+  ctx.lineWidth = 0.95;
+  ctx.beginPath();
+  for (let i = 0; i < tips.length; i++) {
+    const tx = tips[i] * R * breathe;
+    const bx = ((i / (tips.length - 1)) * 2 - 1) * attachHalf;
+    ctx.moveTo(tx, dy + 1);
+    ctx.lineTo(bx, -1);
+  }
+  ctx.stroke();
+
+  // Wooden/steel cargo harness spreader bar & metal clip rings!
+  pxOut(ctx, -attachHalf - 1, -2.5, attachHalf * 2 + 2, 3, flash ? '#ffffff' : pal.bar, '#181410');
+  px(ctx, -attachHalf, -2, 2, 2, '#d8e4f0');
+  px(ctx, attachHalf - 2, -2, 2, 2, '#d8e4f0');
+
+  // 2. Shadowed Inner Underside Cavity (iconic NeoGeo dome depth!)
+  ctx.save();
+  ctx.scale(breathe, 1);
+  ctx.fillStyle = flash ? '#fff8dc' : pal.inner;
+  ctx.beginPath();
+  ctx.ellipse(0, dy + 1, R * 0.95, R * 0.22, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 3. Outer Dark Pixel Outline Dome + 5 Scalloped Fabric Gore Panels!
+  ctx.fillStyle = flash ? '#ffffff' : '#181a14';
+  ctx.beginPath();
+  ctx.arc(0, dy, R + 1.5, Math.PI, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  const panelAngles = [Math.PI, Math.PI * 1.2, Math.PI * 1.4, Math.PI * 1.6, Math.PI * 1.8, Math.PI * 2];
+  for (let i = 0; i < 5; i++) {
+    const a0 = panelAngles[i], a1 = panelAngles[i + 1];
+    const x0 = Math.cos(a0) * R, x1 = Math.cos(a1) * R;
+    const xm = (x0 + x1) * 0.5;
+    ctx.fillStyle = flash ? '#fff8dc' : (i % 2 === 0 ? pal.a : pal.b);
+    ctx.beginPath();
+    ctx.moveTo(0, dy - R * 0.96);
+    ctx.arc(0, dy, R, a0, a1);
+    // Scalloped bottom vent arch between shroud line tips!
+    ctx.quadraticCurveTo(xm, dy - 3.6, x0, dy + 0.5);
+    ctx.closePath();
+    ctx.fill();
+    // Crisp fabric panel seam line
+    ctx.strokeStyle = flash ? '#ffffff' : 'rgba(22, 20, 16, 0.62)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, dy - R * 0.96);
+    ctx.quadraticCurveTo(x0 * 0.52, dy - R * 0.62, x0, dy + 0.5);
+    ctx.stroke();
+  }
+
+  // Sunlit highlight crescent on top-left gores
+  if (!flash) {
+    ctx.fillStyle = 'rgba(255, 255, 240, 0.28)';
+    ctx.beginPath();
+    ctx.arc(-R * 0.22, dy - R * 0.14, R * 0.62, Math.PI * 1.08, Math.PI * 1.58);
+    ctx.lineTo(0, dy - R * 0.4);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Top reinforced apex vent cap!
+  pxOut(ctx, -3.5, dy - R - 1.5, 7, 3, flash ? '#ffffff' : pal.bar, '#181410');
+  ctx.restore();
+  ctx.restore();
+}
+
+// Authentic NeoGeo Post-Landing Detached & Crumpling Parachute Canopy!
+export function drawCollapsedChute(ctx, ch, time) {
+  ctx.save();
+  const prog = Math.max(0, Math.min(1, 1 - ch.life / ch.maxLife));
+  const alpha = ch.life < 0.26 ? (ch.life / 0.26) : 1;
+  ctx.globalAlpha = Math.max(0, alpha);
+  ctx.translate(Math.round(ch.x), Math.round(ch.y));
+
+  const palettes = {
+    hero:   { a: '#f0e7c8', b: '#697f46', inner: '#394626' },
+    supply: { a: '#e03428', b: '#fff6de', inner: '#661614' },
+    rebel:  { a: '#5e7238', b: '#8aa058', inner: '#2c381c' },
+  };
+  const pal = palettes[ch.theme] || palettes.hero;
+  const R = ch.radius || 24;
+
+  if (ch.cut) {
+    // Shot mid-air: canopy balloons upward & flutters off in the wind with dangling severed ropes!
+    ctx.rotate(ch.rot || 0);
+    const flutter = 1 + Math.sin(time * 22 + ch.x) * 0.12;
+    ctx.scale(flutter, 0.82);
+    ctx.strokeStyle = '#dfd7be';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    for (const tx of [-14, -5, 5, 14]) {
+      ctx.moveTo(tx, 0);
+      ctx.quadraticCurveTo(tx + Math.sin(time * 18 + tx) * 4, 8, tx + 2, 16);
+    }
+    ctx.stroke();
+    ctx.fillStyle = '#181a14';
+    ctx.beginPath(); ctx.arc(0, 0, R + 1, Math.PI, 0); ctx.closePath(); ctx.fill();
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = i % 2 === 0 ? pal.a : pal.b;
+      ctx.beginPath();
+      ctx.moveTo(0, -R * 0.9);
+      ctx.arc(0, 0, R, Math.PI + i * (Math.PI / 5), Math.PI + (i + 1) * (Math.PI / 5));
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else {
+    // Classic Metal Slug Landed Detach: canopy settles gently onto the ground & folds flat!
+    const squishY = Math.max(0.22, 1 - prog * 0.85);
+    const spreadX = 1 + prog * 0.34;
+    ctx.rotate(ch.tilt * (1 - prog * 0.5));
+    // Slack curling shroud cords pooling near ground
+    if (prog < 0.65) {
+      ctx.strokeStyle = 'rgba(220, 212, 186, 0.72)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (const tx of [-14, -4, 6, 14]) {
+        ctx.moveTo(tx * spreadX * 0.7, 0);
+        ctx.quadraticCurveTo(tx * 0.5, 6 * (1 - prog), tx * 0.25, 10 * (1 - prog));
+      }
+      ctx.stroke();
+    }
+    ctx.scale(spreadX, squishY);
+    ctx.fillStyle = '#181a14';
+    ctx.beginPath(); ctx.arc(0, 0, R + 1.5, Math.PI, 0); ctx.closePath(); ctx.fill();
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = i % 2 === 0 ? pal.a : pal.b;
+      ctx.beginPath();
+      ctx.moveTo(0, -R * 0.9);
+      ctx.arc(0, 0, R, Math.PI + i * (Math.PI / 5), Math.PI + (i + 1) * (Math.PI / 5));
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Fold creases on deflating silk!
+    ctx.strokeStyle = 'rgba(24, 22, 18, 0.55)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-R * 0.75, -R * 0.22); ctx.quadraticCurveTo(0, -R * 0.45, R * 0.75, -R * 0.22);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ==================== 2. HIGH-DETAIL 2-PART ARTICULATED HERO (MARCO / TARMA / ERI / FIO / RALF / CLARK) ====================
 export function drawHero(ctx, p, time) {
   const h = p.hero;
   ctx.save();
   ctx.translate(Math.round(p.x), Math.round(p.y));
 
-  // Classic Metal Slug Military Drop-In Parachute when respawning from above!
+  // Authentic NeoGeo 5-Panel Military Drop-In Parachute when respawning from above!
   if (p.parachuting) {
-    ctx.save();
-    const sway = Math.sin(time * 6) * 0.08;
-    ctx.rotate(sway);
-    ctx.strokeStyle = '#d8d2be';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(-22, -64); ctx.lineTo(-5, -34);
-    ctx.moveTo(-9, -66); ctx.lineTo(-2, -34);
-    ctx.moveTo(9, -66); ctx.lineTo(2, -34);
-    ctx.moveTo(22, -64); ctx.lineTo(5, -34);
-    ctx.stroke();
-    ctx.fillStyle = '#1c2218';
-    ctx.beginPath(); ctx.arc(0, -64, 25, Math.PI, 0); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ede6cc';
-    ctx.beginPath(); ctx.arc(0, -64, 23, Math.PI, 0); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#6c8048';
-    ctx.beginPath(); ctx.arc(0, -64, 23, Math.PI + 0.55, Math.PI + 1.25); ctx.lineTo(0, -64); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.arc(0, -64, 23, -1.25, -0.55); ctx.lineTo(0, -64); ctx.closePath(); ctx.fill();
-    ctx.restore();
+    drawParachuteCanopy(ctx, {
+      theme: 'hero',
+      time,
+      seed: 1.2,
+      topY: -66,
+      attachY: -34,
+      radius: 25,
+      swayAmp: 0.13,
+    });
   }
 
   if (p.facing < 0) ctx.scale(-1, 1);
@@ -1685,6 +1862,20 @@ export function drawEnemy(ctx, e, time) {
   ctx.save();
   ctx.translate(Math.round(e.x), Math.round(e.y));
 
+  // Iconic Rebel Paratrooper Olive Canopy descending from the sky!
+  if (e.parachuting) {
+    drawParachuteCanopy(ctx, {
+      theme: 'rebel',
+      time,
+      seed: e.seed || 0,
+      topY: -66,
+      attachY: -34,
+      radius: 23,
+      swayAmp: 0.16,
+      flash: e.hitFlash > 0,
+    });
+  }
+
   // Un-mirrored mini HP bar for damaged armored/elite units!
   if (e.isVehicle || e.kind === 'shield' || e.kind === 'commando' || e.kind === 'officer' || e.kind === 'invader') {
     drawEnemyHpBar(ctx, e, e.kind === 'rshobu' ? -48 : (e.isVehicle ? -58 : -52));
@@ -1985,95 +2176,263 @@ export function drawProp(ctx, prop, time = 0) {
   ctx.restore();
 }
 
-export function drawPickup(ctx, it, time) {
-  ctx.save();
-  const bob = Math.sin(time * 7 + it.x) * 2.6;
-  ctx.translate(Math.round(it.x), Math.round(it.y + bob));
+export function drawPickup(ctx, it, time, groundY = 232) {
+  // Authentic NeoGeo arcade blink right before expiring!
+  if (it.life !== undefined && it.life < 3.0 && Math.floor(time * 16) % 2 === 0) return;
 
-  ctx.fillStyle = 'rgba(0,0,0,0.34)';
-  ctx.beginPath(); ctx.ellipse(0, -bob, 10, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.save();
+  const inAir = !!it.parachuting;
+  const swayX = inAir ? Math.sin(time * 4.2 + (it.seed || it.x)) * 1.5 : 0;
+  const bob = inAir ? 0 : (it.onGround ? Math.sin(time * 6.5 + it.x) * 1.6 : 0);
+  const rx = Math.round(it.x + swayX);
+  const ry = Math.round(it.y + bob);
+
+  // Projected ground shadow directly on road surface so airborne parachute drops are easy to track!
+  const elev = Math.max(0, groundY - it.y);
+  const shScale = Math.max(0.28, 1 - elev / 220);
+  ctx.fillStyle = `rgba(0,0,0,${(0.38 * shScale).toFixed(2)})`;
+  ctx.beginPath();
+  ctx.ellipse(rx, Math.round(Math.min(groundY, Math.max(it.y, groundY))), 11 * shScale, 2.8 * shScale, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.translate(rx, ry);
+
+  // Authentic Metal Slug Air-Drop 5-Panel Red & White Supply Parachute!
+  if (it.parachuting) {
+    drawParachuteCanopy(ctx, {
+      theme: 'supply',
+      time,
+      seed: it.seed || it.x * 0.1,
+      topY: -54,
+      attachY: -23,
+      radius: 23,
+      swayAmp: 0.18,
+      flash: (it.chuteFlash || 0) > 0,
+    });
+    // Cargo harness sling straps wrapping around the drop box!
+    ctx.strokeStyle = '#6c4c24';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-5, -23); ctx.lineTo(-9, -18);
+    ctx.moveTo(5, -23); ctx.lineTo(9, -18);
+    ctx.stroke();
+  }
 
   if (it.kind === 'weapon') {
+    // ICONIC METAL SLUG RIVETED STEEL WEAPON CRATE (H / S / R / F / L / C / I / D / G)
     const m = WEAPON_META[it.weapon] || WEAPON_META.H;
     ctx.save();
-    ctx.globalAlpha = 0.24 + Math.sin(time * 10) * 0.1;
+    ctx.globalAlpha = 0.24 + Math.sin(time * 10 + it.x) * 0.1;
     ctx.fillStyle = m.color;
-    ctx.beginPath(); ctx.arc(0, -11, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -11, 15, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
-    pxOut(ctx, -12, -22, 24, 22, '#9aa8b8', '#12141c');
-    px(ctx, -11, -21, 22, 2, '#eef6ff');
-    px(ctx, -11, -2, 22, 2, '#4a5666');
-    px(ctx, -9, -19, 18, 16, '#181c28');
-    px(ctx, -11, -20, 2, 2, '#3a424e'); px(ctx, 9, -20, 2, 2, '#3a424e');
-    px(ctx, -11, -3, 2, 2, '#3a424e');  px(ctx, 9, -3, 2, 2, '#3a424e');
-
-    const sweep = ((time * 36 + it.x) % 44) - 16;
-    if (sweep > -10 && sweep < 10) {
-      ctx.fillStyle = 'rgba(255,255,255,0.22)';
-      ctx.fillRect(Math.round(sweep) - 2, -19, 4, 16);
+    // Heavy beveled steel outer plate + 4 corner rivets
+    pxOut(ctx, -12, -23, 24, 23, '#98a6b6', '#10141c');
+    px(ctx, -11, -22, 22, 2, '#eef6ff');       // top sunlit bevel
+    px(ctx, -11, -22, 2, 21, '#d2e0ee');       // left bevel
+    px(ctx, -11, -2, 22, 2, '#445060');        // bottom shadow bevel
+    px(ctx, 9, -20, 2, 19, '#566474');         // right shadow bevel
+    px(ctx, -9, -20, 18, 17, '#161b28');       // recessed dark interior panel
+    // 4 embossed steel rivets
+    for (const [rvx, rvy] of [[-11, -21], [9, -21], [-11, -3], [9, -3]]) {
+      px(ctx, rvx, rvy, 2, 2, '#2d3540');
+      px(ctx, rvx, rvy, 1, 1, '#e8f2ff');
     }
-
-    ctx.font = '900 13px monospace';
+    // Diagonal glossy glass sheen sweep across badge!
+    const sweep = ((time * 38 + it.x) % 44) - 16;
+    if (sweep > -9 && sweep < 9) {
+      ctx.fillStyle = 'rgba(255,255,255,0.24)';
+      ctx.beginPath();
+      ctx.moveTo(Math.round(sweep) - 3, -20); ctx.lineTo(Math.round(sweep) + 1, -20);
+      ctx.lineTo(Math.round(sweep) - 3, -3);  ctx.lineTo(Math.round(sweep) - 7, -3);
+      ctx.closePath(); ctx.fill();
+    }
+    // Chunky embossed arcade letter (shadow + primary color + glint!)
+    ctx.font = '900 13.5px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#0e0c12';
-    ctx.fillText(m.code, 1, -10);
+    ctx.fillStyle = '#0a0810';
+    ctx.fillText(m.code, 1, -10.5);
     ctx.fillStyle = m.color;
-    ctx.fillText(m.code, 0, -11);
+    ctx.fillText(m.code, 0, -11.5);
+    if (Math.floor(time * 9 + it.x) % 4 === 0) {
+      px(ctx, 8, -21, 5, 1, '#ffffff');
+      px(ctx, 10, -23, 1, 5, '#ffffff');
+    }
   } else if (it.kind === 'bomb') {
-    pxOut(ctx, -12, -19, 24, 19, '#3e5c30', '#121c0e');
-    px(ctx, -11, -18, 22, 4, '#8ec262');
-    px(ctx, -11, -14, 22, 1, '#26381c');
-    px(ctx, -11, -3, 22, 2, '#24361a');
-    ctx.fillStyle = '#141c0e';
-    ctx.font = '900 8.5px monospace';
+    // ICONIC METAL SLUG OLIVE STEEL GRENADE CRATE ("BOMB") WITH TOP HANDLE & LATCHES!
+    pxOut(ctx, -5, -24, 10, 4, '#6e844c', '#121c0e'); // top carry handle
+    px(ctx, -3, -22, 6, 2, '#162010');
+    pxOut(ctx, -13, -20, 26, 20, '#446234', '#101a0c');
+    px(ctx, -12, -19, 24, 5, '#8ac05e');              // lid highlight
+    px(ctx, -12, -14, 24, 1.5, '#203016');            // lid seam
+    px(ctx, -9, -15, 3, 4, '#d8b448');                // left brass clasp
+    px(ctx, 6, -15, 3, 4, '#d8b448');                 // right brass clasp
+    px(ctx, -12, -2, 24, 2, '#24361a');
+    ctx.font = '900 8px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('BOMB', 1, -5.5);
-    ctx.fillStyle = '#ffe868';
-    ctx.fillText('BOMB', 0, -6.5);
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#121a0c';
+    ctx.fillText('BOMB', 1, -4.5);
+    ctx.fillStyle = '#ffe85c';
+    ctx.fillText('BOMB', 0, -5.5);
+  } else if (it.kind === 'ammo') {
+    // CLASSIC METAL SLUG HEAVY AMMO CRATE ("AMMO" WITH BRASS BULLET BELT!)
+    pxOut(ctx, -13, -20, 26, 20, '#4d5d38', '#12180e');
+    px(ctx, -12, -19, 24, 4, '#7d9258');
+    // 4 gleaming brass bullet tips peeking in a brass belt!
+    for (let i = -9; i <= 7; i += 5) {
+      pxOut(ctx, i, -17, 3, 6, '#e8b638', '#261806');
+      px(ctx, i, -17, 1.5, 2, '#fff6b0');
+    }
+    ctx.font = '900 7.5px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#10140a';
+    ctx.fillText('AMMO', 1, -3.5);
+    ctx.fillStyle = '#92f4ff';
+    ctx.fillText('AMMO', 0, -4.5);
+  } else if (it.kind === 'gas') {
+    // ICONIC METAL SLUG RED STEEL FUEL JERRYCAN ("GAS" — REPAIRS SLUG ARMOR!)
+    pxOut(ctx, 3, -24, 5, 4, '#d4dde6', '#181414');   // angled spout cap
+    pxOut(ctx, -7, -23, 9, 3, '#c82820', '#240808');  // carry grip
+    pxOut(ctx, -9, -20, 18, 20, '#d82e24', '#260808');
+    px(ctx, -8, -19, 4, 17, '#ff6852');               // left highlight
+    // Embossed military X-rib stamping on Jerrycan side!
+    ctx.strokeStyle = '#7e1410'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-6, -16); ctx.lineTo(6, -4); ctx.moveTo(6, -16); ctx.lineTo(-6, -4); ctx.stroke();
+    px(ctx, -6, -12, 12, 5, '#ffe452');
+    ctx.fillStyle = '#240a08'; ctx.font = '900 5.5px monospace'; ctx.textAlign = 'center';
+    ctx.fillText('GAS', 0, -7.5);
   } else if (it.kind === 'antidote') {
-    // MS2/3 Holy Antidote / Medkit Cure Bottle (cures Mummy & Zombie!)
+    // MS2/3 HOLY ANTIDOTE / MEDKIT CURE FLASK WITH SPARKLING BUBBLES!
     ctx.save();
     ctx.globalAlpha = 0.25 + Math.sin(time * 9) * 0.1;
     ctx.fillStyle = '#4effc4';
     ctx.beginPath(); ctx.arc(0, -11, 13, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
-    pxOut(ctx, -3, -23, 6, 4, '#e6eef4', '#16242c'); // cork/neck
-    pxOut(ctx, -7, -19, 14, 16, '#28d8a2', '#10342a');
-    px(ctx, -5, -17, 10, 6, '#8effdf');
-    px(ctx, -1, -15, 2, 8, '#ffffff'); // medical cross
-    px(ctx, -4, -12, 8, 2, '#ffffff');
+    pxOut(ctx, -3, -24, 6, 4, '#d8a668', '#221408'); // cork stopper
+    pxOut(ctx, -4, -20, 8, 3, '#e6eef4', '#16242c'); // glass neck
+    pxOut(ctx, -7, -17, 14, 16, '#28d8a2', '#10342a');
+    px(ctx, -5, -15, 10, 5, '#96ffe2');
+    px(ctx, -1, -13, 2, 8, '#ffffff');
+    px(ctx, -4, -10, 8, 2, '#ffffff');
   } else if (it.kind === 'meat') {
-    pxOut(ctx, -11, -15, 17, 12, '#be4c24', '#2c0e06');
-    px(ctx, -9, -14, 11, 4, '#f49a5c');
-    px(ctx, -7, -13, 5, 2, '#ffe0b4');
+    // ICONIC METAL SLUG ROAST HAM / TURKEY LEG ON BONE!
+    pxOut(ctx, -12, -16, 18, 13, '#be4a20', '#2c0e06');
+    px(ctx, -10, -15, 13, 5, '#f29656');
+    px(ctx, -8, -14, 6, 2, '#ffe4ba');
+    px(ctx, -4, -9, 7, 2, '#8a2c10');
     pxOut(ctx, 5, -12, 8, 5, '#f8f4e8', '#3c3024');
     pxOut(ctx, 11, -14, 3, 9, '#f8f4e8', '#3c3024');
+  } else if (it.kind === 'fish') {
+    // CLASSIC METAL SLUG WHOLE SALTED FISH!
+    pxOut(ctx, 7, -14, 6, 9, '#5e96b8', '#142430');  // forked tail fin
+    pxOut(ctx, -11, -15, 19, 10, '#78b4d8', '#142430');
+    px(ctx, -9, -14, 14, 3, '#cdeeff');              // shiny top scale sheen
+    px(ctx, -8, -8, 13, 2, '#e6f6ff');               // silver belly
+    px(ctx, -8, -12, 2, 2, '#101418');               // eye
+    px(ctx, -4, -13, 1.5, 6, '#345870');             // gill line
+  } else if (it.kind === 'banana') {
+    // CLASSIC METAL SLUG GOLDEN BANANA BUNCH!
+    pxOut(ctx, -3, -21, 5, 4, '#547828', '#1c280c'); // green stalk
+    for (const [bx, by, w] of [[-10, -17, 13], [-6, -14, 15], [-2, -11, 14]]) {
+      pxOut(ctx, bx, by, w, 5, '#ffe038', '#4a3008');
+      px(ctx, bx + 2, by + 1, w - 5, 2, '#fff8a4');
+      px(ctx, bx + w - 2, by + 2, 2, 2, '#5c3810');  // brown tip
+    }
+  } else if (it.kind === 'apple') {
+    // CLASSIC GLOSSY RED APPLE!
+    px(ctx, -1, -21, 2, 4, '#5a3618');
+    pxOut(ctx, 1, -21, 5, 3, '#52c844', '#163810');  // crisp green leaf
+    pxOut(ctx, -7, -17, 14, 14, '#e02824', '#380a08');
+    px(ctx, -5, -15, 4, 5, '#ff8878');
+    px(ctx, -4, -14, 2, 2, '#ffffff');               // glossy shine dot
+  } else if (it.kind === 'canned') {
+    // AUTHENTIC METAL SLUG MILITARY C-RATION TIN CAN WITH CURLED LID!
+    pxOut(ctx, -8, -21, 16, 4, '#d2dce6', '#181e26'); // tin top rim
+    pxOut(ctx, 5, -24, 5, 4, '#b0bcc8', '#181e26');   // peeled-back curled lid!
+    pxOut(ctx, -8, -17, 16, 15, '#c82824', '#280a0a');
+    px(ctx, -7, -13, 14, 6, '#f6e8b8');               // cream ration band
+    px(ctx, -5, -11, 10, 2, '#c82824');
+    px(ctx, -7, -4, 14, 2, '#a8b6c4');                // bottom silver rim
+  } else if (it.kind === 'burger') {
+    // ICONIC DELUXE CHEESEBURGER!
+    pxOut(ctx, -9, -18, 18, 6, '#e09638', '#3c1e08'); // domed top bun
+    px(ctx, -6, -17, 2, 1, '#fff6cc'); px(ctx, 0, -17, 2, 1, '#fff6cc'); px(ctx, 5, -16, 2, 1, '#fff6cc'); // sesame seeds
+    px(ctx, -10, -12, 20, 2.5, '#52c844');            // lettuce
+    px(ctx, -9, -10, 18, 2.5, '#ffe038');             // melted cheddar
+    pxOut(ctx, -9, -8, 18, 4, '#6e2e16', '#240e06');  // beef patty
+    pxOut(ctx, -9, -4, 18, 3.5, '#d48830', '#3c1e08');// bottom bun
   } else if (it.kind === 'treasure' && it.item === 'piggy') {
-    // Classic Metal Slug Golden Piggy Bank (+5,000 pts!)
-    pxOut(ctx, -10, -15, 19, 13, '#ffd838', '#4c2c06');
-    px(ctx, -8, -14, 13, 4, '#fff6a8');
+    // CLASSIC METAL SLUG GOLDEN PIGGY BANK (+5,000 pts!)
+    pxOut(ctx, -10, -16, 20, 14, '#ffd838', '#4c2c06');
+    px(ctx, -8, -15, 14, 4, '#fff8b0');
     pxOut(ctx, -12, -12, 4, 5, '#f6b824', '#4c2c06'); // snout
-    px(ctx, -6, -12, 2, 2, '#221406'); // eye
-    px(ctx, -2, -15, 6, 2, '#4c2c06'); // coin slot
+    px(ctx, -6, -12, 2, 2, '#221406');                // eye
+    px(ctx, -2, -16, 6, 2, '#4c2c06');                // coin slot
     px(ctx, -8, -2, 3, 3, '#c88814'); px(ctx, 4, -2, 3, 3, '#c88814');
+    if (Math.floor(time * 8 + it.x) % 3 === 0) { px(ctx, 6, -17, 5, 1, '#ffffff'); px(ctx, 8, -19, 1, 5, '#ffffff'); }
+  } else if (it.kind === 'treasure' && it.item === 'bear') {
+    // ULTRA-CLASSIC METAL SLUG TEDDY BEAR (+5,000 pts!)
+    pxOut(ctx, -7, -23, 5, 5, '#9e6234', '#2a1608');  // left ear
+    pxOut(ctx, 2, -23, 5, 5, '#9e6234', '#2a1608');   // right ear
+    pxOut(ctx, -6, -20, 12, 9, '#b87642', '#2a1608'); // head
+    px(ctx, -3, -15, 6, 4, '#e6be8c');                // tan muzzle
+    px(ctx, -3, -18, 1.5, 1.5, '#18100a'); px(ctx, 1.5, -18, 1.5, 1.5, '#18100a');
+    pxOut(ctx, -7, -11, 14, 10, '#a66838', '#2a1608');// torso
+    px(ctx, -3, -12, 6, 2.5, '#e02828');              // red bowtie!
+    px(ctx, -4, -9, 8, 6, '#dcaf7a');                 // plush belly
+  } else if (it.kind === 'treasure' && it.item === 'idol') {
+    // LEGENDARY GOLDEN PHARAOH TREASURE IDOL (+10,000 pts!)
+    ctx.save();
+    ctx.globalAlpha = 0.3 + Math.sin(time * 12) * 0.14;
+    ctx.fillStyle = '#ffe852';
+    ctx.beginPath(); ctx.arc(0, -13, 15, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    pxOut(ctx, -7, -24, 14, 7, '#ffd838', '#482806'); // crown headdress
+    px(ctx, -5, -23, 10, 2, '#38d8ff');               // turquoise crown band
+    pxOut(ctx, -5, -17, 10, 8, '#f6c428', '#482806'); // golden face
+    px(ctx, -3, -15, 2, 2, '#28ff98'); px(ctx, 1, -15, 2, 2, '#28ff98'); // emerald eyes
+    pxOut(ctx, -8, -9, 16, 8, '#e8ae1e', '#482806');  // pedestal base
+    px(ctx, -6, -8, 12, 2, '#fff6a4');
+  } else if (it.kind === 'treasure' && it.item === 'gem') {
+    // FACETED RUBY / SAPPHIRE JEWEL (+2,000 pts!)
+    const isBlue = Math.round(it.x) % 2 === 0;
+    const c1 = isBlue ? '#2898ff' : '#e82448';
+    const c2 = isBlue ? '#8ef4ff' : '#ff98ae';
+    ctx.fillStyle = '#180c1c';
+    ctx.beginPath(); ctx.moveTo(0, -21); ctx.lineTo(9, -12); ctx.lineTo(0, -2); ctx.lineTo(-9, -12); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = c1;
+    ctx.beginPath(); ctx.moveTo(0, -19); ctx.lineTo(7, -12); ctx.lineTo(0, -4); ctx.lineTo(-7, -12); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = c2;
+    ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(4, -12); ctx.lineTo(-3, -12); ctx.closePath(); ctx.fill();
+    if (Math.floor(time * 10 + it.x) % 3 === 0) { px(ctx, -2, -16, 5, 1, '#ffffff'); px(ctx, 0, -18, 1, 5, '#ffffff'); }
   } else if (it.kind === 'treasure' && it.item === 'ring') {
-    // Sparkling Diamond Ring (+3,000 pts!)
-    pxOut(ctx, -5, -18, 10, 7, '#64f2ff', '#14344c');
-    px(ctx, -3, -17, 5, 3, '#ffffff');
+    // SPARKLING DIAMOND RING (+3,000 pts!)
+    pxOut(ctx, -5, -19, 10, 7, '#64f2ff', '#14344c');
+    px(ctx, -3, -18, 5, 3, '#ffffff');
     ctx.strokeStyle = '#ffd838';
     ctx.lineWidth = 2.6;
     ctx.beginPath(); ctx.arc(0, -8, 6, 0, Math.PI * 2); ctx.stroke();
+    if (Math.floor(time * 10 + it.x) % 3 === 0) { px(ctx, 2, -21, 5, 1, '#ffffff'); px(ctx, 4, -23, 1, 5, '#ffffff'); }
+  } else if (it.kind === 'medal') {
+    // CLASSIC METAL SLUG MILITARY HONOR MEDAL WITH RED RIBBON (+1,000 pts!)
+    pxOut(ctx, -5, -23, 10, 8, '#d82828', '#380a0a');
+    px(ctx, -2, -22, 4, 7, '#ffffff');
+    px(ctx, -1, -22, 2, 7, '#3468d8');
+    pxOut(ctx, -6, -15, 12, 12, '#ffd838', '#4c2c06');
+    px(ctx, -4, -13, 8, 8, '#fff6a4');
+    px(ctx, -2, -11, 4, 4, '#f09e18');
   } else {
-    pxOut(ctx, -4, -22, 8, 6, '#d62828', '#380a0a');
-    px(ctx, -1, -21, 2, 5, '#ffe862');
-    const spin = Math.max(3, Math.round(Math.abs(Math.cos(time * 8 + it.x)) * 13));
-    pxOut(ctx, -spin / 2, -16, spin, 14, '#ffd838', '#4c2c06');
-    px(ctx, -spin / 4, -14, Math.max(1, spin / 2), 9, '#fff8b8');
+    // SPINNING GOLD COIN (+1,000 pts!)
+    const spin = Math.max(3, Math.round(Math.abs(Math.cos(time * 9 + it.x)) * 13));
+    pxOut(ctx, -spin / 2, -17, spin, 14, '#ffd838', '#4c2c06');
+    px(ctx, -spin / 4, -15, Math.max(1, spin / 2), 9, '#fff8b8');
     if (Math.floor(time * 10 + it.x) % 4 === 0) {
-      px(ctx, 5, -18, 3, 1, '#ffffff');
-      px(ctx, 6, -19, 1, 3, '#ffffff');
+      px(ctx, 5, -19, 4, 1, '#ffffff');
+      px(ctx, 7, -21, 1, 5, '#ffffff');
     }
   }
   ctx.restore();
