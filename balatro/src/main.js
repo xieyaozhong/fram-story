@@ -4,7 +4,7 @@
 import {
   DECKS, SUITS, SUIT_INFO, RANKS, RANK_LABEL, RANK_CHIPS, HAND_ORDER, HANDS,
   ENHANCEMENTS, EDITIONS, SEALS, SKIP_TAGS, RARITY_INFO, JOKERS, JOKER_MAP,
-  PLANET_MAP, TAROT_MAP, VOUCHER_MAP, PACK_MAP, BOSS_BLINDS, BOSS_FORMS, SPECTRAL_MAP, BOSS_MAP,
+  PLANET_MAP, TAROT_MAP, VOUCHER_MAP, PACK_MAP, BOSS_BLINDS, BOSS_FORMS, makeBossVariant, SPECTRAL_MAP, BOSS_MAP,
   STAGE_RULES, stageRuleFor, EVENTS, EVENT_MAP, BUILDS, BUILD_MAP, JOKER_BUILDS, SHOP_LEGEND_RATE,
 } from './data.js';
 import { SwirlBG } from './bg.js';
@@ -76,12 +76,22 @@ function showStory(opts, onDone) {
       setBlindChip(chip, { kind: 'boss', boss: opts.boss });
       art.appendChild(chip);
     }
-    let duel = !!opts.duel;
+    // Open on the current form, then cycle through the two original poses.
+    const poses = [
+      { label: '原立繪', duel: false },
+      { label: opts.boss?.phase2 ? '第二階段' : '對戰立繪', duel: true },
+    ];
+    let pose = opts.duel ? 1 : 0;
+    if (opts.boss?.form) {
+      pose = poses.length;
+      poses.push({ label: opts.boss.formTag + '立繪', form: opts.boss.form });
+    }
     function renderPortrait() {
-      if (opts.boss) paintBoss(cv, opts.boss.id, false, 'full', 1, duel);
+      const { duel, form } = poses[pose];
+      if (opts.boss) paintBoss(cv, opts.boss.id, false, 'full', 1, duel, form);
       else paintCharacter(cv, opts.portrait, false, 'full', duel);
       if (opts.preview) {
-        const label = duel ? '查看原立繪' : opts.boss?.phase2 ? '查看第二階段' : '查看對戰立繪';
+        const label = '查看' + poses[(pose + 1) % poses.length].label;
         art.dataset.label = label;
         art.setAttribute('aria-label', label);
       }
@@ -90,7 +100,7 @@ function showStory(opts, onDone) {
       art.classList.add('stance-toggle');
       art.onclick = () => {
         art.focus({ preventScroll: true });
-        duel = !duel;
+        pose = (pose + 1) % poses.length;
         renderPortrait();
       };
     }
@@ -453,7 +463,9 @@ function makeCardShell(uid, extraCls = '') {
 
 // Keep the emblem on portrait corners, and use the face on the live scoreboard.
 function setBlindChip(el, b, portrait = false, duel = false) {
-  if (portrait && b.boss && el.dataset.portrait === b.boss.id && el.dataset.duel === String(duel)) return;
+  const form = b.boss?.form || '';
+  if (portrait && b.boss && el.dataset.portrait === b.boss.id && el.dataset.form === form && el.dataset.duel === String(duel)) return;
+  delete el.dataset.form;
   delete el.dataset.portrait;
   delete el.dataset.duel;
   el.innerHTML = '';
@@ -463,7 +475,8 @@ function setBlindChip(el, b, portrait = false, duel = false) {
     if (portrait) {
       el.dataset.portrait = b.boss.id;
       el.dataset.duel = String(duel);
-      paintBoss(cv, b.boss.id, false, 'avatar', 1, duel);
+      el.dataset.form = form;
+      paintBoss(cv, b.boss.id, false, 'avatar', 1, duel, form);
     } else paintBossIcon(cv, b.boss);
     el.appendChild(cv);
     el.style.background = b.boss.color;
@@ -991,7 +1004,7 @@ function renderBlinds() {
       const art = document.createElement('div');
       art.className = 'blind-boss-art';
       const cv = document.createElement('canvas');
-      paintBoss(cv, b.boss.id, false, 'avatar');
+      paintBoss(cv, b.boss.id, false, 'avatar', 1, false, b.boss.form);
       chipEl.replaceWith(art);
       art.append(cv, chipEl);
       art.onclick = () => showBossCard(b.boss, { rule: run.bossDesc(b).replace(/^(終局|最終) Boss：/, '') });
@@ -1797,7 +1810,13 @@ function openBossModal() {
         const quote = lore.intro.startsWith('（') ? lore.intro : `「${lore.intro}」`;
         const freed = DECKS.find((d) => d.unlock && d.unlock.boss === boss.id);
         const freedHtml = freed ? `<div class="unlock-tag">${isDeckUnlocked(freed.id, codexMeta) ? `已解鎖搭檔：${CHARACTERS[freed.id].name}` : `擊敗可解鎖搭檔（${chapterLabel(freed.unlock.ante)}必定登場）`}</div>` : '';
-        item.insertAdjacentHTML('beforeend', `<b>${boss.name}</b><div class="boss-role">${lore.title}</div><span class="tt-badge" style="background:${boss.color};margin:0">${tag}${target}</span>${weakHtml(boss) ? `<div class="coll-weak">${weakHtml(boss)}</div>` : ''}<div class="coll-desc">${boss.desc.replace(/^(終局|最終) Boss：/, '')}</div>${met && BOSS_FORMS[boss.id] ? `<div class="coll-forms"><b>變種</b>${BOSS_FORMS[boss.id].map((f) => `<span><i>${f.tag}</i>${f.desc}</span>`).join('')}${boss.weak ? '<span><i>破綻</i>可能要打中兩三次、只在前 2 手有效，或根本沒有</span>' : ''}</div>` : ''}<div class="boss-quote">${quote}</div>${freedHtml}`);
+        item.insertAdjacentHTML('beforeend', `<b>${boss.name}</b><div class="boss-role">${lore.title}</div><span class="tt-badge" style="background:${boss.color};margin:0">${tag}${target}</span>${weakHtml(boss) ? `<div class="coll-weak">${weakHtml(boss)}</div>` : ''}<div class="coll-desc">${boss.desc.replace(/^(終局|最終) Boss：/, '')}</div>${met && BOSS_FORMS[boss.id] ? `<div class="coll-forms"><b>變種立繪</b>${BOSS_FORMS[boss.id].map((f) => `<button type="button" data-form="${f.id}" aria-label="查看${boss.name}・${f.tag}立繪"><i>${f.tag} ↗</i>${f.desc}</button>`).join('')}${boss.weak ? '<span><i>破綻</i>可能要打中兩三次、只在前 2 手有效，或根本沒有</span>' : ''}</div>` : ''}<div class="boss-quote">${quote}</div>${freedHtml}`);
+        for (const btn of item.querySelectorAll('.coll-forms button')) {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            showBossCard(makeBossVariant(boss, btn.dataset.form));
+          };
+        }
         grid.appendChild(item);
       }
       body.appendChild(grid);

@@ -42,7 +42,39 @@ const DUEL_FOCUS = {
   crown: [224, 224, 448], looking_glass: [224, 224, 448],
 };
 
-export function paintPortrait(canvas, id, mode, scale, fallback, fallbackCrop, duel = false) {
+// Keys match the Boss ID and ability form stored in the current blind.
+const FORM_FOCUS = {
+  'hook-b': [248, 194, 372], 'water-b': [242, 166, 332],
+  'needle-b': [220, 169, 338], 'wall-b': [208, 156, 312],
+  'club-b': [214, 168, 336], 'goad-b': [224, 179, 358],
+  'head-b': [212, 172, 344], 'window-b': [211, 168, 336],
+  'eye-b': [238, 196, 392], 'plant-b': [224, 216, 432],
+  'manacle-b': [202, 145, 290], 'psychic-b': [231, 176, 352],
+  'pillar-b': [204, 193, 380], 'curtain-b': [182, 154, 308],
+  'serpent-b': [224, 224, 448], 'mouth-b': [170, 161, 322],
+  'flint-b': [235, 158, 316], 'arm-b': [315, 150, 266],
+  'hourglass-b': [220, 168, 336], 'mask-b': [203, 170, 340],
+  'taxman-b': [252, 211, 384], 'tooth-b': [223, 186, 372],
+  'ox-b': [234, 208, 416], 'magnet-b': [224, 184, 368],
+  'frost-b': [233, 171, 342], 'craps-b': [202, 169, 338],
+  'tide-b': [217, 159, 318], 'puppet-b': [186, 150, 300],
+  'domino-b': [178, 142, 284], 'metronome-b': [180, 126, 252],
+  'spider-b': [223, 163, 326], 'hook-c': [224, 187, 368],
+  'water-c': [262, 151, 302], 'needle-c': [228, 173, 346],
+  'wall-c': [276, 142, 284], 'club-c': [179, 147, 294],
+  'goad-c': [212, 156, 312], 'head-c': [223, 167, 334],
+  'window-c': [186, 156, 312], 'eye-c': [228, 201, 402],
+  'plant-c': [224, 192, 384], 'manacle-c': [210, 135, 270],
+  'psychic-c': [221, 172, 344], 'curtain-c': [223, 195, 374],
+  'flint-c': [236, 150, 300], 'arm-c': [209, 140, 280],
+  'hourglass-c': [162, 151, 302], 'mask-c': [224, 192, 384],
+  'ox-c': [228, 213, 426], 'magnet-c': [186, 142, 284],
+  'frost-c': [162, 193, 324], 'tide-c': [186, 191, 362],
+  'puppet-c': [252, 140, 280], 'metronome-c': [204, 136, 272],
+  'spider-c': [242, 153, 306],
+};
+
+export function paintPortrait(canvas, id, mode, scale, fallback, fallbackCrop, duel = false, form = '') {
   const full = mode === 'full';
   canvas.width = full ? Math.round(400 * scale) : 256;
   canvas.height = full ? Math.round(500 * scale) : 256;
@@ -58,8 +90,12 @@ export function paintPortrait(canvas, id, mode, scale, fallback, fallbackCrop, d
   }
 
   // Locked entries and custom characters use only the local vector renderer.
-  const path = id && Object.hasOwn(FOCUS, id) && `../portraits/${duel ? 'duel/' : ''}${id}.webp`;
-  const crop = duel ? DUEL_FOCUS[id] || [224, 230, 448] : FOCUS[id];
+  const known = id && Object.hasOwn(FOCUS, id);
+  const key = known && form && `${id}-${form}`;
+  const variant = key && Object.hasOwn(FORM_FOCUS, key);
+  const file = variant ? `forms/${key}` : duel ? `duel/${id}` : id;
+  const path = known && `../portraits/${file}.webp`;
+  const crop = variant ? FORM_FOCUS[key] : duel ? DUEL_FOCUS[id] || [224, 230, 448] : FOCUS[id];
   // While the painting downloads, show a dim stage light instead of the old vector portrait;
   // the vector one is only used if the painting can't be loaded at all.
   const placeholder = () => {
@@ -68,5 +104,9 @@ export function paintPortrait(canvas, id, mode, scale, fallback, fallbackCrop, d
     g.addColorStop(0, '#2b2f55'); g.addColorStop(1, '#0b0d1c');
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
   };
-  if (!paintWhenReady(canvas, path, img => draw(img, crop), { placeholder, fallback: () => draw(fallback(), fallbackCrop) })) draw(fallback(), fallbackCrop);
+  // A missing variant can still use the original painting for that pose.
+  const recover = variant
+    ? () => paintPortrait(canvas, id, mode, scale, fallback, fallbackCrop, duel)
+    : () => draw(fallback(), fallbackCrop);
+  if (!paintWhenReady(canvas, path, img => draw(img, crop), { placeholder, fallback: recover })) recover();
 }

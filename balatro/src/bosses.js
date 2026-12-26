@@ -1324,9 +1324,9 @@ function master(id, kind) {
 export const BOSS_ART_IDS = Object.keys(ART);
 export function hasBossArt(id) { return !!ART[id]; }
 // mode 'full': whole 400×500 portrait. mode 'avatar': square crop around the face / the relic.
-export function paintBoss(canvas, id, unseen = false, mode = 'full', scale = 1, duel = false) {
+export function paintBoss(canvas, id, unseen = false, mode = 'full', scale = 1, duel = false, form = '') {
   paintPortrait(canvas, unseen ? null : id, mode, scale,
-    () => master(id, unseen ? 'unseen' : 'full'), [200, 200, 320], duel);
+    () => master(id, unseen ? 'unseen' : 'full'), [200, 200, 320], duel, form);
 }
 
 // The figure parts, for the partners drawn with the same assembler (src/partners.js).

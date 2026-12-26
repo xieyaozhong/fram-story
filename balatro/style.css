@@ -1193,6 +1193,12 @@ button.coll-item:is(:hover, :focus-visible) { outline: 2px solid var(--gold); }
 .weak-tag.wk-none { background: #64748b; color: #f1f5f9; }
 .weak-tag.wk-closed { background: #475569; color: #cbd5e1; text-decoration: line-through; }
 .coll-forms { margin-top: 5px; display: flex; flex-direction: column; gap: 3px; font-size: 11px; line-height: 1.4; color: #cbd5e1; text-align: left; }
+.coll-forms button {
+  font: inherit; color: inherit; text-align: left; padding: 5px; min-height: 32px; cursor: zoom-in;
+  background: #14273c; border: 1px solid #466583; border-radius: 6px;
+}
+.coll-forms button i { color: #a5edff; background: transparent; padding: 0; white-space: nowrap; }
+.coll-forms button:is(:hover, :focus-visible) { background: #213b53; border-color: #93e2ff; color: white; }
 .coll-forms > b { color: #fde68a; font-size: 11px; letter-spacing: 1px; }
 .coll-forms i { font-style: normal; font-weight: 900; color: #fff; background: rgba(148, 163, 184, 0.28); border-radius: 5px; padding: 0 5px; margin-right: 5px; }
 .blind-boss-weak {
