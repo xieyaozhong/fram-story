@@ -21,7 +21,12 @@ const sheets = {
   "spectral": "talisman deja_vu trance medium aura cryptid familiar grim sigil immolate wraith ectoplasm hex black_hole soul",
   "planets": "pluto mercury uranus venus saturn jupiter earth mars neptune planetx ceres eris",
   "vouchers": "overstock clearance seed_money grabber wasteful paint_brush crystal_ball reroll_surplus",
-  "packs": "arcana celestial buffoon standard jumbo_arc mega_cel spectral jumbo_buf jumbo_std"
+  "packs": "arcana celestial buffoon standard jumbo_arc mega_cel spectral jumbo_buf jumbo_std",
+  // Encounter icons: "ev_" + the encounter's id, so they can never collide with a card of the same name
+  "events-1": "ev_pawn_window ev_drunk_bet ev_stargazer ev_smuggler ev_fountain ev_cardsharp ev_blackout ev_informant ev_lost_found ev_mender ev_coupon ev_old_friend ev_tailor ev_dye_vat ev_medusa_mirror ev_photocopier ev_barber ev_lift_boy ev_laundry ev_goldsmith",
+  "events-2": "ev_glassblower ev_clover ev_wax_stall ev_recycler ev_tattoo ev_stray_cat ev_loan_office ev_safe_deposit ev_piano_tip ev_black_market ev_slot_machine ev_lucky_cat ev_busker ev_toll_guard ev_cursed_chip ev_tax_window ev_flash_sale ev_vending ev_voucher_desk ev_tarot_reader",
+  "events-3": "ev_locker ev_meteor_shower ev_professor ev_weatherman ev_photo_booth ev_saw_box ev_joker_union ev_barter ev_auction ev_costume_trunk ev_high_roller ev_purist ev_debt_collector ev_night_kitchen ev_mirror_hall ev_time_clock ev_shrine ev_investor ev_fortune_machine ev_twin_dealers",
+  "events-4": "ev_ghost_gambler ev_elevator_stuck ev_quarry ev_jade_gamble ev_sculptor ev_fossil_hunter ev_stone_lions ev_touchstone ev_rockslide ev_stone_soup"
 };
 const tiles = new Map();
 for (const [name, keys] of Object.entries(sheets)) {
@@ -55,6 +60,26 @@ export function withTile(canvas, key, render, fallback) {
     // Inset the sample to avoid picking up adjacent faces when scaling down.
     render((ctx, dx, dy, w, h) => ctx.drawImage(img, x + 1, y + 1, 238, 238, dx, dy, w, h));
   }, fallback ? { placeholder: () => render(loadingBlit), fallback } : {});
+}
+
+// Encounter icons: one square tile each, painted to fill the canvas.
+export const hasEventIcon = (id) => tiles.has('ev_' + id);
+export function paintEventIcon(canvas, id, size = 240) {
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  const render = (blit) => { ctx.clearRect(0, 0, size, size); blit(ctx, 0, 0, size, size); };
+  // Shown only if the sheet cannot be loaded at all
+  const plain = () => {
+    render(loadingBlit);
+    ctx.fillStyle = 'rgba(255,236,190,0.6)';
+    ctx.font = `900 ${Math.round(size * 0.44)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('✦', size / 2, size / 2);
+  };
+  if (!withTile(canvas, 'ev_' + id, render, plain)) plain();
 }
 
 // Fetch every card sheet in the background so cards show their art at once.

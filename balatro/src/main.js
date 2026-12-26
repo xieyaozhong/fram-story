@@ -18,7 +18,7 @@ import { paintCharacter } from './characters.js';
 import { paintBoss } from './bosses.js';
 import './partners.js'; // vector silhouettes for the four stage-unlocked partners
 import { BalatroRun, loadMeta, disableMetaWrites, isDeckUnlocked, deckUnlockedByBoss, decksUnlockedByStage } from './engine.js';
-import { preloadCardSheets } from './cardArt.js';
+import { preloadCardSheets, paintEventIcon, hasEventIcon } from './cardArt.js';
 
 const $ = (id) => document.getElementById(id);
 const bg = new SwirlBG($('bg-canvas'));
@@ -102,6 +102,15 @@ function showStory(opts, onDone) {
     cv.className = 'story-portrait';
     paintJokerCard(cv, opts.joker);
     card.appendChild(cv);
+  }
+  if (opts.icon && hasEventIcon(opts.icon)) {
+    // The frame is a wrapper so a sheen can sweep across the picture once
+    const frame = document.createElement('div');
+    frame.className = 'story-icon';
+    const cv = document.createElement('canvas');
+    paintEventIcon(cv, opts.icon);
+    frame.appendChild(cv);
+    card.appendChild(frame);
   }
   const body = opts.boss || opts.portrait || opts.joker ? document.createElement('div') : card;
   if (body !== card) {
@@ -193,14 +202,14 @@ function maybeShowEvent() {
   if (!e) { run.pendingEvent = null; run.save(); return; }
   audio.play('story');
   showStory({
-    kind: 'event', accent: '#7dd3fc', kicker: `塔內奇遇　${chapterLabel(run.ante)}${e.build ? `　◆ ${BUILD_MAP[e.build].name}` : ''}${run.pendingEvent.fresh ? '　✦ 初次遇見' : ''}`, title: e.name, sub: e.who, lines: [e.text],
+    kind: 'event', icon: e.id, accent: '#7dd3fc', kicker: `塔內奇遇　${chapterLabel(run.ante)}${e.build ? `　◆ ${BUILD_MAP[e.build].name}` : ''}${run.pendingEvent.fresh ? '　✦ 初次遇見' : ''}`, title: e.name, sub: e.who, lines: [e.text],
     choices: run.eventChoices(),
     onChoice: (i) => {
       const res = run.resolveEvent(i);
       if (!res) { renderAll(); return; }
       audio.play(res.choice.ops.length ? 'coin' : 'btn');
       renderAll();
-      showStory({ kind: 'event result', accent: '#7dd3fc', kicker: e.name, title: res.choice.label, lines: res.lines, btn: '繼續' }, renderAll);
+      showStory({ kind: 'event result', icon: e.id, accent: '#7dd3fc', kicker: e.name, title: res.choice.label, lines: res.lines, btn: '繼續' }, renderAll);
     },
   });
 }
@@ -1806,7 +1815,13 @@ function openChaptersModal() {
       const known = e.id in seen;
       const chip = document.createElement(known ? 'button' : 'div');
       chip.className = 'ev-chip' + (known ? '' : ' locked');
-      chip.textContent = (e.build ? '◆ ' : '') + (known ? e.name : '？？？');
+      if (known && hasEventIcon(e.id)) {
+        const ico = document.createElement('canvas');
+        ico.className = 'ev-ico';
+        paintEventIcon(ico, e.id, 72);
+        chip.appendChild(ico);
+      }
+      chip.appendChild(document.createTextNode((e.build ? '◆ ' : '') + (known ? e.name : '？？？')));
       if (e.build) chip.classList.add('build');
       if (known) {
         chip.type = 'button';
