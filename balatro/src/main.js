@@ -5,7 +5,7 @@ import {
   DECKS, SUITS, SUIT_INFO, RANKS, RANK_LABEL, RANK_CHIPS, HAND_ORDER, HANDS,
   ENHANCEMENTS, EDITIONS, SEALS, SKIP_TAGS, RARITY_INFO, JOKERS, JOKER_MAP,
   PLANET_MAP, TAROT_MAP, VOUCHER_MAP, PACK_MAP, BOSS_BLINDS, BOSS_FORMS, SPECTRAL_MAP, BOSS_MAP,
-  STAGE_RULES, stageRuleFor, EVENTS, EVENT_MAP, BUILDS, BUILD_MAP, JOKER_BUILDS,
+  STAGE_RULES, stageRuleFor, EVENTS, EVENT_MAP, BUILDS, BUILD_MAP, JOKER_BUILDS, SHOP_LEGEND_RATE,
 } from './data.js';
 import { SwirlBG } from './bg.js';
 import { AudioEngine, MUSIC_TRACKS } from './audio.js';
@@ -1472,6 +1472,8 @@ function renderTestJokerPicker() {
   buildGrid();
 }
 
+// Legendary Jokers already announced on a shop shelf (by uid), so re-rendering the shop does not ring the bell again.
+const legendSeenUids = new Set();
 function renderShop() {
   const rerollPrice = run.rerollPrice();
   $('reroll-cost').textContent = rerollPrice === 0 ? '免費' : `$${rerollPrice}`;
@@ -1492,6 +1494,16 @@ function renderShop() {
     if (it.kind === 'joker' && buildMates(it.id, it.uid) > 0) {
       const fit = document.createElement('div'); fit.className = 'fit-tag'; fit.textContent = '同流派';
       el.appendChild(fit);
+    }
+    const legend = it.kind === 'joker' && JOKER_MAP[it.id].rarity === 'legendary';
+    if (legend) {
+      el.classList.add('legend-shelf');
+      const tag = document.createElement('div'); tag.className = 'legend-tag'; tag.textContent = '傳說';
+      el.appendChild(tag);
+      if (!legendSeenUids.has(it.uid)) {
+        legendSeenUids.add(it.uid);
+        setTimeout(() => { if (el.isConnected) { audio.play('legend'); spawnPop(el, '傳說小丑牌！', 'pop-gold'); } }, 250);
+      }
     }
     const can = run.money >= slot.price;
     const pt = document.createElement('div');
@@ -1705,6 +1717,7 @@ function openCollectionModal(startBuild = 'all') {
       item.insertAdjacentHTML('beforeend', `<b>${def.name}</b><span class="tt-badge" style="background:${ri.color};margin:0">${ri.name} · $${def.cost}</span><div class="coll-desc">${def.desc({ state: def.init || {} }, null)}</div>`);
       const pills = buildPills(def.id);
       if (pills) item.insertAdjacentHTML('beforeend', `<div class="coll-builds">${pills}</div>`);
+      if (def.rarity === 'legendary') { item.classList.add('coll-legend'); item.insertAdjacentHTML('beforeend', `<div class="coll-how">商店約 ${Math.round(SHOP_LEGEND_RATE * 100)}% ・ 幻靈牌「靈魂」</div>`); }
       item.onclick = () => {
         audio.play('btn');
         showStory({
@@ -1724,7 +1737,7 @@ function openCollectionModal(startBuild = 'all') {
 function openBuildsModal() {
   openModal(`流派指南（${BUILDS.length} 種打法）`, (body) => {
     const intro = document.createElement('div'); intro.className = 'ch-foot'; intro.style.margin = '0 0 8px';
-    intro.textContent = '流派不是規定，是方向：商店裡看到同一排的小丑牌，效果會互相疊加。金框是核心牌，其餘是幫手。';
+    intro.innerHTML = `流派不是規定，是方向：商店裡看到同一排的小丑牌，效果會互相疊加。金框是核心牌，其餘是幫手；<b class="kw-p">紫框</b>是這個流派的<b class="kw-p">傳說牌</b>——商店貨架約 ${Math.round(SHOP_LEGEND_RATE * 100)}% 機率出現（你正在玩的流派更容易出），也能從幻靈牌「靈魂」得到。`;
     body.appendChild(intro);
     for (const b of BUILDS) {
       const row = document.createElement('div'); row.className = 'build-row'; row.style.setProperty('--bc', b.color);
@@ -1733,7 +1746,8 @@ function openBuildsModal() {
       const cards = document.createElement('div'); cards.className = 'build-cards';
       const add = (id, core) => {
         const def = JOKER_MAP[id];
-        const wrap = document.createElement('div'); wrap.className = 'build-card' + (core ? ' core' : '') + (run && run.jokers.some((j) => j.id === id) ? ' have' : '');
+        if (!def) return;
+        const wrap = document.createElement('div'); wrap.className = 'build-card' + (core === 'legend' ? ' legend' : core ? ' core' : '') + (run && run.jokers.some((j) => j.id === id) ? ' have' : '');
         const { el, cv } = makeCardShell(null, 'mini');
         paintJokerCard(cv, def);
         const ri = RARITY_INFO[def.rarity];
@@ -1743,6 +1757,7 @@ function openBuildsModal() {
         wrap.insertAdjacentHTML('beforeend', `<span class="bc-name">${def.name}</span>`);
         cards.appendChild(wrap);
       };
+      if (b.legend) add(b.legend, 'legend');
       b.core.forEach((id) => add(id, true));
       b.support.forEach((id) => add(id, false));
       row.appendChild(cards);

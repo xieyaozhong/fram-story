@@ -6,7 +6,7 @@ import {
   BOSS_BLINDS, SKIP_TAGS, JOKERS, JOKER_MAP, PLANETS, PLANET_MAP,
   TAROTS, TAROT_MAP, VOUCHERS, VOUCHER_MAP, PACKS, PACK_MAP,
   ENHANCEMENTS, EDITIONS, SEALS, SUIT_INFO, SPECTRALS, SPECTRAL_MAP,
-  RANDOM_ENHANCEMENTS, RANDOM_EDITIONS, RANK_LABEL, STAGE_RULES, EVENTS, EVENT_MAP, EVENT_TAGS, BOSS_FORMS, makeBossVariant, WEAK_ONE_SHOT, WEAK_CRACK, WEAK_TIMED, WEAK_NONE_REWARD, BUILD_MAP, BOSS_CALL_HANDS, BOSS_PROPHECY_HANDS, RARITY_INFO,
+  RANDOM_ENHANCEMENTS, RANDOM_EDITIONS, RANK_LABEL, STAGE_RULES, EVENTS, EVENT_MAP, EVENT_TAGS, BOSS_FORMS, makeBossVariant, WEAK_ONE_SHOT, WEAK_CRACK, WEAK_TIMED, WEAK_NONE_REWARD, BUILD_MAP, BOSS_CALL_HANDS, BOSS_PROPHECY_HANDS, RARITY_INFO, BUILDS, SHOP_LEGEND_RATE, SHOP_LEGEND_BIAS,
 } from './data.js';
 import { evaluateHand, cardHasSuit, isFaceCard, isStone } from './poker.js';
 
@@ -126,6 +126,7 @@ export class BalatroRun {
     this.victoryKind = null;
     this.bossesBeaten = 0;
     this.tarotsUsed = 0;
+    this.consUsed = 0; // every consumable used this run, of any kind (Grimoire)
     this.lastConsumable = null;     // { kind, id } for The Fool
     this.houseSuit = null;          // The House: suit voided for the current hand
     this.houseSuit2 = null;         // The House, second phase: a second voided suit
@@ -236,6 +237,7 @@ export class BalatroRun {
       if (!raw) return null;
       const d = JSON.parse(raw);
       const run = Object.assign(new BalatroRun(d.deckId || 'red'), d);
+      if (d.consUsed == null) run.consUsed = d.tarotsUsed || 0;
       // Re-link pile/hand card references to canonical deck objects so Tarot edits persist!
       const byUid = new Map(run.deck.map((c) => [c.uid, c]));
       const relink = (arr) => Array.isArray(arr) ? arr.map((c) => byUid.get(c.uid) || c) : [];
@@ -387,7 +389,15 @@ export class BalatroRun {
   crapsFactor(face = this.crapsFace) { return this.bp('crapsTable', [1, 0.5, 0.5, 0.75, 1, 1.25, 2])[face] || 1; }
   hasJoker(id) { return this.jokers.some((j) => j.id === id && !this.isJokerDisabled(j)); }
   // How hands are read right now: Four Fingers shortens straights and flushes, Stonehenge gives Stone cards a rank of their own.
-  _evalOpts() { return { fourFingers: this.hasJoker('four_fingers'), stoneRank: this.hasJoker('stonehenge') }; }
+  _evalOpts() { return { fourFingers: this.hasJoker('four_fingers'), stoneRank: this.hasJoker('stonehenge'), allSuits: this.hasJoker('prism') }; }
+  // Prism: for your own scoring every card of yours carries all four suits (Bosses still read the printed one).
+  _suitFn() { return this.hasJoker('prism') ? (c) => !!c && !isStone(c) : cardHasSuit; }
+  // Kaleidoscope: how many different enhancements, editions and seals the deck holds.
+  kaleidoKinds() {
+    const kinds = new Set();
+    for (const c of this.deck) { if (c.enh) kinds.add(`e:${c.enh}`); if (c.ed) kinds.add(`d:${c.ed}`); if (c.seal) kinds.add(`s:${c.seal}`); }
+    return kinds.size;
+  }
   countJoker(id) { return this.jokers.filter((j) => j.id === id && !this.isJokerDisabled(j)).length; }
 
   // Active Boss id for the round in play, or null (not a Boss round / tamed / knocked out).
@@ -489,6 +499,7 @@ export class BalatroRun {
     const hit = Math.random() < Math.min(1, p * 2 ** this.countJoker('dice') * (this._fx('luck') || 1));
     // Gambler's Fallacy keeps count of every miss and forgets it all on a win
     for (const j of this.jokers) if (j.id === 'gambler_fallacy') j.state.mult = hit ? 0 : (j.state.mult || 0) + 1;
+    if (hit) this._luckHits = (this._luckHits || 0) + 1;
     return hit;
   }
   // A Joker arrives (shop, pack, or anything else, caught at the next blind): Loan Shark pays out.
@@ -502,8 +513,16 @@ export class BalatroRun {
   _onCardAdded(n = 1) {
     for (const j of this.jokers) if (j.id === 'hologram') j.state.xmult = +((j.state.xmult || 1) + 0.25 * n).toFixed(2);
   }
-  _onSold() {
-    for (const j of this.jokers) if (j.id === 'campfire') j.state.xmult = +((j.state.xmult || 1) + 0.25).toFixed(2);
+  // worth: what the sale brought in (for a Joker 金滿 redeems at cost, its ordinary value: he is giving your own money back)
+  _onSold(worth = 0) {
+    for (const j of this.jokers) {
+      if (j.id === 'campfire') j.state.xmult = +((j.state.xmult || 1) + 0.25).toFixed(2);
+      if (j.id === 'gavel' && worth > 0) j.state.xmult = +((j.state.xmult || 1) + 0.05 * worth).toFixed(2);
+    }
+  }
+  _saleWorth(item, got) {
+    const redeemed = this.deckId === 'yellow' && item.kind === 'joker' && item.paid > 0;
+    return redeemed ? got - item.paid + Math.max(1, Math.floor((item.cost || 2) / 2)) : got;
   }
 
   // ----- Stage rules -----
@@ -672,7 +691,7 @@ export class BalatroRun {
     this.roundDiscards = 0;
     this.castleSuit = pick(SUITS);
     this.ancientSuit = pick(SUITS.filter((x) => x !== this.ancientSuit));
-    for (const j of this.jokers) if (j.id === 'hit_road') j.state.xmult = 1;
+    for (const j of this.jokers) if (j.id === 'hit_road' || j.id === 'phoenix') j.state.xmult = 1;
     this.mailRank = pick([...new Set(this.deck.filter((c) => !isStone(c)).map((c) => c.rank))]) || pick(RANKS);
     this.todoHand = pick(HAND_ORDER.filter((h) => !HANDS[h].secret && h !== this.todoHand));
     this.prophetHand = pick(['pair', 'two_pair', 'three_of_a_kind', 'straight', 'flush', 'full_house', 'high_card'].filter((h) => h !== this.prophetHand));
@@ -1001,6 +1020,7 @@ export class BalatroRun {
     const firstDiscard = (this.roundDiscards || 0) === 0;
     this.roundDiscards = (this.roundDiscards || 0) + 1;
     const traded = firstDiscard && sel.length === 1 && this.hasJoker('trading') ? sel[0] : null;
+    const hasSuit = this._suitFn();
     if (this.stageRuleId() === 'heat') {
       this.heatMult += 3;
       events.push({ kind: 'info', uid: null, text: `鍋爐餘熱 +${this.heatMult} 倍率` });
@@ -1014,7 +1034,7 @@ export class BalatroRun {
       }
       for (const j of this.jokers) {
         if (this.isJokerDisabled(j)) continue;
-        if (j.id === 'castle' && cardHasSuit(c, this.castleSuit) && !this.isCardDebuffed(c)) {
+        if (j.id === 'castle' && hasSuit(c, this.castleSuit) && !this.isCardDebuffed(c)) {
           j.state.chips = (j.state.chips || 0) + 3;
           events.push({ kind: 'joker_info', uid: j.uid, text: '+3 籌碼' });
         }
@@ -1043,6 +1063,10 @@ export class BalatroRun {
       if (j.id === 'jenga' && (j.state.xmult || 1) > 1 && Math.random() < 1 / 6) {
         j.state.xmult = 1;
         events.push({ kind: 'joker_info', uid: j.uid, text: '嘩啦——倒了！' });
+      }
+      if (j.id === 'phoenix' && sel.length) {
+        j.state.xmult = +((j.state.xmult || 1) + 0.15 * sel.length).toFixed(2);
+        events.push({ kind: 'joker_info', uid: j.uid, text: `火焰 ×${j.state.xmult.toFixed(2)}` });
       }
       if (j.id === 'paper_crane') {
         j.state.folds = (j.state.folds || 0) + sel.length;
@@ -1100,6 +1124,10 @@ export class BalatroRun {
     this.faceDownUids = this.faceDownUids.filter((u) => !set.has(u));
     this.played = played;
     this.handsLeft--;
+    this._luckHits = 0;
+    // All In: every hand that was left rides on this one
+    let allInMult = 0;
+    if (this.hasJoker('all_in')) { const n = this.handsLeft + 1; allInMult = n * n; this.handsLeft = 0; }
     this.stats.handsPlayed++;
     const firstHand = (this.roundHands || 0) === 0;
     this.roundHands = (this.roundHands || 0) + 1;
@@ -1233,6 +1261,8 @@ export class BalatroRun {
     }
     const startChips = chips, startMult = mult;
     const rule = this.stageRuleId();
+    const hasSuit = this._suitFn(); // the Prism makes every card of yours every suit
+    const prism = hasSuit !== cardHasSuit;
     const looksBefore = {}; // uid -> { enh } or { ed }: what a played card looked like before this hand changed it
 
     if (blockMsg) {
@@ -1308,6 +1338,15 @@ export class BalatroRun {
             events.push({ kind: 'joker_info', uid: j.uid, text: '+1 倍率' });
           }
         }
+        if (j.id === 'one_sword') {
+          if (j.state.hand === ev.id) {
+            j.state.xmult = +((j.state.xmult || 1) + 0.15).toFixed(2);
+            events.push({ kind: 'joker_info', uid: j.uid, text: `磨利 ×${j.state.xmult.toFixed(2)}` });
+          } else {
+            if ((j.state.xmult || 1) > 1) events.push({ kind: 'joker_info', uid: j.uid, text: '換招：歸零！' });
+            j.state.hand = ev.id; j.state.xmult = 1;
+          }
+        }
         if (j.id === 'pinata') {
           j.state.hits = (j.state.hits || 0) + 1;
           if (j.state.hits >= 8) {
@@ -1356,8 +1395,8 @@ export class BalatroRun {
       if (this.jokers.some((j) => j._burst)) this.jokers = this.jokers.filter((j) => !j._burst);
 
       // Resolve copy Jokers: Blueprint → right neighbour, Brainstorm → leftmost (cycle-safe).
-      const resolve = (idx) => {
-        const seen = new Set();
+      const resolve = (idx, from = -1) => {
+        const seen = new Set(from >= 0 ? [from] : []);
         let cur = this.jokers[idx];
         while (cur && !seen.has(idx)) {
           if (off(cur)) return null;
@@ -1372,7 +1411,13 @@ export class BalatroRun {
         }
         return null;
       };
-      const effs = this.jokers.map((_, i) => resolve(i));
+      // What each slot does this hand: itself, what it copies, or for Janus both of its neighbours (never itself, never back through itself).
+      const effLists = this.jokers.map((j, i) => {
+        if (off(j)) return [];
+        if (j.id !== 'janus') { const e = resolve(i); return e ? [e] : []; }
+        return [i - 1, i + 1].filter((k) => k >= 0 && k < this.jokers.length).map((k) => resolve(k, i)).filter((e) => e && e !== j && e.id !== 'janus');
+      });
+      const effs = effLists.flat();
       const countEff = (id) => effs.reduce((n, e) => n + (e && e.id === id ? 1 : 0), 0);
 
       const chadCount = countEff('chad') * 2;
@@ -1389,12 +1434,15 @@ export class BalatroRun {
       // DNA: a lone card played as the round's first hand is cloned into the deck and the hand
       if (firstHand && played.length === 1) {
         this.jokers.forEach((j, ji) => {
-          if (off(j) || !effs[ji] || effs[ji].id !== 'dna') return;
+          if (off(j)) return;
+          for (const de of effLists[ji]) {
+          if (de.id !== 'dna') continue;
           const src = played[0];
           const copy = this._addCardToDeck(src.rank, src.suit, src.enh, src.ed, src.seal, src.extraChips || 0);
           this.drawPile = this.drawPile.filter((c) => c !== copy);
           this.hand.push(copy);
           events.push({ kind: 'joker_info', uid: j.uid, text: '複製！' });
+          }
         });
       }
       const FIB = new Set([14, 2, 3, 5, 8]);
@@ -1428,7 +1476,7 @@ export class BalatroRun {
           const baseC = (stone ? 50 : (RANK_CHIPS[c.rank] || 0)) + (c.extraChips || 0);
           chips += baseC;
           events.push({ kind: 'chip', target: 'card', uid: c.uid, val: baseC, text: `+${baseC}`, chips, mult });
-          if (rule === 'bloom' && !stone && (cardHasSuit(c, 'H') || cardHasSuit(c, 'D'))) {
+          if (rule === 'bloom' && !stone && (hasSuit(c, 'H') || hasSuit(c, 'D'))) {
             chips += 20;
             events.push({ kind: 'chip', target: 'card', uid: c.uid, val: 20, text: '花香 +20', chips, mult });
           }
@@ -1479,15 +1527,14 @@ export class BalatroRun {
           const isFirstFace = isFaceCard(c) && !firstFaceTriggered;
           this.jokers.forEach((j, ji) => {
             if (off(j)) return;
-            const eff = effs[ji];
-            if (!eff) return;
+            for (const eff of effLists[ji]) {
             const jC = (v) => { chips += v; events.push({ kind: 'chip', target: 'joker', uid: j.uid, text: `+${v}`, chips, mult }); };
             const jM = (v) => { mult += v; events.push({ kind: 'mult', target: 'joker', uid: j.uid, text: `+${v}`, chips, mult }); };
             if (eff.id === 'disco') { discoHits[ji] = (discoHits[ji] || 0) + 1; jM(discoHits[ji]); }
-            if (eff.id === 'greedy' && cardHasSuit(c, 'D')) jM(3);
-            if (eff.id === 'lusty' && cardHasSuit(c, 'H')) jM(3);
-            if (eff.id === 'wrathful' && cardHasSuit(c, 'S')) jM(3);
-            if (eff.id === 'gluttonous' && cardHasSuit(c, 'C')) jM(3);
+            if (eff.id === 'greedy' && hasSuit(c, 'D')) jM(3);
+            if (eff.id === 'lusty' && hasSuit(c, 'H')) jM(3);
+            if (eff.id === 'wrathful' && hasSuit(c, 'S')) jM(3);
+            if (eff.id === 'gluttonous' && hasSuit(c, 'C')) jM(3);
             if (eff.id === 'even_steven' && rk >= 2 && rk <= 10 && rk % 2 === 0) jM(4);
             if (eff.id === 'odd_todd' && ((rk <= 9 && rk % 2 === 1) || rk === 14)) jC(31);
             if (eff.id === 'scholar' && rk === 14) { jC(20); jM(4); }
@@ -1499,19 +1546,19 @@ export class BalatroRun {
               mult = +(mult * 2).toFixed(2);
               events.push({ kind: 'xmult', target: 'joker', uid: j.uid, text: '×2', chips, mult });
             }
-            if (eff.id === 'arrowhead' && cardHasSuit(c, 'S')) {
+            if (eff.id === 'arrowhead' && hasSuit(c, 'S')) {
               chips += 50;
               events.push({ kind: 'chip', target: 'joker', uid: j.uid, text: '+50', chips, mult });
             }
-            if (eff.id === 'onyx' && cardHasSuit(c, 'C')) {
+            if (eff.id === 'onyx' && hasSuit(c, 'C')) {
               mult += 7;
               events.push({ kind: 'mult', target: 'joker', uid: j.uid, text: '+7', chips, mult });
             }
-            if (eff.id === 'rough_gem' && cardHasSuit(c, 'D')) {
+            if (eff.id === 'rough_gem' && hasSuit(c, 'D')) {
               this.money += 1;
               events.push({ kind: 'gold', target: 'joker', uid: j.uid, val: 1, text: '+$1', chips, mult });
             }
-            if (eff.id === 'idol' && this.idolCard && c.rank === this.idolCard.rank && cardHasSuit(c, this.idolCard.suit)) {
+            if (eff.id === 'idol' && this.idolCard && c.rank === this.idolCard.rank && hasSuit(c, this.idolCard.suit)) {
               mult = +(mult * 2).toFixed(2);
               events.push({ kind: 'xmult', target: 'joker', uid: j.uid, text: '×2', chips, mult });
             }
@@ -1527,11 +1574,11 @@ export class BalatroRun {
               this.consumables.push(this._makeConsumable('tarot', pick(TAROTS).id));
               events.push({ kind: 'joker_info', uid: j.uid, text: '+塔羅牌' });
             }
-            if (eff.id === 'ancient' && cardHasSuit(c, this.ancientSuit)) {
+            if (eff.id === 'ancient' && hasSuit(c, this.ancientSuit)) {
               mult = +(mult * 1.5).toFixed(2);
               events.push({ kind: 'xmult', target: 'joker', uid: j.uid, text: '×1.5', chips, mult });
             }
-            if (eff.id === 'bloodstone' && cardHasSuit(c, 'H') && this.luck(0.5)) {
+            if (eff.id === 'bloodstone' && hasSuit(c, 'H') && this.luck(0.5)) {
               mult = +(mult * 1.5).toFixed(2);
               events.push({ kind: 'xmult', target: 'joker', uid: j.uid, text: '×1.5', chips, mult });
             }
@@ -1565,6 +1612,11 @@ export class BalatroRun {
               mult = +(mult * 2).toFixed(2);
               events.push({ kind: 'xmult', target: 'joker', uid: j.uid, text: '×2', chips, mult });
             }
+            if (eff.id === 'gougu' && rk >= 3 && rk <= 5) {
+              mult = +(mult * 2).toFixed(2);
+              events.push({ kind: 'xmult', target: 'joker', uid: j.uid, text: '×2', chips, mult });
+            }
+            }
           });
         }
         if (isFaceCard(c)) firstFaceTriggered = true;
@@ -1587,8 +1639,11 @@ export class BalatroRun {
           }
           this.jokers.forEach((j, ji) => {
             if (off(j)) return;
-            const eff = effs[ji];
-            if (!eff) return;
+            for (const eff of effLists[ji]) {
+            if (eff.id === 'octo_dealer') {
+              mult = +(mult * 1.2).toFixed(2);
+              events.push({ kind: 'xmult', target: 'joker', uid: j.uid, text: '×1.2', chips, mult });
+            }
             if (eff.id === 'baron' && hc.rank === 13 && !isStone(hc)) {
               mult = +(mult * 1.5).toFixed(2);
               events.push({ kind: 'xmult', target: 'joker', uid: j.uid, text: '×1.5', chips, mult });
@@ -1601,7 +1656,7 @@ export class BalatroRun {
               this.money += 1;
               events.push({ kind: 'gold', target: 'joker', uid: j.uid, val: 1, text: '+$1', chips, mult });
             }
-            if (eff.id === 'lantern' && !isStone(hc) && cardHasSuit(hc, 'H')) {
+            if (eff.id === 'lantern' && !isStone(hc) && hasSuit(hc, 'H')) {
               mult += 3;
               events.push({ kind: 'mult', target: 'joker', uid: j.uid, text: '+3', chips, mult });
             }
@@ -1614,6 +1669,7 @@ export class BalatroRun {
               mult += v;
               events.push({ kind: 'mult', target: 'joker', uid: j.uid, text: `+${v}`, chips, mult });
             }
+            }
           });
         }
       }
@@ -1621,8 +1677,7 @@ export class BalatroRun {
       // 3. Independent Joker triggers (left to right)
       this.jokers.forEach((j, ji) => {
         if (off(j)) return;
-        const eff = effs[ji];
-        if (eff) {
+        for (const eff of effLists[ji]) {
           const addC = (v) => { if (v > 0) { chips += v; events.push({ kind: 'chip', target: 'joker', uid: j.uid, text: `+${v}`, chips, mult }); } };
           const addM = (v) => { if (v > 0) { mult += v; events.push({ kind: 'mult', target: 'joker', uid: j.uid, text: `+${v}`, chips, mult }); } };
           const mulM = (v) => { if (v > 1) { mult = +(mult * v).toFixed(2); events.push({ kind: 'xmult', target: 'joker', uid: j.uid, text: `×${+v.toFixed(2)}`, chips, mult }); } };
@@ -1663,6 +1718,15 @@ export class BalatroRun {
             case 'fortune_teller': addM(this.tarotsUsed || 0); break;
             case 'stone_joker': addC(this.deck.filter((c) => c.enh === 'stone').length * 25); break;
             case 'ringmaster': mulM(eff.state.xmult || 1); break;
+            // --- build legends ---
+            case 'phoenix': mulM(eff.state?.xmult || 1); break;
+            case 'kaleidoscope': mulM(1 + 0.5 * this.kaleidoKinds()); break;
+            case 'gavel': mulM(eff.state?.xmult || 1); break;
+            case 'all_in': mulM(allInMult); break;
+            case 'grimoire': mulM(1 + 0.1 * (this.consUsed || 0)); break;
+            case 'pocket_watch': mulM(1 + (this.roundHands || 1)); break;
+            case 'one_sword': mulM(eff.state?.xmult || 1); break;
+            case 'spirit_stone': mulM(1 + 0.2 * this.deck.filter(isStone).length); break;
             case 'alchemist': mulM(1 + Math.floor(Math.max(0, this.money) / 10) * 0.5); break;
             // --- Build Jokers ---
             case 'wily': if (ev.contains.three_of_a_kind) addC(100); break;
@@ -1682,7 +1746,7 @@ export class BalatroRun {
             case 'tour_guide': addM(eff.state.mult || 0); break;
             case 'castle': addC(eff.state.chips || 0); break;
             case 'hit_road': mulM(eff.state.xmult || 1); break;
-            case 'blackboard': if (this.hand.every((c) => cardHasSuit(c, 'S') || cardHasSuit(c, 'C'))) mulM(3); break;
+            case 'blackboard': if (this.hand.every((c) => hasSuit(c, 'S') || hasSuit(c, 'C'))) mulM(3); break;
             case 'bootstraps': addM(Math.floor(Math.max(0, this.money) / 5) * 2); break;
             case 'erosion': addM(Math.max(0, this.startSize() - this.deck.length) * 4); break;
             case 'glass_joker': mulM(eff.state.xmult || 1); break;
@@ -1690,12 +1754,12 @@ export class BalatroRun {
             case 'flower_pot': {
               const live = ev.scoringCards.filter((c) => !isStone(c) && !this.isCardDebuffed(c));
               const wilds = live.filter((c) => c.enh === 'wild').length;
-              if (new Set(live.filter((c) => c.enh !== 'wild').map((c) => c.suit)).size + wilds >= 4) mulM(3);
+              if (prism ? live.length >= 4 : new Set(live.filter((c) => c.enh !== 'wild').map((c) => c.suit)).size + wilds >= 4) mulM(3);
               break;
             }
             case 'seeing_double': {
               const live = ev.scoringCards.filter((c) => !isStone(c) && !this.isCardDebuffed(c));
-              if (live.some((a) => cardHasSuit(a, 'C') && live.some((b) => b !== a && (b.enh === 'wild' || b.suit !== 'C')))) mulM(2);
+              if (prism ? live.length >= 2 : live.some((a) => cardHasSuit(a, 'C') && live.some((b) => b !== a && (b.enh === 'wild' || b.suit !== 'C')))) mulM(2);
               break;
             }
             case 'campfire': mulM(eff.state.xmult || 1); break;
@@ -1713,13 +1777,13 @@ export class BalatroRun {
             case 'trophy': addM(eff.state.mult || 0); break;
             case 'chameleon': {
               const live = ev.scoringCards.filter((c) => !isStone(c) && !this.isCardDebuffed(c));
-              addM(4 * Math.max(0, ...SUITS.map((x) => live.filter((c) => cardHasSuit(c, x)).length)));
+              addM(4 * Math.max(0, ...SUITS.map((x) => live.filter((c) => hasSuit(c, x)).length)));
               break;
             }
             case 'yinyang': {
               const live = ev.scoringCards.filter((c) => !isStone(c) && !this.isCardDebuffed(c));
               const red = live.filter((c) => c.suit === 'H' || c.suit === 'D').length, black = live.length - red;
-              if (red > 0 && black > 0) mulM(red === black ? 2 : 1.5);
+              if (prism ? live.length >= 2 : red > 0 && black > 0) mulM(prism || red === black ? 2 : 1.5);
               break;
             }
             case 'beat': if (this.lastPlayedCount && played.length !== this.lastPlayedCount) addM(12); break;
@@ -1759,7 +1823,7 @@ export class BalatroRun {
             case 'loan_shark': if (eff.state?.lent && (eff.state.debt || 0) <= 0) mulM(2); break;
             case 'odd_one': {
               const live = ev.scoringCards.filter((c) => !isStone(c) && !this.isCardDebuffed(c));
-              if (live.length >= 4) { const cnt = {}; for (const c of live) cnt[c.suit] = (cnt[c.suit] || 0) + 1; const v = Object.values(cnt).sort((a, b) => b - a); if (v.length === 2 && v[1] === 1) mulM(2.5); }
+              if (live.length >= 4) { const cnt = {}; for (const c of live) cnt[c.suit] = (cnt[c.suit] || 0) + 1; const v = Object.values(cnt).sort((a, b) => b - a); if (prism || (v.length === 2 && v[1] === 1)) mulM(2.5); }
               break;
             }
             case 'staircase': {
@@ -1782,7 +1846,7 @@ export class BalatroRun {
             case 'nesting_doll': addM(3 * 2 ** ((eff.state?.layer ?? 4) - 1)); break;
             case 'compass': {
               const held = this.hand.filter((c) => !isStone(c));
-              addM(6 * SUITS.filter((x) => !held.some((c) => cardHasSuit(c, x))).length);
+              addM(6 * SUITS.filter((x) => !held.some((c) => hasSuit(c, x))).length);
               break;
             }
             case 'vampire': mulM(eff.state?.xmult || 1); break;
@@ -1802,6 +1866,19 @@ export class BalatroRun {
         if (j.ed === 'holo') { mult += 10; events.push({ kind: 'mult', target: 'joker', uid: j.uid, text: '+10', chips, mult }); }
         if (j.ed === 'poly') { mult = +(mult * 1.5).toFixed(2); events.push({ kind: 'xmult', target: 'joker', uid: j.uid, text: '×1.5', chips, mult }); }
       });
+
+      // Thousand-year Clover: every chance that came good while this hand was scored (wherever the Clover sits)
+      if (this._luckHits > 0) {
+        this.jokers.forEach((j, ji) => {
+          if (off(j)) return;
+          for (const eff of effLists[ji]) {
+            if (eff.id !== 'clover') continue;
+            const f = +(1.3 ** this._luckHits).toFixed(2);
+            mult = +(mult * f).toFixed(2);
+            events.push({ kind: 'xmult', target: 'joker', uid: j.uid, text: `中 ${this._luckHits} 次 ×${f}`, chips, mult });
+          }
+        });
+      }
 
       // Stage rule "all in": the last hand of the round hits harder
       if (rule === 'allin' && isFinalHand) {
@@ -2131,7 +2208,7 @@ export class BalatroRun {
       if (j.id === 'golden') goldenBonus += 4;
       if (j.id === 'rocket') rocketBonus += j.state.payout || 1;
       if (j.id === 'gift_card') gifts++;
-      if (j.id === 'hit_road') j.state.xmult = 1;
+      if (j.id === 'hit_road' || j.id === 'phoenix') j.state.xmult = 1;
       if (j.id === 'egg') j.state.sellBonus = (j.state.sellBonus || 0) + 3;
       if (j.id === 'turtle_bean') {
         j.state.size = (j.state.size ?? 5) - 1;
@@ -2395,15 +2472,35 @@ export class BalatroRun {
     return pick(SPECTRALS.filter((x) => !x.rare)).id;
   }
 
-  _pickRandomJoker(rarityOverride = null) {
+  // The Legendary Jokers not held yet, each with its odds of being the one that turns up:
+  // the legend of a build the run is already on is SHOP_LEGEND_BIAS times likelier than the rest.
+  legendPool() {
+    const owned = new Set(this.jokers.map((j) => j.id));
+    const mine = new Set(BUILDS.filter((b) => b.legend && this._onBuild(b.id)).map((b) => b.legend));
+    return JOKERS.filter((j) => j.rarity === 'legendary' && !owned.has(j.id)).map((j) => ({ def: j, w: mine.has(j.id) ? SHOP_LEGEND_BIAS : 1 }));
+  }
+  _pickLegend() {
+    const pool = this.legendPool();
+    if (!pool.length) return null;
+    let r = Math.random() * pool.reduce((n, x) => n + x.w, 0);
+    for (const x of pool) { r -= x.w; if (r < 0) return x.def; }
+    return pool[pool.length - 1].def;
+  }
+
+  // shopShelf: the pick is for a shop shelf, the one place besides The Soul where a Legendary Joker can turn up
+  _pickRandomJoker(rarityOverride = null, shopShelf = false) {
     const owned = new Set(this.jokers.map((j) => j.id));
     let rarity = rarityOverride;
+    if (!rarity && shopShelf && Math.random() < SHOP_LEGEND_RATE) {
+      const legend = this._pickLegend();
+      if (legend) return legend;
+    }
     if (!rarity) {
       const r = Math.random();
       rarity = r < 0.68 ? 'common' : r < 0.93 ? 'uncommon' : 'rare';
     }
     let pool = JOKERS.filter((j) => j.rarity === rarity && !owned.has(j.id) && (!j.hiddenUntil || this[j.hiddenUntil]));
-    // Legendary Jokers never appear by chance — only through The Soul.
+    // Otherwise Legendary Jokers never appear by chance.
     if (pool.length === 0) pool = JOKERS.filter((j) => j.rarity !== 'legendary' && !owned.has(j.id) && (!j.hiddenUntil || this[j.hiddenUntil]));
     if (pool.length === 0) pool = [JOKER_MAP.joker];
     return pick(pool);
@@ -2438,7 +2535,7 @@ export class BalatroRun {
     for (let i = 0; i < this.shopSlots; i++) {
       const r = Math.random();
       if (i === 0 && (wantRare || wantHolo || r < 0.72)) {
-        const def = this._pickRandomJoker(wantRare && !usedRare ? 'rare' : null);
+        const def = this._pickRandomJoker(wantRare && !usedRare ? 'rare' : null, true);
         if (wantRare && !usedRare) usedRare = true;
         const jk = this._makeJoker(def.id, wantHolo && !usedHolo ? 'holo' : null);
         if (wantHolo && !usedHolo) usedHolo = true;
@@ -2447,7 +2544,7 @@ export class BalatroRun {
         const sp = this._makeConsumable('spectral', this._randomSpectralId());
         this.shopMain.push({ item: sp, price: this.priceOf(sp.cost, isInitial), bought: false });
       } else if (r < 0.56) {
-        const def = this._pickRandomJoker();
+        const def = this._pickRandomJoker(null, true);
         const jk = this._makeJoker(def.id);
         this.shopMain.push({ item: jk, price: this.priceOf(jk.cost, isInitial), bought: false });
       } else if (r < 0.78) {
@@ -2649,6 +2746,7 @@ export class BalatroRun {
   _applyConsumable(it, sel, handRef = null) {
     const res = this._applyConsumableInner(it, sel, handRef);
     if (res.ok) {
+      this.consUsed = (this.consUsed || 0) + 1;
       if (it.kind === 'tarot') {
         this.tarotsUsed = (this.tarotsUsed || 0) + 1;
         if (it.id !== 'fool') this.lastConsumable = { kind: 'tarot', id: it.id };
@@ -2752,11 +2850,11 @@ export class BalatroRun {
       }
       case 'soul': {
         if (this.jokers.length >= this.getMaxJokers()) return { ok: false, reason: '小丑欄位已滿！' };
-        const owned = new Set(this.jokers.map((j) => j.id));
-        const pool = JOKERS.filter((j) => j.rarity === 'legendary' && !owned.has(j.id));
-        if (pool.length === 0) return { ok: false, reason: '已擁有所有傳說小丑！' };
-        const jk = this._makeJoker(pick(pool).id);
+        const legend = this._pickLegend();
+        if (!legend) return { ok: false, reason: '已擁有所有傳說小丑！' };
+        const jk = this._makeJoker(legend.id);
         this.jokers.push(jk);
+        this._onJokerGained(jk);
         return done(`靈魂：傳說小丑【${JOKER_MAP[jk.id].name}】降臨！`);
       }
     }
@@ -2895,7 +2993,7 @@ export class BalatroRun {
     }
     const pawn = 2 * this.countJoker('pawn_ticket');
     this.money += val + pawn;
-    this._onSold();
+    this._onSold(this._saleWorth(sold, val + pawn));
     this._note = saleNote || null;
     if (inBossRound) {
       if (jk.id === 'luchador') {
@@ -2919,7 +3017,7 @@ export class BalatroRun {
     const val = this.sellValue(this.consumables[idx]) + 2 * this.countJoker('pawn_ticket');
     this.money += val;
     this.consumables.splice(idx, 1);
-    this._onSold();
+    this._onSold(val);
     if (this.bossId() === 'leaf' && this.leafActive && this.bossPhase2) {
       this.leafActive = false;
       this._note = '翠綠之葉：新葉吃下了消耗牌，所有牌恢復效果！';
@@ -2996,7 +3094,7 @@ export class BalatroRun {
   _onBuild(id) {
     const b = BUILD_MAP[id];
     if (!b) return false;
-    if (this.jokers.some((j) => b.core.includes(j.id))) return true;
+    if (this.jokers.some((j) => b.core.includes(j.id) || j.id === b.legend)) return true;
     return id === 'stone' && this.deck.filter(isStone).length >= 3;
   }
 

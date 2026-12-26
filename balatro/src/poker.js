@@ -16,7 +16,8 @@ export function isFaceCard(card) {
   return !!card && !isStone(card) && (card.rank === 11 || card.rank === 12 || card.rank === 13);
 }
 
-function findFlush(cards, needed) {
+function findFlush(cards, needed, allSuits = false) {
+  if (allSuits) return cards.length >= needed ? [...cards] : null; // Prism: every card is every suit
   let best = null;
   for (const s of SUITS) {
     const matching = cards.filter((c) => cardHasSuit(c, s));
@@ -65,7 +66,7 @@ function findStraight(cards, needed) {
 }
 
 export function evaluateHand(allCards, opts = {}) {
-  const { fourFingers = false, stoneRank = false } = opts;
+  const { fourFingers = false, stoneRank = false, allSuits = false } = opts;
   if (!allCards || allCards.length === 0) return null;
   const needed = fourFingers ? 4 : 5;
   // Stone cards never help form a hand, but every played Stone card scores.
@@ -89,7 +90,7 @@ export function evaluateHand(allCards, opts = {}) {
   const sortedGroups = [...groups.values()].sort((a, b) => b.length - a.length || rankOf(b[0]) - rankOf(a[0]));
   const counts = sortedGroups.map((g) => g.length);
 
-  const flushCards = findFlush(cards, needed);
+  const flushCards = findFlush(cards, needed, allSuits);
   const straightCards = findStraight(cards, needed);
   const isFlush = !!flushCards;
   const isStraight = !!straightCards;

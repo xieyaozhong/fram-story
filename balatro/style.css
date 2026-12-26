@@ -1156,6 +1156,9 @@ button.coll-item:is(:hover, :focus-visible) { outline: 2px solid var(--gold); }
 .build-card .g-card, .build-card .g-card.mini { width: 62px; height: 86px; margin: 0; }
 .build-card.core .g-card { box-shadow: 0 0 0 3px var(--gold), 0 5px 0 rgba(0,0,0,0.4); border-radius: 8px; }
 .build-card.have .bc-name { color: #bef264; }
+.build-card.legend .g-card { box-shadow: 0 0 0 3px #a855f7, 0 0 14px rgba(168,85,247,0.75), 0 5px 0 rgba(0,0,0,0.4); border-radius: 8px; }
+.build-card.legend .bc-name { color: #e9d5ff; }
+.build-card.legend.have .bc-name { color: #bef264; }
 .bc-name { font-size: 10.5px; font-weight: 900; color: #c7d8e8; text-align: center; line-height: 1.2; }
 .build-tip { font-size: 12px; color: #fde68a; line-height: 1.5; }
 .build-more { align-self: flex-start; }
@@ -1321,3 +1324,17 @@ button.coll-item:is(:hover, :focus-visible) { outline: 2px solid var(--gold); }
 @media (max-height: 720px) and (orientation: portrait) {
   .story-icon { width: 84px; height: 84px; border-radius: 18px; }
 }
+
+/* ===== Legendary Jokers: on a shop shelf, in the codex ===== */
+.g-card.legend-shelf { box-shadow: 0 0 0 3px #a855f7, 0 0 18px rgba(168,85,247,0.85), 0 6px 0 rgba(0,0,0,0.45); border-radius: 10px; animation: legendGlow 1.8s ease-in-out infinite; }
+@keyframes legendGlow { 0%, 100% { box-shadow: 0 0 0 3px #a855f7, 0 0 12px rgba(168,85,247,0.6), 0 6px 0 rgba(0,0,0,0.45); } 50% { box-shadow: 0 0 0 3px #f5c23b, 0 0 24px rgba(245,194,59,0.85), 0 6px 0 rgba(0,0,0,0.45); } }
+.legend-tag {
+  position: absolute; right: -7px; bottom: 30%; z-index: 6; pointer-events: none;
+  font-size: 11px; font-weight: 900; letter-spacing: 1px; color: #2e1065;
+  background: linear-gradient(180deg, #fde68a, #f5c23b); border: 2px solid #2e1065; border-radius: 6px; padding: 1px 6px;
+  transform: rotate(6deg); box-shadow: 0 2px 0 rgba(0,0,0,0.4);
+}
+.coll-item.coll-legend { border-color: #a855f7; box-shadow: 0 0 0 1px #a855f7 inset, 0 0 12px rgba(168,85,247,0.35); }
+.coll-how { font-size: 10.5px; font-weight: 800; color: #e9d5ff; margin-top: 3px; }
+@media (prefers-reduced-motion: reduce) { .g-card.legend-shelf { animation: none; } }
+@media (max-width: 640px) { .legend-tag { font-size: 9px; right: -5px; padding: 0 4px; } }

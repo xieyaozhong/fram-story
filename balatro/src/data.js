@@ -325,7 +325,7 @@ export const RARITY_INFO = {
   legendary:{ name: '傳說', color: '#a855f7' },
 };
 
-// 71 original-art synergistic Jokers (4 legendary ones only come from the Soul spectral card)
+// Original-art synergistic Jokers. Legendary ones come from the Soul spectral card, or rarely from a shop shelf (SHOP_LEGEND_RATE).
 // Obelisk: which hand(s) currently count as most played (ties all count), for its tooltip.
 function obeliskTop(run) {
   if (!run || !run.handPlayed) return '';
@@ -506,7 +506,7 @@ export const JOKERS = [
   // 豪賭流／節奏流
   { id: 'mr_bones',    name: '骷髏先生', rarity: 'uncommon', cost: 5, bg: '#f8fafc', ac: '#334155', ac2: '#dc2626', desc: () => '出牌用完時若得分已達目標的 <span class="kw-o">25%</span>，<span class="kw-o">免於落敗</span> 直接過關，然後自毀' },
   { id: 'regular',     name: '熟客',     rarity: 'uncommon', cost: 6, bg: '#f0fdfa', ac: '#0f766e', ac2: '#f97316', init: { mult: 0 }, desc: (j) => `每 <span class="kw-o">進入新的一關</span> 永久 <span class="kw-m">+5 倍率</span>（目前 <span class="kw-m">+${j.state?.mult ?? 0}</span>）` },
-  // --- Legendary Jokers (Soul spectral card only) ---
+  // --- Legendary Jokers (The Soul, or a rare shop shelf) ---
   { id: 'ringmaster',  name: '馬戲團長', rarity: 'legendary', cost: 20, bg: '#3b0764', ac: '#f5c23b', ac2: '#ef4444', dark: true, init: { xmult: 1 }, desc: (j) => `每擊敗 1 個 <span class="kw-m">Boss 盲注</span> 永久 <span class="kw-x">+×1</span>（目前 <span class="kw-x">×${(j.state?.xmult ?? 1).toFixed(0)}</span>）` },
   { id: 'royal_pair',  name: '帝后',     rarity: 'legendary', cost: 20, bg: '#1e1b4b', ac: '#f5c23b', ac2: '#f472b6', dark: true, desc: () => '每張計分的 <span class="kw-o">K</span> 與 <span class="kw-o">Q</span> 給予 <span class="kw-x">×2 倍率</span>' },
   { id: 'phantom',     name: '幻影',     rarity: 'legendary', cost: 20, bg: '#082f49', ac: '#7dd3fc', ac2: '#e0f2fe', dark: true, desc: () => '所有計分牌額外 <span class="kw-o">重新觸發 1 次</span>' },
@@ -586,8 +586,25 @@ export const JOKERS = [
   { id: 'geode',          name: '晶洞',     rarity: 'uncommon', cost: 6, bg: '#2e1065', ac: '#c084fc', ac2: '#f5d0fe', dark: true, desc: () => '計分的 <span class="kw-o">石頭牌</span> 有 <span class="kw-o">1/5 機率</span> 裂出水晶，永久獲得隨機版本（<span class="kw-p">閃卡／全息／多彩</span>）' },
   { id: 'skipping_stone', name: '打水漂',   rarity: 'uncommon', cost: 6, bg: '#e0f2fe', ac: '#0369a1', ac2: '#f59e0b', desc: () => '計分的 <span class="kw-o">石頭牌</span> 額外 <span class="kw-o">重新觸發 1 次</span>' },
   { id: 'sisyphus',       name: '薛西弗斯', rarity: 'rare',     cost: 8, bg: '#431407', ac: '#fb923c', ac2: '#fde047', dark: true, desc: () => '打出的 <span class="kw-o">石頭牌</span> 不進棄牌堆，而是 <span class="kw-o">滾回牌堆頂</span>，補牌時馬上又抽到' },
+  // --- Build legends: one Legendary Joker for every build that had none ---
+  { id: 'phoenix',      name: '鳳凰',       rarity: 'legendary', cost: 20, bg: '#450a0a', ac: '#f59e0b', ac2: '#fde047', dark: true, init: { xmult: 1 }, desc: (j) => `本回合每 <span class="kw-o">棄掉 1 張牌</span>，火焰 <span class="kw-x">+×0.15 倍率</span>（目前 <span class="kw-x">×${(j.state?.xmult ?? 1).toFixed(2)}</span>，回合結束熄滅）` },
+  { id: 'octo_dealer',  name: '八爪荷官',   rarity: 'legendary', cost: 20, bg: '#2e1065', ac: '#f0abfc', ac2: '#5eead4', dark: true, desc: () => '每張 <span class="kw-o">留在手中</span> 的牌給予 <span class="kw-x">×1.2 倍率</span>' },
+  { id: 'kaleidoscope', name: '萬花筒',     rarity: 'legendary', cost: 20, bg: '#0f172a', ac: '#f472b6', ac2: '#38bdf8', dark: true, desc: (_, run) => `牌組裡每有 1 種不同的 <span class="kw-o">增強、版本或蠟封</span>，<span class="kw-x">+×0.5 倍率</span>${run && run.kaleidoKinds ? `（目前 ${run.kaleidoKinds()} 種 <span class="kw-x">×${(1 + 0.5 * run.kaleidoKinds()).toFixed(1)}</span>）` : ''}` },
+  { id: 'prism',        name: '稜鏡',       rarity: 'legendary', cost: 20, bg: '#1e1b4b', ac: '#e0e7ff', ac2: '#f43f5e', dark: true, desc: () => '你的每張牌都算作 <span class="kw-o">四種花色</span>：任何 5 張都是同花，看花色的小丑牌張張吃得到（Boss 仍只認牌面原本的花色）' },
+  { id: 'gavel',        name: '一槌定音',   rarity: 'legendary', cost: 20, bg: '#422006', ac: '#f5c23b', ac2: '#fef3c7', dark: true, init: { xmult: 1 }, desc: (j) => `每賣出 <span class="kw-g">$1</span> 的小丑牌或消耗牌，永久 <span class="kw-x">+×0.05 倍率</span>（目前 <span class="kw-x">×${(j.state?.xmult ?? 1).toFixed(2)}</span>）` },
+  { id: 'janus',        name: '雙面假面',   rarity: 'legendary', cost: 20, bg: '#4a044e', ac: '#f5c23b', ac2: '#cbd5e1', dark: true, desc: () => '同時複製 <span class="kw-c">左邊</span> 和 <span class="kw-c">右邊</span> 相鄰小丑牌的能力' },
+  { id: 'clover',       name: '千年幸運草', rarity: 'legendary', cost: 20, bg: '#052e16', ac: '#4ade80', ac2: '#f5c23b', dark: true, desc: () => '這一手每有 1 次 <span class="kw-o">機率中獎</span>（幸運牌、血石、名片、輪盤…），<span class="kw-x">×1.3 倍率</span>' },
+  { id: 'gougu',        name: '勾股弦',     rarity: 'legendary', cost: 20, bg: '#0c4a6e', ac: '#f5c23b', ac2: '#7dd3fc', dark: true, desc: () => '勾三、股四、弦五：每張計分的 <span class="kw-o">3、4、5</span> 給予 <span class="kw-x">×2 倍率</span>' },
+  { id: 'all_in',       name: '梭哈',       rarity: 'legendary', cost: 20, bg: '#7f1d1d', ac: '#f5c23b', ac2: '#f8fafc', dark: true, desc: (_, run) => { const n = run && run.phase === 'play' ? run.handsLeft : run && run.getMaxHands ? run.getMaxHands() : 4; return `出牌時把 <span class="kw-o">剩下的出牌次數全部押上</span>：<span class="kw-x">×（次數 × 次數）倍率</span>，然後出牌次數歸零（${run && run.phase === 'play' ? '現在出手' : '例如'}：${n} 次 → <span class="kw-x">×${n * n}</span>）`; } },
+  { id: 'grimoire',     name: '魔導書',     rarity: 'legendary', cost: 20, bg: '#2e1065', ac: '#c084fc', ac2: '#f5c23b', dark: true, desc: (_, run) => `本局每用過 1 張 <span class="kw-o">消耗牌</span>（塔羅／星球／幻靈）<span class="kw-x">+×0.1 倍率</span>${run ? `（目前 <span class="kw-x">×${(1 + 0.1 * (run.consUsed || 0)).toFixed(1)}</span>）` : ''}` },
+  { id: 'pocket_watch', name: '懷錶',       rarity: 'legendary', cost: 20, bg: '#134e4a', ac: '#f5c23b', ac2: '#99f6e4', dark: true, desc: () => '本回合每出 1 手牌 <span class="kw-x">+×1 倍率</span>：第 1 手 <span class="kw-x">×2</span>、第 2 手 <span class="kw-x">×3</span>、第 3 手 <span class="kw-x">×4</span>…' },
+  { id: 'one_sword',    name: '十年磨一劍', rarity: 'legendary', cost: 20, bg: '#0f172a', ac: '#cbd5e1', ac2: '#38bdf8', dark: true, init: { xmult: 1, hand: null }, desc: (j) => `連續打出 <span class="kw-o">同一種牌型</span>，每連 1 手永久 <span class="kw-x">+×0.15 倍率</span>；換牌型就 <span class="kw-o">歸零</span>（目前 <span class="kw-x">×${(j.state?.xmult ?? 1).toFixed(2)}</span>${j.state?.hand && HANDS[j.state.hand] ? `・在磨【${HANDS[j.state.hand].name}】` : ''}）` },
+  { id: 'spirit_stone', name: '仙石',       rarity: 'legendary', cost: 20, bg: '#1c1917', ac: '#fbbf24', ac2: '#a8a29e', dark: true, desc: (_, run) => `牌組中每張 <span class="kw-o">石頭牌</span> <span class="kw-x">+×0.2 倍率</span>${run ? `（目前 <span class="kw-x">×${(1 + 0.2 * run.deck.filter((c) => c.enh === 'stone').length).toFixed(1)}</span>）` : ''}` },
 ];
 export const JOKER_MAP = Object.fromEntries(JOKERS.map(j => [j.id, j]));
+// Chance that a Joker on a shop shelf is a Legendary one; the legend of a build the run is on is this many times likelier to be the one.
+export const SHOP_LEGEND_RATE = 0.02;
+export const SHOP_LEGEND_BIAS = 4;
 
 export const PLANETS = [
   { id: 'pluto',   name: '冥王星', hand: 'high_card',       color: '#94a3b8', ring: '#cbd5e1' },
@@ -1210,37 +1227,37 @@ export const EVENT_MAP = Object.fromEntries(EVENTS.map((e) => [e.id, e]));
 // core = Jokers that define the style, support = Jokers that feed it. Used by the build guide,
 // the Joker codex filter and the shop's "fits your build" hint.
 export const BUILDS = [
-  { id: 'discard', name: '棄牌流', color: '#0ea5e9', how: '把棄牌當成資源：棄掉的牌會養大籌碼、倍率，甚至直接換成錢。',
+  { id: 'discard', name: '棄牌流', color: '#0ea5e9', how: '把棄牌當成資源：棄掉的牌會養大籌碼、倍率，甚至直接換成錢。', legend: 'phoenix',
     core: ['castle', 'trading', 'hit_road', 'mail', 'faceless', 'burnt', 'merry_andy', 'gravekeeper', 'paper_crane'], support: ['drunkard', 'banner', 'mystic'], tip: '紅色牌組、第 2 關「招待一輪」、第 10 關「鍋爐餘熱」都會多給棄牌的甜頭。' },
-  { id: 'held', name: '手牌流', color: '#8b5cf6', how: '好牌不打出去，留在手裡發動：K、Q 和鋼鐵牌握得越多越痛。',
+  { id: 'held', name: '手牌流', color: '#8b5cf6', how: '好牌不打出去，留在手裡發動：K、Q 和鋼鐵牌握得越多越痛。', legend: 'octo_dealer',
     core: ['shoot_moon', 'mime', 'blackboard', 'troubadour', 'turtle_bean', 'lantern', 'curtain_call', 'compass'], support: ['baron', 'raised_fist', 'steel_joker', 'juggler', 'boomerang', 'cuckoo'], tip: '用戰車把牌變成鋼鐵牌，再靠默劇演員讓每張留手牌多發動一次。' },
-  { id: 'economy', name: '經濟流', color: '#f5c23b', how: '先把錢滾大，再讓存款本身變成倍率與籌碼。',
+  { id: 'economy', name: '經濟流', color: '#f5c23b', how: '先把錢滾大，再讓存款本身變成倍率與籌碼。', legend: 'alchemist',
     core: ['bootstraps', 'to_moon', 'rocket', 'golden_ticket', 'cloud9', 'delayed', 'bounty', 'pinata', 'chain_letter', 'loan_shark', 'nesting_doll'], support: ['golden', 'bull', 'egg', 'midas', 'piggy', 'vending', 'lottery'], tip: '黃色牌組開局就多 $10；第 5 關「貴賓禮遇」利息上限再 +$5。' },
-  { id: 'sculpt', name: '改牌流', color: '#14b8a6', how: '把牌組當黏土：刪牌、加牌、打碎玻璃牌，每一次改動都會留下永久加成。',
+  { id: 'sculpt', name: '改牌流', color: '#14b8a6', how: '把牌組當黏土：刪牌、加牌、打碎玻璃牌，每一次改動都會留下永久加成。', legend: 'kaleidoscope',
     core: ['erosion', 'glass_joker', 'hologram', 'dna', 'certificate', 'drivers', 'sculptor', 'cuckoo', 'butterfly', 'vampire'], support: ['marble', 'stone_joker', 'hiker', 'trading'], tip: '倒吊人、獻祭與「當鋪的小窗」奇遇負責刪牌；採石工和補充包負責加牌。' },
-  { id: 'suits', name: '花色流', color: '#ef4444', how: '不湊牌型，湊花色：指定花色的每張牌都是乘法。',
+  { id: 'suits', name: '花色流', color: '#ef4444', how: '不湊牌型，湊花色：指定花色的每張牌都是乘法。', legend: 'prism',
     core: ['flower_pot', 'ancient', 'seeing_double', 'splash', 'arrowhead', 'onyx', 'rough_gem', 'idol', 'chameleon', 'yinyang', 'odd_one'], support: ['greedy', 'lusty', 'wrathful', 'gluttonous', 'tribe', 'bloodstone', 'lantern', 'compass'], tip: '萬能牌可以當任何花色，四色花盆和雙重視界都吃得到。' },
-  { id: 'trade', name: '買賣流', color: '#f97316', how: '商店就是戰場：賣掉的牌變成倍率，留著的牌越放越值錢。',
+  { id: 'trade', name: '買賣流', color: '#f97316', how: '商店就是戰場：賣掉的牌變成倍率，留著的牌越放越值錢。', legend: 'gavel',
     core: ['campfire', 'swashbuckler', 'gift_card', 'flash', 'pawn_ticket', 'piggy', 'last_will', 'gacha', 'hydra', 'stock'], support: ['egg', 'riffraff', 'cartomancer', 'luchador'], tip: '牌陣師和烏合之眾每回合送來可以賣的牌；第 9 關「高價收購」每張再多賣 $3。' },
-  { id: 'roster', name: '陣容流', color: '#ec4899', how: '重點不是哪一張小丑，而是小丑欄本身：留空、塞滿、或互相複製。',
+  { id: 'roster', name: '陣容流', color: '#ec4899', how: '重點不是哪一張小丑，而是小丑欄本身：留空、塞滿、或互相複製。', legend: 'janus',
     core: ['stencil', 'baseball', 'riffraff', 'reflection', 'time_capsule', 'shapeshifter', 'parasite'], support: ['abstract', 'blueprint', 'brainstorm', 'gacha', 'understudy', 'hydra'], tip: '留白要空位，抽象派和球員卡要滿場——兩條路只能選一條。' },
-  { id: 'luck', name: '幸運流', color: '#22c55e', how: '把機率變成必然：先把中獎率翻倍，再讓每次中獎都留下永久倍率。',
+  { id: 'luck', name: '幸運流', color: '#22c55e', how: '把機率變成必然：先把中獎率翻倍，再讓每次中獎都留下永久倍率。', legend: 'clover',
     core: ['dice', 'lucky_cat', 'bloodstone', 'space', 'roulette', 'black_cat', 'boomerang', 'jack_box', 'gambler_fallacy', 'lottery'], support: ['business', 'eight_ball', 'reserved', 'hallucination', 'hack', 'dusk'], tip: '魔術師可以把牌變成幸運牌；重新觸發的小丑會讓幸運牌多抽幾次獎。' },
-  { id: 'numbers', name: '數字牌流', color: '#3b82f6', how: '完全不靠人頭牌：小牌重複觸發、慢慢養大，越打越厚。',
+  { id: 'numbers', name: '數字牌流', color: '#3b82f6', how: '完全不靠人頭牌：小牌重複觸發、慢慢養大，越打越厚。', legend: 'gougu',
     core: ['ride_bus', 'wee', 'square', 'beehive', 'blackjack', 'stamp_album', 'magnifier'], support: ['hack', 'fibonacci', 'even_steven', 'odd_todd', 'walkie', 'scholar', 'topple', 'disco', 'staircase', 'butterfly'], tip: '無面牌組沒有 J、Q、K，搭便車永遠不會歸零；食人花 Boss 也拿你沒辦法。' },
-  { id: 'gamble', name: '豪賭流', color: '#a855f7', how: '放棄安全感換取爆發：跳過盲注、縮小手牌、把一切押在最後一手。',
+  { id: 'gamble', name: '豪賭流', color: '#a855f7', how: '放棄安全感換取爆發：跳過盲注、縮小手牌、把一切押在最後一手。', legend: 'all_in',
     core: ['throwback', 'stuntman', 'tour_guide', 'mr_bones', 'hot_potato', 'tightrope'], support: ['acrobat', 'dusk', 'burglar', 'half'], tip: '跳過盲注拿不到商店，但懷舊的倍率整局都在；第 8 關「孤注一擲」再補 ×1.5。' },
-  { id: 'hunt', name: '獵魔流', color: '#b45309', how: '專門對付 Boss：抓破綻領賞、縮小 Boss 的目標，每打倒一個都變得更強。',
-    core: ['detective', 'umbrella', 'lighthouse', 'trophy', 'understudy'], support: ['matador', 'bounty', 'ringmaster', 'tamer', 'luchador'], tip: '每個 Boss 都有破綻（看說明裡的「破綻」那一行）；偵探每抓到一次就永久變強。'},
-  { id: 'faces', name: '人頭牌流', color: '#e11d48', how: 'J、Q、K 就是你的員工：打出去領薪水，留在手上也有錢拿。',
+  { id: 'hunt', name: '獵魔流', color: '#b45309', how: '專門對付 Boss：抓破綻領賞、縮小 Boss 的目標，每打倒一個都變得更強。', legend: 'ringmaster',
+    core: ['detective', 'umbrella', 'lighthouse', 'trophy', 'understudy'], support: ['matador', 'bounty', 'tamer', 'luchador'], tip: '每個 Boss 都有破綻（看說明裡的「破綻」那一行）；偵探每抓到一次就永久變強。'},
+  { id: 'faces', name: '人頭牌流', color: '#e11d48', how: 'J、Q、K 就是你的員工：打出去領薪水，留在手上也有錢拿。', legend: 'royal_pair',
     core: ['business', 'reserved', 'court'], support: ['scary_face', 'smiley', 'photograph', 'sock', 'midas', 'baron', 'shoot_moon', 'abacus', 'disco'], tip: '點金面具把人頭牌變黃金牌，再配金獎券，一張 K 打出去就是好幾塊錢。' },
-  { id: 'arcana', name: '秘術流', color: '#7c3aed', how: '讓塔羅牌和星球牌源源不絕：邊打邊生牌，用掉的每一張都算數。',
+  { id: 'arcana', name: '秘術流', color: '#7c3aed', how: '讓塔羅牌和星球牌源源不絕：邊打邊生牌，用掉的每一張都算數。', legend: 'grimoire',
     core: ['eight_ball', 'satellite', 'vagabond', 'hallucination', 'superposition', 'seance', 'sixth_sense', 'candle', 'vending', 'prophet'], support: ['fortune_teller', 'constellation', 'cartomancer', 'supernova'], tip: '魔術牌組和星雲牌組開局就多一格消耗牌欄位；流浪漢要你把錢花到剩 $4 以下。' },
-  { id: 'tempo', name: '節奏流', color: '#0d9488', how: '算好手數再出手：有的牌每幾手爆發一次，有的只陪你打十手。',
+  { id: 'tempo', name: '節奏流', color: '#0d9488', how: '算好手數再出手：有的牌每幾手爆發一次，有的只陪你打十手。', legend: 'pocket_watch',
     core: ['loyalty', 'selzer', 'trousers', 'regular', 'beat', 'snowball', 'echo_chamber', 'jenga', 'yo_yo'], support: ['card_sharp', 'obelisk', 'runner', 'acrobat', 'ice_cream', 'popcorn', 'sprout', 'black_cat', 'sundial', 'chain_letter'], tip: '藍色牌組每回合多一手，集點卡轉得更快；氣泡水配重新觸發的小丑牌最划算。' },
-  { id: 'hands', name: '牌型流', color: '#64748b', how: '認定一種牌型打到底：同一種牌型的籌碼、倍率和乘法小丑可以一路疊上去。',
+  { id: 'hands', name: '牌型流', color: '#64748b', how: '認定一種牌型打到底：同一種牌型的籌碼、倍率和乘法小丑可以一路疊上去。', legend: 'one_sword',
     core: ['wily', 'clever', 'devious', 'todo', 'topple', 'magnet', 'staircase', 'symphony', 'ladder'], support: ['jolly', 'zany', 'mad', 'crazy', 'droll', 'sly', 'crafty', 'duo', 'trio', 'family', 'order', 'tribe', 'supernova', 'prophet'], tip: '用星球牌把那一種牌型升級，再配備用長褲或超新星，同一手牌越打越重。' },
-  { id: 'stone', name: '石頭流', color: '#78716c', how: '把牌一張張變成石頭：沒有點數、沒有花色，但打出去一定計分——再讓石頭自己長出倍率。',
+  { id: 'stone', name: '石頭流', color: '#78716c', how: '把牌一張張變成石頭：沒有點數、沒有花色，但打出去一定計分——再讓石頭自己長出倍率。', legend: 'spirit_stone',
     core: ['marble', 'stone_joker', 'fossil', 'pet_rock', 'golem', 'moai', 'stonehenge', 'geode', 'skipping_stone', 'sisyphus'], support: ['hiker', 'mime', 'dice', 'dna', 'juggler'], tip: '高塔塔羅牌能把任何一張牌變成石頭牌。打出去的走石魔像和打水漂，留在手上的走摩艾和默劇演員；有了巨石陣，五張石頭就是五條。' },
 ];
 export const BUILD_MAP = Object.fromEntries(BUILDS.map((b) => [b.id, b]));
@@ -1248,6 +1265,7 @@ export const BUILD_MAP = Object.fromEntries(BUILDS.map((b) => [b.id, b]));
 export const JOKER_BUILDS = (() => {
   const m = {};
   for (const b of BUILDS) for (const id of b.core) (m[id] = m[id] || []).push(b.id);
+  for (const b of BUILDS) if (b.legend) (m[b.legend] = m[b.legend] || []).push(b.id);
   for (const b of BUILDS) for (const id of b.support) if (!(m[id] || []).includes(b.id)) (m[id] = m[id] || []).push(b.id);
   return m;
 })();
