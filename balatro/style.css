@@ -234,6 +234,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #10161c; f
   font-size: 11px; font-weight: 900; padding: 3px 8px; border-radius: 8px;
   border: 2px solid rgba(255,255,255,0.6); color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,0.5);
   box-shadow: 0 2px 0 rgba(0,0,0,0.45); cursor: help;
+  flex: none; white-space: nowrap;
 }
 
 .bgm-bar {
@@ -1057,6 +1058,19 @@ button.coll-item:is(:hover, :focus-visible) { outline: 2px solid var(--gold); }
 .blind-boss-art > canvas { width: 100%; height: 100%; display: block; border-radius: 16px; border: 4px solid #fff; box-shadow: 0 5px 0 rgba(0,0,0,0.45); }
 .blind-boss-art .blind-chip-icon { position: absolute; right: -14px; bottom: -10px; width: 44px; height: 44px; border-width: 3px; margin: 0; }
 .target-mod { font-size: 11px; font-weight: 900; color: #fca5a5; }
+.target-mod.eased { color: #86efac; }
+/* What an encounter left hanging over this floor, beside the skip tags */
+.tag-pill.fx-pill { background: #0e7490; border-style: dashed; }
+.tag-pill.fx-pill.harsh { background: #b82921; }
+/* Encounter log in the story screen */
+.ev-note { margin: 0 0 8px; }
+.ev-grid { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.ev-chip {
+  font-family: var(--font); font-size: 12.5px; font-weight: 900; color: #e6f6ff; cursor: help;
+  background: rgba(14, 116, 144, 0.35); border: 1.5px solid rgba(125, 211, 252, 0.55); border-radius: 999px; padding: 4px 11px;
+}
+.ev-chip.locked { color: #64748b; background: rgba(51, 65, 85, 0.3); border-color: rgba(100, 116, 139, 0.35); cursor: default; letter-spacing: 1px; }
+@media (hover: hover) { button.ev-chip:hover { background: rgba(14, 116, 144, 0.6); } }
 
 .boss-codex-art { position: relative; width: 104px; margin-bottom: 4px; }
 .boss-codex-art > canvas { width: 104px; height: 130px; display: block; border-radius: 10px; border: 3px solid rgba(255,255,255,0.75); }

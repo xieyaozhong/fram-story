@@ -536,7 +536,18 @@ export function stageRuleFor(ante) { return STAGE_RULES[ante] || null; }
 
 // ===== Tower encounters: one story event when you reach a new floor (from floor 2) =====
 // Each choice: label, optional cost ($), optional need ('cons' free consumable slot, 'joker' free
-// Joker slot, 'anyJoker', 'plainJoker', 'bossSwap'), and ops the engine carries out in order.
+// Joker slot, 'anyJoker', 'plainJoker', 'anyCons', 'bossSwap', 'voucher', 'voucherSwap'), and ops
+// the engine carries out in order. An event may also say which floors it turns up on (min / max),
+// how often (w, 1 by default) and when it makes sense at all (when(run)).
+// Every event keeps one choice that is free and always possible.
+const TWIN_BOX = [
+  [1, '一把零錢。', [['money', 6]]],
+  [1, '一張塔羅牌。', [['consumable', 'tarot', 1]]],
+  [1, '一張被折過角的牌，折痕在發光。', [['editionCard', 1]]],
+  [1, '一張星圖。', [['levelRandom', 1]]],
+];
+// Tags an encounter may hand out (the two that pay cash on the spot stay skip-only)
+export const EVENT_TAGS = ['investment', 'coupon', 'holo_tag', 'rare_tag', 'planet_tag', 'tarot_tag'];
 export const EVENTS = [
   { id: 'pawn_window', name: '當鋪的小窗', who: '掌櫃的學徒',
     text: '樓梯轉角開著一扇小窗，裡頭的學徒頭也不抬：「押牌還是贖牌？一律現金。」',
@@ -617,6 +628,360 @@ export const EVENTS = [
     choices: [
       { label: '兩張舊牌', need: 'cons', hint: '獲得最多 2 張隨機塔羅牌', ops: [['consumable', 'tarot', 2]] },
       { label: '一句忠告', hint: '最常打出的牌型 +1 級', ops: [['levelMost', 1]] },
+    ] },
+
+  // ----- the deck -----
+  { id: 'tailor', name: '裁縫的剪刀', who: '駝背的裁縫',
+    text: '她把你的牌一張張攤在燙衣板上，嘴裡含著別針：「太鬆了。多的剪掉，還是薄的補厚？」',
+    choices: [
+      { label: '剪掉多餘的', hint: '移除牌組裡點數最小的 3 張牌', ops: [['destroyLowest', 3]] },
+      { label: '加一層襯裡', cost: 4, hint: '隨機 4 張牌永久 +15 籌碼', ops: [['permChips', 4, 15]] },
+      { label: '不用了', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'dye_vat', name: '染缸', who: '染坊的學徒',
+    text: '地下室擺著一口冒泡的大缸，學徒拿長棍攪著：「掉進去的東西，出來都是同一個顏色。」',
+    choices: [
+      { label: '浸一下', hint: '隨機 4 張牌變成你牌組裡最多的花色', ops: [['suit', 4, 'most']] },
+      { label: '整疊泡進去', cost: 6, hint: '隨機 8 張牌變成你牌組裡最多的花色', ops: [['suit', 8, 'most']] },
+      { label: '怕髒', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'medusa_mirror', name: '蛇髮的鏡子', who: '鏡子裡的女人',
+    text: '走廊盡頭掛著一面蓋了布的鏡子。布滑下來一角，裡頭有人輕聲說：「讓我看一眼你的牌就好。」',
+    choices: [
+      { label: '舉起兩張牌', hint: '隨機 2 張牌變成石頭牌', ops: [['enhanceRandom', 2, ['stone']]] },
+      { label: '把鏡子買下來', cost: 5, need: 'cons', hint: '獲得最多 2 張【高塔】', ops: [['giveCons', 'tarot', 'tower', 2]] },
+      { label: '把布蓋回去', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'photocopier', name: '還亮著的影印機', who: '沒人的辦公室',
+    text: '賭場辦公室的影印機還亮著，出紙匣裡躺著半張印歪的黑桃。機器嗡嗡地等人按下去。',
+    choices: [
+      { label: '印最好的那張', cost: 5, hint: '複製牌組裡 1 張帶增強、版本或蠟封的牌', ops: [['copyCards', 1, 'best']] },
+      { label: '隨手印三張', hint: '牌組加入 3 張隨機的普通牌', ops: [['addRandomCards', 3]] },
+      { label: '拔掉插頭', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'barber', name: '午夜理髮廳', who: '磨剃刀的理髮師',
+    text: '旋轉燈還在轉。理髮師抖開圍巾，看的不是你，是你口袋裡的 J、Q、K：「這幾位，修一修？」',
+    choices: [
+      { label: '剃掉', hint: '移除最多 2 張人頭牌，每張換 $3', ops: [['removeFaces', 2, 3]] },
+      { label: '抹油梳亮', cost: 5, hint: '隨機 2 張人頭牌獲得閃卡／全息／多彩', ops: [['editionFaces', 2]] },
+      { label: '下次吧', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'lift_boy', name: '電梯小弟', who: '按樓層的小弟',
+    text: '電梯小弟的手指停在按鈕上：「人可以往上，牌也可以。給小費的話，我多按兩下。」',
+    choices: [
+      { label: '往上一層', hint: '隨機 4 張牌點數 +1', ops: [['rankUp', 4, 1]] },
+      { label: '塞小費', cost: 4, hint: '隨機 4 張牌點數 +2', ops: [['rankUp', 4, 2]] },
+      { label: '自己走樓梯', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'laundry', name: '投幣洗衣店', who: '顧店的阿姨',
+    text: '烘衣機裡轉著一副牌。阿姨嗑著瓜子：「洗得掉的我收錢，洗不掉的你付錢。」',
+    choices: [
+      { label: '洗掉花樣', hint: '隨機 3 張帶增強效果的牌變回普通牌，每張換 $4', ops: [['stripEnh', 3, 4]] },
+      { label: '上漿燙硬', cost: 6, hint: '隨機 2 張牌變成鋼鐵牌', ops: [['enhanceRandom', 2, ['steel']]] },
+      { label: '只是躲雨', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'goldsmith', name: '金匠的小攤', who: '戴單眼鏡的金匠',
+    text: '他用鑷子夾起你的一張牌，對著燈看了很久：「底子不錯。貼金箔，還是蓋個印？」',
+    choices: [
+      { label: '貼金箔', cost: 6, hint: '隨機 2 張牌變成黃金牌', ops: [['enhanceRandom', 2, ['gold']]] },
+      { label: '蓋個金印', cost: 3, hint: '隨機 1 張牌蓋上金蠟封', ops: [['sealRandom', 1, 'gold']] },
+      { label: '看看就好', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'glassblower', name: '吹玻璃的人', who: '吹玻璃的人',
+    text: '火爐前的男人把一張牌吹得又薄又亮：「漂亮的東西都容易碎。你要漂亮，還是要耐用？」',
+    choices: [
+      { label: '要漂亮', hint: '隨機 2 張牌變成玻璃牌', ops: [['enhanceRandom', 2, ['glass']]] },
+      { label: '要耐用', cost: 4, hint: '隨機 3 張牌變成獎勵牌', ops: [['enhanceRandom', 3, ['bonus']]] },
+      { label: '怕燙', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'clover', name: '窗台的四葉草', who: '一盆沒人澆的草',
+    text: '逃生梯的窗台上有一盆草，每一株都是四片葉子。旁邊貼著紙條：「摘一片就好，別貪心。」',
+    choices: [
+      { label: '摘一片', hint: '隨機 2 張牌變成幸運牌', ops: [['enhanceRandom', 2, ['lucky']]] },
+      { label: '整盆搬走', hint: '隨機 5 張牌變成幸運牌，但下一個盲注目標 +25%', ops: [['enhanceRandom', 5, ['lucky']], ['targetMod', 'next', 1.25]] },
+      { label: '幫它澆水', hint: '什麼都不做（但感覺不錯）', ops: [] },
+    ] },
+  { id: 'wax_stall', name: '封蠟攤', who: '賣蠟的老人',
+    text: '攤子上只剩兩種顏色的蠟，一塊藍得像深夜，一塊紫得像淤青。老人說：「紅的金的早被搶光了。」',
+    choices: [
+      { label: '藍蠟', cost: 4, hint: '隨機 2 張牌蓋上藍蠟封', ops: [['sealRandom', 2, 'blue']] },
+      { label: '紫蠟', cost: 4, hint: '隨機 2 張牌蓋上紫蠟封', ops: [['sealRandom', 2, 'purple']] },
+      { label: '都不要', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'recycler', name: '回收阿伯', who: '推車的阿伯',
+    text: '阿伯的推車上堆滿別人不要的牌。他瞄了你的牌組一眼：「小的那幾張，秤斤賣我？」',
+    choices: [
+      { label: '賣五張', hint: '移除點數最小的 5 張牌，獲得 $5', ops: [['destroyLowest', 5], ['money', 5]] },
+      { label: '跟他買', cost: 3, hint: '牌組加入 2 張帶增強效果的隨機牌', ops: [['addRandomCards', 2, 'enh']] },
+      { label: '揮揮手', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'tattoo', name: '刺青師', who: '滿手墨水的刺青師',
+    text: '她把針頭在酒精燈上烤了烤：「刺在牌上的東西，洗牌洗不掉。要刺深一點嗎？」',
+    choices: [
+      { label: '刺一張，刺深', cost: 4, hint: '隨機 1 張牌永久 +40 籌碼', ops: [['permChips', 1, 40]] },
+      { label: '刺一排，刺淺', cost: 4, hint: '隨機 6 張牌永久 +8 籌碼', ops: [['permChips', 6, 8]] },
+      { label: '怕痛', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'stray_cat', name: '塔裡的貓', who: '一隻三花貓',
+    text: '一隻三花貓坐在樓梯正中間，尾巴一下一下拍著地板。牠看起來在等人付過路費。',
+    choices: [
+      { label: '買罐頭餵牠', cost: 2, hint: '牠叼來 1 張帶版本的牌，加入你的牌組', ops: [['addRandomCards', 1, 'ed']] },
+      { label: '摸牠', hint: '一半機率隨機 1 張牌蓋上紫蠟封，一半機率被抓一把（失去 $2）', ops: [['chance', 0.5, '牠蹭了蹭你的牌。', [['sealRandom', 1, 'purple']], '牠抓了你一把。', [['loseMoney', 2]]]] },
+      { label: '繞過去', hint: '什麼都不做', ops: [] },
+    ] },
+  // ----- money -----
+  { id: 'loan_office', name: '地下錢莊', who: '數鈔票的女人',
+    text: '鐵窗後面的女人數錢數得飛快：「借多少都行。利息嘛，從這一層慢慢算。」',
+    choices: [
+      { label: '借一點', hint: '獲得 $10，但這一關過關不發利息', ops: [['money', 10], ['floor', 'noInterest', 1]] },
+      { label: '借一大筆', hint: '獲得 $22，這一關不發利息，本關 Boss 目標 +35%', ops: [['money', 22], ['floor', 'noInterest', 1], ['targetMod', 'boss', 1.35]] },
+      { label: '不借', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'safe_deposit', name: '寄物櫃的押金', who: '打瞌睡的管理員',
+    text: '管理員頭也不抬地推來一把鑰匙：「東西放這裡，打贏這層的 Boss 再回來領。活著回來的話。」',
+    choices: [
+      { label: '寄放 $8', cost: 8, hint: '打敗這一關的 Boss 後領回 $16', ops: [['floor', 'bossBonus', 16]] },
+      { label: '寄放 $15', cost: 15, hint: '打敗這一關的 Boss 後領回 $32', ops: [['floor', 'bossBonus', 32]] },
+      { label: '不寄', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'piano_tip', name: '鋼琴師的小費罐', who: '大廳的鋼琴師',
+    text: '鋼琴師彈著一首你想不起名字的歌。小費罐上寫：「給得多的人，我彈慢一點。」',
+    choices: [
+      { label: '丟幾枚硬幣', cost: 3, hint: '這一關每回合 +1 次棄牌', ops: [['floor', 'discards', 1]] },
+      { label: '塞一張鈔票', cost: 7, hint: '這一關每回合 +1 次出牌', ops: [['floor', 'hands', 1]] },
+      { label: '站著聽完', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'black_market', name: '黑市收購', who: '戴墨鏡的收購商',
+    text: '樓梯間的陰影裡伸出一隻手：「塔羅、星球、來路不明的，我都收。情報也收。」',
+    choices: [
+      { label: '賣掉消耗牌', need: 'anyCons', hint: '賣掉所有消耗牌，每張 $5', ops: [['consMoney', 5]] },
+      { label: '賣情報', hint: '獲得 $7，但本關 Boss 目標 +25%', ops: [['money', 7], ['targetMod', 'boss', 1.25]] },
+      { label: '不賣', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'slot_machine', name: '角落的老虎機', who: '一台沒人玩的機器',
+    text: '角落那台老虎機的燈壞了一半，拉桿被摸得發亮。螢幕上跑著一行字：「再一次就中了。」',
+    choices: [
+      { label: '拉一把', cost: 3, hint: '可能中 $12、掉出 1 張塔羅牌，或什麼都沒有', ops: [['oneOf', [[1, '７７７！', [['money', 12]]], [1, '掉出一張牌。', [['consumable', 'tarot', 1]]], [1, '差一格。', []]]]] },
+      { label: '踹它一腳', hint: '四分之一機率掉出 $10，否則被保全罰 $3', ops: [['chance', 0.25, '硬幣嘩啦啦掉了出來。', [['money', 10]], '保全走了過來。', [['loseMoney', 3]]]] },
+      { label: '不碰', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'lucky_cat', name: '招財貓', who: '櫃檯上的招財貓',
+    text: '櫃檯上的招財貓手斷了一半，還是一下一下地招。底座的投幣孔旁寫著：「心誠則靈，金額不拘。」',
+    choices: [
+      { label: '摸摸牠的頭', hint: '獲得 $1 到 $8', ops: [['moneyRange', 1, 8]] },
+      { label: '投錢上供', cost: 5, need: 'anyJoker', hint: '所有小丑牌的賣價 +$3', ops: [['sellBonusAll', 3]] },
+    ] },
+  { id: 'busker', name: '街頭藝人', who: '拉手風琴的人',
+    text: '門廳裡有人拉著走音的手風琴，琴盒裡躺著幾張皺皺的票券。「給錢的，我送一張。」',
+    choices: [
+      { label: '給 $6', cost: 6, hint: '獲得 1 個隨機的跳過標籤', ops: [['tag', 'random']] },
+      { label: '給 $9', cost: 9, hint: '獲得【稀有標籤】：下一間商店出現 1 張稀有小丑牌', ops: [['tag', 'rare_tag']] },
+      { label: '鼓掌', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'toll_guard', name: '收過路費的保全', who: '擋在門口的保全',
+    text: '保全把手臂橫在樓梯口：「這層要驗票。沒票的話，錢、東西、或者麻煩，自己挑一樣留下。」',
+    choices: [
+      { label: '付錢', cost: 4, hint: '付 $4 了事', ops: [] },
+      { label: '讓他搜身', hint: '失去 1 張隨機的消耗牌（身上沒有就沒事）', ops: [['loseCons', 1]] },
+      { label: '硬闖', hint: '下一個盲注目標 +20%', ops: [['targetMod', 'next', 1.2]] },
+    ] },
+  { id: 'cursed_chip', name: '黑色籌碼', who: '地上的一枚籌碼',
+    text: '地毯上躺著一枚全黑的籌碼，沒有面額。路過的賭客全都繞著它走。',
+    choices: [
+      { label: '撿起來', hint: '獲得 $14，但這一關每回合 −1 次棄牌', ops: [['money', 14], ['floor', 'discards', -1]] },
+      { label: '用腳踢開', hint: '一半機率踢出 $4，一半機率什麼都沒有', ops: [['chance', 0.5, '底下壓著幾張鈔票。', [['money', 4]], '它滾進了沙發底下。', []]] },
+      { label: '繞過去', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'tax_window', name: '退稅窗口', who: '窗口後的公務員',
+    text: '「小丑牌持有人可以辦理退稅。」公務員推了推眼鏡，「或者你要辦存款優惠？只能選一項。」',
+    choices: [
+      { label: '辦退稅', hint: '每張小丑牌退 $2（最多 $10）', ops: [['moneyPerJoker', 2, 10]] },
+      { label: '辦存款優惠', hint: '這一關的利息上限 +$5', ops: [['floor', 'interestCap', 5]] },
+    ] },
+  // ----- shops and consumables -----
+  { id: 'flash_sale', name: '限時特賣', who: '廣播裡的聲音',
+    text: '天花板的喇叭沙沙作響：「各位貴賓，本樓層商店即刻起限時優惠——數量有限，售完為止。」',
+    choices: [
+      { label: '拿折價券', hint: '這一關的商店全面八折', ops: [['floor', 'discount', 0.8]] },
+      { label: '拿抽獎券', hint: '獲得 2 次免費重擲商店', ops: [['freeRerolls', 2]] },
+    ] },
+  { id: 'vending', name: '自動販賣機', who: '一台閃著燈的販賣機',
+    text: '販賣機裡賣的不是飲料，是一格一格的牌。有一格卡住了，掛在出貨口要掉不掉。',
+    choices: [
+      { label: '投幣', cost: 4, need: 'cons', hint: '獲得最多 2 張隨機星球牌', ops: [['consumable', 'planet', 2]] },
+      { label: '用力搖', need: 'cons', hint: '一半機率掉出 1 張塔羅牌，一半機率警鈴大作（下一個盲注目標 +15%）', ops: [['chance', 0.5, '卡住的那一格掉了下來。', [['consumable', 'tarot', 1]], '警鈴響了。', [['targetMod', 'next', 1.15]]]] },
+      { label: '走開', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'voucher_desk', name: '優惠券櫃台', who: '櫃台的實習生', min: 3,
+    text: '實習生第一天上班，分不清哪些券要收錢。他小聲問你：「這張……是可以直接給客人的嗎？」',
+    choices: [
+      { label: '「對，直接給我」', cost: 6, need: 'voucher', hint: '直接獲得 1 張隨機優惠券的效果', ops: [['voucher']] },
+      { label: '請他換一張', need: 'voucherSwap', hint: '把這一關商店的優惠券換成另一種', ops: [['rerollVoucher']] },
+      { label: '教他認券', hint: '他感激地塞給你 $3', ops: [['money', 3]] },
+    ] },
+  { id: 'tarot_reader', name: '塔羅攤', who: '蒙著面紗的女人',
+    text: '她把三張牌蓋在絨布上，只翻開兩張：「命運和審判。第三張是你，我不敢翻。」',
+    choices: [
+      { label: '拿命運', cost: 3, need: 'cons', hint: '獲得【命運之輪】', ops: [['giveCons', 'tarot', 'wheel', 1]] },
+      { label: '拿審判', cost: 5, need: 'cons', hint: '獲得【審判】', ops: [['giveCons', 'tarot', 'judgement', 1]] },
+      { label: '翻第三張', hint: '一半機率最常打出的牌型 +1 級，一半機率下一個盲注目標 +20%', ops: [['chance', 0.5, '牌面是一張大笑的臉。', [['levelMost', 1]], '牌面是空白的。', [['targetMod', 'next', 1.2]]]] },
+    ] },
+  { id: 'locker', name: '沒人用的置物櫃', who: '鎖匠',
+    text: '鎖匠蹲在一排生鏽的置物櫃前：「這格十年沒人開過。開鎖五塊，裡面有什麼歸你。」',
+    choices: [
+      { label: '請他開鎖', cost: 5, hint: '可能是 $14、2 張星球牌，或讓隨機 1 張牌變成多彩', ops: [['oneOf', [[1, '一疊用橡皮筋捆著的鈔票。', [['money', 14]]], [1, '兩張發黃的星圖。', [['consumable', 'planet', 2]]], [1, '一瓶還沒乾的顏料。', [['editionCard', 1, 'poly']]]]]] },
+      { label: '自己撬', hint: '三分之一機率拿到 $8，否則白忙一場', ops: [['chance', 1 / 3, '鎖彈開了。', [['money', 8]], '鐵絲斷在鎖孔裡。', []]] },
+      { label: '算了', hint: '什麼都不做', ops: [] },
+    ] },
+  // ----- hand levels -----
+  { id: 'meteor_shower', name: '流星雨', who: '天台的風', min: 5, w: 0.6,
+    text: '你推開天台的門，整片夜空正在往下掉。千燈城的霓虹第一次輸給了別的光。',
+    choices: [
+      { label: '許一個貴的願', cost: 15, hint: '所有牌型 +1 級', ops: [['levelAll', 1]] },
+      { label: '許一個小的願', hint: '隨機牌型 +1 級，共 2 次', ops: [['levelRandom', 1], ['levelRandom', 1]] },
+      { label: '撿掉下來的石頭', hint: '隨機 2 張牌變成石頭牌，獲得 $5', ops: [['enhanceRandom', 2, ['stone']], ['money', 5]] },
+    ] },
+  { id: 'professor', name: '牌型家教', who: '被賭場開除的教授',
+    text: '老教授在餐巾紙上畫滿了機率：「你老是打同一種牌。要嘛練到頂，要嘛把別的補起來。」',
+    choices: [
+      { label: '專精一門', cost: 4, hint: '最常打出的牌型 +2 級，另一種隨機牌型 −1 級', ops: [['levelMost', 2], ['levelRandom', -1]] },
+      { label: '補齊弱項', hint: '最少打出的 3 種牌型各 +1 級', ops: [['levelLeast', 3, 1]] },
+      { label: '我有自己的打法', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'weatherman', name: '氣象預報', who: '電視牆上的氣象員',
+    text: '整面電視牆都是同一張臉：「今晚千燈城上空可見度良好，適合觀星。星圖特價中。」',
+    choices: [
+      { label: '買熟悉的那顆', cost: 4, need: 'cons', hint: '獲得你最常打出牌型的星球牌', ops: [['consPlanetMost']] },
+      { label: '買一包隨機的', cost: 5, need: 'cons', hint: '獲得最多 3 張隨機星球牌', ops: [['consumable', 'planet', 3]] },
+      { label: '轉台', hint: '什麼都不做', ops: [] },
+    ] },
+  // ----- Jokers -----
+  { id: 'photo_booth', name: '快照亭', who: '布簾後的閃光', min: 6, w: 0.6, when: (r) => r.jokers.some((j) => !j.ed),
+    text: '快照亭的布簾自己拉開了。投幣口上方貼著樣張：每個人拍出來，顏色都是反的。',
+    choices: [
+      { label: '拍底片', cost: 20, need: 'plainJoker', hint: '隨機一張沒有版本的小丑牌變成負片（不佔欄位）', ops: [['jokerEdition', 'neg']] },
+      { label: '拍大頭貼', cost: 5, need: 'plainJoker', hint: '隨機一張沒有版本的小丑牌獲得閃卡', ops: [['jokerEdition', 'foil']] },
+      { label: '不上相', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'saw_box', name: '魔術師的鋸人箱', who: '過氣的魔術師',
+    text: '魔術師敲了敲那口箱子：「進去一個，出來一個更好的。偶爾……什麼都不出來。」',
+    choices: [
+      { label: '讓小丑牌進去', need: 'plainJoker', hint: '隨機一張沒有版本的小丑牌：六成機率變多彩，四成機率消失', ops: [['jokerGamble', 0.6, 'poly']] },
+      { label: '自己進去', hint: '一半機率多出 $12，一半機率少了 $6', ops: [['chance', 0.5, '出來的時候口袋變重了。', [['money', 12]], '出來的時候口袋變輕了。', [['loseMoney', 6]]]] },
+      { label: '鼓掌離開', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'joker_union', name: '小丑工會', who: '工會幹部',
+    text: '工會幹部把傳單拍在你胸口：「小丑也是勞工！繳了會費，資方就不敢賤賣你們。」',
+    choices: [
+      { label: '繳會費', cost: 4, need: 'anyJoker', hint: '所有小丑牌的賣價 +$3', ops: [['sellBonusAll', 3]] },
+      { label: '領新人禮', need: 'joker', hint: '獲得 1 張隨機的普通小丑牌，但下一個盲注目標 +15%', ops: [['joker', 'common'], ['targetMod', 'next', 1.15]] },
+      { label: '我是資方', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'barter', name: '行腳商人', who: '背著木箱的商人', when: (r) => r.jokers.length > 0,
+    text: '商人把木箱一層層拉開，每一格都是一張小丑牌：「我不收錢，只換東西。拿你最便宜的那張來。」',
+    choices: [
+      { label: '換一張', need: 'anyJoker', hint: '交出你最便宜的小丑牌，換 1 張隨機的罕見小丑牌', ops: [['jokerTrade', 'uncommon']] },
+      { label: '加錢換好的', cost: 8, need: 'anyJoker', hint: '交出你最便宜的小丑牌，換 1 張隨機的稀有小丑牌', ops: [['jokerTrade', 'rare']] },
+      { label: '不換', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'auction', name: '地下拍賣會', who: '敲槌的拍賣官', min: 3,
+    text: '「下一件，來源不明的小丑牌一張！」拍賣官的槌子懸在半空，全場沒人舉手。',
+    choices: [
+      { label: '舉手', cost: 7, need: 'joker', hint: '獲得 1 張隨機的罕見小丑牌', ops: [['joker', 'uncommon']] },
+      { label: '喊個高價', cost: 14, need: 'joker', hint: '獲得 1 張隨機的稀有小丑牌', ops: [['joker', 'rare']] },
+      { label: '坐著看', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'costume_trunk', name: '馬戲團的舊戲服', who: '一口沒上鎖的箱子',
+    text: '倉庫裡有一口貼滿舊海報的箱子，裡頭的戲服亮片掉了一半，還是閃得人睜不開眼。',
+    choices: [
+      { label: '給小丑牌換裝', cost: 7, need: 'plainJoker', hint: '隨機一張沒有版本的小丑牌獲得全息', ops: [['jokerEdition', 'holo']] },
+      { label: '拆下亮片', hint: '隨機 2 張牌獲得閃卡', ops: [['editionCard', 2, 'foil']] },
+      { label: '蓋上箱子', hint: '什麼都不做', ops: [] },
+    ] },
+  // ----- side bets -----
+  { id: 'high_roller', name: '包廂裡的豪客', who: '叼雪茄的豪客',
+    text: '豪客隔著煙霧打量你：「我賭你下一場打不快。兩手之內收工，這疊就是你的。」',
+    choices: [
+      { label: '跟他賭兩手', cost: 3, hint: '下一場盲注在 2 手之內過關，贏得 $15', ops: [['wager', 'hands', 2, 15]] },
+      { label: '賭一手定生死', cost: 5, hint: '下一場盲注 1 手過關，贏得 $30', ops: [['wager', 'hands', 1, 30]] },
+      { label: '不跟', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'purist', name: '老派賭客', who: '穿三件式西裝的老人',
+    text: '老人用手杖敲了敲你的牌：「現在的年輕人，牌不好就換。有種一張都別換，贏給我看。」',
+    choices: [
+      { label: '一張都不換', hint: '下一場盲注完全不棄牌就過關，贏得 $10', ops: [['wager', 'noDiscard', 0, 10]] },
+      { label: '加碼', cost: 4, hint: '下一場盲注完全不棄牌就過關，贏得 $24', ops: [['wager', 'noDiscard', 0, 24]] },
+      { label: '我就愛換牌', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'debt_collector', name: '討債的', who: '兩個穿黑西裝的人',
+    text: '兩個黑西裝一左一右夾住你：「有人說你欠我們老闆一筆。現在還，還是用打的還？」',
+    choices: [
+      { label: '現在還', cost: 5, hint: '他們順手幫你「關照」這一關的 Boss：目標 −15%', ops: [['targetMod', 'boss', 0.85]] },
+      { label: '用打的還', cost: 3, hint: '下一場盲注在 2 手之內過關，他們反過來給你 $14', ops: [['wager', 'hands', 2, 14]] },
+      { label: '裝傻', hint: '下一個盲注目標 +20%', ops: [['targetMod', 'next', 1.2]] },
+    ] },
+  // ----- this floor only -----
+  { id: 'night_kitchen', name: '後廚的宵夜', who: '掌勺的廚師',
+    text: '後廚的門開著，廚師把鍋子顛得老高：「空著肚子上桌的都輸。吃清淡的還是吃辣的？」',
+    choices: [
+      { label: '清湯麵', cost: 3, hint: '這一關的手牌上限 +1', ops: [['floor', 'handSize', 1]] },
+      { label: '特辣炒飯', cost: 3, hint: '這一關每回合 +1 次棄牌', ops: [['floor', 'discards', 1]] },
+      { label: '打包', hint: '獲得 $2', ops: [['money', 2]] },
+    ] },
+  { id: 'mirror_hall', name: '鏡廳', who: '鏡子裡的你',
+    text: '整條走廊都是鏡子。其中一面裡的你比你慢了半拍，手上的牌卻多了一張。',
+    choices: [
+      { label: '跟他換手', hint: '這一關手牌上限 +1，但每回合 −1 次棄牌', ops: [['floor', 'handSize', 1], ['floor', 'discards', -1]] },
+      { label: '打碎那面鏡子', hint: '獲得 $9，但這一關手牌上限 −1', ops: [['money', 9], ['floor', 'handSize', -1]] },
+      { label: '低頭快走', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'time_clock', name: '打卡鐘', who: '員工通道的打卡鐘',
+    text: '員工通道的打卡鐘還在走，旁邊的卡架上不知道為什麼有一張寫著你名字的卡。',
+    choices: [
+      { label: '打卡加班', hint: '這一關每回合 +1 次出牌，但過關不發利息', ops: [['floor', 'hands', 1], ['floor', 'noInterest', 1]] },
+      { label: '打卡早退', hint: '獲得 $10，但這一關每回合 −1 次出牌', ops: [['money', 10], ['floor', 'hands', -1]] },
+      { label: '那不是我', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'shrine', name: '樓梯間的小神龕', who: '一尊看不出是誰的神像',
+    text: '樓梯轉角供著一尊神像，臉被香火燻得看不清。供桌上的籤筒自己晃了一下。',
+    choices: [
+      { label: '上香', cost: 3, hint: '這一關所有對你有利的機率 ×1.5', ops: [['floor', 'luck', 1.5]] },
+      { label: '抽一支籤', hint: '上上籤（$8）、中籤（1 張塔羅牌）、下下籤（下一個盲注目標 +15%）各三分之一', ops: [['oneOf', [[1, '上上籤。', [['money', 8]]], [1, '中籤。', [['consumable', 'tarot', 1]]], [1, '下下籤。', [['targetMod', 'next', 1.15]]]]]] },
+      { label: '拜一拜就走', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'investor', name: '投資客', who: '拿著合約的男人',
+    text: '男人把合約攤在你面前，筆已經擰開了：「我押你贏這一層。贏了分紅，條件是對手我來挑。」',
+    choices: [
+      { label: '簽', hint: '獲得【投資標籤】（打敗本關 Boss 後 +$20），但本關 Boss 目標 +30%', ops: [['tag', 'investment'], ['targetMod', 'boss', 1.3]] },
+      { label: '只拿訂金', hint: '獲得 $4', ops: [['money', 4]] },
+    ] },
+  // ----- luck of the draw -----
+  { id: 'fortune_machine', name: '算命機', who: '玻璃櫃裡的假人',
+    text: '玻璃櫃裡的假人算命師眼睛亮了一下，吐出半張紙條，剩下半張卡在嘴裡。',
+    choices: [
+      { label: '投幣讓它吐完', cost: 2, hint: '大吉（$10）、吉（隨機牌型 +1 級）、平（什麼都沒有）、凶（下一個盲注目標 +15%）', ops: [['oneOf', [[1, '大吉。', [['money', 10]]], [2, '吉。', [['levelRandom', 1]]], [2, '平。', []], [1, '凶。', [['targetMod', 'next', 1.15]]]]]] },
+      { label: '把半張扯出來', hint: '一半機率是 $3，一半機率什麼都看不清', ops: [['chance', 0.5, '上面寫著一組號碼。', [['money', 3]], '字全糊掉了。', []]] },
+      { label: '不迷信', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'twin_dealers', name: '雙胞胎荷官', who: '一模一樣的兩個人',
+    text: '兩個長得一模一樣的荷官各推出一個蓋著的盅：「一個裝著好東西，一個裝著別的好東西。我們也忘了哪個是哪個。」',
+    choices: [
+      { label: '左邊', hint: '打開才知道（不會是壞事）', ops: [['oneOf', TWIN_BOX]] },
+      { label: '右邊', hint: '打開才知道（不會是壞事）', ops: [['oneOf', TWIN_BOX]] },
+    ] },
+  { id: 'ghost_gambler', name: '輸家的鬼魂', who: '半透明的賭客', min: 4,
+    text: '牌桌邊坐著一個半透明的人，面前的籌碼早就輸光了：「我只差一手。你替我記住那一手就好。」',
+    choices: [
+      { label: '聽他說完', hint: '隨機牌型 +2 級', ops: [['levelRandom', 2]] },
+      { label: '收下他的遺物', need: 'joker', hint: '獲得 1 張隨機的小丑牌，但本關 Boss 目標 +20%', ops: [['joker', null], ['targetMod', 'boss', 1.2]] },
+      { label: '假裝看不見', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'elevator_stuck', name: '電梯故障', who: '對講機裡的聲音',
+    text: '電梯卡在兩層樓中間。對講機沙沙地說：「維修要等一下。您要等，還是自己想辦法？」',
+    choices: [
+      { label: '等維修', hint: '賭場賠你 2 次免費重擲商店', ops: [['freeRerolls', 2]] },
+      { label: '爬通風管', hint: '撿到 $6，但下一個盲注目標 +10%', ops: [['money', 6], ['targetMod', 'next', 1.1]] },
+      { label: '撬開天花板', hint: '一半機率找到 1 張幻靈牌，一半機率摔下來（失去 $4）', ops: [['chance', 0.5, '通風管裡塞著一張牌。', [['consumable', 'spectral', 1]], '你摔回了電梯裡。', [['loseMoney', 4]]]] },
     ] },
 ];
 export const EVENT_MAP = Object.fromEntries(EVENTS.map((e) => [e.id, e]));

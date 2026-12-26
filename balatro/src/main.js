@@ -5,7 +5,7 @@ import {
   DECKS, SUITS, SUIT_INFO, RANKS, RANK_LABEL, RANK_CHIPS, HAND_ORDER, HANDS,
   ENHANCEMENTS, EDITIONS, SEALS, SKIP_TAGS, RARITY_INFO, JOKERS, JOKER_MAP,
   PLANET_MAP, TAROT_MAP, VOUCHER_MAP, PACK_MAP, BOSS_BLINDS, SPECTRAL_MAP, BOSS_MAP,
-  STAGE_RULES, stageRuleFor, EVENT_MAP, BUILDS, BUILD_MAP, JOKER_BUILDS,
+  STAGE_RULES, stageRuleFor, EVENTS, EVENT_MAP, BUILDS, BUILD_MAP, JOKER_BUILDS,
 } from './data.js';
 import { SwirlBG } from './bg.js';
 import { AudioEngine, MUSIC_TRACKS } from './audio.js';
@@ -193,7 +193,7 @@ function maybeShowEvent() {
   if (!e) { run.pendingEvent = null; run.save(); return; }
   audio.play('story');
   showStory({
-    kind: 'event', accent: '#7dd3fc', kicker: `塔內奇遇　${chapterLabel(run.ante)}`, title: e.name, sub: e.who, lines: [e.text],
+    kind: 'event', accent: '#7dd3fc', kicker: `塔內奇遇　${chapterLabel(run.ante)}${run.pendingEvent.fresh ? '　✦ 初次遇見' : ''}`, title: e.name, sub: e.who, lines: [e.text],
     choices: run.eventChoices(),
     onChoice: (i) => {
       const res = run.resolveEvent(i);
@@ -802,6 +802,14 @@ function renderSidebar() {
     p.addEventListener('mouseleave', hideTip);
     tagsEl.appendChild(p);
   }
+  for (const fx of run.encounterEffects()) {
+    const p = document.createElement('div');
+    p.className = 'tag-pill fx-pill' + (fx.good ? '' : ' harsh');
+    p.textContent = fx.name;
+    p.addEventListener('mouseenter', (e) => showTip(e, fx.name, fx.desc, '塔內奇遇', fx.good ? '#0e7490' : '#b82921'));
+    p.addEventListener('mouseleave', hideTip);
+    tagsEl.appendChild(p);
+  }
 }
 
 function renderTopTrays() {
@@ -956,9 +964,9 @@ function renderBlinds() {
       chipEl.replaceWith(art);
       art.append(cv, chipEl);
       art.onclick = () => showBossCard(b.boss, { rule: run.bossDesc(b).replace(/^(終局|最終) Boss：/, '') });
-      if (b.targetMod && b.targetMod !== 1) col.querySelector('.blind-col-score').insertAdjacentHTML('afterend', `<div class="target-mod">奇遇影響 +${Math.round((b.targetMod - 1) * 100)}%</div>`);
+      if (b.targetMod && b.targetMod !== 1) col.querySelector('.blind-col-score').insertAdjacentHTML('afterend', `<div class="target-mod${b.targetMod < 1 ? ' eased' : ''}">奇遇影響 ${b.targetMod < 1 ? '−' : '+'}${Math.abs(Math.round((b.targetMod - 1) * 100))}%</div>`);
     } else if (b.targetMod && b.targetMod !== 1) {
-      col.querySelector('.blind-col-score').insertAdjacentHTML('afterend', `<div class="target-mod">奇遇影響 +${Math.round((b.targetMod - 1) * 100)}%</div>`);
+      col.querySelector('.blind-col-score').insertAdjacentHTML('afterend', `<div class="target-mod${b.targetMod < 1 ? ' eased' : ''}">奇遇影響 ${b.targetMod < 1 ? '−' : '+'}${Math.abs(Math.round((b.targetMod - 1) * 100))}%</div>`);
     }
     col.querySelector('.blind-col-btn').onclick = () => {
       audio.unlock();
@@ -1784,6 +1792,30 @@ function openChaptersModal() {
     const tail = document.createElement('div'); tail.className = 'ch-foot';
     tail.textContent = '每到新的一關，塔裡還會有一段隨機的「奇遇」等著你做選擇。第 12 關之後是沒有終點、也沒有場地規則的「無盡迴廊」。';
     body.appendChild(tail);
+    // Encounters: which ones this profile has met; the rest stay hidden until they turn up
+    const seen = loadMeta().eventsSeen || {};
+    const met = EVENTS.filter((e) => e.id in seen);
+    const eh = document.createElement('div'); eh.className = 'coll-section';
+    eh.textContent = `塔內奇遇（已遇見 ${met.length} / ${EVENTS.length}）`;
+    body.appendChild(eh);
+    const note = document.createElement('div'); note.className = 'ch-foot ev-note';
+    note.textContent = '同一局不會重複遇到；每一局會先輪到你最久沒遇見的那些。點一下名字可以重看內容。';
+    body.appendChild(note);
+    const grid = document.createElement('div'); grid.className = 'ev-grid';
+    for (const e of EVENTS) {
+      const known = e.id in seen;
+      const chip = document.createElement(known ? 'button' : 'div');
+      chip.className = 'ev-chip' + (known ? '' : ' locked');
+      chip.textContent = known ? e.name : '？？？';
+      if (known) {
+        chip.type = 'button';
+        const html = `<i>${e.text}</i><br/>${e.choices.map((c) => `<br/>▸ <b>${c.label}</b>${c.cost ? `（$${c.cost}）` : ''}：${c.hint}`).join('')}`;
+        chip.addEventListener('mouseenter', (ev) => showTip(ev, e.name, html, e.who, '#0e7490'));
+        chip.addEventListener('mouseleave', hideTip);
+      }
+      grid.appendChild(chip);
+    }
+    body.appendChild(grid);
   });
 }
 

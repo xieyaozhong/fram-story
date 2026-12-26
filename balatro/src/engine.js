@@ -6,7 +6,7 @@ import {
   BOSS_BLINDS, SKIP_TAGS, JOKERS, JOKER_MAP, PLANETS, PLANET_MAP,
   TAROTS, TAROT_MAP, VOUCHERS, VOUCHER_MAP, PACKS, PACK_MAP,
   ENHANCEMENTS, EDITIONS, SEALS, SUIT_INFO, SPECTRALS, SPECTRAL_MAP,
-  RANDOM_ENHANCEMENTS, RANDOM_EDITIONS, RANK_LABEL, STAGE_RULES, EVENTS, EVENT_MAP, BOSS_CALL_HANDS, BOSS_PROPHECY_HANDS, RARITY_INFO,
+  RANDOM_ENHANCEMENTS, RANDOM_EDITIONS, RANK_LABEL, STAGE_RULES, EVENTS, EVENT_MAP, EVENT_TAGS, BOSS_CALL_HANDS, BOSS_PROPHECY_HANDS, RARITY_INFO,
 } from './data.js';
 import { evaluateHand, cardHasSuit, isFaceCard, isStone } from './poker.js';
 
@@ -43,7 +43,16 @@ export function loadMeta() {
     const done = Math.max((m.bestAnte || 1) - 1, (m.trueWins || 0) > 0 ? 12 : (m.wins || 0) > 0 ? 8 : 0);
     for (let a = 1; a <= done; a++) m.stagesCleared[a] = 1;
   }
+  // Encounters met, by id -> the count of encounters at that moment (so the oldest can come round first)
+  if (!m.eventsSeen || typeof m.eventsSeen !== 'object') m.eventsSeen = {};
+  if (!Number.isFinite(m.eventClock)) m.eventClock = Object.keys(m.eventsSeen).length;
   return m;
+}
+// A side bet struck in an encounter, in words.
+export function wagerLabel(w) {
+  if (!w) return '';
+  const what = w.kind === 'noDiscard' ? '完全不棄牌就過關' : w.n <= 1 ? '1 手過關' : `${w.n} 手之內過關`;
+  return `${what}，贏 $${w.win}`;
 }
 export function isDeckUnlocked(deckId, meta = loadMeta()) {
   const d = DECKS.find((x) => x.id === deckId);
@@ -153,6 +162,8 @@ export class BalatroRun {
     this.freeRerolls = 0;           // Free shop rerolls from event coupons
     this.pendingEvent = null;       // Tower encounter waiting for the player's choice
     this.seenEvents = [];
+    this.floorFx = null;            // What an encounter changed for this floor only: { ante, hands, discards, handSize, luck, discount, interestCap, noInterest, bossBonus }
+    this.wager = null;              // Side bet on the next blind played: { kind: 'hands' | 'noDiscard', n, win }
 
     this.handLevels = {};
     this.handPlayed = {};
@@ -361,8 +372,10 @@ export class BalatroRun {
     }
     return best;
   }
+  // An encounter's effect on this floor (0 when there is none, or the floor has moved on)
+  _fx(key) { const f = this.floorFx; return f && f.ante === this.ante ? (f[key] || 0) : 0; }
   getHandSize() {
-    let n = this.handSize + this.countJoker('juggler') - 2 * this.countJoker('stuntman')
+    let n = this.handSize + this._fx('handSize') + this.countJoker('juggler') - 2 * this.countJoker('stuntman')
       + 3 * this.countJoker('troubadour') - this.countJoker('merry_andy')
       + this.jokers.reduce((t, j) => t + (j.id === 'turtle_bean' ? (j.state.size || 0) : 0), 0);
     const boss = this.bossId();
@@ -371,7 +384,7 @@ export class BalatroRun {
     if (boss === 'bell' && this.bossPhase2) n -= 2;
     return Math.max(1, n);
   }
-  getMaxDiscards() { return this.baseDiscards + this.countJoker('drunkard') + 3 * this.countJoker('merry_andy') + (this.stageRuleId() === 'round' ? 1 : 0); }
+  getMaxDiscards() { return Math.max(0, this.baseDiscards + this._fx('discards') + this.countJoker('drunkard') + 3 * this.countJoker('merry_andy') + (this.stageRuleId() === 'round' ? 1 : 0)); }
   // Negative-edition Jokers do not take up a slot.
   getMaxJokers() { return this.maxJokers + this.jokers.filter((j) => j.ed === 'neg').length; }
   canUseNow(it) {
@@ -389,7 +402,7 @@ export class BalatroRun {
   startSize() { return this.startDeckSize || (this.deckId === 'abandoned' ? 40 : 52); }
   // A chance roll in the player's favour; each Loaded Dice doubles the odds.
   luck(p) {
-    const hit = Math.random() < Math.min(1, p * 2 ** this.countJoker('dice'));
+    const hit = Math.random() < Math.min(1, p * 2 ** this.countJoker('dice') * (this._fx('luck') || 1));
     // Gambler's Fallacy keeps count of every miss and forgets it all on a win
     for (const j of this.jokers) if (j.id === 'gambler_fallacy') j.state.mult = hit ? 0 : (j.state.mult || 0) + 1;
     return hit;
@@ -411,8 +424,8 @@ export class BalatroRun {
 
   // ----- Stage rules -----
   stageRuleId() { return STAGE_RULES[this.ante]?.id || null; }
-  getMaxHands() { return Math.max(1, this.baseHands + (this.stageRuleId() === 'house' ? 1 : 0) - this.countJoker('troubadour')); }
-  getInterestCap() { return this.interestCap + (this.stageRuleId() === 'vip' ? 5 : 0); }
+  getMaxHands() { return Math.max(1, this.baseHands + this._fx('hands') + (this.stageRuleId() === 'house' ? 1 : 0) - this.countJoker('troubadour')); }
+  getInterestCap() { return this.interestCap + this._fx('interestCap') + (this.stageRuleId() === 'vip' ? 5 : 0); }
   rerollPrice() {
     if (this.stageRuleId() === 'spin' && !this.spinUsed) return 0;
     if (this.freeRerolls > 0) return 0;
@@ -431,7 +444,7 @@ export class BalatroRun {
 
   priceOf(base, isInitialShop = false) {
     if (isInitialShop && this.shopHalfOff) return Math.max(1, Math.floor(base * 0.5));
-    return Math.max(1, Math.floor(base * this.discount));
+    return Math.max(1, Math.floor(base * this.discount * (this._fx('discount') || 1)));
   }
 
   sellValue(item) {
@@ -604,22 +617,33 @@ export class BalatroRun {
     if (!b || b.kind === 'boss') return null;
     b.status = 'done';
     this.skips++;
-    const tag = b.tag;
-    let msg = `跳過！獲得【${tag.name}】`;
+    const got = this._grantTag(b.tag);
+    const msg = got.kept ? `跳過！獲得【${b.tag.name}】` : got.msg;
+    this.blindIdx++;
+    if (this.anteBlinds[this.blindIdx]) this.anteBlinds[this.blindIdx].status = 'current';
+    this.save();
+    return msg;
+  }
+
+  // Hand over a tag: some act at once, the rest wait in this.tags for their moment.
+  _grantTag(tag) {
     if (tag.id === 'economy') {
       const gain = Math.min(40, this.money);
       this.money += gain;
-      msg = `雙倍標籤！獲得 +$${gain}`;
-    } else if (tag.id === 'speed_tag') {
+      return { msg: `雙倍標籤！獲得 +$${gain}` };
+    }
+    if (tag.id === 'speed_tag') {
       const gain = this.skips * 5;
       this.money += gain;
-      msg = `極速標籤！獲得 +$${gain}`;
-    } else if (tag.id === 'planet_tag') {
+      return { msg: `極速標籤！獲得 +$${gain}` };
+    }
+    if (tag.id === 'planet_tag') {
       const pool = PLANETS.filter((p) => !p.secret || this.handPlayed[p.hand] > 0);
       const pl = pick(pool);
       this.handLevels[pl.hand] += 2;
-      msg = `天體標籤！${HANDS[pl.hand].name} 連升 2 級！`;
-    } else if (tag.id === 'tarot_tag') {
+      return { msg: `天體標籤！${HANDS[pl.hand].name} 連升 2 級！` };
+    }
+    if (tag.id === 'tarot_tag') {
       let added = 0;
       for (let i = 0; i < 2; i++) {
         if (this.consumables.length < this.maxCons) {
@@ -627,14 +651,10 @@ export class BalatroRun {
           added++;
         }
       }
-      msg = `魔術標籤！獲得 ${added} 張隨機塔羅牌`;
-    } else {
-      this.tags.push(tag.id);
+      return { msg: `魔術標籤！獲得 ${added} 張隨機塔羅牌` };
     }
-    this.blindIdx++;
-    if (this.anteBlinds[this.blindIdx]) this.anteBlinds[this.blindIdx].status = 'current';
-    this.save();
-    return msg;
+    this.tags.push(tag.id);
+    return { msg: `獲得【${tag.name}】：${tag.desc}`, kept: true };
   }
 
   _pickDisabledJokerIfHeart() {
@@ -2028,6 +2048,8 @@ export class BalatroRun {
       if (this.deckId === 'green' && this.discardsLeft > 0) rows.push({ label: `剩餘棄牌 (${this.discardsLeft} × $1)`, amount: this.discardsLeft });
       if (stage === 'house') {
         notes.push('莊家的規矩：這張桌上不發利息。');
+      } else if (this._fx('noInterest')) {
+        notes.push('奇遇的代價：這一關不發利息。');
       } else if (this.deckId === 'green') {
         // Green deck: unspent hands and discards pay instead of interest
       } else {
@@ -2051,6 +2073,16 @@ export class BalatroRun {
     if (sats > 0) rows.push({ label: `人造衛星（${(this.planetTypesUsed || []).length} 種星球牌）`, amount: sats });
     if (goldCards > 0) rows.push({ label: '手中黃金牌獎勵', amount: goldCards });
 
+    if (b.kind === 'boss' && this._fx('bossBonus') > 0) {
+      rows.push({ label: '奇遇・寄放的錢連本帶利', amount: this._fx('bossBonus') });
+      this.floorFx.bossBonus = 0;
+    }
+    if (this.wager) { // the side bet rides on the first blind played after it was struck
+      const w = this.wager; this.wager = null;
+      const won = w.kind === 'noDiscard' ? (this.roundDiscards || 0) === 0 : (this.roundHands || 0) <= w.n;
+      if (won) rows.push({ label: `奇遇・對賭贏了（${wagerLabel(w).split('，')[0]}）`, amount: w.win });
+      else notes.push(`對賭輸了：沒能${wagerLabel(w).split('，')[0]}。`);
+    }
     if (b.kind === 'boss') {
       const invCount = this.tags.filter((t) => t === 'investment').length;
       if (invCount > 0) {
@@ -2295,6 +2327,11 @@ export class BalatroRun {
     if (this.money < price) return { ok: false };
     this.money -= price;
     sv.bought = true;
+    this._applyVoucher(def);
+    this.save();
+    return { ok: true, msg: `啟用優惠券【${def.name}】！` };
+  }
+  _applyVoucher(def) {
     this.vouchers.push(def.id);
     if (def.id === 'overstock') this.shopSlots++;
     if (def.id === 'clearance') this.discount = 0.75;
@@ -2304,8 +2341,6 @@ export class BalatroRun {
     if (def.id === 'paint_brush') this.handSize++;
     if (def.id === 'crystal_ball') this.maxCons++;
     if (def.id === 'reroll_surplus') { this.rerollBase = Math.max(2, this.rerollBase - 2); this.rerollCost = Math.max(2, this.rerollCost - 2); }
-    this.save();
-    return { ok: true, msg: `啟用優惠券【${def.name}】！` };
   }
 
   buyPack(idx) {
@@ -2716,11 +2751,51 @@ export class BalatroRun {
   _rollEvent() {
     this.pendingEvent = null;
     if (this.ante < 2) return;
-    let pool = EVENTS.filter((e) => !this.seenEvents.includes(e.id));
-    if (pool.length === 0) { this.seenEvents = []; pool = EVENTS; }
-    const e = pick(pool);
+    // What can turn up on this floor at all
+    let fits = EVENTS.filter((e) => this.ante >= (e.min || 2) && this.ante <= (e.max || Infinity) && (!e.when || e.when(this)));
+    if (fits.length === 0) fits = EVENTS.filter((e) => !e.when || e.when(this));
+    // Never twice in one run (until the run has been through every one of them)
+    let pool = fits.filter((e) => !this.seenEvents.includes(e.id));
+    if (pool.length === 0) {
+      const again = new Set(fits.map((e) => e.id));
+      this.seenEvents = this.seenEvents.filter((id) => !again.has(id));
+      pool = fits;
+    }
+    // Across runs they take turns: the ones this profile has never met come first;
+    // after that, only the half met longest ago is in the draw
+    const meta = loadMeta();
+    const never = pool.filter((e) => !(e.id in meta.eventsSeen));
+    const order = [...pool].sort((a, b) => meta.eventsSeen[a.id] - meta.eventsSeen[b.id]);
+    const draw = never.length ? never : order.slice(0, Math.max(Math.min(4, order.length), Math.ceil(order.length / 2)));
+    let r = Math.random() * draw.reduce((t, e) => t + (e.w || 1), 0);
+    let e = draw[draw.length - 1];
+    for (const c of draw) { r -= c.w || 1; if (r < 0) { e = c; break; } }
     this.seenEvents.push(e.id);
-    this.pendingEvent = { id: e.id };
+    this.pendingEvent = { id: e.id, fresh: !(e.id in meta.eventsSeen) };
+    if (!this.testMode) {
+      meta.eventClock = (meta.eventClock || 0) + 1;
+      meta.eventsSeen[e.id] = meta.eventClock;
+      saveMeta(meta);
+    }
+  }
+
+  // What an encounter left hanging over this floor, for the sidebar: [{ name, desc, good }]
+  encounterEffects() {
+    const out = [];
+    const f = this.floorFx && this.floorFx.ante === this.ante ? this.floorFx : null;
+    const sign = (n) => (n > 0 ? `+${n}` : `−${-n}`);
+    if (f) {
+      if (f.hands) out.push({ name: `出牌 ${sign(f.hands)}`, desc: `這一關每回合 ${sign(f.hands)} 次出牌`, good: f.hands > 0 });
+      if (f.discards) out.push({ name: `棄牌 ${sign(f.discards)}`, desc: `這一關每回合 ${sign(f.discards)} 次棄牌`, good: f.discards > 0 });
+      if (f.handSize) out.push({ name: `手牌 ${sign(f.handSize)}`, desc: `這一關的手牌上限 ${sign(f.handSize)}`, good: f.handSize > 0 });
+      if (f.luck) out.push({ name: `運氣 ×${f.luck}`, desc: `這一關所有對你有利的機率 ×${f.luck}`, good: true });
+      if (f.discount) out.push({ name: `商店 ${Math.round(f.discount * 10)} 折`, desc: `這一關的商店全面 ${Math.round(f.discount * 10)} 折`, good: true });
+      if (f.interestCap) out.push({ name: `利息上限 +$${f.interestCap}`, desc: `這一關的利息上限 +$${f.interestCap}`, good: true });
+      if (f.noInterest) out.push({ name: '不發利息', desc: '這一關過關不發利息', good: false });
+      if (f.bossBonus) out.push({ name: `押金 $${f.bossBonus}`, desc: `打敗這一關的 Boss 後領回 $${f.bossBonus}`, good: true });
+    }
+    if (this.wager) out.push({ name: '對賭中', desc: `下一場盲注：${wagerLabel(this.wager)}`, good: true });
+    return out;
   }
 
   // Bosses the informant could swap in. Empty when this floor's Boss is fixed
@@ -2748,6 +2823,9 @@ export class BalatroRun {
       else if (c.need === 'joker' && this.jokers.length >= this.getMaxJokers()) why = '小丑牌欄位已滿';
       else if (c.need === 'anyJoker' && this.jokers.length === 0) why = '沒有小丑牌';
       else if (c.need === 'plainJoker' && !this.jokers.some((j) => !j.ed)) why = '沒有可以鍍版本的小丑牌';
+      else if (c.need === 'anyCons' && this.consumables.length === 0) why = '沒有消耗牌';
+      else if (c.need === 'voucher' && VOUCHERS.every((v) => this.vouchers.includes(v.id))) why = '優惠券都拿過了';
+      else if (c.need === 'voucherSwap' && (!this.shopVoucher || this.shopVoucher.bought || VOUCHERS.filter((v) => !this.vouchers.includes(v.id)).length < 2)) why = '沒有別張可以換';
       else if (c.need === 'bossSwap' && this._bossSwapPool().length === 0) why = '這一關的 Boss 換不了';
       return { ...c, ok: !why, why };
     });
@@ -2770,12 +2848,214 @@ export class BalatroRun {
     return { event: e, choice: ch, lines: out.length ? out : ['你搖搖頭，繼續往前走。'] };
   }
 
-  _eventOp([kind, a, b], out) {
+  _eventOp(op, out) {
+    const [kind, a, b, c] = op;
     const cardName = (c) => (isStone(c) ? '石頭牌' : `${SUIT_INFO[c.suit].symbol}${RANK_LABEL[c.rank]}`);
     const sample = (arr, n) => shuffle([...arr]).slice(0, n);
+    const real = () => this.deck.filter((x) => !isStone(x));
+    const dropCards = (gone) => {
+      const set = new Set(gone.map((x) => x.uid));
+      this.deck = this.deck.filter((x) => !set.has(x.uid));
+      this._onCardsDestroyed(gone);
+    };
     switch (kind) {
       case 'money':
         this.money += a; out.push(`獲得 $${a}`); break;
+      case 'moneyRange': {
+        const n = a + Math.floor(Math.random() * (b - a + 1));
+        this.money += n; out.push(`獲得 $${n}`); break;
+      }
+      case 'moneyPerJoker': {
+        const n = Math.min(b, this.jokers.length * a);
+        this.money += n; out.push(n ? `獲得 $${n}` : '你沒有小丑牌可以退稅。'); break;
+      }
+      case 'loseMoney': {
+        const n = Math.min(a, Math.max(0, this.money));
+        this.money -= n; out.push(n ? `失去 $${n}` : '你身上一毛錢也沒有，逃過一劫。'); break;
+      }
+      case 'chance': { // [p, text if it comes off, ops, text if not, ops] — a favourable chance, so dice and shrines count
+        const hit = this.luck(a);
+        out.push(hit ? b : op[4]);
+        for (const o of (hit ? c : op[5]) || []) this._eventOp(o, out);
+        break;
+      }
+      case 'oneOf': { // [[weight, text, ops], ...]
+        let r = Math.random() * a.reduce((t, x) => t + x[0], 0);
+        let got = a[a.length - 1];
+        for (const x of a) { r -= x[0]; if (r < 0) { got = x; break; } }
+        out.push(got[1]);
+        for (const o of got[2]) this._eventOp(o, out);
+        break;
+      }
+      case 'giveCons': {
+        let got = 0;
+        const def = a === 'tarot' ? TAROT_MAP[b] : a === 'planet' ? PLANET_MAP[b] : SPECTRAL_MAP[b];
+        for (let i = 0; i < (c || 1) && this.consumables.length < this.maxCons; i++) { this.consumables.push(this._makeConsumable(a, b)); got++; }
+        out.push(got ? `獲得【${def.name}】${got > 1 ? ` × ${got}` : ''}` : '欄位滿了，什麼也沒拿到。');
+        break;
+      }
+      case 'consPlanetMost': {
+        const pl = PLANETS.find((p) => p.hand === this.mostPlayedHandId());
+        if (pl && this.consumables.length < this.maxCons) { this.consumables.push(this._makeConsumable('planet', pl.id)); out.push(`獲得【${pl.name}】（${HANDS[pl.hand].name}）`); }
+        else out.push('欄位滿了，什麼也沒拿到。');
+        break;
+      }
+      case 'consMoney': {
+        const n = this.consumables.length;
+        this.consumables = [];
+        this.money += n * a;
+        out.push(n ? `賣掉 ${n} 張消耗牌，獲得 $${n * a}` : '你沒有東西可以賣。');
+        break;
+      }
+      case 'loseCons': {
+        const gone = sample(this.consumables, a);
+        const set = new Set(gone.map((x) => x.uid));
+        this.consumables = this.consumables.filter((x) => !set.has(x.uid));
+        const nameOf = (x) => (TAROT_MAP[x.id] || PLANET_MAP[x.id] || SPECTRAL_MAP[x.id] || { name: '消耗牌' }).name;
+        out.push(gone.length ? `被搜走了【${gone.map(nameOf).join('】【')}】` : '他什麼也沒搜到。');
+        break;
+      }
+      case 'levelLeast': {
+        const seen = HAND_ORDER.filter((h) => !HANDS[h].secret || this.handPlayed[h] > 0);
+        const picks = shuffle([...seen]).sort((x, y) => (this.handPlayed[x] || 0) - (this.handPlayed[y] || 0)).slice(0, a);
+        for (const id of picks) this.handLevels[id] += b;
+        out.push(picks.map((id) => `${HANDS[id].name} 升到 Lv.${this.handLevels[id]}`).join('、'));
+        break;
+      }
+      case 'levelAll': {
+        for (const id of HAND_ORDER) this.handLevels[id] += a;
+        out.push(`所有牌型 +${a} 級`);
+        break;
+      }
+      case 'destroyLowest': {
+        const n = Math.min(a, Math.max(0, this.deck.length - 20));
+        const gone = shuffle(real()).sort((x, y) => x.rank - y.rank).slice(0, n);
+        dropCards(gone);
+        out.push(gone.length ? `移除 ${gone.map(cardName).join('、')}` : '牌組太薄，沒有多餘的牌了。');
+        break;
+      }
+      case 'removeFaces': {
+        const n = Math.min(a, Math.max(0, this.deck.length - 20));
+        const gone = sample(this.deck.filter((x) => isFaceCard(x)), n);
+        dropCards(gone);
+        if (gone.length && b) this.money += gone.length * b;
+        out.push(gone.length ? `移除 ${gone.map(cardName).join('、')}${b ? `，獲得 $${gone.length * b}` : ''}` : '沒有人頭牌可以剃。');
+        break;
+      }
+      case 'stripEnh': {
+        const got = sample(this.deck.filter((x) => x.enh), a);
+        const names = got.map((x) => `${cardName(x)}（${ENHANCEMENTS[x.enh].name}）`);
+        for (const x of got) x.enh = null;
+        this.money += got.length * b;
+        out.push(got.length ? `洗掉 ${names.join('、')}，獲得 $${got.length * b}` : '沒有花樣可以洗。');
+        break;
+      }
+      case 'editionFaces': {
+        const got = sample(this.deck.filter((x) => isFaceCard(x) && !x.ed), a);
+        for (const x of got) x.ed = pick(RANDOM_EDITIONS);
+        out.push(got.map((x) => `${cardName(x)} → ${EDITIONS[x.ed].name}`).join('、') || '沒有人頭牌可以梳。');
+        break;
+      }
+      case 'suit': {
+        let to = b;
+        if (to === 'most') {
+          const n = { S: 0, H: 0, D: 0, C: 0 };
+          for (const x of real()) n[x.suit]++;
+          to = SUITS.reduce((m, su) => (n[su] > n[m] ? su : m), SUITS[0]);
+        }
+        const got = sample(real().filter((x) => x.suit !== to && x.enh !== 'wild'), a);
+        for (const x of got) x.suit = to;
+        out.push(got.length ? `${got.length} 張牌染成了${SUIT_INFO[to].name}：${got.map(cardName).join('、')}` : '已經沒有別的顏色可以染了。');
+        break;
+      }
+      case 'rankUp': {
+        const got = sample(real().filter((x) => x.rank < 14), a);
+        const txt = got.map((x) => { const was = cardName(x); x.rank = Math.min(14, x.rank + b); return `${was} → ${cardName(x)}`; });
+        out.push(txt.join('、') || '每張牌都已經到頂了。');
+        break;
+      }
+      case 'copyCards': {
+        const best = this.deck.filter((x) => x.enh || x.ed || x.seal);
+        const got = sample(b === 'best' && best.length ? best : this.deck, a);
+        for (const x of got) this._addCardToDeck(x.rank, x.suit, x.enh, x.ed, x.seal, x.extraChips || 0);
+        out.push(got.length ? `多了一張一模一樣的 ${got.map(cardName).join('、')}` : '沒有牌可以印。');
+        break;
+      }
+      case 'addRandomCards': {
+        const names = [];
+        for (let i = 0; i < a; i++) {
+          const x = this._addCardToDeck(pick(RANKS), pick(SUITS), b === 'enh' ? pick(RANDOM_ENHANCEMENTS) : null, b === 'ed' ? pick(RANDOM_EDITIONS) : null);
+          names.push(cardName(x) + (x.enh ? `（${ENHANCEMENTS[x.enh].name}）` : x.ed ? `（${EDITIONS[x.ed].name}）` : ''));
+        }
+        out.push(`牌組加入 ${names.join('、')}`);
+        break;
+      }
+      case 'permChips': {
+        const got = sample(real(), a);
+        for (const x of got) x.extraChips = (x.extraChips || 0) + b;
+        out.push(got.length ? `${got.map(cardName).join('、')} 永久 +${b} 籌碼` : '沒有牌可以刺。');
+        break;
+      }
+      case 'sellBonusAll': {
+        for (const j of this.jokers) j.state.sellBonus = (j.state.sellBonus || 0) + a;
+        out.push(this.jokers.length ? `${this.jokers.length} 張小丑牌的賣價各 +$${a}` : '你沒有小丑牌。');
+        break;
+      }
+      case 'jokerTrade': {
+        if (!this.jokers.length) { out.push('你沒有小丑牌可以換。'); break; }
+        const old = this.jokers.reduce((m, j) => (this.sellValue(j) < this.sellValue(m) ? j : m), this.jokers[0]);
+        const i = this.jokers.indexOf(old);
+        const nj = this._makeJoker(this._pickRandomJoker(a).id);
+        this.jokers.splice(i, 1, nj);
+        out.push(`交出【${JOKER_MAP[old.id].name}】，換到【${JOKER_MAP[nj.id].name}】`);
+        break;
+      }
+      case 'jokerGamble': {
+        const j = pick(this.jokers.filter((x) => !x.ed));
+        if (!j) { out.push('沒有小丑牌願意進去。'); break; }
+        if (this.luck(a)) { j.ed = b; out.push(`【${JOKER_MAP[j.id].name}】走出來的時候閃閃發亮：獲得${EDITIONS[b].name}版本`); }
+        else { this.jokers.splice(this.jokers.indexOf(j), 1); out.push(`箱子打開，裡面是空的。【${JOKER_MAP[j.id].name}】不見了。`); }
+        break;
+      }
+      case 'tag': {
+        const tag = SKIP_TAGS.find((t) => t.id === (a === 'random' ? pick(EVENT_TAGS) : a));
+        if (tag) out.push(this._grantTag(tag).msg);
+        break;
+      }
+      case 'voucher': {
+        const left = VOUCHERS.filter((v) => !this.vouchers.includes(v.id));
+        if (!left.length) { out.push('每一種優惠券你都有了。'); break; }
+        const def = pick(left);
+        this._applyVoucher(def);
+        if (this.shopVoucher && !this.shopVoucher.bought && this.shopVoucher.id === def.id) this._rollAnteVoucher();
+        out.push(`獲得優惠券【${def.name}】：${def.desc.replace(/<[^>]+>/g, '')}`);
+        break;
+      }
+      case 'rerollVoucher': {
+        const cur = this.shopVoucher;
+        const left = VOUCHERS.filter((v) => !this.vouchers.includes(v.id) && v.id !== cur?.id);
+        if (!cur || cur.bought || !left.length) { out.push('沒有別張可以換。'); break; }
+        const def = pick(left);
+        out.push(`這一關的優惠券從【${VOUCHER_MAP[cur.id].name}】換成【${def.name}】`);
+        this.shopVoucher = { kind: 'voucher', id: def.id, bought: false };
+        break;
+      }
+      case 'floor': {
+        if (!this.floorFx || this.floorFx.ante !== this.ante) this.floorFx = { ante: this.ante };
+        const f = this.floorFx;
+        if (a === 'discount' || a === 'luck') f[a] = +((f[a] || 1) * b).toFixed(3);
+        else if (a === 'noInterest') f[a] = 1;
+        else f[a] = (f[a] || 0) + b;
+        const sign = b > 0 ? `+${b}` : `−${-b}`;
+        out.push({ hands: `這一關每回合 ${sign} 次出牌`, discards: `這一關每回合 ${sign} 次棄牌`, handSize: `這一關的手牌上限 ${sign}`,
+          luck: `這一關所有對你有利的機率 ×${b}`, discount: `這一關的商店全面 ${Math.round(b * 10)} 折`, interestCap: `這一關的利息上限 +$${b}`,
+          noInterest: '這一關過關不發利息', bossBonus: `打敗這一關的 Boss 後領回 $${b}` }[a]);
+        break;
+      }
+      case 'wager':
+        this.wager = { kind: a, n: b, win: c };
+        out.push(`賭約成立——下一場盲注：${wagerLabel(this.wager)}`);
+        break;
       case 'gamble':
         if (this.luck(a)) { this.money += b; out.push(`正面！贏得 $${b}`); }
         else out.push('反面。錢進了他的口袋。');
@@ -2800,7 +3080,14 @@ export class BalatroRun {
         break;
       }
       case 'levelRandom': {
-        const id = pick(HAND_ORDER.filter((h) => !HANDS[h].secret || this.handPlayed[h] > 0));
+        const seen = HAND_ORDER.filter((h) => !HANDS[h].secret || this.handPlayed[h] > 0);
+        if (a < 0) { // a level lost: never the favourite hand, never below Lv.1
+          const id = pick(seen.filter((h) => h !== this.mostPlayedHandId() && this.handLevels[h] > 1));
+          if (id) { this.handLevels[id] = Math.max(1, this.handLevels[id] + a); out.push(`${HANDS[id].name} 降到 Lv.${this.handLevels[id]}`); }
+          else out.push('別的牌型本來就只有 Lv.1，沒什麼好忘的。');
+          break;
+        }
+        const id = pick(seen);
         this.handLevels[id] += a;
         out.push(`${HANDS[id].name} 升到 Lv.${this.handLevels[id]}`);
         break;
@@ -2809,7 +3096,7 @@ export class BalatroRun {
         const t = a === 'boss' ? this.anteBlinds[2] : this.anteBlinds[this.blindIdx];
         if (t) {
           t.targetMod = +((t.targetMod || 1) * b).toFixed(3);
-          out.push(`${t.name} 的目標分數 +${Math.round((b - 1) * 100)}%`);
+          out.push(`${t.name} 的目標分數 ${b >= 1 ? '+' : '−'}${Math.abs(Math.round((b - 1) * 100))}%`);
         }
         break;
       }
@@ -2856,7 +3143,7 @@ export class BalatroRun {
       }
       case 'jokerEdition': {
         const j = pick(this.jokers.filter((x) => !x.ed));
-        if (j) { j.ed = pick(RANDOM_EDITIONS); out.push(`【${JOKER_MAP[j.id].name}】獲得${EDITIONS[j.ed].name}版本`); }
+        if (j) { j.ed = a || pick(RANDOM_EDITIONS); out.push(`【${JOKER_MAP[j.id].name}】獲得${EDITIONS[j.ed].name}版本`); }
         break;
       }
       case 'joker': {
