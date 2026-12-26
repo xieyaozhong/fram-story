@@ -220,6 +220,8 @@ button, a { touch-action: manipulation; }
 .chip-mummy { border-color: #d4b8ff; color: #f4e8ff; background: rgba(84, 38, 118, 0.9); }
 .chip-zombie { border-color: #ff4848; color: #ffd4d4; background: rgba(118, 16, 22, 0.92); }
 .chip-ally  { border-color: #5ef2ff; color: #c4fcff; background: rgba(14, 62, 88, 0.88); }
+.chip-chase { border-color: #ff4228; color: #fff0a8; background: rgba(154, 18, 16, 0.94); box-shadow: 0 0 12px rgba(255, 58, 32, 0.78); animation: chasePulse 0.65s infinite alternate; }
+@keyframes chasePulse { from { filter: brightness(0.95); } to { filter: brightness(1.3); } }
 
 .slug-armor-bar {
   display: flex;
@@ -292,7 +294,8 @@ button, a { touch-action: manipulation; }
   border-radius: 50%;
   border: 1px solid #10141c;
 }
-.pip-tank { left: 46%; background: #5eeeff; box-shadow: 0 0 5px #5eeeff; }
+.pip-tank { left: 20%; background: #5eeeff; box-shadow: 0 0 5px #5eeeff; }
+.pip-zone { left: 45%; background: #ffe452; box-shadow: 0 0 5px #ffe452; }
 .pip-boss { left: 97%; background: #ff4238; box-shadow: 0 0 5px #ff4238; }
 
 .hud-hi { text-align: right; }

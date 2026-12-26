@@ -1,8 +1,8 @@
 // METAL SLUG (越南大戰) — UI Controller, Keyboard + Multi-Touch Arcade Pad & Mission Flow
-import { HERO_ROSTER, WEAPON_META, renderHeroPortrait, preloadMetalSlugAssets } from './sprites.js?v=detail3';
-import { MISSIONS, SERIES_ERAS } from './levels.js?v=detail3';
-import { MetalSlugAudio } from './audio.js?v=detail3';
-import { MetalSlugGame } from './game.js?v=detail3';
+import { HERO_ROSTER, WEAPON_META, renderHeroPortrait, preloadMetalSlugAssets } from './sprites.js?v=motion4';
+import { MISSIONS, SERIES_ERAS } from './levels.js?v=motion4';
+import { MetalSlugAudio } from './audio.js?v=motion4';
+import { MetalSlugGame } from './game.js?v=motion4';
 
 const $ = (id) => document.getElementById(id);
 
@@ -21,12 +21,14 @@ const hudFat = $('hud-fat');
 const hudMummy = $('hud-mummy');
 const hudZombie = $('hud-zombie');
 const hudAlly = $('hud-ally');
+const hudChase = $('hud-chase');
 const hudRushBox = $('hud-rush-box');
 const hudRushMult = $('hud-rush-mult');
 const hudRushFill = $('hud-rush-fill');
 const hudTime = $('hud-time');
 const hudProgFill = $('hud-prog-fill');
 const hudProgTank = $('hud-prog-tank');
+const hudProgZone = $('hud-prog-zone');
 const hudMissionPill = $('hud-mission-pill');
 const hudTankBar = $('hud-tank-bar');
 const hudTankLabel = $('hud-tank-label');
@@ -79,6 +81,7 @@ const game = new MetalSlugGame(canvas, audio, {
     if (hudMummy) hudMummy.classList.toggle('hidden', !h.isMummy);
     if (hudZombie) hudZombie.classList.toggle('hidden', !h.isZombie);
     if (hudAlly) hudAlly.classList.toggle('hidden', !h.hasHyakutaro);
+    if (hudChase) hudChase.classList.toggle('hidden', !h.inChase);
     if (hudRushBox && hudRushMult && hudRushFill) {
       const showRush = (h.rushGauge || 0) > 2;
       hudRushBox.classList.toggle('hidden', !showRush);
@@ -87,13 +90,20 @@ const game = new MetalSlugGame(canvas, audio, {
       hudRushFill.style.width = `${Math.max(0, Math.min(100, h.rushGauge || 0))}%`;
     }
     hudTime.textContent = String(h.time).padStart(2, '0');
-    if (h.mission) hudMissionPill.textContent = `${h.mission.code} · ${h.mission.name}`;
+    if (h.mission) {
+      hudMissionPill.textContent = h.zoneName
+        ? `${h.mission.code} · ${h.zoneName}`
+        : `${h.mission.code} · ${h.mission.name}`;
+    }
     if (hudProgFill && typeof h.progress === 'number') {
       hudProgFill.style.width = `${Math.max(0, Math.min(100, h.progress * 100))}%`;
     }
     if (hudProgTank && typeof h.tankProgress === 'number') {
       hudProgTank.style.left = `${Math.max(5, Math.min(92, h.tankProgress * 100))}%`;
       hudProgTank.style.opacity = h.tankAlive ? '1' : '0.32';
+    }
+    if (hudProgZone && typeof h.zone2Progress === 'number') {
+      hudProgZone.style.left = `${Math.max(15, Math.min(82, h.zone2Progress * 100))}%`;
     }
 
     const slugTitle = h.slugKind === 'camel' ? 'CAMEL SLUG'

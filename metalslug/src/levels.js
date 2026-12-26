@@ -918,3 +918,238 @@ export const MISSIONS = [
     ],
   },
 ];
+
+// ==================== FULL-LENGTH ARCADE STAGE EXPANSION: MULTI-ZONE MAP TRANSITIONS, CHASE SEQUENCES & 12 BOSS ARENAS ====================
+const MISSION_STAGE_FLOW = {
+  1: {
+    bossArena: 'fortress_plaza',
+    tankEarlyX: 680,
+    zones: [
+      { startX: 0, name: 'AREA 1 · 叢林瀑布與吊橋', bgKey: 'bg1', weather: 'jungle', platKey: 'plat_jungle' },
+      { startX: 1880, name: 'AREA 2 · 叛軍前線廢城哨站', bgKey: 'bg2_city', weather: 'embers', platKey: 'plat_city', tint: 'rgba(255, 110, 40, 0.08)' },
+      { startX: 4160, name: 'BOSS ARENA · 鐵蜥蜴要塞廣場', bgKey: 'bg2_city', weather: 'embers', platKey: 'plat_citadel', darkStage: true, tint: 'rgba(20, 12, 18, 0.18)' },
+    ],
+    chase: { startX: 2260, endX: 3680, kind: 'convoy_chase', speed: 68, title: 'CHASE!! 裝甲車隊追擊！', sub: '後方叛軍重裝戰車逼近！全速向前衝刺或回頭火力壓制！' },
+    z2Enemies: ['rifleman', 'shield', 'officer', 'sarubia', 'guntruck'],
+  },
+  2: {
+    bossArena: 'airstrip',
+    tankEarlyX: 760,
+    zones: [
+      { startX: 0, name: 'AREA 1 · 廢墟運河古城', bgKey: 'bg2_city', weather: 'embers', platKey: 'plat_city' },
+      { startX: 1920, name: 'AREA 2 · 戰火內城高架道', bgKey: 'bg5_metropolis', weather: 'embers', platKey: 'plat_metropolis', darkStage: true },
+      { startX: 4240, name: 'BOSS ARENA · 軍用轟炸機跑道', bgKey: 'bg5_metropolis', weather: 'embers', platKey: 'plat_metropolis', darkStage: true, tint: 'rgba(255, 76, 36, 0.1)' },
+    ],
+    chase: { startX: 2300, endX: 3740, kind: 'chopper_chase', speed: 72, title: 'AIR RAID CHASE!! 空襲追擊！', sub: '叛軍武裝直升機低空掃射投彈！加速突破跑道封鎖線！' },
+    z2Enemies: ['shield', 'bazooka', 'officer', 'dicokka', 'rshobu'],
+  },
+  3: {
+    bossArena: 'rail_bridge',
+    tankEarlyX: 740,
+    zones: [
+      { startX: 0, name: 'AREA 1 · 冰封雪山絕壁', bgKey: 'bg3_snow', weather: 'snow', platKey: 'plat_citadel', darkStage: true },
+      { startX: 1940, name: 'AREA 2 · 雪崩鐵道峽谷', bgKey: 'bg3', weather: 'snow', platKey: 'plat_citadel', darkStage: true, tint: 'rgba(60, 130, 210, 0.12)' },
+      { startX: 4300, name: 'BOSS ARENA · 裝甲鐵道終點橋', bgKey: 'bg3_snow', weather: 'snow', platKey: 'plat_citadel', darkStage: true },
+    ],
+    chase: { startX: 2320, endX: 3780, kind: 'avalanche_chase', speed: 74, title: 'AVALANCHE CHASE!! 雪崩追擊！', sub: '後方暴雪崩塌吞噬山道！快突破雪地突擊隊防線！' },
+    z2Enemies: ['commando', 'bazooka', 'officer', 'sarubia', 'rshobu'],
+  },
+  4: {
+    bossArena: 'canyon_citadel',
+    tankEarlyX: 720,
+    zones: [
+      { startX: 0, name: 'AREA 1 · 紅砂峽谷公路', bgKey: 'bg2', weather: 'desert', platKey: 'plat_desert' },
+      { startX: 1960, name: 'AREA 2 · 沙漠裝甲車隊追擊道', bgKey: 'bg7_pyramid', weather: 'desert', platKey: 'plat_pyramid', tint: 'rgba(255, 132, 42, 0.1)' },
+      { startX: 4320, name: 'BOSS ARENA · 紅砂雙塔要塞陣地', bgKey: 'bg2', weather: 'desert', platKey: 'plat_desert', darkStage: true, tint: 'rgba(68, 28, 12, 0.18)' },
+    ],
+    chase: { startX: 2340, endX: 3800, kind: 'convoy_chase', speed: 74, title: 'CONVOY CHASE!! 沙漠裝甲追逐戰！', sub: '重裝戰車車隊從沙塵中猛衝而來！邊衝邊掃射障礙！' },
+    z2Enemies: ['arab', 'bazooka', 'guntruck', 'dicokka', 'rshobu'],
+  },
+  5: {
+    bossArena: 'metro_square',
+    tankEarlyX: 740,
+    zones: [
+      { startX: 0, name: 'AREA 1 · 戰火都市外環街區', bgKey: 'bg5_metropolis', weather: 'embers', platKey: 'plat_metropolis', darkStage: true },
+      { startX: 2000, name: 'AREA 2 · 崩壞古城大道', bgKey: 'bg2_city', weather: 'embers', platKey: 'plat_city', darkStage: true, tint: 'rgba(255, 86, 36, 0.12)' },
+      { startX: 4400, name: 'BOSS ARENA · 市政重工廣場', bgKey: 'bg5_metropolis', weather: 'embers', platKey: 'plat_metropolis', darkStage: true },
+    ],
+    chase: { startX: 2380, endX: 3860, kind: 'chopper_chase', speed: 76, title: 'URBAN PURSUIT!! 都市空地夾擊！', sub: '空中炮艦低空追擊！突破重砲戰線抵達市政廣場！' },
+    z2Enemies: ['commando', 'officer', 'shield', 'dicokka', 'guntruck'],
+  },
+  6: {
+    bossArena: 'morden_deck',
+    tankEarlyX: 760,
+    zones: [
+      { startX: 0, name: 'AREA 1 · 摩登要塞外圍鐵橋', bgKey: 'bg3', weather: 'snow', platKey: 'plat_citadel', darkStage: true },
+      { startX: 2150, name: 'AREA 2 · 要塞核心突破戰', bgKey: 'bg5_metropolis', weather: 'embers', platKey: 'plat_citadel', darkStage: true, tint: 'rgba(180, 32, 24, 0.12)' },
+      { startX: 4620, name: 'FINAL ARENA · 摩登元帥司令空艦甲板', bgKey: 'bg3', weather: 'snow', platKey: 'plat_citadel', darkStage: true },
+    ],
+    chase: { startX: 2560, endX: 4040, kind: 'chopper_chase', speed: 78, title: 'FINAL BRIDGE CHASE!! 摩登空艦掃射！', sub: '穿越狂戰士艾倫之後，摩登親衛隊展開最終追擊！' },
+    z2Enemies: ['commando', 'officer', 'bazooka', 'dicokka', 'sarubia'],
+  },
+  7: {
+    bossArena: 'pharaoh_chamber',
+    tankEarlyX: 520, // Early Camel Slug gallop right through Zone 1 -> Tomb Map Transition -> Chase!
+    zones: [
+      { startX: 0, name: 'AREA 1 · 沙漠營地與金字塔入口', bgKey: 'bg2', weather: 'desert', platKey: 'plat_desert' },
+      { startX: 1920, name: 'AREA 2 · 法老古墓地下密道', bgKey: 'bg7_pyramid', weather: 'desert', platKey: 'plat_pyramid', darkStage: true, tint: 'rgba(42, 20, 62, 0.16)' },
+      { startX: 4280, name: 'BOSS ARENA · 法老巨蛇祭壇密室', bgKey: 'bg7_pyramid', weather: 'desert', platKey: 'plat_pyramid', darkStage: true, tint: 'rgba(20, 10, 36, 0.24)' },
+    ],
+    chase: { startX: 2300, endX: 3760, kind: 'flame_chase', speed: 72, title: 'TOMB TRAP CHASE!! 古墓火牆追擊！', sub: '法老機關啟動！騎乘駱駝戰車全速奔馳逃離古墓火浪！' },
+    z2Enemies: ['mummy', 'arab', 'officer', 'sarubia', 'dicokka'],
+  },
+  8: {
+    bossArena: 'ufo_deck',
+    tankEarlyX: 740,
+    zones: [
+      { startX: 0, name: 'AREA 1 · 叛軍防空前線', bgKey: 'bg5_metropolis', weather: 'embers', platKey: 'plat_metropolis', darkStage: true },
+      { startX: 1960, name: 'AREA 2 · 火星飛碟登艦甲板', bgKey: 'bg8_mothership', weather: 'cosmic', platKey: 'plat_alien', darkStage: true },
+      { startX: 4360, name: 'BOSS ARENA · 火星母艦牽引光束核區', bgKey: 'bg8_mothership', weather: 'cosmic', platKey: 'plat_alien', darkStage: true, tint: 'rgba(30, 120, 210, 0.14)' },
+    ],
+    chase: { startX: 2340, endX: 3820, kind: 'alien_chase', speed: 76, title: 'UFO PURSUIT!! 火星飛碟能量追擊！', sub: '母艦電漿障壁逼近！突破火星人軍團直攻主飛碟！' },
+    z2Enemies: ['mars', 'commando', 'rshobu', 'dicokka'],
+  },
+  9: {
+    bossArena: 'hermit_highway',
+    tankEarlyX: 480, // Early bipedal walking Slugnoid Mech right from early stage through Highway Chase!!
+    zones: [
+      { startX: 0, name: 'AREA 1 · 深夜喪屍感染都市', bgKey: 'bg9_zombie', weather: 'embers', platKey: 'plat_metropolis', darkStage: true },
+      { startX: 1960, name: 'AREA 2 · 經典巨蟹戰車公路追逐戰', bgKey: 'bg2', weather: 'desert', platKey: 'plat_desert', darkStage: true, tint: 'rgba(42, 24, 52, 0.16)' },
+      { startX: 4380, name: 'BOSS ARENA · 海岸高架公路終點防線', bgKey: 'bg9_zombie', weather: 'embers', platKey: 'plat_metropolis', darkStage: true },
+    ],
+    chase: { startX: 2240, endX: 3840, kind: 'hermit_chase', speed: 76, title: 'HUGE HERMIT CHASE!! 深海巨蟹公路大追殺！', sub: 'MS3 經典橋段！六足巨蟹戰車在後方狂追，駕駛雙足機甲全速突圍！' },
+    z2Enemies: ['zombie', 'officer', 'guntruck', 'sarubia', 'rshobu'],
+  },
+  10: {
+    bossArena: 'rootmars_core',
+    tankEarlyX: 99999,
+    zones: [
+      { startX: 0, name: 'AREA 1 · 地球軌道太空突破', bgKey: 'bg10_space', weather: 'space', platKey: 'plat_alien' },
+      { startX: 1940, name: 'AREA 2 · 火星母艦外殼艦隊走廊', bgKey: 'bg8_mothership', weather: 'space', platKey: 'plat_alien', tint: 'rgba(56, 20, 118, 0.2)' },
+      { startX: 4300, name: 'BOSS ARENA · 火星母艦根源之腦核心', bgKey: 'bg10_space', weather: 'space', platKey: 'plat_alien', tint: 'rgba(110, 24, 150, 0.18)' },
+    ],
+    chase: { startX: 2300, endX: 3760, kind: 'alien_chase', speed: 80, title: 'WARP FLEET CHASE!! 異星電漿風暴追擊！', sub: '太空母艦防禦電漿波逼近！駕駛 Astro Slug 全速突破！' },
+    z2Enemies: ['mars', 'rshobu'],
+  },
+  11: {
+    bossArena: 'evil_altar',
+    tankEarlyX: 520, // Early Slugnoid walking mech!
+    zones: [
+      { startX: 0, name: 'AREA 1 · 托勒密古代遺跡外苑', bgKey: 'bg7_pyramid', weather: 'desert', platKey: 'plat_pyramid', darkStage: true },
+      { startX: 1980, name: 'AREA 2 · 火焰神殿長廊大逃亡', bgKey: 'bg11_temple', weather: 'embers', platKey: 'plat_temple', darkStage: true },
+      { startX: 4440, name: 'BOSS ARENA · 托勒密邪神召喚祭壇', bgKey: 'bg11_temple', weather: 'embers', platKey: 'plat_temple', darkStage: true, tint: 'rgba(140, 18, 28, 0.16)' },
+    ],
+    chase: { startX: 2360, endX: 3880, kind: 'flame_chase', speed: 78, title: 'FLAME CORRIDOR!! 煉獄火牆追逐戰！', sub: 'MS5 經典火焰長廊崩塌！全速逃離烈焰直衝邪神祭壇！' },
+    z2Enemies: ['commando', 'officer', 'shield', 'dicokka', 'sarubia'],
+  },
+  12: {
+    bossArena: 'queen_throne',
+    tankEarlyX: 740,
+    zones: [
+      { startX: 0, name: 'AREA 1 · 崩塌異星母艦前線', bgKey: 'bg8_mothership', weather: 'cosmic', platKey: 'plat_alien', darkStage: true },
+      { startX: 2040, name: 'AREA 2 · 金星寄生蟲巢深層通道', bgKey: 'bg12_hive', weather: 'cosmic', platKey: 'plat_alien', darkStage: true },
+      { startX: 4580, name: 'GRAND FINAL ARENA · 金星母體女王王座', bgKey: 'bg12_hive', weather: 'cosmic', platKey: 'plat_alien', darkStage: true, tint: 'rgba(110, 18, 128, 0.2)' },
+    ],
+    chase: { startX: 2420, endX: 3980, kind: 'alien_chase', speed: 80, title: 'HIVE SWARM CHASE!! 異星蟲潮大追擊！', sub: 'MS6 最終決戰前夕！寄生能量狂潮湧來，殺出重圍迎戰女王！' },
+    z2Enemies: ['invader', 'mars', 'dicokka', 'rshobu'],
+  },
+};
+
+for (const m of MISSIONS) {
+  const flow = MISSION_STAGE_FLOW[m.id];
+  if (!flow) continue;
+  const oldLen = m.length;
+  const bossZoneX = flow.zones[flow.zones.length - 1].startX;
+  const newLen = bossZoneX + WORLD_W;
+
+  m.zones = flow.zones;
+  m.chase = flow.chase;
+  m.bossArena = flow.bossArena;
+  m.bossArenaX = bossZoneX;
+  m.length = newLen;
+  m.bossX = newLen - 110;
+  if (flow.tankEarlyX && flow.tankEarlyX < 90000) m.tankSpawnX = flow.tankEarlyX;
+  if (m.minibossX) m.minibossX = 2050; // Allen O'Neil guards entry to Zone 2 in M6!
+
+  // Expand bridges into Zone 2 for bridge-themed missions (M1, M2, M6)
+  if (m.id === 1) m.bridges.push([2580, 2940], [3440, 3780]);
+  if (m.id === 2) m.bridges.push([2860, 3220]);
+  if (m.id === 6) m.bridges.push([2880, 3300], [3720, 4120]);
+
+  // Add rich Zone 2 & Pre-Boss Depot platforms, destructible cover/barrels, P.O.W.s, campfires, secret & 4 fresh ambush waves!
+  const z2Start = flow.zones[1].startX;
+  const isSpace = !!m.spaceMode;
+  const weapons = ['H', 'S', 'R', 'F', 'L', 'C', 'I', 'D', 'G'];
+  const pickW = (n) => weapons[(m.id * 3 + n) % weapons.length];
+
+  if (!isSpace) {
+    m.platforms.push(
+      { x: z2Start + 280, y: 170, w: 94 },
+      { x: z2Start + 820, y: 166, w: 96 },
+      { x: z2Start + 1380, y: 170, w: 94 },
+      { x: z2Start + 1880, y: 168, w: 96 },
+      { x: bossZoneX + 46, y: 168, w: 96 },
+      { x: bossZoneX + 188, y: 164, w: 92 },
+    );
+    if (m.campfires.length) m.campfires.push(z2Start + 580);
+  }
+
+  m.props.push(
+    { kind: 'crate', x: z2Start + 160, y: isSpace ? 130 : undefined, drop: { kind: 'weapon', weapon: pickW(1) } },
+    { kind: 'barrel', x: z2Start + 460, y: isSpace ? 160 : undefined },
+    { kind: 'sandbag', x: z2Start + 720, y: isSpace ? 110 : undefined },
+    { kind: 'crate', x: z2Start + 1040, y: isSpace ? 140 : undefined, drop: { kind: 'meat' } },
+    { kind: 'barrel', x: z2Start + 1320, y: isSpace ? 120 : undefined },
+    { kind: 'tower', x: z2Start + 1580, y: isSpace ? 150 : undefined, drop: { kind: 'weapon', weapon: pickW(2) } },
+    { kind: 'crate', x: z2Start + 1920, y: isSpace ? 130 : undefined, drop: { kind: 'treasure', item: 'piggy' } },
+    { kind: 'crate', x: bossZoneX - 90, y: isSpace ? 125 : undefined, drop: { kind: 'weapon', weapon: pickW(3) } },
+  );
+
+  m.pows.push(
+    { x: z2Start + 320, y: isSpace ? 125 : undefined, drop: { kind: 'weapon', weapon: pickW(4) } },
+    { x: z2Start + 1120, y: isSpace ? 150 : undefined, drop: { kind: 'bomb' } },
+    { x: z2Start + 1780, y: isSpace ? 120 : undefined, drop: { kind: 'meat' } },
+    { x: bossZoneX - 150, y: isSpace ? 140 : undefined, drop: { kind: 'weapon', weapon: 'H' } },
+  );
+
+  if (m.secrets) {
+    m.secrets.push(
+      { x: z2Start + 960, y: isSpace ? 90 : 114, drop: { kind: 'treasure', item: 'ring' }, label: '二區隱藏寶石！' },
+      { x: bossZoneX + 120, y: isSpace ? 86 : 108, drop: { kind: 'weapon', weapon: 'L' }, label: '魔王戰場秘密補給！' },
+    );
+  }
+
+  // Add 4 dynamic Zone 2 & Chase-sequence ambush waves leading seamlessly up to the Boss Arena!
+  const pool = flow.z2Enemies;
+  const pickE = (n) => pool[n % pool.length];
+  const z2Waves = [
+    {
+      triggerX: z2Start + 60,
+      enemies: isSpace
+        ? [{ kind: 'mars', x: z2Start + 340, y: 86 }, { kind: 'mars', x: z2Start + 400, y: 168 }, { kind: 'rshobu', x: z2Start + 460, y: 120 }]
+        : [{ kind: pickE(0), x: z2Start + 340 }, { kind: pickE(1), x: z2Start + 410 }, { kind: pickE(2), x: z2Start + 480 }],
+    },
+    {
+      triggerX: flow.chase.startX + 140,
+      enemies: isSpace
+        ? [{ kind: 'mars', x: flow.chase.startX + 420, y: 92 }, { kind: 'rshobu', x: flow.chase.startX + 490, y: 156 }, { kind: 'mars', x: flow.chase.startX + 550, y: 122 }]
+        : [{ kind: pickE(0), x: flow.chase.startX + 410 }, { kind: pickE(1), x: flow.chase.startX + 470 }, { kind: pickE(3), x: flow.chase.startX + 540 }],
+    },
+    {
+      triggerX: flow.chase.startX + 760,
+      enemies: isSpace
+        ? [{ kind: 'mars', x: flow.chase.startX + 1040, y: 82 }, { kind: 'mars', x: flow.chase.startX + 1110, y: 184 }, { kind: 'rshobu', x: flow.chase.startX + 1180, y: 126 }]
+        : [{ kind: pickE(1), x: flow.chase.startX + 1030 }, { kind: pickE(2), x: flow.chase.startX + 1095 }, { kind: pickE(4), x: flow.chase.startX + 1165 }],
+    },
+    {
+      triggerX: flow.chase.endX + 40,
+      lockX: flow.chase.endX + 60,
+      enemies: isSpace
+        ? [{ kind: 'mars', x: flow.chase.endX + 330, y: 80 }, { kind: 'mars', x: flow.chase.endX + 390, y: 145 }, { kind: 'rshobu', x: flow.chase.endX + 430, y: 100 }, { kind: 'rshobu', x: flow.chase.endX + 480, y: 185 }]
+        : [{ kind: pickE(0), x: flow.chase.endX + 330 }, { kind: pickE(2), x: flow.chase.endX + 390 }, { kind: pickE(3), x: flow.chase.endX + 450 }, { kind: 'rshobu', x: flow.chase.endX + 410, y: 68 }],
+    },
+  ];
+  // Remove any old late spawn waves past z2Start to avoid duplicates, then append full Zone 2 waves!
+  m.spawns = m.spawns.filter((w) => w.triggerX < oldLen - 400);
+  m.spawns.push(...z2Waves);
+}

@@ -4,9 +4,9 @@
 
 import {
   HERO_ROSTER, WEAPON_META,
-  drawMissionBackground, drawCampfire, drawBridgeScorch, drawSecretGlint, drawPlatform, drawHero, drawMetalSlug, drawPOW, drawHyakutaro, drawRumi, drawEnemy, drawCorpse, drawDebris, drawProp, drawPickup, drawBoss, drawExplosionSprite,
-} from './sprites.js?v=detail3';
-import { WORLD_W, WORLD_H, GROUND_Y, MISSIONS, POW_CALLSIGNS } from './levels.js?v=detail3';
+  drawMissionBackground, drawBossArena, drawCampfire, drawBridgeScorch, drawSecretGlint, drawGroundTrack, drawMotionTrail, drawPursuer, drawPlatform, drawHero, drawMetalSlug, drawPOW, drawHyakutaro, drawRumi, drawEnemy, drawCorpse, drawDebris, drawProp, drawPickup, drawBoss, drawExplosionSprite,
+} from './sprites.js?v=motion4';
+import { WORLD_W, WORLD_H, GROUND_Y, MISSIONS, POW_CALLSIGNS } from './levels.js?v=motion4';
 
 const GRAVITY = 720;
 
@@ -54,6 +54,12 @@ export class MetalSlugGame {
     this.rumiSpawned = false;
     this.secrets = [];
     this.bridgeFires = [];
+    this.groundTracks = [];
+    this.motionTrails = [];
+    this.activeZoneIdx = 0;
+    this.zoneTransition = null;
+    this.pursuer = null;
+    this.chaseCompleted = false;
     this.miniboss = null;
     this.minibossDefeated = false;
     this.boss = null;
@@ -138,7 +144,7 @@ export class MetalSlugGame {
     this.missionIdx = idx;
     this.mission = MISSIONS[idx] || MISSIONS[0];
     this.state = 'playing';
-    this.missionTimer = 60;
+    this.missionTimer = 99;
     this.missionPows = 0;
     this.camX = 0;
     this.camLockX = null;
@@ -151,6 +157,12 @@ export class MetalSlugGame {
     this.rumi = null;
     this.rumiSpawned = false;
     this.bridgeFires = [];
+    this.groundTracks = [];
+    this.motionTrails = [];
+    this.activeZoneIdx = 0;
+    this.zoneTransition = null;
+    this.pursuer = null;
+    this.chaseCompleted = false;
     this.secrets = (this.mission.secrets || []).map((s, i) => ({
       id: `sec_${i}`,
       x: s.x,
@@ -202,6 +214,8 @@ export class MetalSlugGame {
       inTank: isSpace,
       parachuting: false,
       walkPhase: 0,
+      trackCd: 0,
+      trailCd: 0,
       foodEaten: 0,
       fatTimer: 0,
       mummyTimer: 0,
@@ -233,6 +247,8 @@ export class MetalSlugGame {
       cannonCd: 0,
       cannonRecoil: 0,
       wheelPhase: 0,
+      walkPhase: 0,
+      trackCd: 0,
       selfDestruct: false,
       selfDestructTimer: 0,
       invuln: 0,
@@ -319,6 +335,156 @@ export class MetalSlugGame {
     }
   }
 
+  _addGroundTrack(x, y, kind = 'boot') {
+    if (this.mission?.spaceMode) return;
+    if (this.groundTracks.length > 160) this.groundTracks.shift();
+    const snow = this._getActiveZone()?.weather === 'snow';
+    this.groundTracks.push({
+      x, y, kind,
+      color: snow ? 'rgba(92, 128, 168, 0.7)' : '#221810',
+      life: 2.8,
+      maxLife: 2.8,
+    });
+  }
+
+  _addMotionTrail(spec) {
+    if (this.motionTrails.length > 180) this.motionTrails.shift();
+    this.motionTrails.push({
+      life: spec.life ?? 0.22,
+      maxLife: spec.life ?? 0.22,
+      ...spec,
+    });
+  }
+
+  _getActiveZone() {
+    const zs = this.mission?.zones;
+    if (!zs || !zs.length) return null;
+    return zs[Math.min(this.activeZoneIdx, zs.length - 1)] || zs[0];
+  }
+
+  _updateZoneTransition(dt) {
+    if (this.zoneTransition) {
+      this.zoneTransition.alpha = Math.max(0, this.zoneTransition.alpha - dt * 1.15);
+      if (this.zoneTransition.alpha <= 0) this.zoneTransition = null;
+    }
+    const zs = this.mission?.zones;
+    if (!zs || zs.length < 2) return;
+    const nextIdx = this.activeZoneIdx + 1;
+    if (nextIdx < zs.length) {
+      const nextZ = zs[nextIdx];
+      if (this.player.x >= nextZ.startX - 40 || this.camX >= nextZ.startX - 60) {
+        const prevZ = zs[this.activeZoneIdx];
+        this.zoneTransition = {
+          fromBgKey: prevZ.bgKey,
+          fromWeather: prevZ.weather,
+          fromTint: prevZ.tint || null,
+          alpha: 1.0,
+        };
+        this.activeZoneIdx = nextIdx;
+        this.audio.sfx('pickup');
+        const isBossZone = nextIdx === zs.length - 1;
+        this.showBanner(
+          isBossZone ? 'ENTERING BOSS ARENA!!' : `AREA ${nextIdx + 1} · MAP CHANGE!`,
+          nextZ.name,
+          2.0,
+          isBossZone ? '#ff5838' : '#78f0ff',
+        );
+        if (this.player.inTank && this.tank?.alive) {
+          this.tank.hp = Math.min(this.tank.maxHp, this.tank.hp + 1);
+        }
+        this._emitHud();
+      }
+    }
+  }
+
+  _updateChase(dt) {
+    const ch = this.mission?.chase;
+    if (!ch || this.chaseCompleted) return;
+    if (!this.pursuer && this.player.x >= ch.startX) {
+      this.pursuer = {
+        kind: ch.kind,
+        x: this.camX - 46,
+        y: ch.kind === 'chopper_chase' ? 76 : (this.mission.spaceMode ? WORLD_H * 0.5 : GROUND_Y),
+        walkPhase: 0,
+        hitFlash: 0,
+        pushBack: 0,
+        fireCd: 1.35,
+        trackCd: 0,
+        alive: true,
+      };
+      this.showBanner(ch.title, ch.sub, 2.3, '#ff4c32');
+      this.audio.sfx('warning');
+      this.shake = Math.max(this.shake, 6);
+      this._emitHud();
+      return;
+    }
+    const pur = this.pursuer;
+    if (!pur || !pur.alive) return;
+    if (pur.hitFlash > 0) pur.hitFlash = Math.max(0, pur.hitFlash - dt);
+    if (pur.pushBack > 0) pur.pushBack = Math.max(0, pur.pushBack - dt * 42);
+    pur.walkPhase += dt * 11;
+
+    // Relentless chase auto-scroll tension pushing player rightwards!
+    if (this.camLockX === null) {
+      const targetCam = Math.min(ch.endX - 120, this.camX + ch.speed * dt);
+      if (targetCam > this.camX) this.camX = targetCam;
+    }
+    const desiredX = this.camX + 46 - pur.pushBack;
+    pur.x += (desiredX - pur.x) * Math.min(1, dt * 4.5);
+    if (this.mission.spaceMode) {
+      pur.y += (this.player.y - pur.y) * Math.min(1, dt * 2.2);
+    }
+
+    // Pursuer ground tracks, dust & kinetic trail!
+    pur.trackCd -= dt;
+    if (pur.trackCd <= 0) {
+      pur.trackCd = 0.14;
+      if (pur.kind === 'hermit_chase' || pur.kind === 'convoy_chase') {
+        this._addGroundTrack(pur.x, GROUND_Y, pur.kind === 'hermit_chase' ? 'mech' : 'tread');
+        this._spawnDust(pur.x - 18, GROUND_Y - 2, 2);
+        this.shake = Math.max(this.shake, 1.4);
+      } else {
+        this._addMotionTrail({ kind: 'ring', x: pur.x, y: pur.y - 16, r0: 10, rGrow: 22, color: '#ff6c28', life: 0.28 });
+      }
+    }
+
+    // Pursuer fires pressure shots / arcing bombs ahead!
+    pur.fireCd -= dt;
+    if (pur.fireCd <= 0) {
+      pur.fireCd = 1.85;
+      if (pur.kind === 'hermit_chase') {
+        this.audio.sfx('cannon');
+        this.eBullets.push({ kind: 'shell', x: pur.x + 42, y: pur.y - 78, vx: 195, vy: -145, gravity: 300, life: 3.2 });
+      } else if (pur.kind === 'convoy_chase') {
+        this.audio.sfx('cannon');
+        this.eBullets.push({ kind: 'roller', x: pur.x + 28, y: pur.y - 20, vx: 165, vy: -95, gravity: 360, life: 3.2 });
+      } else if (pur.kind === 'chopper_chase') {
+        this.eBullets.push({ kind: 'bomb', x: pur.x + 24, y: pur.y + 8, vx: 115, vy: 20, gravity: 240, life: 3.0 });
+      } else {
+        this.eBullets.push({ kind: pur.kind === 'alien_chase' ? 'plasma' : 'flame', x: pur.x + 24, y: pur.y - 34, vx: 175, vy: (Math.random() - 0.5) * 28, life: 2.4 });
+      }
+    }
+
+    // Contact hazard if hero lets pursuer catch up completely!
+    if (this.player.alive && Math.abs(this.player.x - pur.x) < 34 && Math.abs(this.player.y - pur.y) < 58) {
+      this._hitPlayer();
+    }
+
+    // Escape Victory when player reaches chase.endX!
+    if (this.player.x >= ch.endX) {
+      this.chaseCompleted = true;
+      pur.alive = false;
+      this.pursuer = null;
+      this._spawnExplosion(this.camX + 42, ch.kind === 'chopper_chase' ? 76 : GROUND_Y - 38, 1.8, true);
+      this.audio.sfx('big_explosion');
+      this.shake = 10;
+      this.goArrowTimer = 3.2;
+      this.addScore(5000, this.player.x, this.player.y - 52, 'ESCAPE SUCCESS! +5000');
+      this.showBanner('CHASE CLEARED!!', '成功擺脫追擊！準備迎戰魔王專屬戰場！', 1.8, '#62f2ff');
+      this._emitHud();
+    }
+  }
+
   startLoop() {
     if (this._raf) return;
     this._lastTs = performance.now();
@@ -402,6 +568,8 @@ export class MetalSlugGame {
 
     this._updatePlayer(dt);
     this._updateTank(dt);
+    this._updateZoneTransition(dt);
+    this._updateChase(dt);
     this._checkSpawns();
     for (const pr of this.props) {
       if (pr.hitFlash > 0) pr.hitFlash = Math.max(0, pr.hitFlash - dt);
@@ -477,6 +645,11 @@ export class MetalSlugGame {
     if (p.slideTimer > 0) {
       p.slideTimer = Math.max(0, p.slideTimer - dt);
       if (Math.random() < dt * 26) this._spawnDust(p.x - p.facing * 8, p.y - 1, 1);
+      p.trailCd -= dt;
+      if (p.trailCd <= 0) {
+        p.trailCd = 0.045;
+        this._addMotionTrail({ kind: 'ghost', spriteKey: this.hero.spriteKey, x: p.x, y: p.y, facing: p.facing, h: 44, life: 0.18 });
+      }
     }
     if (p.mummyTimer > 0) {
       p.mummyTimer = Math.max(0, p.mummyTimer - dt);
@@ -519,11 +692,15 @@ export class MetalSlugGame {
         if (Math.abs(tk.vx) < 4) tk.vx = 0;
         if (Math.abs(tk.vy) < 4) tk.vy = 0;
         tk.facing = 1;
+        const prevTkX = tk.x, prevTkY = tk.y;
         tk.x += tk.vx * dt;
         tk.y += tk.vy * dt;
         const maxRight = this.camLockX !== null ? this.camLockX + WORLD_W - 28 : this.mission.length - 28;
         tk.x = Math.max(this.camX + 26, Math.min(maxRight, tk.x));
         tk.y = Math.max(36, Math.min(WORLD_H - 28, tk.y));
+        if (Math.hypot(tk.vx, tk.vy) > 15 && Math.random() < dt * 36) {
+          this._addMotionTrail({ kind: 'ribbon', x1: prevTkX - 24, y1: prevTkY, x2: tk.x - 32, y2: tk.y, color: '#68ecff', width: 4.5, life: 0.24 });
+        }
 
         if (inp.fire && tk.vulcanCd <= 0) {
           tk.vulcanCd = 0.085;
@@ -602,12 +779,15 @@ export class MetalSlugGame {
         tk.onGround = false;
         tk.doubleJumped = false;
         this.audio.sfx('jump');
+        this._addMotionTrail({ kind: 'ring', x: tk.x, y: tk.y, r0: 10, rGrow: 22, color: '#ffe898', life: 0.24 });
       } else if (jumpPressed && !tk.onGround && tk.kind === 'slugnoid' && !tk.doubleJumped) {
         tk.vy = -268;
         tk.doubleJumped = true;
         tk.jetTimer = 0.28;
         this.audio.sfx('jet_boost');
         this._spawnSparks(tk.x, tk.y, '#62f2ff', 8);
+        this._addMotionTrail({ kind: 'ring', x: tk.x, y: tk.y + 4, r0: 12, rGrow: 26, color: '#58f0ff', life: 0.28 });
+        this._addMotionTrail({ kind: 'ghost', spriteKey: 'slug_noid', x: tk.x, y: tk.y, facing: tk.facing, h: 58, life: 0.2 });
       }
 
       // Vulcan Gatling rapid fire!
@@ -737,6 +917,14 @@ export class MetalSlugGame {
     if (p.onGround && Math.abs(p.vx) > 65 && this.stepDustCd <= 0) {
       this.stepDustCd = 0.13;
       this._spawnDust(p.x - p.facing * 6, p.y - 1, 2);
+      this._addGroundTrack(p.x - p.facing * 4, p.y, 'boot');
+    }
+    if (!p.onGround && Math.hypot(p.vx, p.vy) > 120) {
+      p.trailCd -= dt;
+      if (p.trailCd <= 0) {
+        p.trailCd = 0.065;
+        this._addMotionTrail({ kind: 'ribbon', x1: p.x, y1: p.y - 18, x2: p.x - p.vx * 0.045, y2: p.y - 18 - p.vy * 0.045, color: 'rgba(255,255,255,0.6)', width: 2.2, life: 0.16 });
+      }
     }
 
     // Clamp to camera & stage bounds
@@ -1065,22 +1253,43 @@ export class MetalSlugGame {
     if (this.mission.spaceMode) return;
 
     tk.vy += GRAVITY * dt;
+    const prevX = tk.x, prevY = tk.y;
     tk.x += tk.vx * dt;
     tk.y += tk.vy * dt;
     tk.wheelPhase += tk.vx * dt * 0.08;
+    if (tk.onGround && Math.abs(tk.vx) > 6) {
+      tk.walkPhase = (tk.walkPhase || 0) + Math.abs(tk.vx) * dt * (tk.kind === 'slugnoid' ? 0.135 : 0.155);
+    }
+    const wasOnGround = tk.onGround;
     if (tk.y >= GROUND_Y) { tk.y = GROUND_Y; tk.vy = 0; tk.onGround = true; tk.doubleJumped = false; }
+    if (tk.onGround && !wasOnGround) {
+      this._spawnDust(tk.x, GROUND_Y - 1, 6);
+      this._addMotionTrail({ kind: 'ring', x: tk.x, y: GROUND_Y, r0: 14, rGrow: 28, color: '#ffe8b8', life: 0.25 });
+      if (tk.kind === 'slugnoid') this.shake = Math.max(this.shake, 3);
+    }
 
-    // Clamp occupied tank + SV-001 diesel exhaust smoke & tread dust!
+    // Clamp occupied tank + Real Vehicle Locomotion Tracks (Mech Footprints / Camel Hooves / Tank Caterpillar Treads!)
     if (tk.occupied) {
       const maxRight = this.camLockX !== null ? this.camLockX + WORLD_W - 26 : this.mission.length - 26;
       tk.x = Math.max(this.camX + 26, Math.min(maxRight, tk.x));
-      if (Math.abs(tk.vx) > 20 && tk.onGround && Math.random() < dt * 18) {
-        this._spawnDust(tk.x - tk.facing * 24, tk.y - 2, 1);
-        this.particles.push({
-          x: tk.x - tk.facing * 20, y: tk.y - 36,
-          vx: -tk.facing * 18 + (Math.random() - 0.5) * 12, vy: -24 - Math.random() * 16,
-          size: 4.5, color: 'rgba(85, 92, 102, 0.58)', life: 0.36, maxLife: 0.36,
-        });
+      if (tk.trackCd > 0) tk.trackCd -= dt;
+      if (Math.abs(tk.vx) > 12 && tk.onGround && tk.trackCd <= 0) {
+        tk.trackCd = tk.kind === 'slugnoid' ? 0.22 : (tk.kind === 'camel' ? 0.14 : 0.085);
+        const trKind = tk.kind === 'slugnoid' ? 'mech' : (tk.kind === 'camel' ? 'hoof' : 'tread');
+        this._addGroundTrack(tk.x - tk.facing * 12, GROUND_Y, trKind);
+        this._spawnDust(tk.x - tk.facing * 18, tk.y - 2, tk.kind === 'slugnoid' ? 3 : 1);
+        if (tk.kind === 'slugnoid') {
+          this._addMotionTrail({ kind: 'ring', x: tk.x, y: GROUND_Y, r0: 6, rGrow: 12, color: 'rgba(180,210,235,0.65)', life: 0.2 });
+        } else if (tk.kind === 'sv001') {
+          this.particles.push({
+            x: tk.x - tk.facing * 20, y: tk.y - 36,
+            vx: -tk.facing * 18 + (Math.random() - 0.5) * 12, vy: -24 - Math.random() * 16,
+            size: 4.5, color: 'rgba(85, 92, 102, 0.58)', life: 0.36, maxLife: 0.36,
+          });
+        }
+      }
+      if (!tk.onGround && Math.hypot(tk.x - prevX, tk.y - prevY) > 1.5) {
+        this._addMotionTrail({ kind: 'ribbon', x1: prevX, y1: prevY - 18, x2: tk.x, y2: tk.y - 18, color: tk.kind === 'slugnoid' ? '#68ecff' : '#ffd878', width: 3.2, life: 0.18 });
       }
       // Crush enemy foot soldiers under SV-001 caterpillar treads!!
       if (Math.abs(tk.vx) > 30) {
@@ -1276,8 +1485,12 @@ export class MetalSlugGame {
 
       if (e.kind === 'rshobu') {
         const targetX = Math.max(this.camX + 60, Math.min(this.camX + WORLD_W - 60, px + Math.sin(this.time * 1.4 + e.seed) * 110));
+        const prevEx = e.x;
         e.vx = (targetX - e.x) * 1.4;
         e.x += e.vx * dt;
+        if (Math.abs(e.vx) > 18 && Math.random() < dt * 16) {
+          this._addMotionTrail({ kind: 'ribbon', x1: prevEx, y1: e.y - 24, x2: e.x, y2: e.y - 24, color: 'rgba(220,238,255,0.45)', width: 3, life: 0.24 });
+        }
         e.facing = e.vx <= 0 ? -1 : 1;
         // Authentic nose-down bank angle in flight direction
         const wantBank = Math.max(-0.22, Math.min(0.22, -Math.abs(e.vx) * 0.0018));
@@ -1300,10 +1513,12 @@ export class MetalSlugGame {
         else if (dist < 110) e.vx = -e.facing * 24;
         else e.vx = 0;
         e.x += e.vx * dt;
-        // Diesel exhaust smoke & caterpillar tread dust!
+        if (Math.abs(e.vx) > 4) e.walkPhase += Math.abs(e.vx) * dt * 0.14;
+        // Diesel exhaust smoke, caterpillar tread tracks & dust!
         if (Math.abs(e.vx) > 10 && e.dustCd <= 0) {
           e.dustCd = 0.14;
           this._spawnDust(e.x - e.facing * 24, e.y - 2, 2);
+          this._addGroundTrack(e.x - e.facing * 16, GROUND_Y, 'tread');
           this.particles.push({
             x: e.x - e.facing * 18, y: e.y - 42,
             vx: -e.facing * 14 + (Math.random() - 0.5) * 10, vy: -26 - Math.random() * 14,
@@ -1410,12 +1625,13 @@ export class MetalSlugGame {
         }
         e.x += e.vx * dt;
 
-        // Distance-driven crisp articulated foot stride + boot dust!
+        // Distance-driven crisp articulated foot stride + boot dust & footprints!
         if (Math.abs(e.vx) > 6) {
           e.walkPhase += Math.abs(e.vx) * dt * 0.145;
           if (e.dustCd <= 0) {
             e.dustCd = 0.22;
             this._spawnDust(e.x - e.facing * 4, e.y - 1, 1);
+            this._addGroundTrack(e.x, GROUND_Y, 'boot');
           }
         }
 
@@ -1547,6 +1763,8 @@ export class MetalSlugGame {
     else if (dist > 220) a.vx = -64;
     else a.vx = Math.sin(this.time * 2.2) * 32;
     a.x = Math.max(minX, Math.min(maxX, a.x + a.vx * dt));
+    a.walkPhase = (a.walkPhase || 0) + Math.abs(a.vx) * dt * 0.16;
+    if (Math.abs(a.vx) > 20 && Math.random() < dt * 8) this._addGroundTrack(a.x, GROUND_Y, 'boot');
 
     // Sweeping M60 4-round machine gun burst!
     if (a.burstLeft > 0) {
@@ -1675,13 +1893,24 @@ export class MetalSlugGame {
     }
 
     const isAerial = ['morden_hido', 'riberts', 'ufo_rugname', 'root_mars', 'avatar_evil'].includes(b.kind);
+    const prevBx = b.x, prevBy = b.y;
     if (isAerial) {
       b.x = (this.mission.length - 145) + Math.sin(b.phaseTimer * (b.kind === 'riberts' ? 1.05 : 0.9)) * 84;
       b.y = (this.mission.spaceMode ? 132 : 120) + Math.cos(b.phaseTimer * 1.45) * 24;
+      if (Math.random() < dt * 14) {
+        this._addMotionTrail({ kind: 'ribbon', x1: prevBx, y1: prevBy - 36, x2: b.x, y2: b.y - 36, color: 'rgba(130, 232, 255, 0.36)', width: 5, life: 0.28 });
+      }
     } else if (b.kind === 'walker' || b.kind === 'huge_hermit') {
       b.x = b.targetX - 10 + Math.sin(b.phaseTimer * 1.1) * 48;
+      b.walkPhase = (b.walkPhase || 0) + Math.max(20, Math.abs(b.x - prevBx) / Math.max(0.001, dt)) * dt * (b.kind === 'huge_hermit' ? 0.16 : 0.09);
+      if (Math.random() < dt * 6) {
+        this._addGroundTrack(b.x + (Math.random() - 0.5) * 36, GROUND_Y, 'mech');
+        this._addMotionTrail({ kind: 'ring', x: b.x, y: GROUND_Y, r0: 14, rGrow: 24, color: 'rgba(220,200,165,0.45)', life: 0.26 });
+      }
     } else {
       b.x = b.targetX + Math.sin(b.phaseTimer * 0.7) * 26;
+      b.walkPhase = (b.walkPhase || 0) + (b.x - prevBx) * 0.14;
+      if (Math.abs(b.x - prevBx) > 0.2 && Math.random() < dt * 10) this._addGroundTrack(b.x, GROUND_Y, 'tread');
     }
 
     // Morden Boss 6 Charging Vertical Mega Plasma Beam!
@@ -2053,8 +2282,30 @@ export class MetalSlugGame {
         else { b.y = GROUND_Y - 5; b.vy = 0; b.vx = Math.sign(b.vx || 1) * 320; b.ang = b.vx >= 0 ? 0 : Math.PI; }
         this.particles.push({ x: b.x, y: b.y, vx: 0, vy: -10, size: 3.5, color: '#ffae28', life: 0.16, maxLife: 0.16 });
       }
+      const prevBx = b.x, prevBy = b.y;
       b.x += b.vx * dt;
       b.y += b.vy * dt;
+      // Kinetic motion trajectory ribbon behind every player projectile!
+      const tCol = b.kind === 'L' ? '#58f4ff'
+        : (b.kind === 'C' ? '#ff72e0' : (b.kind === 'hadouken' ? '#62f2ff' : (b.kind === 'R' || b.kind === 'G' ? '#ff9638' : (b.kind === 'I' ? '#b0f058' : '#ffe888'))));
+      this._addMotionTrail({
+        kind: 'ribbon',
+        x1: prevBx, y1: prevBy, x2: b.x, y2: b.y,
+        color: tCol,
+        width: (b.kind === 'L' || b.kind === 'hadouken' || b.kind === 'R' || b.kind === 'G') ? 4.2 : 2.1,
+        alpha: b.kind === 'pistol' ? 0.45 : 0.72,
+        life: (b.kind === 'R' || b.kind === 'C' || b.kind === 'G') ? 0.22 : 0.11,
+      });
+
+      // Allow shooting backward to push back active Chase Sequence Pursuer!
+      if (this.pursuer?.alive && Math.abs(b.x - this.pursuer.x) < 42 && Math.abs(b.y - (this.pursuer.y - 34)) < 56) {
+        this.pursuer.hitFlash = 0.08;
+        this.pursuer.pushBack = Math.min(72, this.pursuer.pushBack + (b.kind === 'R' || b.kind === 'G' ? 24 : 7));
+        this._spawnSparks(b.x, b.y, '#ffe868', 5);
+        this.audio.sfx('hit_metal');
+        if (Math.random() < 0.22) this.addScore(150, this.pursuer.x + 28, this.pursuer.y - 68, 'PUSH BACK +150');
+        if (!b.pierce) { b.life = 0; continue; }
+      }
       if (b.y >= GROUND_Y + 4 && b.kind !== 'I' && !this.mission.spaceMode) {
         if (b.kind === 'R' || b.kind === 'C' || b.kind === 'G') this._detonateRocket(b);
         else this._spawnSparks(b.x, GROUND_Y, '#ffe290', 3);
@@ -2156,8 +2407,13 @@ export class MetalSlugGame {
     for (const eb of this.eBullets) {
       eb.life -= dt;
       if (eb.gravity) eb.vy += eb.gravity * dt;
+      const prevEbx = eb.x, prevEby = eb.y;
       eb.x += eb.vx * dt;
       eb.y += eb.vy * dt;
+      if (eb.kind !== 'shot' || Math.random() < 0.55) {
+        const ebCol = eb.kind === 'plasma' ? '#58f0ff' : (eb.kind === 'mummy_gas' ? '#d478ff' : (eb.kind === 'zombie_acid' ? '#ff384c' : '#ff9838'));
+        this._addMotionTrail({ kind: 'ribbon', x1: prevEbx, y1: prevEby, x2: eb.x, y2: eb.y, color: ebCol, width: eb.kind === 'shot' ? 1.8 : 3.2, alpha: 0.6, life: 0.15 });
+      }
 
       if (eb.y >= GROUND_Y) {
         if (eb.kind === 'roller' && eb.life > 1.2) {
@@ -2227,8 +2483,10 @@ export class MetalSlugGame {
     for (const g of this.grenades) {
       g.life -= dt;
       g.vy += GRAVITY * (g.kind === 'shell' ? 0.52 : 0.85) * dt;
+      const prevGx = g.x, prevGy = g.y;
       g.x += g.vx * dt;
       g.y += g.vy * dt;
+      this._addMotionTrail({ kind: 'ribbon', x1: prevGx, y1: prevGy, x2: g.x, y2: g.y, color: g.kind === 'shell' ? '#ffe058' : '#d8f0c0', width: g.kind === 'shell' ? 3.5 : 2.2, alpha: 0.65, life: 0.22 });
 
       let boom = false;
       if (g.y >= GROUND_Y) {
@@ -2793,9 +3051,13 @@ export class MetalSlugGame {
     for (const d of this.debris) {
       d.life -= dt;
       d.vy += GRAVITY * 0.88 * dt;
+      const prevDx = d.x, prevDy = d.y;
       d.x += d.vx * dt;
       d.y += d.vy * dt;
       d.rot += d.vrot * dt;
+      if (d.kind === 'helmet' && Math.hypot(d.vx, d.vy) > 40) {
+        this._addMotionTrail({ kind: 'ribbon', x1: prevDx, y1: prevDy, x2: d.x, y2: d.y, color: '#cfe0a8', width: 2.0, alpha: 0.52, life: 0.18 });
+      }
       if (d.kind === 'metal' && Math.random() < dt * 10) {
         this.particles.push({
           x: d.x, y: d.y, vx: 0, vy: -14, size: 3.5,
@@ -2826,6 +3088,11 @@ export class MetalSlugGame {
         });
       }
     }
+
+    for (const tr of this.groundTracks) tr.life -= dt;
+    this.groundTracks = this.groundTracks.filter((tr) => tr.life > 0);
+    for (const mt of this.motionTrails) mt.life -= dt;
+    this.motionTrails = this.motionTrails.filter((mt) => mt.life > 0);
 
     for (const pt of this.particles) {
       pt.life -= dt;
@@ -2890,6 +3157,9 @@ export class MetalSlugGame {
       toughShield: !!(p && p.toughShield),
       rushMult: this.rushMult,
       rushGauge: this.rushGauge,
+      zoneName: this._getActiveZone()?.name || '',
+      inChase: !!(this.pursuer && this.pursuer.alive),
+      zone2Progress: this.mission?.zones?.[1] ? (this.mission.zones[1].startX / Math.max(1, this.mission.bossX)) : 0.42,
       progress: this.mission ? Math.max(0, Math.min(1, (p?.x || 0) / Math.max(1, this.mission.bossX))) : 0,
       tankProgress: this.mission ? (this.mission.tankSpawnX / Math.max(1, this.mission.bossX)) : 0.45,
       tankAlive: !!this.tank?.alive,
@@ -2919,14 +3189,23 @@ export class MetalSlugGame {
     ctx.save();
     ctx.translate(sx, sy);
 
-    // 1. Parallax Background (All 6 Missions + Weather + Bridges!)
-    drawMissionBackground(ctx, this.mission, this.camX, this.time, WORLD_W, WORLD_H, GROUND_Y);
+    // 1. Multi-Zone Parallax Background + Seamless Crossfade Map Transitions!
+    const activeZone = this._getActiveZone();
+    drawMissionBackground(ctx, this.mission, this.camX, this.time, WORLD_W, WORLD_H, GROUND_Y, activeZone, this.zoneTransition);
 
     // World Space
     ctx.save();
     ctx.translate(-Math.round(this.camX), 0);
 
-    // 1B. Rebel Outpost Campfires (with simmering soup pots!), Bridge Scorch Fires & Hidden Secret Glints
+    // 1A. Dedicated Hand-Crafted Boss Arena Architectural Setpiece!
+    if (this.mission.bossArena && this.camX + WORLD_W >= (this.mission.bossArenaX || 0) - 40) {
+      drawBossArena(ctx, this.mission.bossArena, this.mission.bossArenaX, this.time, WORLD_W, WORLD_H, GROUND_Y);
+    }
+
+    // 1B. Persistent Ground Footprints, Camel Hooves, Mech Footprints & Tank Tread Tracks!
+    for (const tr of this.groundTracks) drawGroundTrack(ctx, tr);
+
+    // 1C. Rebel Outpost Campfires (with simmering soup pots!), Bridge Scorch Fires & Hidden Secret Glints
     for (const cx of (this.mission.campfires || [])) {
       drawCampfire(ctx, cx, GROUND_Y, this.time);
     }
@@ -2937,10 +3216,14 @@ export class MetalSlugGame {
       drawSecretGlint(ctx, sec, this.time);
     }
 
-    // 2. Elevated Jump-Through Platforms (Mission-Specific 16-Bit 3-Slice Sprites!)
+    // 2. Elevated Jump-Through Platforms (Adapts to Current Zone Map Texture!)
+    const platTheme = activeZone?.platKey ? { ...this.mission, platKey: activeZone.platKey } : this.mission;
     for (const pl of this.mission.platforms) {
-      drawPlatform(ctx, pl, this.mission);
+      drawPlatform(ctx, pl, platTheme);
     }
+
+    // 2B. Global Kinetic Motion Trails, Propulsion Rings & Afterimage Silhouettes!
+    for (const mt of this.motionTrails) drawMotionTrail(ctx, mt);
 
     // 3. Destructible 16-Bit NeoGeo Props
     for (const pr of this.props) if (pr.alive) drawProp(ctx, pr, this.time);
@@ -2971,15 +3254,17 @@ export class MetalSlugGame {
       }
     }
 
-    // 6. Rebel Army Enemies + Knocked-Back Corpses (Flame-Run / Laser Skeleton) & Flying Helmets/Debris!
+    // 6. Rebel Army Enemies, Active Chase Sequence Pursuer, Corpses & Flying Helmets/Debris!
     for (const c of this.corpses) drawCorpse(ctx, c, this.time);
+    if (this.pursuer && this.pursuer.alive) drawPursuer(ctx, this.pursuer, this.time);
     for (const e of this.enemies) if (e.alive) drawEnemy(ctx, e, this.time);
     for (const d of this.debris) drawDebris(ctx, d);
 
-    // 7. SV-001 / Camel / Slugnoid / Astro Slug (with Night-Stage Headlights!) & Hero!
+    // 7. SV-001 / Camel / Slugnoid / Astro Slug (Real Walking + Night-Stage Headlights!) & Hero!
     if (this.tank && this.tank.alive) {
       const nearTank = !this.tank.occupied && !this.tank.selfDestruct && this.player.alive && Math.abs(this.player.x - this.tank.x) < 62;
-      drawMetalSlug(ctx, this.tank, this.time, nearTank, !!this.mission.darkStage);
+      const isDark = !!(activeZone?.darkStage || this.mission.darkStage);
+      drawMetalSlug(ctx, this.tank, this.time, nearTank, isDark);
       if (nearTank) {
         const blink = Math.floor(this.time * 6) % 2 === 0;
         if (blink) {
@@ -3144,6 +3429,18 @@ export class MetalSlugGame {
     }
 
     ctx.restore(); // end world space
+
+    // 10B. Pulsing Crimson Left-Edge Danger Vignette during Active Chase Sequences!
+    if (this.pursuer && this.pursuer.alive) {
+      ctx.save();
+      const pulse = 0.24 + Math.sin(this.time * 14) * 0.12;
+      const g = ctx.createLinearGradient(0, 0, 56, 0);
+      g.addColorStop(0, `rgba(255, 36, 24, ${pulse.toFixed(2)})`);
+      g.addColorStop(1, 'rgba(255, 36, 24, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 56, WORLD_H);
+      ctx.restore();
+    }
 
     // 11. Flashing Iconic NeoGeo `GO >>>` Chevron Arrow!
     if (this.goArrowTimer > 0 && Math.floor(this.time * 7) % 2 === 0) {

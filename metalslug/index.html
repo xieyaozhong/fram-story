@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Noto+Sans+TC:wght@700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=detail3" />
+  <link rel="stylesheet" href="./style.css?v=motion4" />
 </head>
 <body>
   <div id="app">
@@ -58,6 +58,7 @@
               <span class="hud-chip chip-mummy hidden" id="hud-mummy">🧻 MUMMY</span>
               <span class="hud-chip chip-zombie hidden" id="hud-zombie">🧟 ZOMBIE（按BOMB噴血柱!）</span>
               <span class="hud-chip chip-ally hidden" id="hud-ally">⚡ 百太郎</span>
+              <span class="hud-chip chip-chase hidden" id="hud-chase">🚨 CHASE 追逐戰！</span>
             </div>
             <div class="slug-armor-bar hidden" id="hud-tank-bar">
               <span id="hud-tank-label">SV-001</span>
@@ -70,11 +71,12 @@
               <span class="timer-lbl">TIME</span>
               <strong id="hud-time">60</strong>
             </div>
-            <div class="hud-stage-prog" id="hud-stage-prog" title="戰線推進進度">
+            <div class="hud-stage-prog" id="hud-stage-prog" title="三區段戰線推進進度（地圖轉換 · 追逐戰 · 魔王專屬戰場）">
               <div class="stage-prog-track">
                 <div class="stage-prog-fill" id="hud-prog-fill"></div>
-                <span class="stage-pip pip-tank" id="hud-prog-tank" title="SV-001 戰車空投點"></span>
-                <span class="stage-pip pip-boss" title="關卡魔王"></span>
+                <span class="stage-pip pip-tank" id="hud-prog-tank" title="載具空投點"></span>
+                <span class="stage-pip pip-zone" id="hud-prog-zone" title="AREA 2 地圖轉換＆追逐戰"></span>
+                <span class="stage-pip pip-boss" title="魔王專屬決戰場"></span>
               </div>
             </div>
           </div>
@@ -199,6 +201,6 @@
     </footer>
   </div>
 
-  <script type="module" src="./src/main.js?v=detail3"></script>
+  <script type="module" src="./src/main.js?v=motion4"></script>
 </body>
 </html>
