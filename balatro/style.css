@@ -1081,6 +1081,7 @@ button.coll-item:is(:hover, :focus-visible) { outline: 2px solid var(--gold); }
 /* What an encounter left hanging over this floor, beside the skip tags */
 .tag-pill.fx-pill { background: #0e7490; border-style: dashed; }
 .tag-pill.fx-pill.harsh { background: #b82921; }
+.tag-pill.partner-pill { background: #1c2430; border-style: double; border-width: 3px; }
 /* Encounter log in the story screen */
 .ev-note { margin: 0 0 8px; }
 .ev-grid { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }

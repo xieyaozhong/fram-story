@@ -28,13 +28,13 @@ export const RANK_CHIPS = {
 // then) or when a floor is cleared for the first time (unlock.stage). Listed in the order they join.
 export const DECKS = [
   { id: 'red', name: '紅色牌組', color: '#fe5f55', icon: '♠', desc: '每回合額外獲得 <span class="kw-m">+1 次棄牌</span>，更輕鬆湊出大牌型。' },
-  { id: 'blue', name: '藍色牌組', color: '#009dff', icon: '♥', unlock: { boss: 'hook', ante: 1 }, desc: '每回合額外獲得 <span class="kw-c">+1 次出牌</span>，容錯高且每回合多領利息。' },
-  { id: 'yellow', name: '黃色牌組', color: '#f5c23b', icon: '♦', unlock: { boss: 'taxman', ante: 2 }, desc: '開局額外獲得 <span class="kw-g">+$10</span>，前期就能吃滿利息與狂買小丑。' },
+  { id: 'blue', name: '藍色牌組', color: '#009dff', icon: '♥', unlock: { boss: 'hook', ante: 1 }, desc: '每回合 <span class="kw-c">+1 次出牌</span>；每打出一手，阿青多發你 <span class="kw-c">1 張牌</span>（本回合手牌上限 +1，最多 +4）。沒打完的手數 <span class="kw-m">不折現</span>。' },
+  { id: 'yellow', name: '黃色牌組', color: '#f5c23b', icon: '♦', unlock: { boss: 'taxman', ante: 2 }, desc: '算利息時，金滿的 <span class="kw-g">$10 本金</span> 永遠算在裡面（身無分文也領 $2，存 $15 就領滿）；在商店買的小丑牌，賣出時 <span class="kw-g">拿回全額</span>。' },
   { id: 'checkered', name: '方格牌組', color: '#9b5de5', icon: '♣', unlock: { boss: 'window', ante: 3 }, desc: '開局 52 張僅由 <span class="kw-o">黑桃 ♠ 與紅心 ♥</span> 各 26 張組成，同花流最爽！' },
   { id: 'abandoned', name: '無面牌組', color: '#0d9488', icon: 'A', unlock: { boss: 'mask', ante: 4 }, desc: '開局牌組 <span class="kw-o">沒有人頭牌</span>（共 40 張），順子與同花更容易湊齊。' },
   { id: 'nebula', name: '星雲牌組', color: '#1d4ed8', icon: '★', unlock: { boss: 'psychic', ante: 5 }, desc: '開局 <span class="kw-p">消耗牌欄位 +1</span>，並持有 1 張隨機 <span class="kw-c">星球牌</span>。' },
-  { id: 'painted', name: '彩繪牌組', color: '#f97316', icon: '✎', unlock: { stage: 6 }, desc: '手牌上限 <span class="kw-c">+2 張</span>，但小丑牌欄位 <span class="kw-m">−1</span>。牌多好湊，幫手要精挑。' },
-  { id: 'green', name: '翠綠牌組', color: '#16a34a', icon: '$', unlock: { stage: 7 }, desc: '過關 <span class="kw-m">不發利息</span>，但每剩 1 次出牌 <span class="kw-g">+$2</span>、每剩 1 次棄牌 <span class="kw-g">+$1</span>。打得越省，賺得越多。' },
+  { id: 'painted', name: '彩繪牌組', color: '#f97316', icon: '✎', unlock: { stage: 6 }, desc: '手牌上限 <span class="kw-c">+1 張</span>、小丑牌欄位 <span class="kw-m">−1</span>；每回合第一手打出的牌裡，朵朵會替 1 張沒有增強的牌 <span class="kw-o">上色</span>（永久獲得隨機增強效果）。' },
+  { id: 'green', name: '翠綠牌組', color: '#16a34a', icon: '$', unlock: { stage: 7 }, desc: '過關 <span class="kw-m">不發利息</span>，但每剩 1 次出牌 <span class="kw-g">+$2</span>；在商店每花滿 $5，錢伯就 <span class="kw-g">找零 $1</span>。別人靠存錢生錢，你靠花錢。' },
   { id: 'ghost', name: '幽靈牌組', color: '#64748b', icon: '✦', unlock: { boss: 'heart', ante: 8 }, desc: '開局持有 1 張 <span class="kw-p">幻靈牌</span>，且商店貨架有機會直接出現幻靈牌。' },
   { id: 'magic', name: '魔術牌組', color: '#c026d3', icon: '✧', unlock: { stage: 9 }, desc: '開局 <span class="kw-p">消耗牌欄位 +1</span>，並持有 2 張隨機 <span class="kw-p">塔羅牌</span>，第一關就能動手改牌。' },
   { id: 'black', name: '漆黑牌組', color: '#475569', icon: '☾', unlock: { stage: 10 }, desc: '小丑牌欄位 <span class="kw-o">+1</span>，開局就帶著 1 張隨機的 <span class="kw-o">普通小丑牌</span>，但每回合 <span class="kw-m">−1 次出牌</span>。' },

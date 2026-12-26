@@ -49,6 +49,10 @@ export function loadMeta() {
   return m;
 }
 // A side bet struck in an encounter, in words.
+// Partner decks
+export const BLUE_EXTRA_MAX = 4;         // 阿青: at most this many extra cards in a round
+export const YELLOW_PRINCIPAL = 10;      // 金滿: his money that always counts towards your interest
+export const GREEN_CHANGE_PER = 5;       // 錢伯: shop spending per $1 of change
 export function wagerLabel(w) {
   if (!w) return '';
   const what = w.kind === 'noDiscard' ? '完全不棄牌就過關' : w.n <= 1 ? '1 手過關' : `${w.n} 手之內過關`;
@@ -89,10 +93,10 @@ export class BalatroRun {
     this.ante = 1;
     this.round = 0;
     this.blindIdx = 0; // 0=small, 1=big, 2=boss
-    this.money = deckId === 'yellow' ? 14 : 4;
+    this.money = 4;
     this.baseHands = deckId === 'blue' ? 5 : deckId === 'black' ? 3 : 4;
     this.baseDiscards = deckId === 'red' ? 4 : 3;
-    this.handSize = deckId === 'painted' ? 10 : 8;
+    this.handSize = deckId === 'painted' ? 9 : 8;
     this.maxJokers = deckId === 'painted' ? 4 : deckId === 'black' ? 6 : 5;
     this.maxCons = deckId === 'nebula' || deckId === 'magic' ? 3 : 2;
     this.spectralRate = deckId === 'ghost' ? 0.12 : 0; // chance a shop shelf slot holds a Spectral card
@@ -153,6 +157,9 @@ export class BalatroRun {
     this.castleSuit = pick(SUITS);  // Moat: suit that feeds it this round
     this.ancientSuit = pick(SUITS); // Antique Joker: suit it multiplies this round
     this.roundHands = 0;            // hands played this round (DNA)
+    this.extraDealt = 0;            // 阿青 (blue deck): cards she has slipped you this round, +1 per hand played
+    this.changeBank = 0;            // 錢伯 (green deck): shop spending that has not been turned into change yet
+    this.changeGiven = 0;           // …and change handed over since the UI last asked
     this.roundDiscards = 0;         // discards used this round (Card Trader)
     this.mailRank = pick(RANKS);    // Return Postage: rank that pays when discarded this round
     this.todoHand = 'pair';         // To-Do List: hand type that pays this round
@@ -375,7 +382,7 @@ export class BalatroRun {
   // An encounter's effect on this floor (0 when there is none, or the floor has moved on)
   _fx(key) { const f = this.floorFx; return f && f.ante === this.ante ? (f[key] || 0) : 0; }
   getHandSize() {
-    let n = this.handSize + this._fx('handSize') + this.countJoker('juggler') - 2 * this.countJoker('stuntman')
+    let n = this.handSize + (this.extraDealt || 0) + this._fx('handSize') + this.countJoker('juggler') - 2 * this.countJoker('stuntman')
       + 3 * this.countJoker('troubadour') - this.countJoker('merry_andy')
       + this.jokers.reduce((t, j) => t + (j.id === 'turtle_bean' ? (j.state.size || 0) : 0), 0);
     const boss = this.bossId();
@@ -448,7 +455,27 @@ export class BalatroRun {
   }
 
   sellValue(item) {
-    return Math.max(1, Math.floor((item.cost || 2) / 2)) + (item.state?.sellBonus || 0) + (this.stageRuleId() === 'pawn' ? 3 : 0);
+    // 金滿 (yellow deck) runs a pawnshop: a Joker bought in the shop sells for exactly what was paid for it
+    const redeem = this.deckId === 'yellow' && item.kind === 'joker' && item.paid > 0;
+    const base = redeem ? item.paid : Math.max(1, Math.floor((item.cost || 2) / 2));
+    return base + (item.state?.sellBonus || 0) + (this.stageRuleId() === 'pawn' ? 3 : 0);
+  }
+  // 錢伯 (green deck) gives change: $1 back for every $4 spent in the shop
+  _spent(n) {
+    if (this.deckId !== 'green' || !(n > 0)) return;
+    this.changeBank = (this.changeBank || 0) + n;
+    const back = Math.floor(this.changeBank / GREEN_CHANGE_PER);
+    if (back > 0) { this.changeBank -= back * GREEN_CHANGE_PER; this.money += back; this.changeGiven = (this.changeGiven || 0) + back; this.stats.change = (this.stats.change || 0) + back; }
+  }
+  takeChange() { const c = this.changeGiven || 0; this.changeGiven = 0; return c; }
+  // What the partner's deck is doing right now, for the sidebar: [{ name, desc }]
+  partnerEffects() {
+    const out = [];
+    if (this.deckId === 'blue' && this.phase === 'play') out.push({ name: `偷發 +${this.extraDealt || 0}`, desc: `阿青每在你打出一手之後多發 1 張牌：這回合手牌上限 +${this.extraDealt || 0}（最多 +${BLUE_EXTRA_MAX}）。沒打完的手數不折現。` });
+    if (this.deckId === 'painted' && this.phase === 'play' && (this.roundHands || 0) === 0) out.push({ name: '待上色', desc: '這回合第一手打出的牌裡，1 張還沒有增強的牌會被朵朵上色（永久獲得隨機增強效果）。' });
+    if (this.deckId === 'green') out.push({ name: `找零 $${this.changeBank || 0}/${GREEN_CHANGE_PER}`, desc: `在商店每花滿 $${GREEN_CHANGE_PER}（含重擲），錢伯找零 $1。目前累計 $${this.changeBank || 0}。` });
+    if (this.deckId === 'yellow') out.push({ name: '當鋪價', desc: `在商店買的小丑牌，賣出時拿回當初付的全額。算利息時，金滿的 $${YELLOW_PRINCIPAL} 本金也算進去。` });
+    return out;
   }
 
   isCardDebuffed(card) {
@@ -545,6 +572,7 @@ export class BalatroRun {
     this.leafActive = false;
     this.heatMult = 0;
     this.roundHands = 0;
+    this.extraDealt = 0;
     this.roundDiscards = 0;
     this.castleSuit = pick(SUITS);
     this.ancientSuit = pick(SUITS.filter((x) => x !== this.ancientSuit));
@@ -945,6 +973,7 @@ export class BalatroRun {
     this.stats.handsPlayed++;
     const firstHand = (this.roundHands || 0) === 0;
     this.roundHands = (this.roundHands || 0) + 1;
+    if (this.deckId === 'blue') this.extraDealt = Math.min(BLUE_EXTRA_MAX, (this.extraDealt || 0) + 1);
 
     const boss = this.bossId();
     const isBossRound = this.currentBlind?.kind === 'boss';
@@ -1652,6 +1681,17 @@ export class BalatroRun {
         }
         if (turned.length) events.push({ kind: 'joker_info', uid: fossil.uid, text: `石化 ${turned.length} 張` });
       }
+      // 朵朵 (painted deck): one plain card from the round's first hand gets an enhancement for good
+      if (firstHand && this.deckId === 'painted') {
+        const plain = played.filter((c) => !c.enh && !glassBrokenUids.has(c.uid) && this.deck.includes(c));
+        if (plain.length) {
+          const c = pick(plain);
+          looksBefore[c.uid] = { ...(looksBefore[c.uid] || {}), enh: c.enh };
+          c.enh = pick(RANDOM_ENHANCEMENTS);
+          this.stats.painted = (this.stats.painted || 0) + 1;
+          events.push({ kind: 'card_change', uid: c.uid, text: `朵朵上色：${ENHANCEMENTS[c.enh].name}` });
+        }
+      }
       // Sisyphus: say so now, the stones roll back when the hand is cleared away
       const rolling = played.filter((c) => isStone(c) && !glassBrokenUids.has(c.uid)).length;
       if (rolling) for (const j of this.jokers) if (j.id === 'sisyphus' && !off(j)) { events.push({ kind: 'joker_info', uid: j.uid, text: `${rolling} 顆滾回牌堆頂` }); break; }
@@ -2044,8 +2084,8 @@ export class BalatroRun {
       notes.push('稅吏：利息與剩餘出牌獎金被沒收！');
     } else {
       const perHand = this.deckId === 'green' ? 2 : 1;
-      if (this.handsLeft > 0) rows.push({ label: `剩餘出牌 (${this.handsLeft} × $${perHand})`, amount: this.handsLeft * perHand });
-      if (this.deckId === 'green' && this.discardsLeft > 0) rows.push({ label: `剩餘棄牌 (${this.discardsLeft} × $1)`, amount: this.discardsLeft });
+      if (this.handsLeft > 0 && this.deckId === 'blue') notes.push('阿青的薪水還在抵債：沒打完的手數不折現。');
+      else if (this.handsLeft > 0) rows.push({ label: `剩餘出牌 (${this.handsLeft} × $${perHand})`, amount: this.handsLeft * perHand });
       if (stage === 'house') {
         notes.push('莊家的規矩：這張桌上不發利息。');
       } else if (this._fx('noInterest')) {
@@ -2054,8 +2094,10 @@ export class BalatroRun {
         // Green deck: unspent hands and discards pay instead of interest
       } else {
         const cap = this.getInterestCap();
-        const interest = Math.min(cap, Math.floor(this.money / 5));
-        if (interest > 0) rows.push({ label: `利息（每 $5 獲 $1，上限 $${cap}）`, amount: interest });
+        // 金滿 (yellow deck) puts up the principal: his $10 always counts when interest is worked out
+        const lent = this.deckId === 'yellow' ? YELLOW_PRINCIPAL : 0;
+        const interest = Math.min(cap, Math.floor((this.money + lent) / 5));
+        if (interest > 0) rows.push({ label: lent ? `利息（連金滿的 $${lent} 本金一起算，每 $5 獲 $1，上限 $${cap}）` : `利息（每 $5 獲 $1，上限 $${cap}）`, amount: interest });
         const moons = this.countJoker('to_moon');
         if (interest > 0 && moons > 0) rows.push({ label: '複利（利息加倍）', amount: interest * moons });
       }
@@ -2279,7 +2321,7 @@ export class BalatroRun {
   rerollShop() {
     const price = this.rerollPrice();
     if (this.phase !== 'shop' || (price > 0 && this.money < price)) return false;
-    if (price > 0) { this.money -= price; this.rerollCost++; }
+    if (price > 0) { this.money -= price; this.rerollCost++; this._spent(price); }
     else if (this.stageRuleId() === 'spin' && !this.spinUsed) this.spinUsed = true;
     else this.freeRerolls--;
     for (const j of this.jokers) if (j.id === 'flash') j.state.mult = (j.state.mult || 0) + 2;
@@ -2297,8 +2339,10 @@ export class BalatroRun {
       if (this.jokers.length >= this.getMaxJokers()) return { ok: false, reason: '小丑欄位已滿！' };
       this.money -= slot.price;
       slot.bought = true;
+      it.paid = slot.price;
       this.jokers.push(it);
       this._onJokerGained(it);
+      this._spent(slot.price);
       this.save();
       return { ok: true, kind: 'joker' };
     }
@@ -2308,6 +2352,7 @@ export class BalatroRun {
       const res = this._applyConsumable(it, []);
       if (!res.ok) { this.money += slot.price; return res; }
       slot.bought = true;
+      this._spent(slot.price);
       this.save();
       return { ok: true, kind: it.kind, msg: res.msg };
     }
@@ -2315,6 +2360,7 @@ export class BalatroRun {
     this.money -= slot.price;
     slot.bought = true;
     this.consumables.push(it);
+    this._spent(slot.price);
     this.save();
     return { ok: true, kind: it.kind };
   }
@@ -2327,6 +2373,7 @@ export class BalatroRun {
     if (this.money < price) return { ok: false };
     this.money -= price;
     sv.bought = true;
+    this._spent(price);
     this._applyVoucher(def);
     this.save();
     return { ok: true, msg: `啟用優惠券【${def.name}】！` };
@@ -2349,6 +2396,7 @@ export class BalatroRun {
     const def = PACK_MAP[sp.id];
     this.money -= sp.price;
     sp.bought = true;
+    this._spent(sp.price);
     for (const j of this.jokers) {
       if (j.id === 'hallucination' && this.consumables.length < this.maxCons && this.luck(0.5)) this.consumables.push(this._makeConsumable('tarot', pick(TAROTS).id));
     }

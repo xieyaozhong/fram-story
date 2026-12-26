@@ -754,6 +754,9 @@ function renderSidebar() {
   $('stat-hands').textContent = run.phase === 'play' ? run.handsLeft : run.getMaxHands();
   $('stat-discards').textContent = run.phase === 'play' ? run.discardsLeft : run.getMaxDiscards();
   $('stat-money').textContent = `$${run.money}`;
+  // 錢伯 hands back change for what was just spent in the shop
+  const change = run.takeChange();
+  if (change > 0) { audio.play('coin'); spawnPop($('stat-money'), `錢伯找零 +$${change}`, 'pop-gold'); }
   $('stat-ante').textContent = run.ante;
   $('stat-round').textContent = Math.max(1, run.round);
 
@@ -816,6 +819,17 @@ function renderSidebar() {
     p.className = 'tag-pill fx-pill' + (fx.good ? '' : ' harsh');
     p.textContent = fx.name;
     p.addEventListener('mouseenter', (e) => showTip(e, fx.name, fx.desc, '塔內奇遇', fx.good ? '#0e7490' : '#b82921'));
+    p.addEventListener('mouseleave', hideTip);
+    tagsEl.appendChild(p);
+  }
+  // What the partner is up to right now (阿青's extra cards, 錢伯's change…)
+  const deck = deckInfo(run.deckId);
+  for (const fx of run.partnerEffects()) {
+    const p = document.createElement('div');
+    p.className = 'tag-pill partner-pill';
+    p.style.borderColor = deck.color;
+    p.textContent = fx.name;
+    p.addEventListener('mouseenter', (e) => showTip(e, fx.name, fx.desc, CHARACTERS[run.deckId]?.name || deck.name, deck.color));
     p.addEventListener('mouseleave', hideTip);
     tagsEl.appendChild(p);
   }
