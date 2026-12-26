@@ -62,11 +62,11 @@ export const HANDS = {
 };
 
 // Base Small Blind score for Ante 1..8 (Endless scales exponentially beyond 8)
-export const ANTE_BASE = [0, 300, 850, 2200, 5500, 12000, 22000, 38000, 55000];
+export const ANTE_BASE = [0, 300, 950, 2600, 6600, 15000, 28000, 50000, 75000];
 export function getAnteBase(ante) {
   if (ante <= 8) return ANTE_BASE[ante] || 300;
   const extra = ante - 8;
-  return Math.round(55000 * Math.pow(2.4 + extra * 0.45, extra) / 1000) * 1000;
+  return Math.round(ANTE_BASE[8] * Math.pow(2.4 + extra * 0.45, extra) / 1000) * 1000;
 }
 
 export const ENHANCEMENTS = {
