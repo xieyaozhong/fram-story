@@ -1103,6 +1103,7 @@ for (const m of MISSIONS) {
 
   if (!isSpace) {
     m.platforms.push(
+      { x: z2Start - 172, y: 164, w: 96 }, // Branching Route A jump platform right at fork signpost!
       { x: z2Start + 280, y: 170, w: 94 },
       { x: z2Start + 820, y: 166, w: 96 },
       { x: z2Start + 1380, y: 170, w: 94 },
@@ -1113,9 +1114,30 @@ for (const m of MISSIONS) {
     if (m.campfires.length) m.campfires.push(z2Start + 580);
   }
 
+  // Iconic MS3 Branching Route Fork at Zone 1 -> Zone 2 transition!
+  const altBgPool = ['bg7_pyramid', 'bg3_snow', 'bg11_temple', 'bg8_mothership', 'bg2_city'];
+  m.routeFork = isSpace ? null : {
+    x: z2Start - 125,
+    y: GROUND_Y,
+    altBgKey: altBgPool[m.id % altBgPool.length],
+    altName: 'ROUTE A · 秘密上層奇襲路線',
+  };
+
+  // Famous Metal Slug Village Chicken Life-Cycle Easter Egg (Hen -> Egg -> Chick -> Golden Egg!)
+  m.chickens = (!isSpace && [1, 2, 4, 5, 7, 9, 11].includes(m.id))
+    ? [{ x: 188, stage: 'hen' }, { x: z2Start + 360, stage: 'egg' }]
+    : [];
+
+  // Water Puddle Splash Zones (Jungle River, Ruined Canal City, Flooded Zombie Street!)
+  m.waterZones = m.id === 1 ? [[40, 620], [1160, 1640]]
+    : (m.id === 2 ? [[120, 860], [1260, 1850]]
+      : (m.id === 9 ? [[60, 1100]] : []));
+
   m.props.push(
+    { kind: 'tent', x: 595, drop: { kind: 'emblem' } }, // Destructible Military Canvas Tent hiding MS4 Metalish Emblem!
     { kind: 'crate', x: z2Start + 160, y: isSpace ? 130 : undefined, drop: { kind: 'weapon', weapon: pickW(1) } },
     { kind: 'barrel', x: z2Start + 460, y: isSpace ? 160 : undefined },
+    { kind: 'tent', x: z2Start + 650, drop: { kind: pickFood(0) } },
     { kind: 'sandbag', x: z2Start + 720, y: isSpace ? 110 : undefined },
     { kind: 'crate', x: z2Start + 1040, y: isSpace ? 140 : undefined, drop: { kind: pickFood(1) } },
     { kind: 'barrel', x: z2Start + 1320, y: isSpace ? 120 : undefined },

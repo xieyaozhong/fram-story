@@ -1,8 +1,8 @@
 // METAL SLUG (越南大戰) — UI Controller, Keyboard + Multi-Touch Arcade Pad & Mission Flow
-import { HERO_ROSTER, WEAPON_META, renderHeroPortrait, preloadMetalSlugAssets } from './sprites.js?v=chute5';
-import { MISSIONS, SERIES_ERAS } from './levels.js?v=chute5';
-import { MetalSlugAudio } from './audio.js?v=chute5';
-import { MetalSlugGame } from './game.js?v=chute5';
+import { HERO_ROSTER, WEAPON_META, renderHeroPortrait, preloadMetalSlugAssets } from './sprites.js?v=arcade6';
+import { MISSIONS, SERIES_ERAS } from './levels.js?v=arcade6';
+import { MetalSlugAudio } from './audio.js?v=arcade6';
+import { MetalSlugGame } from './game.js?v=arcade6';
 
 const $ = (id) => document.getElementById(id);
 
@@ -21,10 +21,14 @@ const hudFat = $('hud-fat');
 const hudMummy = $('hud-mummy');
 const hudZombie = $('hud-zombie');
 const hudAlly = $('hud-ally');
+const hudMetalish = $('hud-metalish');
+const hudRoute = $('hud-route');
 const hudChase = $('hud-chase');
 const hudRushBox = $('hud-rush-box');
 const hudRushMult = $('hud-rush-mult');
 const hudRushFill = $('hud-rush-fill');
+const hudTimerBox = $('hud-timer-box');
+const hudTimerLbl = $('hud-timer-lbl');
 const hudTime = $('hud-time');
 const hudProgFill = $('hud-prog-fill');
 const hudProgTank = $('hud-prog-tank');
@@ -54,6 +58,7 @@ const audio = new MetalSlugAudio();
 let selectedHeroId = 'marco';
 let selectedEraId = 'ms1';
 let selectedMissionIdx = 0;
+let selectedDifficulty = 'normal';
 
 const game = new MetalSlugGame(canvas, audio, {
   onHudUpdate(h) {
@@ -62,8 +67,11 @@ const game = new MetalSlugGame(canvas, audio, {
     hudHiScore.textContent = String(h.hiScore).padStart(6, '0');
     hudLives.textContent = `♥ ×${Math.max(0, h.lives)}`;
     const wm = WEAPON_META[h.weapon] || WEAPON_META.pistol;
-    hudArms.textContent = h.weapon === 'pistol' ? 'ARMS ∞' : `[${wm.code}] ${h.ammo}`;
+    hudArms.textContent = h.weapon === 'pistol'
+      ? 'ARMS ∞'
+      : (h.ammo === Infinity ? `[${wm.code}] ∞` : `[${wm.code}] ${h.ammo}`);
     hudArms.style.color = wm.color;
+    hudArms.classList.toggle('low-ammo', !!h.lowAmmo);
     if (hudSubArms) {
       const hasSub = !!(h.subWeapon && h.subWeapon !== 'pistol' && h.subAmmo > 0);
       hudSubArms.classList.toggle('hidden', !hasSub);
@@ -81,7 +89,18 @@ const game = new MetalSlugGame(canvas, audio, {
     if (hudMummy) hudMummy.classList.toggle('hidden', !h.isMummy);
     if (hudZombie) hudZombie.classList.toggle('hidden', !h.isZombie);
     if (hudAlly) hudAlly.classList.toggle('hidden', !h.hasHyakutaro);
+    if (hudMetalish) {
+      const mActive = (h.metalishTimer || 0) > 0;
+      hudMetalish.classList.toggle('hidden', !mActive);
+      if (mActive) hudMetalish.textContent = `🏅 METALISH ${Math.ceil(h.metalishTimer)}s (${h.metalishMedals || 0})`;
+    }
+    if (hudRoute) {
+      hudRoute.classList.toggle('hidden', !h.routeTaken);
+      if (h.routeTaken) hudRoute.textContent = `🔀 ${h.routeTaken}`;
+    }
     if (hudChase) hudChase.classList.toggle('hidden', !h.inChase);
+    if (hudTimerBox) hudTimerBox.classList.toggle('hurry-up', !!h.hurryUp);
+    if (hudTimerLbl) hudTimerLbl.textContent = h.hurryUp ? 'HURRY!' : 'TIME';
     if (hudRushBox && hudRushMult && hudRushFill) {
       const showRush = (h.rushGauge || 0) > 2;
       hudRushBox.classList.toggle('hidden', !showRush);
@@ -150,6 +169,8 @@ const game = new MetalSlugGame(canvas, audio, {
       : '';
     $('clear-tally').innerHTML = `
       <div class="tally-row"><span>🎖 營救俘虜數（P.O.W.）</span><strong>${sum.pows} 人 × 10,000 = +${sum.powBonus.toLocaleString()}</strong></div>
+      ${sum.metalishMedals ? `<div class="tally-row"><span>🏅 MS4 METALISH 徽章獎勵</span><strong>${sum.metalishMedals} 枚 = +${(sum.metalishBonus || 0).toLocaleString()}</strong></div>` : ''}
+      ${sum.routeTaken ? `<div class="tally-row"><span>🔀 攻略分歧路線</span><strong>${sum.routeTaken}</strong></div>` : ''}
       <div class="tally-row"><span>🛡 零陣亡突襲獎勵（NO MISS）</span><strong>+${(sum.noMissBonus || 0).toLocaleString()}</strong></div>
       <div class="tally-row"><span>🚜 SV-001 戰車生還獎勵</span><strong>+${sum.tankBonus.toLocaleString()}</strong></div>
       <div class="tally-row"><span>💥 累計擊破叛軍數 ｜ 評價</span><strong class="rank-badge">${sum.kills} ｜ RANK ${sum.rank || 'A'}</strong></div>
@@ -244,6 +265,15 @@ document.querySelectorAll('.era-tab').forEach((tab) => {
 });
 renderMissionPicker();
 
+document.querySelectorAll('.diff-btn').forEach((btn) => {
+  btn.onclick = () => {
+    audio.unlock();
+    audio.sfx('select');
+    selectedDifficulty = btn.dataset.diff === 'easy' ? 'easy' : 'normal';
+    document.querySelectorAll('.diff-btn').forEach((b) => b.classList.toggle('active', b === btn));
+  };
+});
+
 function launchSelectedMission() {
   audio.unlock();
   titleOverlay.classList.add('hidden');
@@ -251,7 +281,7 @@ function launchSelectedMission() {
   gameoverOverlay.classList.add('hidden');
   pauseOverlay.classList.add('hidden');
   hudEl.classList.remove('hidden');
-  game.startCampaign(selectedHeroId, selectedMissionIdx);
+  game.startCampaign(selectedHeroId, selectedMissionIdx, selectedDifficulty);
 }
 
 function showTitleMenu() {

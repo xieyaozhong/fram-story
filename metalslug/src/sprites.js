@@ -1381,10 +1381,23 @@ export function drawHero(ctx, p, time) {
 
   const running = Math.abs(p.vx) > 10 && p.onGround && !p.crouch;
   const mode = !p.onGround ? 'jump' : (p.crouch ? 'crouch' : (running ? 'run' : 'idle'));
-  const idleBreath = mode === 'idle' ? Math.sin(time * 4.6) * 0.65 : 0;
+  const celebHop = p.celebrating ? Math.abs(Math.sin(time * 9.5)) * 10 : 0;
+  const idleBreath = mode === 'idle' ? Math.sin(time * 4.6) * 0.65 + celebHop : 0;
   const strideBounce = mode === 'run' ? Math.abs(Math.cos(p.walkPhase || 0)) * 2.6 : 0;
   const recoilX = p.fireAnim > 0 ? -2.4 : 0;
   const aimTilt = (!p.crouch && Math.abs(p.aimAngle) > 0.25) ? p.aimAngle * 0.28 : 0;
+
+  // Classic Mission Complete Hero Celebration Speech Bubble!
+  if (p.celebrating) {
+    ctx.save();
+    if (p.facing < 0) ctx.scale(-1, 1);
+    pxOut(ctx, -22, -62 - celebHop, 44, 11, '#fff6d4', '#1c0c08');
+    ctx.fillStyle = '#d8281c';
+    ctx.font = '900 7.5px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('YEAH!!', 0, -54 - celebHop);
+    ctx.restore();
+  }
 
   // Ground contact shadow (tracks elevation & Fat Mode!)
   if (p.onGround || p.y > 165) {
@@ -1481,7 +1494,67 @@ export function drawHero(ctx, p, time) {
     ctx.restore();
   }
 
-  // Dynamic Muzzle Starburst Flash, Rising Smoke Wisp, Knife Slash, Ralf Vulcan Punch & Clark Backbreaker!
+  // AUTHENTIC METAL SLUG CHARACTER IDLE QUIRKS (standing still > 2.6s!)
+  if (mode === 'idle' && !p.celebrating && (p.idleTimer || 0) > 2.6 && p.mummyTimer <= 0 && p.zombieTimer <= 0 && p.fireAnim <= 0) {
+    const it = p.idleTimer - 2.6;
+    if (h.id === 'marco') {
+      // Marco blows an expanding pink bubblegum bubble that pops!
+      const cyc = it % 2.4;
+      if (cyc < 1.85) {
+        const br = 1.6 + (cyc / 1.85) * 4.8;
+        ctx.fillStyle = '#ff7eb6';
+        ctx.beginPath(); ctx.arc(9, -31, br, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#68143c'; ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = '#ffe8f4';
+        ctx.beginPath(); ctx.arc(7.5, -32.5, br * 0.34, 0, Math.PI * 2); ctx.fill();
+      } else if (cyc < 2.08) {
+        ctx.strokeStyle = '#ff98c8'; ctx.lineWidth = 1.2;
+        for (let a = 0; a < 6; a++) {
+          const ang = a * (Math.PI / 3);
+          ctx.beginPath(); ctx.moveTo(9 + Math.cos(ang) * 3, -31 + Math.sin(ang) * 3);
+          ctx.lineTo(9 + Math.cos(ang) * 7, -31 + Math.sin(ang) * 7); ctx.stroke();
+        }
+      }
+    } else if (h.id === 'tarma') {
+      // Tarma's shades flash a cool white sparkle glint!
+      if (Math.sin(it * 5.2) > 0.2) {
+        const sz = 4 + Math.sin(it * 10) * 2;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(6 - sz, -34, sz * 2, 1.5);
+        ctx.fillRect(6, -34 - sz, 1.5, sz * 2);
+      }
+    } else if (h.id === 'eri') {
+      // Eri flicks open her silver Zippo lighter with a tiny dancing flame!
+      pxOut(ctx, 13, -24, 4, 6, '#c8d6e4', '#181c24');
+      const fh = 4 + Math.sin(time * 28) * 1.6;
+      ctx.fillStyle = '#ff7818';
+      ctx.beginPath(); ctx.moveTo(13, -24); ctx.lineTo(15, -24 - fh); ctx.lineTo(17, -24); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff698';
+      ctx.fillRect(14.5, -26.5, 1.5, 2.5);
+    } else if (h.id === 'fio') {
+      // Fio adjusts her glasses with a cute cyan-white glint!
+      if (Math.sin(it * 4.8) > 0) {
+        ctx.fillStyle = '#a8f4ff';
+        ctx.fillRect(5, -35, 6, 1.5);
+        ctx.fillRect(7.5, -37.5, 1.5, 6);
+      }
+    } else if (h.id === 'ralf') {
+      // Ralf puffs fiery fighting spirit steam & flexes headband!
+      const sp = (it * 1.4) % 1;
+      ctx.fillStyle = `rgba(255, 232, 190, ${(0.65 * (1 - sp)).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(10 + sp * 7, -31 - sp * 10, 2 + sp * 2.5, 0, Math.PI * 2); ctx.fill();
+    } else if (h.id === 'clark') {
+      // Clark tips his royal-blue Ikari cap visor with cool shine!
+      if (Math.sin(it * 4.5) > 0.15) {
+        ctx.fillStyle = '#92d8ff';
+        ctx.fillRect(10, -40, 7, 1.5);
+        ctx.fillRect(13, -42.5, 1.5, 6);
+      }
+    }
+  }
+
+  // Dynamic Muzzle Starburst Flash, Rising Smoke Wisp, Knife Slash (or Fat Mode Giant Fork!), Ralf Vulcan Punch & Clark Backbreaker!
   const ty = p.crouch ? -15 : (-22 - strideBounce);
   if (p.vulcanPunchTimer > 0) {
     // RALF JONES ICONIC BLAZING VULCAN PUNCH MULTI-FIST BARRAGE!!
@@ -1510,14 +1583,15 @@ export function drawHero(ctx, p, time) {
     ctx.restore();
   } else if (p.knifeTimer > 0) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)';
-    ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(10, ty, 22, -1.32, 1.2); ctx.stroke();
-    ctx.strokeStyle = '#7ee8ff';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.arc(8, ty, 16, -1.2, 1.08); ctx.stroke();
+    const isFat = p.fatTimer > 0;
+    ctx.strokeStyle = isFat ? '#ffe458' : 'rgba(255, 255, 255, 0.96)';
+    ctx.lineWidth = isFat ? 6 : 4;
+    ctx.beginPath(); ctx.arc(10, ty, isFat ? 28 : 22, -1.32, 1.2); ctx.stroke();
+    ctx.strokeStyle = isFat ? '#ff7828' : '#7ee8ff';
+    ctx.lineWidth = isFat ? 3 : 2.2;
+    ctx.beginPath(); ctx.arc(8, ty, isFat ? 21 : 16, -1.2, 1.08); ctx.stroke();
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(26, ty - 2, 5, 4);
+    ctx.fillRect(isFat ? 32 : 26, ty - 2, isFat ? 7 : 5, 4);
     ctx.restore();
   } else if (p.fireAnim > 0.025) {
     ctx.save();
@@ -2038,15 +2112,64 @@ export function drawEnemy(ctx, e, time) {
       }
     }
 
-    // Comical NeoGeo yellow `!` panic exclamation OR startled `"AAAH!"` bubble & Scout Binoculars!
-    if (e.relaxing && e.scoutPose && !flash) {
-      // Holding classic 16-bit olive binoculars up to face scanning the horizon!
-      pxOut(ctx, -15, -34, 8, 5, '#3d4c2c', '#12160c');
-      px(ctx, -15, -33, 2, 3, '#88e8ff'); // lens glint
-      if (Math.floor(time * 3 + e.seed) % 2 === 0) {
-        ctx.fillStyle = 'rgba(136, 232, 255, 0.32)';
-        ctx.beginPath(); ctx.moveTo(-16, -32); ctx.lineTo(-34, -39); ctx.lineTo(-34, -25); ctx.closePath(); ctx.fill();
+    // ICONIC REBEL COMEDIC IDLE ROUTINES (Newspaper / Campfire Roasting Stick / Sleeping Zzz / Binoculars) + Surrender White Flag + Coward Tank Flee!!
+    if (e.relaxing && !flash) {
+      const rt = e.idleRoutine || (e.scoutPose ? 'binoculars' : 'roast');
+      if (rt === 'binoculars') {
+        pxOut(ctx, -15, -34, 8, 5, '#3d4c2c', '#12160c');
+        px(ctx, -15, -33, 2, 3, '#88e8ff');
+        if (Math.floor(time * 3 + e.seed) % 2 === 0) {
+          ctx.fillStyle = 'rgba(136, 232, 255, 0.32)';
+          ctx.beginPath(); ctx.moveTo(-16, -32); ctx.lineTo(-34, -39); ctx.lineTo(-34, -25); ctx.closePath(); ctx.fill();
+        }
+      } else if (rt === 'newspaper') {
+        // Casually reading folded newspaper ("NEWS")!
+        const sway = Math.sin(time * 3 + e.seed) * 0.8;
+        pxOut(ctx, -20, -35 + sway, 12, 14, '#f4eed8', '#242018');
+        px(ctx, -19, -33 + sway, 10, 2, '#343028');
+        px(ctx, -19, -29 + sway, 8, 1, '#686258');
+        px(ctx, -19, -26 + sway, 9, 1, '#686258');
+        px(ctx, -19, -23 + sway, 6, 1, '#686258');
+      } else if (rt === 'sleep') {
+        // Dozing off with rising Zzz bubbles!
+        const zp = (time * 0.9 + e.seed) % 1;
+        ctx.save();
+        if (e.facing > 0) ctx.scale(-1, 1);
+        ctx.fillStyle = `rgba(220, 244, 255, ${(1 - zp).toFixed(2)})`;
+        ctx.font = '900 8px monospace';
+        ctx.fillText(zp < 0.5 ? 'z' : 'Z', 4 + Math.sin(zp * 6) * 3, -44 - zp * 14);
+        ctx.restore();
+      } else {
+        // Roasting a fish / skewered ration on a wooden stick over campfire!
+        ctx.strokeStyle = '#6c421e'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(-10, -20); ctx.lineTo(-28, -14 + Math.sin(time * 4 + e.seed)); ctx.stroke();
+        pxOut(ctx, -31, -16 + Math.sin(time * 4 + e.seed), 7, 4, '#d88844', '#2c1406');
       }
+    }
+    if (e.surrendering && !flash) {
+      // Waving tiny white surrender flag begging for mercy!
+      const wave = Math.sin(time * 16 + e.seed) * 3;
+      ctx.strokeStyle = '#6e4c26'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-8, -28); ctx.lineTo(-12, -52); ctx.stroke();
+      pxOut(ctx, -12, -52, 13, 8, '#ffffff', '#222630');
+      px(ctx, -10 + wave * 0.25, -49, 8, 2, '#d8e0ea');
+      ctx.save();
+      if (e.facing > 0) ctx.scale(-1, 1);
+      pxOut(ctx, -20, -65, 40, 10, '#fff7dc', '#1c0c08');
+      ctx.fillStyle = '#244898'; ctx.font = '900 6.8px monospace'; ctx.textAlign = 'center';
+      ctx.fillText('MERCY!', 0, -58);
+      ctx.restore();
+    } else if (e.fleeing && !flash) {
+      // Cowardly fleeing rebel screaming "TANK!!" with flying sweat drops!
+      ctx.fillStyle = '#8ef4ff';
+      ctx.fillRect(-10, -40 - Math.abs(Math.sin(time * 24)) * 5, 2, 3);
+      ctx.fillRect(8, -38 - Math.abs(Math.cos(time * 24)) * 4, 2, 3);
+      ctx.save();
+      if (e.facing > 0) ctx.scale(-1, 1);
+      pxOut(ctx, -19, -62, 38, 10, '#fff7dc', '#1c0c08');
+      ctx.fillStyle = '#d42018'; ctx.font = '900 7px monospace'; ctx.textAlign = 'center';
+      ctx.fillText('TANK!!', 0, -55);
+      ctx.restore();
     }
     if (e.alertTimer > 0) {
       pxOut(ctx, -2, -56 - jumpLift, 4, 8, '#ffe644', '#220a08');
@@ -2115,6 +2238,16 @@ export function drawCorpse(ctx, c, time = 0) {
     return;
   }
 
+  if (c.pancake) {
+    // ICONIC METAL SLUG FLATTENED PAPER-THIN TANK-CRUSH PANCAKE DEATH!!
+    ctx.translate(Math.round(c.x), Math.round(c.y));
+    if (c.facing > 0) ctx.scale(-1, 1);
+    ctx.scale(1.42, 0.16);
+    drawSpriteCentered(ctx, c.spriteKey, 40, c.life > c.maxLife - 0.08, 0, 2);
+    ctx.restore();
+    return;
+  }
+
   ctx.translate(Math.round(c.x), Math.round(c.y - 16));
   ctx.rotate(c.rot);
   if (c.facing > 0) ctx.scale(-1, 1);
@@ -2128,7 +2261,16 @@ export function drawDebris(ctx, d) {
   ctx.globalAlpha = Math.max(0, Math.min(1, d.life * 2.4));
   ctx.translate(Math.round(d.x), Math.round(d.y));
   ctx.rotate(d.rot);
-  if (d.kind === 'helmet') {
+  if (d.kind === 'paper') {
+    // Fluttering newspaper sheet dropped by a startled rebel!
+    pxOut(ctx, -5, -3.5, 10, 7, '#f6f0dc', '#322c24');
+    px(ctx, -4, -2, 8, 1, '#6a645a');
+    px(ctx, -4, 0, 6, 1, '#6a645a');
+  } else if (d.kind === 'feather') {
+    // Soft floating white chicken feather!
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.ellipse(0, 0, 4.2, 1.8, 0, 0, Math.PI * 2); ctx.fill();
+  } else if (d.kind === 'helmet') {
     // Iconic spinning olive-drab Rebel Steel Helmet flying off KO'd soldiers!
     ctx.fillStyle = '#14180e';
     ctx.beginPath(); ctx.arc(0, 0, 5.6, Math.PI, 0); ctx.lineTo(6.5, 1.5); ctx.lineTo(-6.5, 1.5); ctx.closePath(); ctx.fill();
@@ -2158,6 +2300,33 @@ export function drawProp(ctx, prop, time = 0) {
 
   ctx.fillStyle = 'rgba(0,0,0,0.4)';
   ctx.beginPath(); ctx.ellipse(0, 0, prop.w * 0.56, 3.8, 0, 0, Math.PI * 2); ctx.fill();
+
+  if (prop.kind === 'tent') {
+    // Classic Destructible Olive Military Command Tent with Dark Flap & Painted Star!
+    const fCol = flash ? '#fff8dc' : '#586c3a';
+    const hiCol = flash ? '#fff8dc' : '#7a9252';
+    const loCol = flash ? '#fff8dc' : '#384624';
+    // Tent guy ropes staked into ground
+    ctx.strokeStyle = '#a89264'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-26, -16); ctx.lineTo(-34, 0); ctx.moveTo(26, -16); ctx.lineTo(34, 0); ctx.stroke();
+    // Pitched canvas body
+    ctx.fillStyle = '#181e12';
+    ctx.beginPath(); ctx.moveTo(-28, 0); ctx.lineTo(-22, -26); ctx.lineTo(0, -38); ctx.lineTo(22, -26); ctx.lineTo(28, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = fCol;
+    ctx.beginPath(); ctx.moveTo(-26, -1); ctx.lineTo(-20, -25); ctx.lineTo(0, -36); ctx.lineTo(20, -25); ctx.lineTo(26, -1); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = hiCol;
+    ctx.beginPath(); ctx.moveTo(-24, -1); ctx.lineTo(-19, -24); ctx.lineTo(0, -35); ctx.lineTo(-4, -1); ctx.closePath(); ctx.fill();
+    // Dark parted tent entrance flap + star stencil!
+    ctx.fillStyle = '#161a14';
+    ctx.beginPath(); ctx.moveTo(-8, -1); ctx.lineTo(0, -22); ctx.lineTo(8, -1); ctx.closePath(); ctx.fill();
+    px(ctx, -15, -18, 4, 4, '#f0e8c8');
+    px(ctx, 11, -18, 4, 4, loCol);
+    if (prop.hp < prop.maxHp * 0.5 && Math.floor(time * 14) % 2 === 0) {
+      drawExplosionSprite(ctx, -4, -26, 22, 0.85);
+    }
+    ctx.restore();
+    return;
+  }
 
   const spec = {
     crate:   { key: 'prop_crate',   h: 31, oy: 2 },
@@ -2417,14 +2586,45 @@ export function drawPickup(ctx, it, time, groundY = 232) {
     ctx.lineWidth = 2.6;
     ctx.beginPath(); ctx.arc(0, -8, 6, 0, Math.PI * 2); ctx.stroke();
     if (Math.floor(time * 10 + it.x) % 3 === 0) { px(ctx, 2, -21, 5, 1, '#ffffff'); px(ctx, 4, -23, 1, 5, '#ffffff'); }
+  } else if (it.kind === 'emblem') {
+    // ICONIC MS4 METALISH GOLDEN FEVER EMBLEM!!
+    ctx.save();
+    ctx.globalAlpha = 0.34 + Math.sin(time * 14) * 0.14;
+    ctx.fillStyle = '#ffe048';
+    ctx.beginPath(); ctx.arc(0, -13, 15, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#381208';
+    ctx.beginPath();
+    ctx.moveTo(0, -24); ctx.lineTo(10, -18); ctx.lineTo(10, -8); ctx.lineTo(0, -2); ctx.lineTo(-10, -8); ctx.lineTo(-10, -18);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffd430';
+    ctx.beginPath();
+    ctx.moveTo(0, -22); ctx.lineTo(8, -17); ctx.lineTo(8, -9); ctx.lineTo(0, -4); ctx.lineTo(-8, -9); ctx.lineTo(-8, -17);
+    ctx.closePath(); ctx.fill();
+    px(ctx, -4, -16, 8, 6, '#e02820');
+    px(ctx, -2, -15, 4, 4, '#fff8b8');
+  } else if (it.kind === 'golden_egg') {
+    // LEGENDARY VILLAGE CHICKEN GOLDEN EGG (+5,000 pts!)
+    ctx.save();
+    ctx.globalAlpha = 0.3 + Math.sin(time * 12) * 0.12;
+    ctx.fillStyle = '#ffe852';
+    ctx.beginPath(); ctx.arc(0, -9, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#4c2c06';
+    ctx.beginPath(); ctx.ellipse(0, -9, 6.5, 8.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffd838';
+    ctx.beginPath(); ctx.ellipse(0, -9, 5.2, 7.2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fffbe0';
+    ctx.beginPath(); ctx.ellipse(-1.8, -12, 1.8, 2.8, -0.3, 0, Math.PI * 2); ctx.fill();
   } else if (it.kind === 'medal') {
     // CLASSIC METAL SLUG MILITARY HONOR MEDAL WITH RED RIBBON (+1,000 pts!)
     pxOut(ctx, -5, -23, 10, 8, '#d82828', '#380a0a');
     px(ctx, -2, -22, 4, 7, '#ffffff');
     px(ctx, -1, -22, 2, 7, '#3468d8');
-    pxOut(ctx, -6, -15, 12, 12, '#ffd838', '#4c2c06');
-    px(ctx, -4, -13, 8, 8, '#fff6a4');
-    px(ctx, -2, -11, 4, 4, '#f09e18');
+    const mCol = it.tier === 'bronze' ? '#d47c38' : (it.tier === 'silver' ? '#d8e4f0' : '#ffd838');
+    pxOut(ctx, -6, -15, 12, 12, mCol, '#4c2c06');
+    px(ctx, -4, -13, 8, 8, '#fff6d8');
+    px(ctx, -2, -11, 4, 4, mCol);
   } else {
     // SPINNING GOLD COIN (+1,000 pts!)
     const spin = Math.max(3, Math.round(Math.abs(Math.cos(time * 9 + it.x)) * 13));
@@ -2435,6 +2635,85 @@ export function drawPickup(ctx, it, time, groundY = 232) {
       px(ctx, 7, -21, 1, 5, '#ffffff');
     }
   }
+  ctx.restore();
+}
+
+// ==================== 6B. FAMOUS METAL SLUG CHICKEN LIFE-CYCLE EASTER EGG (EGG -> CHICK -> HEN -> GOLDEN EGG!) ====================
+export function drawChicken(ctx, ch, time) {
+  ctx.save();
+  ctx.translate(Math.round(ch.x), Math.round(ch.y));
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath(); ctx.ellipse(0, 0, ch.stage === 'egg' ? 5 : 8, 2, 0, 0, Math.PI * 2); ctx.fill();
+
+  if (ch.stage === 'egg') {
+    const wiggle = Math.sin(time * 18 + ch.seed) * (ch.age > 3.5 ? 0.2 : 0.04);
+    ctx.rotate(wiggle);
+    ctx.fillStyle = '#382a1c';
+    ctx.beginPath(); ctx.ellipse(0, -6, 5, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f8f0dc';
+    ctx.beginPath(); ctx.ellipse(0, -6, 4, 5.4, 0, 0, Math.PI * 2); ctx.fill();
+    px(ctx, -2, -8, 1.5, 2, '#ffffff');
+  } else if (ch.stage === 'chick') {
+    if (ch.facing < 0) ctx.scale(-1, 1);
+    const hop = Math.abs(Math.sin(time * 14 + ch.seed)) * 3;
+    ctx.translate(0, -hop);
+    px(ctx, -2, -2, 1.5, 3, '#e88a24'); px(ctx, 1, -2, 1.5, 3, '#e88a24');
+    pxOut(ctx, -4, -9, 8, 7, '#ffe448', '#4c3408');
+    px(ctx, 2, -7, 1.5, 1.5, '#181410'); // eye
+    px(ctx, 4, -6, 3, 2, '#ff7e18');     // tiny beak
+  } else {
+    // Full Adult Village Hen (or shimmering Golden Hen!)
+    if (ch.facing < 0) ctx.scale(-1, 1);
+    const peck = (Math.sin(time * 3.2 + ch.seed) > 0.72) ? 0.35 : 0;
+    const walkBob = Math.abs(ch.vx) > 2 ? Math.abs(Math.sin(time * 14 + ch.seed)) * 2 : 0;
+    ctx.translate(0, -walkBob);
+    ctx.rotate(peck);
+    const body = ch.stage === 'golden_hen' ? '#ffe048' : '#f8f6ee';
+    const wing = ch.stage === 'golden_hen' ? '#f0a818' : '#dcd8cc';
+    px(ctx, -2, -3, 1.5, 4, '#e88a24'); px(ctx, 2, -3, 1.5, 4, '#e88a24');
+    pxOut(ctx, -7, -12, 13, 9, body, '#28221c');
+    px(ctx, -5, -10, 7, 5, wing);         // wing
+    pxOut(ctx, 3, -17, 6, 7, body, '#28221c'); // head
+    px(ctx, 4, -20, 4, 3, '#e02820');     // red comb!
+    px(ctx, 7, -15, 1.5, 1.5, '#141210'); // eye
+    px(ctx, 9, -14, 3, 2, '#ff8e18');     // beak
+    px(ctx, -9, -14, 3, 4, body);         // tail feathers
+  }
+  ctx.restore();
+}
+
+// ==================== 6C. ICONIC MS3 BRANCHING ROUTE FORK SIGNPOST (ROUTE A ⬆ vs ROUTE B ➡) ====================
+export function drawRouteFork(ctx, fork, time) {
+  if (!fork || fork.chosen) return;
+  const rx = Math.round(fork.x), ry = Math.round(fork.y);
+  const pulse = Math.sin(time * 8) * 3;
+  ctx.save();
+  ctx.translate(rx, ry);
+
+  // Heavy wooden/steel military fork signpost pole
+  pxOut(ctx, -3, -64, 6, 64, '#6e5232', '#1c1208');
+  px(ctx, -1, -62, 2, 60, '#9c784a');
+
+  // UPPER ROUTE A Signboard (Electric Cyan-Gold glowing arrow pointing UP-RIGHT!)
+  ctx.save();
+  ctx.translate(0, -56 + pulse * 0.4);
+  pxOut(ctx, -36, -15, 76, 15, '#143858', '#68f2ff');
+  ctx.fillStyle = '#ffe868';
+  ctx.font = '900 7.5px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('⬆ ROUTE A 跳上秘道', 2, -5);
+  ctx.restore();
+
+  // LOWER ROUTE B Signboard (Fiery Amber-Red glowing arrow pointing RIGHT!)
+  ctx.save();
+  ctx.translate(pulse * 0.5, -34);
+  pxOut(ctx, -36, -14, 76, 14, '#5a1c14', '#ff9838');
+  ctx.fillStyle = '#fff4c8';
+  ctx.font = '900 7.5px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('➡ ROUTE B 正面強攻', 2, -4.5);
+  ctx.restore();
+
   ctx.restore();
 }
 

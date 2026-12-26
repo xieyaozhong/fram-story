@@ -211,6 +211,7 @@ button, a { touch-action: manipulation; }
 }
 .chip-life { border-color: #ff5c5c; color: #ffd4d4; }
 .chip-arms { border-color: var(--gold); color: #ffe868; }
+.chip-arms.low-ammo { border-color: #ff3828; background: rgba(130, 16, 16, 0.92); animation: chasePulse 0.45s infinite alternate; }
 .chip-bomb { border-color: #7ee868; color: #c8ffba; }
 .chip-pow   { border-color: #78d8ff; color: #c8f2ff; }
 .chip-shield { border-color: #68e0ff; color: #ccf8ff; background: rgba(16, 56, 86, 0.9); box-shadow: 0 0 8px rgba(86, 212, 255, 0.45); }
@@ -220,6 +221,8 @@ button, a { touch-action: manipulation; }
 .chip-mummy { border-color: #d4b8ff; color: #f4e8ff; background: rgba(84, 38, 118, 0.9); }
 .chip-zombie { border-color: #ff4848; color: #ffd4d4; background: rgba(118, 16, 22, 0.92); }
 .chip-ally  { border-color: #5ef2ff; color: #c4fcff; background: rgba(14, 62, 88, 0.88); }
+.chip-metalish { border-color: #ffe048; color: #fff8b8; background: rgba(128, 78, 10, 0.92); box-shadow: 0 0 12px rgba(255, 214, 56, 0.72); animation: chasePulse 0.55s infinite alternate; }
+.chip-route { border-color: #68f2ff; color: #d8fbff; background: rgba(18, 54, 86, 0.9); }
 .chip-chase { border-color: #ff4228; color: #fff0a8; background: rgba(154, 18, 16, 0.94); box-shadow: 0 0 12px rgba(255, 58, 32, 0.78); animation: chasePulse 0.65s infinite alternate; }
 @keyframes chasePulse { from { filter: brightness(0.95); } to { filter: brightness(1.3); } }
 
@@ -265,6 +268,8 @@ button, a { touch-action: manipulation; }
   color: #fff6b8;
   text-shadow: 2px 2px 0 #180804;
 }
+.hud-timer-box.hurry-up { border-color: #ff3828; background: rgba(124, 14, 14, 0.92); animation: chasePulse 0.45s infinite alternate; }
+.hud-timer-box.hurry-up .timer-lbl, .hud-timer-box.hurry-up strong { color: #fffa98; }
 .hud-stage-prog {
   width: 112px;
   padding: 2px 4px;
@@ -492,6 +497,37 @@ button, a { touch-action: manipulation; }
   color: #fff8d8;
 }
 
+.title-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.diff-toggle {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 7px;
+  background: rgba(12, 16, 24, 0.85);
+  border: 1.5px solid #566476;
+}
+.diff-btn {
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 5px 9px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #a8b6c8;
+  cursor: pointer;
+}
+.diff-btn.active {
+  background: linear-gradient(180deg, #4c3a16, #281c08);
+  border-color: var(--gold);
+  color: #fff6b8;
+}
 .start-cta {
   font-family: 'Black Ops One', 'Noto Sans TC', sans-serif;
   font-size: 17px;

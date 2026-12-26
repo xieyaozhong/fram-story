@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Noto+Sans+TC:wght@700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=chute5" />
+  <link rel="stylesheet" href="./style.css?v=arcade6" />
 </head>
 <body>
   <div id="app">
@@ -58,6 +58,8 @@
               <span class="hud-chip chip-mummy hidden" id="hud-mummy">🧻 MUMMY</span>
               <span class="hud-chip chip-zombie hidden" id="hud-zombie">🧟 ZOMBIE（按BOMB噴血柱!）</span>
               <span class="hud-chip chip-ally hidden" id="hud-ally">⚡ 百太郎</span>
+              <span class="hud-chip chip-metalish hidden" id="hud-metalish">🏅 METALISH</span>
+              <span class="hud-chip chip-route hidden" id="hud-route">ROUTE A</span>
               <span class="hud-chip chip-chase hidden" id="hud-chase">🚨 CHASE 追逐戰！</span>
             </div>
             <div class="slug-armor-bar hidden" id="hud-tank-bar">
@@ -67,9 +69,9 @@
           </div>
 
           <div class="hud-col hud-center">
-            <div class="hud-timer-box">
-              <span class="timer-lbl">TIME</span>
-              <strong id="hud-time">60</strong>
+            <div class="hud-timer-box" id="hud-timer-box">
+              <span class="timer-lbl" id="hud-timer-lbl">TIME</span>
+              <strong id="hud-time">99</strong>
             </div>
             <div class="hud-stage-prog" id="hud-stage-prog" title="三區段戰線推進進度（地圖轉換 · 追逐戰 · 魔王專屬戰場）">
               <div class="stage-prog-track">
@@ -127,6 +129,10 @@
             <div class="mission-select-row" id="mission-select-row"></div>
 
             <div class="title-actions">
+              <div class="diff-toggle" id="diff-toggle" title="MS6 原版難度選擇：EASY 開局無限重機槍＋5 命！">
+                <button type="button" class="diff-btn active" data-diff="normal">🎖 NORMAL 街機原版</button>
+                <button type="button" class="diff-btn" data-diff="easy">🔥 EASY 無限重機槍</button>
+              </div>
               <button type="button" id="btn-start-mission" class="start-cta">🔥 MISSION START！（開始出擊）</button>
             </div>
 
@@ -201,6 +207,6 @@
     </footer>
   </div>
 
-  <script type="module" src="./src/main.js?v=chute5"></script>
+  <script type="module" src="./src/main.js?v=arcade6"></script>
 </body>
 </html>

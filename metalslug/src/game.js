@@ -4,9 +4,9 @@
 
 import {
   HERO_ROSTER, WEAPON_META,
-  drawMissionBackground, drawBossArena, drawCampfire, drawBridgeScorch, drawSecretGlint, drawCollapsedChute, drawGroundTrack, drawMotionTrail, drawPursuer, drawPlatform, drawHero, drawMetalSlug, drawPOW, drawHyakutaro, drawRumi, drawEnemy, drawCorpse, drawDebris, drawProp, drawPickup, drawBoss, drawExplosionSprite,
-} from './sprites.js?v=chute5';
-import { WORLD_W, WORLD_H, GROUND_Y, MISSIONS, POW_CALLSIGNS } from './levels.js?v=chute5';
+  drawMissionBackground, drawBossArena, drawCampfire, drawBridgeScorch, drawSecretGlint, drawCollapsedChute, drawChicken, drawRouteFork, drawGroundTrack, drawMotionTrail, drawPursuer, drawPlatform, drawHero, drawMetalSlug, drawPOW, drawHyakutaro, drawRumi, drawEnemy, drawCorpse, drawDebris, drawProp, drawPickup, drawBoss, drawExplosionSprite,
+} from './sprites.js?v=arcade6';
+import { WORLD_W, WORLD_H, GROUND_Y, MISSIONS, POW_CALLSIGNS } from './levels.js?v=arcade6';
 
 const GRAVITY = 720;
 
@@ -22,6 +22,7 @@ export class MetalSlugGame {
 
     this.state = 'title'; // title | playing | paused | mission_clear | gameover | all_clear
     this.hero = HERO_ROSTER[0];
+    this.difficulty = 'normal'; // 'normal' | 'easy' (MS6 Infinite Heavy Machine Gun!)
     this.missionIdx = 0;
     this.score = 0;
     this.hiScore = this._loadHiScore();
@@ -56,6 +57,12 @@ export class MetalSlugGame {
     this.bridgeFires = [];
     this.chutes = [];
     this.airdrops = [];
+    this.chickens = [];
+    this.routeFork = null;
+    this.routeTaken = null;
+    this.metalishTimer = 0;
+    this.metalishMedals = 0;
+    this.hurryWarned = false;
     this.bossDropCd = 16;
     this.groundTracks = [];
     this.motionTrails = [];
@@ -106,10 +113,11 @@ export class MetalSlugGame {
     }
   }
 
-  startCampaign(heroId = 'marco', missionIdx = 0) {
+  startCampaign(heroId = 'marco', missionIdx = 0, difficulty = 'normal') {
     this.hero = HERO_ROSTER.find((h) => h.id === heroId) || HERO_ROSTER[0];
+    this.difficulty = difficulty === 'easy' ? 'easy' : 'normal';
     this.score = 0;
-    this.lives = 3;
+    this.lives = this.difficulty === 'easy' ? 5 : 3;
     this.totalPowsRescued = 0;
     this.kills = 0;
     this.loadMission(missionIdx);
@@ -162,6 +170,23 @@ export class MetalSlugGame {
     this.bridgeFires = [];
     this.chutes = [];
     this.airdrops = (this.mission.airdrops || []).map((a) => ({ ...a, spawned: false }));
+    this.chickens = (this.mission.chickens || []).map((c, i) => ({
+      id: `chk_${i}`,
+      x: c.x,
+      y: GROUND_Y,
+      vx: c.stage === 'egg' ? 0 : 18,
+      facing: 1,
+      stage: c.stage || 'hen',
+      age: 0,
+      laidEgg: false,
+      seed: i * 2.1 + Math.random(),
+      alive: true,
+    }));
+    this.routeFork = this.mission.routeFork ? { ...this.mission.routeFork, chosen: false } : null;
+    this.routeTaken = null;
+    this.metalishTimer = 0;
+    this.metalishMedals = 0;
+    this.hurryWarned = false;
     this.bossDropCd = 15;
     this.groundTracks = [];
     this.motionTrails = [];
@@ -191,6 +216,10 @@ export class MetalSlugGame {
     const isSpace = !!this.mission.spaceMode;
     const slugKind = this.mission.slugKind || 'sv001';
 
+    const isEasy = this.difficulty === 'easy';
+    const initWeapon = isEasy ? 'H' : (idx === 0 ? this.hero.startWeapon : prevWeapon);
+    const initAmmo = isEasy ? Infinity : (idx === 0 ? this.hero.startAmmo : prevAmmo);
+
     this.player = {
       hero: this.hero,
       x: isSpace ? 92 : 74,
@@ -201,14 +230,16 @@ export class MetalSlugGame {
       onGround: false,
       crouch: false,
       aimAngle: 0,
-      weapon: idx === 0 ? this.hero.startWeapon : prevWeapon,
-      ammo: idx === 0 ? this.hero.startAmmo : prevAmmo,
+      weapon: initWeapon,
+      ammo: initAmmo,
       subWeapon: idx === 0 ? null : prevSubW,
       subAmmo: idx === 0 ? 0 : prevSubA,
       bombs: idx === 0 ? this.hero.startBombs : prevBombs,
       fireCd: 0,
       fireAnim: 0,
       muzzleSmoke: 0,
+      idleTimer: 0,
+      celebrating: false,
       knifeTimer: 0,
       vulcanPunchTimer: 0,
       backbreakerTimer: 0,
@@ -277,14 +308,15 @@ export class MetalSlugGame {
     this.rushGauge = 0;
     this.rushMult = 1;
 
-    this.props = this.mission.props.map((pr, i) => ({
+    this.props = this.mission.props.filter((pr) => !(isSpace && pr.kind === 'tent')).map((pr, i) => ({
       id: i,
       kind: pr.kind,
       x: pr.x,
       y: pr.y ?? GROUND_Y,
-      w: pr.kind === 'tower' ? 54 : (pr.kind === 'sandbag' ? 36 : 26),
-      h: pr.kind === 'tower' ? 88 : (pr.kind === 'sandbag' ? 16 : 28),
-      hp: pr.kind === 'tower' ? 28 : (pr.kind === 'barrel' ? 4 : 10),
+      w: pr.kind === 'tower' ? 54 : (pr.kind === 'tent' ? 56 : (pr.kind === 'sandbag' ? 36 : 26)),
+      h: pr.kind === 'tower' ? 88 : (pr.kind === 'tent' ? 38 : (pr.kind === 'sandbag' ? 16 : 28)),
+      hp: pr.kind === 'tower' ? 28 : (pr.kind === 'tent' ? 16 : (pr.kind === 'barrel' ? 4 : 10)),
+      maxHp: pr.kind === 'tower' ? 28 : (pr.kind === 'tent' ? 16 : (pr.kind === 'barrel' ? 4 : 10)),
       drop: pr.drop || null,
       hitFlash: 0,
       alive: true,
@@ -611,14 +643,25 @@ export class MetalSlugGame {
     }
     if (this.goArrowTimer > 0) this.goArrowTimer -= dt;
 
-    // Arcade countdown timer (slow authentic NeoGeo pace)
+    // Arcade countdown timer + classic HURRY UP!! warning under 15 seconds!
     this.missionTimer = Math.max(0, this.missionTimer - dt * 0.25);
+    if (!this.hurryWarned && this.missionTimer <= 15 && this.missionTimer > 0) {
+      this.hurryWarned = true;
+      this.audio.sfx('hurry_up');
+      this.showBanner('HURRY UP!!', '時間緊迫！全速推進戰線！', 1.6, '#ff3c28');
+      this.audio.announce('Hurry up!');
+    }
+    if (this.metalishTimer > 0) {
+      this.metalishTimer = Math.max(0, this.metalishTimer - dt);
+    }
 
     this._updatePlayer(dt);
     this._updateTank(dt);
     this._updateZoneTransition(dt);
+    this._updateRouteFork();
     this._updateChase(dt);
     this._checkSpawns();
+    this._updateChickens(dt);
     for (const pr of this.props) {
       if (pr.hitFlash > 0) pr.hitFlash = Math.max(0, pr.hitFlash - dt);
     }
@@ -667,8 +710,8 @@ export class MetalSlugGame {
           p.onGround = false;
           p.parachuting = true;
           p.invuln = 2.8;
-          p.weapon = this.hero.startWeapon;
-          p.ammo = this.hero.startAmmo;
+          p.weapon = this.difficulty === 'easy' ? 'H' : this.hero.startWeapon;
+          p.ammo = this.difficulty === 'easy' ? Infinity : this.hero.startAmmo;
           p.bombs = Math.max(p.bombs, 10);
           p.toughShield = !!this.hero.toughShield;
         } else {
@@ -890,15 +933,24 @@ export class MetalSlugGame {
     }
     if (p.onGround && Math.abs(p.vx) > 5) {
       p.walkPhase = (p.walkPhase || 0) + Math.abs(p.vx) * dt * (p.crouch ? 0.14 : 0.155);
+      p.idleTimer = 0;
     } else if (p.onGround) {
       p.walkPhase = 0;
+      if (!p.crouch && p.fireAnim <= 0 && !inp.fire && !inp.jump && !inp.bomb) {
+        p.idleTimer = (p.idleTimer || 0) + dt;
+      } else {
+        p.idleTimer = 0;
+      }
+    } else {
+      p.idleTimer = 0;
     }
 
     let targetAim = 0;
     if (inp.up && (inp.left || inp.right)) targetAim = -Math.PI / 4;
     else if (inp.up) targetAim = -Math.PI / 2;
     else if (inp.down && !p.onGround) targetAim = Math.PI / 2;
-    const aimSpeed = p.weapon === 'H' ? 14 : 30;
+    // Authentic Metal Slug Heavy Machine Gun smooth 12-way diagonal sweeping arc!
+    const aimSpeed = p.weapon === 'H' ? 7.6 : 30;
     p.aimAngle += (targetAim - p.aimAngle) * Math.min(1, dt * aimSpeed);
 
     if (jumpPressed || slugPressed) {
@@ -1135,8 +1187,8 @@ export class MetalSlugGame {
       this._spawnCasing(p.x, p.y - 22, -p.facing);
     } else if (w === 'H') {
       p.fireCd = 0.068;
-      p.ammo--;
-      const spread = (Math.random() - 0.5) * 0.11;
+      if (p.ammo !== Infinity) p.ammo--;
+      const spread = (Math.random() - 0.5) * 0.09;
       this._spawnPlayerBullet(originX, originY, worldAng + spread, 480, 3.6 * dm, 'H', isFat);
       this._spawnCasing(p.x, p.y - 22, -p.facing);
     } else if (w === 'S') {
@@ -1190,12 +1242,15 @@ export class MetalSlugGame {
       this._spawnPlayerBullet(originX, originY, worldAng, 340, 26 * dm, 'G', isFat);
     }
 
-    if (w !== 'pistol' && p.ammo <= 0) {
+    if (w !== 'pistol' && p.ammo !== Infinity && p.ammo <= 0) {
       if (p.subWeapon && p.subAmmo > 0) {
         p.weapon = p.subWeapon;
         p.ammo = p.subAmmo;
         p.subWeapon = null;
         p.subAmmo = 0;
+      } else if (this.difficulty === 'easy') {
+        p.weapon = 'H';
+        p.ammo = Infinity;
       } else {
         p.weapon = 'pistol';
         p.ammo = Infinity;
@@ -1452,6 +1507,94 @@ export class MetalSlugGame {
     }
   }
 
+  // ICONIC MS3 BRANCHING ROUTE FORK (ROUTE A Upper Secret Path vs ROUTE B Lower Armored Assault!)
+  _updateRouteFork() {
+    const fork = this.routeFork;
+    if (!fork || fork.chosen || !this.player.alive) return;
+    if (this.player.x >= fork.x) {
+      fork.chosen = true;
+      const tookUpper = this.player.y < GROUND_Y - 22 || this.input.up;
+      this.routeTaken = tookUpper ? 'ROUTE A' : 'ROUTE B';
+      if (tookUpper) {
+        // Switch Zone 2 into alternate secret vista + shower Metalish Emblem, Bear & Laser airdrop!
+        if (this.mission.zones?.[1] && fork.altBgKey) {
+          this.mission.zones[1] = {
+            ...this.mission.zones[1],
+            bgKey: fork.altBgKey,
+            name: fork.altName || 'ROUTE A · 秘密上層路線',
+            tint: 'rgba(42, 118, 178, 0.14)',
+          };
+        }
+        this.addScore(3000, this.player.x, this.player.y - 52, 'ROUTE A 秘道 +3000!');
+        this.showBanner('ROUTE A SELECTED!!', '進入上層秘密路線！空投 Metalish 徽章與稀有重武！', 2.0, '#62f2ff');
+        this._spawnPickup({ kind: 'emblem', x: fork.x + 120, y: 26, parachuting: true });
+        this._spawnPickup({ kind: 'weapon', weapon: 'L', x: fork.x + 220, y: 26, parachuting: true });
+        this._spawnPickup({ kind: 'treasure', item: 'bear', x: fork.x + 170, y: 26, parachuting: true });
+      } else {
+        this.addScore(1500, this.player.x, this.player.y - 52, 'ROUTE B 強攻 +1500!');
+        this.showBanner('ROUTE B SELECTED!!', '正面重裝突破路線！空投彈藥箱與戰車油桶！', 1.8, '#ff9c38');
+        this._spawnPickup({ kind: 'ammo', x: fork.x + 140, y: 26, parachuting: true });
+        this._spawnPickup({ kind: 'gas', x: fork.x + 210, y: 26, parachuting: true });
+      }
+      this.audio.sfx('secret_open');
+      this._emitHud();
+    }
+  }
+
+  // FAMOUS METAL SLUG VILLAGE CHICKEN LIFE-CYCLE (HEN -> EGG -> CHICK -> GOLDEN HEN -> GOLDEN EGG!)
+  _updateChickens(dt) {
+    for (const ch of this.chickens) {
+      if (!ch.alive) continue;
+      ch.age += dt;
+      if (ch.stage === 'egg') {
+        if (ch.age >= 4.5) {
+          ch.stage = 'chick';
+          ch.age = 0;
+          ch.vx = 24;
+          this.audio.sfx('cluck');
+          this._spawnSparks(ch.x, ch.y - 8, '#fff6a4', 6);
+          this.addPopup(ch.x, ch.y - 22, 'PEEP!', '#ffe858');
+        }
+      } else if (ch.stage === 'chick') {
+        ch.x += ch.vx * dt;
+        if (Math.random() < dt * 0.8) { ch.vx = -ch.vx; ch.facing = Math.sign(ch.vx || 1); }
+        if (ch.age >= 5.5) {
+          ch.stage = 'golden_hen';
+          ch.age = 0;
+          this.audio.sfx('cluck');
+          this._spawnSparks(ch.x, ch.y - 12, '#ffe852', 10);
+          this.addPopup(ch.x, ch.y - 26, 'GOLDEN HEN!!', '#ffe852');
+        }
+      } else {
+        ch.x += ch.vx * dt;
+        if (Math.random() < dt * 0.7) { ch.vx = -ch.vx; ch.facing = Math.sign(ch.vx || 1); }
+        if (ch.stage === 'hen' && !ch.laidEgg && ch.age >= 5.5) {
+          ch.laidEgg = true;
+          this.audio.sfx('cluck');
+          this.chickens.push({
+            id: `egg_${Math.random()}`,
+            x: ch.x - ch.facing * 10,
+            y: GROUND_Y,
+            vx: 0,
+            facing: 1,
+            stage: 'egg',
+            age: 0,
+            laidEgg: false,
+            seed: Math.random() * 6,
+            alive: true,
+          });
+          this.addPopup(ch.x, ch.y - 24, 'CLUCK!', '#ffffff');
+        } else if (ch.stage === 'golden_hen' && !ch.laidEgg && ch.age >= 4.0) {
+          ch.laidEgg = true;
+          this.audio.sfx('secret_open');
+          this._spawnPickup({ kind: 'golden_egg', x: ch.x, y: GROUND_Y - 10, vx: 0, vy: -140 });
+          this.addPopup(ch.x, ch.y - 28, 'GOLDEN EGG!!', '#ffe852');
+        }
+      }
+    }
+    this.chickens = this.chickens.filter((c) => c.alive);
+  }
+
   _spawnEnemy(spec) {
     const isVeh = ['sarubia', 'dicokka', 'guntruck', 'rshobu'].includes(spec.kind);
     const stats = {
@@ -1498,7 +1641,10 @@ export class MetalSlugGame {
       crouchTimer: 0,
       hitFlash: 0,
       relaxing: !!spec.relaxing,
+      idleRoutine: spec.relaxing ? (['roast', 'newspaper', 'sleep', 'binoculars'][Math.floor(Math.random() * 4)]) : null,
       scoutPose: !!spec.relaxing && Math.random() < 0.58,
+      surrendering: false,
+      fleeing: false,
       panicBubble: !isVeh && Math.random() < 0.45,
       alertTimer: spec.relaxing ? 0 : 0.65,
       alertJump: (isVeh || spec.relaxing) ? 0 : 0.22,
@@ -1561,17 +1707,46 @@ export class MetalSlugGame {
         }
         continue;
       }
-      // Idle campfire lounging soldiers stay relaxed until hero enters sightline!
+      // Idle campfire/newspaper/sleeping soldiers stay relaxed until hero enters sightline!
       if (e.relaxing) {
         if (dist < 235 || e.hp < e.maxHp) {
           e.relaxing = false;
           e.alertTimer = 0.72;
           e.alertJump = 0.24;
           e.facing = dx >= 0 ? 1 : -1;
+          if (e.idleRoutine === 'newspaper') {
+            // Startled rebel throws his newspaper flying into the air!!
+            for (let pi = 0; pi < 2; pi++) {
+              this.debris.push({
+                kind: 'paper', x: e.x, y: e.y - 28,
+                vx: (Math.random() - 0.5) * 65, vy: -(95 + Math.random() * 45),
+                w: 10, h: 7, rot: Math.random(), vrot: (Math.random() - 0.5) * 8,
+                bounces: 0, life: 1.5,
+              });
+            }
+          }
         } else {
           e.vx = 0;
           continue;
         }
+      }
+      // Comedic Rebel Reaction to Player Riding Metal Slug Tank: Surrender with White Flag OR Sprint Away Screaming!
+      if (!e.isVehicle && e.kind === 'rifleman' && !e.surrendering && !e.fleeing && this.player.inTank && dist < 165 && Math.random() < dt * 0.48) {
+        if (Math.random() < 0.45) { e.surrendering = true; e.vx = 0; }
+        else { e.fleeing = true; }
+      }
+      if (e.surrendering) {
+        e.vx = 0;
+        e.facing = dx >= 0 ? 1 : -1;
+        continue;
+      }
+      if (e.fleeing) {
+        e.facing = dx >= 0 ? -1 : 1;
+        e.vx = e.facing * 126;
+        e.x += e.vx * dt;
+        e.walkPhase += Math.abs(e.vx) * dt * 0.16;
+        if (Math.abs(e.x - this.player.x) > WORLD_W) e.alive = false;
+        continue;
       }
       if (e.kind !== 'rshobu' && e.flipTimer <= 0) e.facing = dx >= 0 ? 1 : -1;
 
@@ -2449,6 +2624,25 @@ export class MetalSlugGame {
       }
       if (b.life <= 0) continue;
 
+      // Crossfire hitting a village chicken poofs feathers into a roast drumstick!
+      for (const ch of this.chickens) {
+        if (ch.alive && ch.stage !== 'egg' && Math.abs(b.x - ch.x) < 12 && b.y > ch.y - 20 && b.y < ch.y + 2) {
+          ch.alive = false;
+          this.audio.sfx('cluck');
+          for (let fi = 0; fi < 5; fi++) {
+            this.debris.push({
+              kind: 'feather', x: ch.x, y: ch.y - 10,
+              vx: (Math.random() - 0.5) * 90, vy: -(70 + Math.random() * 65),
+              w: 6, h: 3, rot: Math.random(), vrot: (Math.random() - 0.5) * 10,
+              bounces: 0, life: 1.2,
+            });
+          }
+          this._spawnPickup({ kind: ch.stage === 'golden_hen' ? 'golden_egg' : 'meat', x: ch.x, y: ch.y - 10, vy: -140 });
+          if (!b.pierce) { b.life = 0; break; }
+        }
+      }
+      if (b.life <= 0) continue;
+
       // Hit tied P.O.W. ropes!
       for (const pw of this.pows) {
         if (pw.alive && pw.state === 'tied' && Math.abs(b.x - pw.x) < 14 && b.y > pw.y - 38 && b.y < pw.y) {
@@ -2716,25 +2910,34 @@ export class MetalSlugGame {
           : 'enemy_rifle';
         const isLaser = srcKind === 'L';
         const isFlame = srcKind === 'F';
-        const power = (explosive || srcKind === 'S' || srcKind === 'crush' || srcKind === 'vulcan_punch') ? 1.45 : 1.0;
+        const isCrush = srcKind === 'crush';
+        const power = (explosive || srcKind === 'S' || isCrush || srcKind === 'vulcan_punch') ? 1.45 : 1.0;
+        if (isCrush) this.audio.sfx('squish');
         this.corpses.push({
           spriteKey: spKey,
           burning: isFlame,
           burningRunTimer: isFlame ? 1.05 : 0,
           runDir: dir || 1,
           skeleton: isLaser,
+          pancake: isCrush,
           bowled: false,
           x: e.x,
-          y: isLaser ? e.y : e.y - 4,
-          vx: isLaser ? 0 : (dir || 1) * (88 + Math.random() * 55) * power,
-          vy: isLaser ? 0 : -(135 + Math.random() * 65) * power,
+          y: (isLaser || isCrush) ? GROUND_Y : e.y - 4,
+          vx: (isLaser || isCrush) ? 0 : (dir || 1) * (88 + Math.random() * 55) * power,
+          vy: (isLaser || isCrush) ? 0 : -(135 + Math.random() * 65) * power,
           rot: 0,
-          vrot: isLaser ? 0 : (dir || 1) * (8 + Math.random() * 5),
+          vrot: (isLaser || isCrush) ? 0 : (dir || 1) * (8 + Math.random() * 5),
           facing: e.facing,
           bounces: 1,
-          life: isLaser ? 0.46 : (isFlame ? 1.55 : 0.85),
-          maxLife: isLaser ? 0.46 : (isFlame ? 1.55 : 0.85),
+          life: isLaser ? 0.46 : (isCrush ? 1.35 : (isFlame ? 1.55 : 0.85)),
+          maxLife: isLaser ? 0.46 : (isCrush ? 1.35 : (isFlame ? 1.55 : 0.85)),
         });
+        // MS4 Metalish Fever: every kill drops a shimmering Bronze -> Silver -> Gold Medal!
+        if (this.metalishTimer > 0) {
+          this.metalishMedals++;
+          const tier = this.metalishMedals >= 8 ? 'gold' : (this.metalishMedals >= 4 ? 'silver' : 'bronze');
+          this._spawnPickup({ kind: 'medal', tier, x: e.x, y: e.y - 16, vy: -170 });
+        }
         // Pop spinning olive military steel helmet off uniformed rebels on heavy/explosive/melee KOs!
         if (['rifleman', 'shield', 'bazooka', 'commando', 'officer'].includes(e.kind) && (explosive || ['S', 'knife', 'vulcan_punch', 'backbreaker', 'crush', 'barrel'].includes(srcKind) || Math.random() < 0.38)) {
           this.debris.push({
@@ -2826,6 +3029,7 @@ export class MetalSlugGame {
       b.hp = 0;
       b.alive = false;
       this.bossDeathSeq = 2.4;
+      if (this.player) this.player.celebrating = true;
       this.eBullets = [];
       this.enemies.forEach((e) => { if (e.alive) this._damageEnemy(e, 999, 1, true); });
       this._spawnDebris(b.x, b.y - 54, 'metal', 18);
@@ -3083,8 +3287,17 @@ export class MetalSlugGame {
           const t = TREASURES[it.item];
           this.addScore(t.pts, it.x, it.y - 24, t.lbl);
           this.audio.sfx('coin');
+        } else if (it.kind === 'emblem') {
+          this.metalishTimer = 12.0;
+          this.audio.sfx('metalish');
+          this.addScore(2000, it.x, it.y - 26, 'METALISH FEVER!!');
+          this.showBanner('METALISH SYSTEM!!', 'MS4 徽章狂潮啟動 12 秒！擊殺敵兵瘋狂掉落軍功勳章！', 1.8, '#ffe048');
+        } else if (it.kind === 'golden_egg') {
+          this.addScore(5000, it.x, it.y - 26, 'GOLDEN EGG +5000!!');
+          this.audio.sfx('secret_open');
         } else if (it.kind === 'medal') {
-          this.addScore(1000, it.x, it.y - 24, 'MEDAL +1000');
+          const pts = it.tier === 'gold' ? 2000 : (it.tier === 'silver' ? 1500 : 1000);
+          this.addScore(pts, it.x, it.y - 24, `MEDAL +${pts}`);
           this.audio.sfx('coin');
         } else {
           this.addScore(1000, it.x, it.y - 24, '+1000');
@@ -3097,15 +3310,17 @@ export class MetalSlugGame {
   }
 
   _completeMission() {
+    if (this.player) this.player.celebrating = true;
     const powBonus = this.missionPows * 10000;
+    const metalishBonus = this.metalishMedals * 1500;
     const noMissBonus = this.missionDeaths === 0 ? 30000 : 0;
     const tankBonus = (this.player.inTank && this.tank?.alive) ? 20000 : 0;
-    this.addScore(powBonus + noMissBonus + tankBonus);
+    this.addScore(powBonus + metalishBonus + noMissBonus + tankBonus);
     this.audio.playTrack('victory');
     const isFinal = this.missionIdx >= MISSIONS.length - 1;
     this.state = isFinal ? 'all_clear' : 'mission_clear';
     this.audio.announce(isFinal ? 'Mission all over!' : `Mission ${this.mission.id} complete!`);
-    const rankScore = (this.missionDeaths === 0 ? 2 : 0) + (this.missionPows >= 5 ? 2 : (this.missionPows >= 3 ? 1 : 0)) + (tankBonus > 0 ? 1 : 0);
+    const rankScore = (this.missionDeaths === 0 ? 2 : 0) + (this.missionPows >= 5 ? 2 : (this.missionPows >= 3 ? 1 : 0)) + (tankBonus > 0 ? 1 : 0) + (this.metalishMedals >= 3 ? 1 : 0);
     const rank = rankScore >= 4 ? 'S' : (rankScore >= 2 ? 'A' : (rankScore >= 1 ? 'B' : 'C'));
     const summary = {
       mission: this.mission,
@@ -3113,6 +3328,9 @@ export class MetalSlugGame {
       totalPows: this.totalPowsRescued,
       powNames: [...this.rescuedPowNames],
       powBonus,
+      metalishMedals: this.metalishMedals,
+      metalishBonus,
+      routeTaken: this.routeTaken,
       noMissBonus,
       tankBonus,
       rank,
@@ -3188,16 +3406,19 @@ export class MetalSlugGame {
   }
 
   _spawnDust(x, y, count = 3) {
-    const col = this.mission?.id === 3 ? 'rgba(235, 248, 255, 0.72)'
-      : (this.mission?.id === 2 ? 'rgba(236, 192, 134, 0.65)' : 'rgba(182, 158, 122, 0.62)');
+    // Sparkling cyan-white water puddle splashes on Jungle River / Canal / Flooded Street!
+    const inWater = (this.mission?.waterZones || []).some(([a, b]) => x >= a && x <= b);
+    const col = inWater ? 'rgba(148, 240, 255, 0.84)'
+      : (this.mission?.id === 3 ? 'rgba(235, 248, 255, 0.72)'
+        : (this.mission?.id === 2 ? 'rgba(236, 192, 134, 0.65)' : 'rgba(182, 158, 122, 0.62)'));
     for (let i = 0; i < count; i++) {
       this.particles.push({
         x: x + (Math.random() - 0.5) * 10,
         y: y - Math.random() * 2,
-        vx: (Math.random() - 0.5) * 44,
-        vy: -12 - Math.random() * 24,
-        size: 3 + Math.random() * 2.5,
-        color: col,
+        vx: (Math.random() - 0.5) * (inWater ? 64 : 44),
+        vy: -(inWater ? (28 + Math.random() * 34) : (12 + Math.random() * 24)),
+        size: inWater ? (2.2 + Math.random() * 2) : (3 + Math.random() * 2.5),
+        color: inWater && i % 2 === 0 ? '#ffffff' : col,
         life: 0.24 + Math.random() * 0.16,
         maxLife: 0.4,
       });
@@ -3237,7 +3458,7 @@ export class MetalSlugGame {
 
     for (const c of this.corpses) {
       c.life -= dt;
-      if (c.skeleton) continue;
+      if (c.skeleton || c.pancake) continue;
       if (c.burningRunTimer > 0) {
         // [F] Flame-Shot panic running rebel sprinting wildly left & right in flames!
         c.burningRunTimer -= dt;
@@ -3301,6 +3522,15 @@ export class MetalSlugGame {
 
     for (const d of this.debris) {
       d.life -= dt;
+      if (d.kind === 'paper' || d.kind === 'feather') {
+        // Gentle fluttering paper / feather drift!
+        d.vy = Math.min(28, d.vy + 110 * dt);
+        d.x += (d.vx + Math.sin(this.time * 9 + d.y * 0.1) * 28) * dt;
+        d.y += d.vy * dt;
+        d.rot += d.vrot * 0.4 * dt;
+        if (d.y >= GROUND_Y) { d.y = GROUND_Y; d.vy = 0; d.vx = 0; d.vrot = 0; }
+        continue;
+      }
       d.vy += GRAVITY * 0.88 * dt;
       const prevDx = d.x, prevDy = d.y;
       d.x += d.vx * dt;
@@ -3423,6 +3653,12 @@ export class MetalSlugGame {
       rushGauge: this.rushGauge,
       zoneName: this._getActiveZone()?.name || '',
       inChase: !!(this.pursuer && this.pursuer.alive),
+      hurryUp: this.missionTimer <= 15 && this.missionTimer > 0,
+      lowAmmo: !!(p && p.weapon !== 'pistol' && p.ammo !== Infinity && p.ammo <= (['H', 'L'].includes(p.weapon) ? 25 : 6)),
+      metalishTimer: this.metalishTimer,
+      metalishMedals: this.metalishMedals,
+      routeTaken: this.routeTaken,
+      difficulty: this.difficulty,
       zone2Progress: this.mission?.zones?.[1] ? (this.mission.zones[1].startX / Math.max(1, this.mission.bossX)) : 0.42,
       progress: this.mission ? Math.max(0, Math.min(1, (p?.x || 0) / Math.max(1, this.mission.bossX))) : 0,
       tankProgress: this.mission ? (this.mission.tankSpawnX / Math.max(1, this.mission.bossX)) : 0.45,
@@ -3492,8 +3728,10 @@ export class MetalSlugGame {
     // 3. Destructible 16-Bit NeoGeo Props
     for (const pr of this.props) if (pr.alive) drawProp(ctx, pr, this.time);
 
-    // 4. Detached Collapsing Parachutes, P.O.W.s, Hyakutaro Ally, Wandering Rumi Aikawa & 15 Iconic Pickups!
+    // 4. Detached Collapsing Parachutes, Route Fork Signpost, Village Chickens, P.O.W.s, Hyakutaro, Rumi & 15 Pickups!
     for (const ch of this.chutes) drawCollapsedChute(ctx, ch, this.time);
+    if (this.routeFork && !this.routeFork.chosen) drawRouteFork(ctx, this.routeFork, this.time);
+    for (const chk of this.chickens) if (chk.alive) drawChicken(ctx, chk, this.time);
     for (const pw of this.pows) if (pw.alive) drawPOW(ctx, pw, this.time);
     if (this.ally) drawHyakutaro(ctx, this.ally, this.time);
     if (this.rumi && this.rumi.alive) drawRumi(ctx, this.rumi, this.time);

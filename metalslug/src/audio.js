@@ -280,6 +280,25 @@ export class MetalSlugAudio {
         this.playTone(440, 0.06, 'square', 0.16, 0, 660);
         this.playTone(660, 0.08, 'square', 0.16, 0.055, 880);
         break;
+      case 'hurry_up': // Classic urgent NeoGeo HURRY UP arcade warning beep!
+        this.playTone(980, 0.08, 'square', 0.22, 0);
+        this.playTone(740, 0.08, 'square', 0.22, 0.09);
+        this.playTone(980, 0.12, 'square', 0.24, 0.18);
+        break;
+      case 'metalish': // MS4 Metalish Golden Emblem fever fanfare!
+        this.playTone(659, 0.07, 'square', 0.22, 0);
+        this.playTone(880, 0.07, 'square', 0.22, 0.06);
+        this.playTone(1174, 0.08, 'square', 0.24, 0.12);
+        this.playTone(1568, 0.16, 'square', 0.26, 0.18);
+        break;
+      case 'squish': // Comical NeoGeo cartoon tank-crush pancake squish!
+        this.playNoise(0.11, 900, 'bandpass', 0.34);
+        this.playTone(280, 0.1, 'sawtooth', 0.2, 0, 72);
+        break;
+      case 'cluck': // Cute village chicken cluck / egg pop!
+        this.playTone(720, 0.045, 'triangle', 0.16, 0, 1080);
+        this.playTone(540, 0.05, 'triangle', 0.14, 0.05, 820);
+        break;
       case 'enemy_ko':
         this.playTone(380, 0.14, 'sawtooth', 0.18, 0, 120);
         break;
