@@ -536,9 +536,11 @@ export function stageRuleFor(ante) { return STAGE_RULES[ante] || null; }
 
 // ===== Tower encounters: one story event when you reach a new floor (from floor 2) =====
 // Each choice: label, optional cost ($), optional need ('cons' free consumable slot, 'joker' free
-// Joker slot, 'anyJoker', 'plainJoker', 'anyCons', 'bossSwap', 'voucher', 'voucherSwap'), and ops
+// Joker slot, 'anyJoker', 'plainJoker', 'anyCons', 'bossSwap', 'voucher', 'voucherSwap', 'stone' a Stone
+// card in the deck), and ops
 // the engine carries out in order. An event may also say which floors it turns up on (min / max),
 // how often (w, 1 by default) and when it makes sense at all (when(run)).
+// build: the play style an encounter belongs to — a run that is on that build meets it more often.
 // Every event keeps one choice that is free and always possible.
 const TWIN_BOX = [
   [1, '一把零錢。', [['money', 6]]],
@@ -645,7 +647,7 @@ export const EVENTS = [
       { label: '整疊泡進去', cost: 6, hint: '隨機 8 張牌變成你牌組裡最多的花色', ops: [['suit', 8, 'most']] },
       { label: '怕髒', hint: '什麼都不做', ops: [] },
     ] },
-  { id: 'medusa_mirror', name: '蛇髮的鏡子', who: '鏡子裡的女人',
+  { id: 'medusa_mirror', name: '蛇髮的鏡子', who: '鏡子裡的女人', build: 'stone',
     text: '走廊盡頭掛著一面蓋了布的鏡子。布滑下來一角，裡頭有人輕聲說：「讓我看一眼你的牌就好。」',
     choices: [
       { label: '舉起兩張牌', hint: '隨機 2 張牌變成石頭牌', ops: [['enhanceRandom', 2, ['stone']]] },
@@ -982,6 +984,63 @@ export const EVENTS = [
       { label: '等維修', hint: '賭場賠你 2 次免費重擲商店', ops: [['freeRerolls', 2]] },
       { label: '爬通風管', hint: '撿到 $6，但下一個盲注目標 +10%', ops: [['money', 6], ['targetMod', 'next', 1.1]] },
       { label: '撬開天花板', hint: '一半機率找到 1 張幻靈牌，一半機率摔下來（失去 $4）', ops: [['chance', 0.5, '通風管裡塞著一張牌。', [['consumable', 'spectral', 1]], '你摔回了電梯裡。', [['loseMoney', 4]]]] },
+    ] },
+  // ----- Stone build -----
+  { id: 'quarry', name: '地下採石場', who: '滿身石灰的工頭', build: 'stone',
+    text: '地下二樓不知道什麼時候被挖成了採石場。工頭拍了拍一塊剛切下來的石板：「論塊賣，不挑不退。搬得動就是你的。」',
+    choices: [
+      { label: '搬三塊', cost: 3, hint: '牌組加入 3 張石頭牌', ops: [['addRandomCards', 3, 'stone']] },
+      { label: '包一車', cost: 6, hint: '牌組加入 6 張石頭牌', ops: [['addRandomCards', 6, 'stone']] },
+      { label: '幫他搬一趟', hint: '賺 $3 工錢', ops: [['money', 3]] },
+    ] },
+  { id: 'jade_gamble', name: '賭石攤', who: '拿手電筒的攤主', build: 'stone',
+    text: '攤上擺著一排灰撲撲的原石，攤主拿手電筒貼著石皮照：「一刀窮，一刀富。切開之前，神仙也不知道裡面是什麼。」',
+    choices: [
+      { label: '切一刀', cost: 5, hint: '可能切出翡翠（$16）、一張帶版本的石頭牌，或者就只是一張石頭牌', ops: [['oneOf', [[1, '滿綠！攤主的臉也綠了。', [['money', 16]]], [1, '石心裡嵌著一層會發光的東西。', [['addRandomCards', 1, 'stoneEd']]], [1, '裡外都是石頭。', [['addRandomCards', 1, 'stone']]]]]] },
+      { label: '買兩塊不切', cost: 2, hint: '牌組加入 2 張石頭牌', ops: [['addRandomCards', 2, 'stone']] },
+      { label: '只看不賭', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'sculptor', name: '石雕師', who: '滿頭石粉的雕刻師', build: 'stone', when: (run) => run.deck.filter((c) => c.enh === 'stone').length >= 2,
+    text: '雕刻師盯著你牌組裡的石頭牌，眼睛都亮了：「好料子。石頭裡本來就有東西，我只是把多的敲掉。」',
+    choices: [
+      { label: '細雕', cost: 5, need: 'stone', hint: '最多 2 張石頭牌獲得閃卡／全息／多彩', ops: [['stoneEdition', 2]] },
+      { label: '蓋上紅印', cost: 6, need: 'stone', hint: '最多 2 張石頭牌蓋上紅蠟封（計分時再觸發一次）', ops: [['stoneSeal', 2, 'red']] },
+      { label: '捨不得動刀', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'fossil_hunter', name: '化石獵人', who: '背著地質錘的女人', build: 'stone',
+    text: '她把背包倒在桌上，滾出來的全是石頭，還有幾張被壓得扁扁的小丑牌。「挖石頭順便挖到的。你要石頭，還是要它們？」',
+    choices: [
+      { label: '買一張小丑牌', cost: 7, need: 'joker', hint: '獲得 1 張隨機的石頭流小丑牌', ops: [['jokerBuild', 'stone']] },
+      { label: '拿石頭', hint: '隨機 3 張牌變成石頭牌', ops: [['enhanceRandom', 3, ['stone']]] },
+      { label: '都不要', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'stone_lions', name: '後門的石獅子', who: '一對石獅子', build: 'stone',
+    text: '賭場後門蹲著一對石獅子，一隻嘴裡含著球，一隻腳下踩著錢。牌子上寫：「摸嘴發財，摸頭添福，兩隻都摸看運氣。」',
+    choices: [
+      { label: '摸嘴', hint: '牌組裡每有 1 張石頭牌獲得 $1（最多 $12）', ops: [['moneyPerStone', 1, 12]] },
+      { label: '摸頭', cost: 4, need: 'stone', hint: '所有石頭牌永久 +15 籌碼', ops: [['stoneChips', 15]] },
+      { label: '兩隻都摸', hint: '一半機率獲得 $6，一半機率隨機 2 張牌變成石頭牌', ops: [['chance', 0.5, '含球的那隻好像笑了一下。', [['money', 6]], '踩錢的那隻瞪了你一眼。', [['enhanceRandom', 2, ['stone']]]]] },
+    ] },
+  { id: 'touchstone', name: '煉金術士的試金石', who: '袖口燒焦的煉金術士', build: 'stone',
+    text: '「點石成金是真的，」他把一塊黑色的石頭推過來，「只是沒人告訴你，金子也可以點回石頭，而且那個方向比較便宜。」',
+    choices: [
+      { label: '點石成金', cost: 5, need: 'stone', hint: '最多 3 張石頭牌變成黃金牌', ops: [['stonesTo', 3, 'gold']] },
+      { label: '點金成石', hint: '隨機 3 張牌變成石頭牌，獲得 $5', ops: [['enhanceRandom', 3, ['stone']], ['money', 5]] },
+      { label: '不信這套', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'rockslide', name: '落石', who: '塌了一半的樓梯間', build: 'stone',
+    text: '樓梯間的天花板塌了一塊，碎石把路堵了一半。保全在對講機裡喊：「先生小姐，那個不要撿——」',
+    choices: [
+      { label: '撿回去', hint: '牌組加入 4 張石頭牌', ops: [['addRandomCards', 4, 'stone']] },
+      { label: '搬開找路', hint: '一半機率在石頭下找到 $8，一半機率砸到腳（下一個盲注目標 +10%）', ops: [['chance', 0.5, '石頭底下壓著一個皮夾。', [['money', 8]], '你抱著腳跳了半層樓。', [['targetMod', 'next', 1.1]]]] },
+      { label: '繞遠路', hint: '什麼都不做', ops: [] },
+    ] },
+  { id: 'stone_soup', name: '石頭湯', who: '攪著大鍋的流浪漢', build: 'stone',
+    text: '流浪漢在逃生梯口架了一口鍋，鍋裡只有水。「石頭湯。就差一顆好石頭，再加一點點料，就是人間美味。」',
+    choices: [
+      { label: '丟一顆石頭進去', need: 'stone', hint: '移除 1 張石頭牌，最常打出的牌型 +2 級', ops: [['removeStones', 1, 0, true], ['levelMost', 2]] },
+      { label: '出錢買料', cost: 3, hint: '這一關的手牌上限 +1', ops: [['floor', 'handSize', 1]] },
+      { label: '只聞香', hint: '什麼都不做', ops: [] },
     ] },
 ];
 export const EVENT_MAP = Object.fromEntries(EVENTS.map((e) => [e.id, e]));

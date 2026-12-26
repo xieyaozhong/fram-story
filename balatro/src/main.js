@@ -193,7 +193,7 @@ function maybeShowEvent() {
   if (!e) { run.pendingEvent = null; run.save(); return; }
   audio.play('story');
   showStory({
-    kind: 'event', accent: '#7dd3fc', kicker: `塔內奇遇　${chapterLabel(run.ante)}${run.pendingEvent.fresh ? '　✦ 初次遇見' : ''}`, title: e.name, sub: e.who, lines: [e.text],
+    kind: 'event', accent: '#7dd3fc', kicker: `塔內奇遇　${chapterLabel(run.ante)}${e.build ? `　◆ ${BUILD_MAP[e.build].name}` : ''}${run.pendingEvent.fresh ? '　✦ 初次遇見' : ''}`, title: e.name, sub: e.who, lines: [e.text],
     choices: run.eventChoices(),
     onChoice: (i) => {
       const res = run.resolveEvent(i);
@@ -1799,18 +1799,19 @@ function openChaptersModal() {
     eh.textContent = `塔內奇遇（已遇見 ${met.length} / ${EVENTS.length}）`;
     body.appendChild(eh);
     const note = document.createElement('div'); note.className = 'ch-foot ev-note';
-    note.textContent = '同一局不會重複遇到；每一局會先輪到你最久沒遇見的那些。點一下名字可以重看內容。';
+    note.textContent = '同一局不會重複遇到；每一局會先輪到你最久沒遇見的那些。點一下名字可以重看內容。標 ◆ 的是流派奇遇：牌組走上那個流派之後，會更常遇到。';
     body.appendChild(note);
     const grid = document.createElement('div'); grid.className = 'ev-grid';
     for (const e of EVENTS) {
       const known = e.id in seen;
       const chip = document.createElement(known ? 'button' : 'div');
       chip.className = 'ev-chip' + (known ? '' : ' locked');
-      chip.textContent = known ? e.name : '？？？';
+      chip.textContent = (e.build ? '◆ ' : '') + (known ? e.name : '？？？');
+      if (e.build) chip.classList.add('build');
       if (known) {
         chip.type = 'button';
         const html = `<i>${e.text}</i><br/>${e.choices.map((c) => `<br/>▸ <b>${c.label}</b>${c.cost ? `（$${c.cost}）` : ''}：${c.hint}`).join('')}`;
-        chip.addEventListener('mouseenter', (ev) => showTip(ev, e.name, html, e.who, '#0e7490'));
+        chip.addEventListener('mouseenter', (ev) => showTip(ev, e.name, html, e.build ? `${BUILD_MAP[e.build].name}・${e.who}` : e.who, e.build ? BUILD_MAP[e.build].color : '#0e7490'));
         chip.addEventListener('mouseleave', hideTip);
       }
       grid.appendChild(chip);

@@ -1070,6 +1070,8 @@ button.coll-item:is(:hover, :focus-visible) { outline: 2px solid var(--gold); }
   background: rgba(14, 116, 144, 0.35); border: 1.5px solid rgba(125, 211, 252, 0.55); border-radius: 999px; padding: 4px 11px;
 }
 .ev-chip.locked { color: #64748b; background: rgba(51, 65, 85, 0.3); border-color: rgba(100, 116, 139, 0.35); cursor: default; letter-spacing: 1px; }
+.ev-chip.build { border-color: #a8a29e; }
+.ev-chip.build.locked { border-color: rgba(168, 162, 158, 0.45); }
 @media (hover: hover) { button.ev-chip:hover { background: rgba(14, 116, 144, 0.6); } }
 
 .boss-codex-art { position: relative; width: 104px; margin-bottom: 4px; }

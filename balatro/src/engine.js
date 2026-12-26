@@ -6,7 +6,7 @@ import {
   BOSS_BLINDS, SKIP_TAGS, JOKERS, JOKER_MAP, PLANETS, PLANET_MAP,
   TAROTS, TAROT_MAP, VOUCHERS, VOUCHER_MAP, PACKS, PACK_MAP,
   ENHANCEMENTS, EDITIONS, SEALS, SUIT_INFO, SPECTRALS, SPECTRAL_MAP,
-  RANDOM_ENHANCEMENTS, RANDOM_EDITIONS, RANK_LABEL, STAGE_RULES, EVENTS, EVENT_MAP, EVENT_TAGS, BOSS_CALL_HANDS, BOSS_PROPHECY_HANDS, RARITY_INFO,
+  RANDOM_ENHANCEMENTS, RANDOM_EDITIONS, RANK_LABEL, STAGE_RULES, EVENTS, EVENT_MAP, EVENT_TAGS, BUILD_MAP, BOSS_CALL_HANDS, BOSS_PROPHECY_HANDS, RARITY_INFO,
 } from './data.js';
 import { evaluateHand, cardHasSuit, isFaceCard, isStone } from './poker.js';
 
@@ -2766,10 +2766,14 @@ export class BalatroRun {
     const meta = loadMeta();
     const never = pool.filter((e) => !(e.id in meta.eventsSeen));
     const order = [...pool].sort((a, b) => meta.eventsSeen[a.id] - meta.eventsSeen[b.id]);
-    const draw = never.length ? never : order.slice(0, Math.max(Math.min(4, order.length), Math.ceil(order.length / 2)));
-    let r = Math.random() * draw.reduce((t, e) => t + (e.w || 1), 0);
+    const queue = never.length ? never : order.slice(0, Math.max(Math.min(4, order.length), Math.ceil(order.length / 2)));
+    // A run that is on a build meets that build's encounters more often: they skip the queue and weigh double
+    const mine = pool.filter((e) => e.build && this._onBuild(e.build));
+    const draw = [...new Set([...queue, ...mine])];
+    const weight = (e) => (e.w || 1) * (mine.includes(e) ? 2 : 1);
+    let r = Math.random() * draw.reduce((t, e) => t + weight(e), 0);
     let e = draw[draw.length - 1];
-    for (const c of draw) { r -= c.w || 1; if (r < 0) { e = c; break; } }
+    for (const c of draw) { r -= weight(c); if (r < 0) { e = c; break; } }
     this.seenEvents.push(e.id);
     this.pendingEvent = { id: e.id, fresh: !(e.id in meta.eventsSeen) };
     if (!this.testMode) {
@@ -2777,6 +2781,15 @@ export class BalatroRun {
       meta.eventsSeen[e.id] = meta.eventClock;
       saveMeta(meta);
     }
+  }
+
+  // Is this run being built around that play style? One of its core Jokers is enough;
+  // for the Stone build a few Stone cards in the deck count too.
+  _onBuild(id) {
+    const b = BUILD_MAP[id];
+    if (!b) return false;
+    if (this.jokers.some((j) => b.core.includes(j.id))) return true;
+    return id === 'stone' && this.deck.filter(isStone).length >= 3;
   }
 
   // What an encounter left hanging over this floor, for the sidebar: [{ name, desc, good }]
@@ -2827,6 +2840,7 @@ export class BalatroRun {
       else if (c.need === 'voucher' && VOUCHERS.every((v) => this.vouchers.includes(v.id))) why = '優惠券都拿過了';
       else if (c.need === 'voucherSwap' && (!this.shopVoucher || this.shopVoucher.bought || VOUCHERS.filter((v) => !this.vouchers.includes(v.id)).length < 2)) why = '沒有別張可以換';
       else if (c.need === 'bossSwap' && this._bossSwapPool().length === 0) why = '這一關的 Boss 換不了';
+      else if (c.need === 'stone' && !this.deck.some(isStone)) why = '牌組裡沒有石頭牌';
       return { ...c, ok: !why, why };
     });
   }
@@ -2983,11 +2997,58 @@ export class BalatroRun {
       }
       case 'addRandomCards': {
         const names = [];
+        const stone = b === 'stone' || b === 'stoneEd';
         for (let i = 0; i < a; i++) {
-          const x = this._addCardToDeck(pick(RANKS), pick(SUITS), b === 'enh' ? pick(RANDOM_ENHANCEMENTS) : null, b === 'ed' ? pick(RANDOM_EDITIONS) : null);
-          names.push(cardName(x) + (x.enh ? `（${ENHANCEMENTS[x.enh].name}）` : x.ed ? `（${EDITIONS[x.ed].name}）` : ''));
+          const x = this._addCardToDeck(pick(RANKS), pick(SUITS), stone ? 'stone' : b === 'enh' ? pick(RANDOM_ENHANCEMENTS) : null, b === 'ed' || b === 'stoneEd' ? pick(RANDOM_EDITIONS) : null);
+          names.push(stone ? (x.ed ? EDITIONS[x.ed].name : '') : cardName(x) + (x.enh ? `（${ENHANCEMENTS[x.enh].name}）` : x.ed ? `（${EDITIONS[x.ed].name}）` : ''));
         }
-        out.push(`牌組加入 ${names.join('、')}`);
+        out.push(stone ? `牌組加入 ${a} 張石頭牌${names.some(Boolean) ? `（${names.filter(Boolean).join('、')}）` : ''}` : `牌組加入 ${names.join('、')}`);
+        break;
+      }
+      // ----- Stone cards -----
+      case 'stoneEdition': { // up to a Stone cards with no edition get one (b, or a random one)
+        const got = sample(this.deck.filter((x) => isStone(x) && !x.ed), a);
+        for (const x of got) x.ed = b || pick(RANDOM_EDITIONS);
+        out.push(got.length ? `${got.length} 張石頭牌雕出了${got.map((x) => EDITIONS[x.ed].name).join('、')}` : '沒有石頭牌可以雕。');
+        break;
+      }
+      case 'stoneSeal': {
+        const got = sample(this.deck.filter((x) => isStone(x) && !x.seal), a);
+        for (const x of got) x.seal = b;
+        out.push(got.length ? `${got.length} 張石頭牌蓋上${SEALS[b].name}` : '沒有石頭牌可以蓋。');
+        break;
+      }
+      case 'stonesTo': { // up to a Stone cards become enhancement b: the card underneath shows again
+        const got = sample(this.deck.filter(isStone), a);
+        for (const x of got) x.enh = b;
+        out.push(got.length ? `${got.length} 張石頭牌變成${ENHANCEMENTS[b].name}：${got.map(cardName).join('、')}` : '沒有石頭牌可以點。');
+        break;
+      }
+      case 'removeStones': { // up to a Stone cards leave the deck for $b each; c: even from a 20-card deck
+        const n = c ? a : Math.min(a, Math.max(0, this.deck.length - 20));
+        const gone = sample(this.deck.filter(isStone), n);
+        dropCards(gone);
+        if (gone.length && b) this.money += gone.length * b;
+        out.push(gone.length ? `移除 ${gone.length} 張石頭牌${b ? `，獲得 $${gone.length * b}` : ''}` : '沒有石頭牌可以拿走。');
+        break;
+      }
+      case 'moneyPerStone': {
+        const n = Math.min(b, this.deck.filter(isStone).length * a);
+        this.money += n; out.push(n ? `獲得 $${n}` : '你的牌組裡沒有石頭牌，獅子嘴裡什麼也沒掉出來。'); break;
+      }
+      case 'stoneChips': {
+        const got = this.deck.filter(isStone);
+        for (const x of got) x.extraChips = (x.extraChips || 0) + a;
+        out.push(got.length ? `${got.length} 張石頭牌永久 +${a} 籌碼` : '你的牌組裡沒有石頭牌。'); break;
+      }
+      case 'jokerBuild': { // a core Joker of build a that the run does not hold yet
+        if (this.jokers.length < this.getMaxJokers()) {
+          const owned = new Set(this.jokers.map((j) => j.id));
+          const pool = BUILD_MAP[a].core.map((id) => JOKER_MAP[id]).filter((j) => j && !owned.has(j.id) && j.rarity !== 'legendary' && (!j.hiddenUntil || this[j.hiddenUntil]));
+          const j = this._makeJoker((pool.length ? pick(pool) : this._pickRandomJoker()).id);
+          this.jokers.push(j);
+          out.push(`獲得【${JOKER_MAP[j.id].name}】`);
+        }
         break;
       }
       case 'permChips': {
@@ -3111,8 +3172,9 @@ export class BalatroRun {
       case 'enhanceRandom': {
         const plain = this.deck.filter((c) => !c.enh);
         const got = sample(plain.length >= a ? plain : this.deck, a);
+        const was = got.map(cardName);
         for (const c of got) c.enh = pick(b || RANDOM_ENHANCEMENTS);
-        out.push(got.map((c) => `${isStone(c) ? '石頭牌' : SUIT_INFO[c.suit].symbol + RANK_LABEL[c.rank]} → ${ENHANCEMENTS[c.enh].name}`).join('、') || '沒有牌可以改。');
+        out.push(got.map((c, i) => `${was[i]} → ${ENHANCEMENTS[c.enh].name}`).join('、') || '沒有牌可以改。');
         break;
       }
       case 'editionCard': {
