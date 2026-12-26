@@ -4,7 +4,7 @@
 import {
   DECKS, SUITS, SUIT_INFO, RANKS, RANK_LABEL, RANK_CHIPS, HAND_ORDER, HANDS,
   ENHANCEMENTS, EDITIONS, SEALS, SKIP_TAGS, RARITY_INFO, JOKERS, JOKER_MAP,
-  PLANET_MAP, TAROT_MAP, VOUCHER_MAP, PACK_MAP, BOSS_BLINDS, SPECTRAL_MAP, BOSS_MAP,
+  PLANET_MAP, TAROT_MAP, VOUCHER_MAP, PACK_MAP, BOSS_BLINDS, BOSS_FORMS, SPECTRAL_MAP, BOSS_MAP,
   STAGE_RULES, stageRuleFor, EVENTS, EVENT_MAP, BUILDS, BUILD_MAP, JOKER_BUILDS,
 } from './data.js';
 import { SwirlBG } from './bg.js';
@@ -237,13 +237,21 @@ function showPartnerCard(deck, opener) {
 
 function deckInfo(id) { return DECKS.find((d) => d.id === id) || DECKS[0]; }
 // The weak point (破綻) or second phase of a Boss, as a line of HTML.
-function weakHtml(boss, live = null) {
-  if (live === false) return '';
-  if (boss.weak) return `<span class="weak-tag">破綻</span>${boss.weak}`;
+// wk: the live state from run.bossWeak() — hits landed on a multi-stage weak point, a timed one that has closed.
+function weakHtml(boss, wk = null) {
+  if (wk === false) return '';
+  if (boss.weak) {
+    const kind = boss.weakKind || 'std';
+    const need = boss.weakNeed || 1;
+    let tag = boss.weakTag || '破綻';
+    if (kind === 'multi' && wk && wk.hits > 0) tag += ` ${Math.min(wk.hits, need)}/${need}`;
+    if (kind === 'timed' && wk && wk.closed) tag = '破綻已消失';
+    return `<span class="weak-tag${kind === 'std' ? '' : ` wk-${kind}`}${wk && wk.closed ? ' wk-closed' : ''}">${tag}</span>${boss.weak}`;
+  }
   if (boss.phase2) return `<span class="weak-tag p2">過半</span>${boss.phase2}`;
   return '';
 }
-function weakOf(b) { const w = run ? run.bossWeak(b) : null; return w ? weakHtml(b.boss) : ''; }
+function weakOf(b) { const w = run ? run.bossWeak(b) : null; return w ? weakHtml(b.boss, w) : ''; }
 // Would beating this Boss blind bring a new partner in (by Boss or by clearing the floor)?
 function unlockAhead(b) { return !!deckUnlockedByBoss(b.boss.id) || decksUnlockedByStage(run.ante).length > 0; }
 function stripTags(html) { return String(html).replace(/<[^>]+>/g, ''); }
@@ -735,7 +743,7 @@ function renderSidebar() {
   else bd.classList.add('hidden');
   const bw = $('blind-boss-weak'), wk = b.kind === 'boss' ? run.bossWeak(b) : null;
   bw.classList.toggle('hidden', !wk);
-  if (wk) { bw.innerHTML = weakHtml(b.boss); bw.classList.toggle('lit', !!wk.on); }
+  if (wk) { bw.innerHTML = weakHtml(b.boss, wk); bw.classList.toggle('lit', !!wk.on); }
   const chipEl = $('blind-chip-icon');
   chipEl.classList.toggle('awakened', wk?.kind === 'phase2' && wk.on && !tamed);
   chipEl.classList.toggle('clickable', b.kind === 'boss');
@@ -1774,7 +1782,7 @@ function openBossModal() {
         const quote = lore.intro.startsWith('（') ? lore.intro : `「${lore.intro}」`;
         const freed = DECKS.find((d) => d.unlock && d.unlock.boss === boss.id);
         const freedHtml = freed ? `<div class="unlock-tag">${isDeckUnlocked(freed.id, codexMeta) ? `已解鎖搭檔：${CHARACTERS[freed.id].name}` : `擊敗可解鎖搭檔（${chapterLabel(freed.unlock.ante)}必定登場）`}</div>` : '';
-        item.insertAdjacentHTML('beforeend', `<b>${boss.name}</b><div class="boss-role">${lore.title}</div><span class="tt-badge" style="background:${boss.color};margin:0">${tag}${target}</span>${weakHtml(boss) ? `<div class="coll-weak">${weakHtml(boss)}</div>` : ''}<div class="coll-desc">${boss.desc.replace(/^(終局|最終) Boss：/, '')}</div><div class="boss-quote">${quote}</div>${freedHtml}`);
+        item.insertAdjacentHTML('beforeend', `<b>${boss.name}</b><div class="boss-role">${lore.title}</div><span class="tt-badge" style="background:${boss.color};margin:0">${tag}${target}</span>${weakHtml(boss) ? `<div class="coll-weak">${weakHtml(boss)}</div>` : ''}<div class="coll-desc">${boss.desc.replace(/^(終局|最終) Boss：/, '')}</div>${met && BOSS_FORMS[boss.id] ? `<div class="coll-forms"><b>變種</b>${BOSS_FORMS[boss.id].map((f) => `<span><i>${f.tag}</i>${f.desc}</span>`).join('')}${boss.weak ? '<span><i>破綻</i>可能要打中兩三次、只在前 2 手有效，或根本沒有</span>' : ''}</div>` : ''}<div class="boss-quote">${quote}</div>${freedHtml}`);
         grid.appendChild(item);
       }
       body.appendChild(grid);

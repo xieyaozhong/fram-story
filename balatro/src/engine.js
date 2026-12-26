@@ -6,7 +6,7 @@ import {
   BOSS_BLINDS, SKIP_TAGS, JOKERS, JOKER_MAP, PLANETS, PLANET_MAP,
   TAROTS, TAROT_MAP, VOUCHERS, VOUCHER_MAP, PACKS, PACK_MAP,
   ENHANCEMENTS, EDITIONS, SEALS, SUIT_INFO, SPECTRALS, SPECTRAL_MAP,
-  RANDOM_ENHANCEMENTS, RANDOM_EDITIONS, RANK_LABEL, STAGE_RULES, EVENTS, EVENT_MAP, EVENT_TAGS, BUILD_MAP, BOSS_CALL_HANDS, BOSS_PROPHECY_HANDS, RARITY_INFO,
+  RANDOM_ENHANCEMENTS, RANDOM_EDITIONS, RANK_LABEL, STAGE_RULES, EVENTS, EVENT_MAP, EVENT_TAGS, BOSS_FORMS, makeBossVariant, WEAK_ONE_SHOT, WEAK_CRACK, WEAK_TIMED, WEAK_NONE_REWARD, BUILD_MAP, BOSS_CALL_HANDS, BOSS_PROPHECY_HANDS, RARITY_INFO,
 } from './data.js';
 import { evaluateHand, cardHasSuit, isFaceCard, isStone } from './poker.js';
 
@@ -53,6 +53,7 @@ export function loadMeta() {
 export const BLUE_EXTRA_MAX = 4;         // 阿青: at most this many extra cards in a round
 export const YELLOW_PRINCIPAL = 10;      // 金滿: his money that always counts towards your interest
 export const GREEN_CHANGE_PER = 5;       // 錢伯: shop spending per $1 of change
+const BOSS_SUIT = { club: 'C', goad: 'S', head: 'H', window: 'D' };
 export function wagerLabel(w) {
   if (!w) return '';
   const what = w.kind === 'noDiscard' ? '完全不棄牌就過關' : w.n <= 1 ? '1 手過關' : `${w.n} 手之內過關`;
@@ -132,6 +133,10 @@ export class BalatroRun {
     this.bossBroken = false;        // the Boss's weak point (破綻) was hit this round
     this.bossPhase2 = false;        // finisher past half its target
     this.pendingBreak = null;       // weak point hit by the hand being played; applied when it finishes
+    this.weakHits = 0;              // hits landed on a weak point that takes several (multi-stage)
+    this.anteDiscardedUids = [];    // Pillar (回聲): cards discarded this ante
+    this.eyeBanHand = null;         // Eye (凝視): the hand type it will not count
+    this.oxHandId2 = null;          // Ox (瘋牛): the second most played hand
     this.headKeyUid = null;         // Locksmith: the heart card hiding the key
     this.waterLevel = 0;            // Warden: hand size lost to the rising water
     this.manacleSlack = 0;          // Jailer: links loosened so far
@@ -253,7 +258,12 @@ export class BalatroRun {
   // The weak point (破綻) or second phase of a Boss blind, for display. Null once it no longer applies.
   bossWeak(b = this.currentBlind) {
     if (!b || b.kind !== 'boss' || this.isBossTamed(b)) return null;
-    if (b.boss.weak) return { kind: 'weak', text: b.boss.weak };
+    if (b.boss.weak) {
+      const live = this.phase === 'play' && b === this.currentBlind;
+      const wk = b.boss.weakKind || 'std';
+      return { kind: 'weak', text: b.boss.weak, weakKind: wk, tag: b.boss.weakTag || '破綻', need: b.boss.weakNeed || 1, hits: live ? (this.weakHits || 0) : 0,
+        closed: live && wk === 'timed' && (this.roundHands || 0) >= WEAK_TIMED.hands };
+    }
     if (b.boss.phase2) return { kind: 'phase2', text: b.boss.phase2, on: this.phase === 'play' && b === this.currentBlind && this.bossPhase2 };
     return null;
   }
@@ -264,12 +274,14 @@ export class BalatroRun {
     if (boss === 'head') return card.uid === this.headKeyUid ? '🔑' : null;
     if (boss === 'puppet') return card.uid === this.puppetUid ? '🧵' : null;
     if (boss === 'spider') return this.isStuck(card.uid) ? '🕸' : null;
-    if (boss === 'hook') return this._hookTargets(this.hand.filter((c) => !this.selectedUids.includes(c.uid))).includes(card) ? '🪝' : null;
+    if (boss === 'hook') return !this.bp('hookRandom', false) && this._hookTargets(this.hand.filter((c) => !this.selectedUids.includes(c.uid))).includes(card) ? '🪝' : null;
     return null;
   }
-  _hookTargets(cards) {
+  _hookTargets(cards, forReal = false) {
+    const n = this.bp('hookN', 2);
+    if (this.bp('hookRandom', false)) return forReal ? shuffle([...cards]).slice(0, n) : [];
     const v = (c) => (isStone(c) ? 0 : c.rank);
-    return [...cards].sort((a, b) => v(b) - v(a) || SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit)).slice(0, 2);
+    return [...cards].sort((a, b) => v(b) - v(a) || SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit)).slice(0, n);
   }
   _refreshBossMarks() {
     const boss = this.bossId();
@@ -277,7 +289,8 @@ export class BalatroRun {
     if (boss === 'puppet') {
       if (!this.hand.some((c) => c.uid === this.puppetUid)) {
         // the string goes on one of the four lowest cards, so scoring with it takes some doing
-        const pool = this.hand.filter((c) => !isStone(c)).sort((a, b) => a.rank - b.rank).slice(0, 4);
+        const high = this.bp('puppetHigh', false);
+        const pool = this.hand.filter((c) => !isStone(c)).sort((a, b) => (high ? b.rank - a.rank : a.rank - b.rank)).slice(0, 4);
         this.puppetUid = (pool.length ? pick(pool) : this.hand[0])?.uid ?? null;
       }
     } else this.puppetUid = null;
@@ -291,17 +304,73 @@ export class BalatroRun {
     const hearts = this.hand.filter((c) => !isStone(c) && cardHasSuit(c, 'H'));
     this.headKeyUid = hearts.length ? pick(hearts).uid : null;
   }
-  // A weak point was hit: the Boss's ability ends for this round and the player earns $3.
+  // A number of the Boss's current form (see BOSS_FORMS), or the base game's value.
+  bp(key, dflt) {
+    const b = this.currentBlind;
+    const p = b && b.kind === 'boss' && b.boss ? b.boss.p : null;
+    return p && key in p ? p[key] : dflt;
+  }
+  // Can the weak point be hit right now? inHand: asked for the hand being played (already counted in roundHands).
+  _weakOpen(inHand = false) {
+    const b = this.currentBlind;
+    if (!b || b.kind !== 'boss' || !b.boss.weak) return false;
+    const wk = b.boss.weakKind || 'std';
+    if (wk === 'none') return false;
+    if (wk === 'timed') return inHand ? (this.roundHands || 0) <= WEAK_TIMED.hands : (this.roundHands || 0) < WEAK_TIMED.hands;
+    return true;
+  }
+  // Hits still needed before the ability goes (1 for an ordinary weak point).
+  weakLeft() {
+    const b = this.currentBlind;
+    return b && b.kind === 'boss' ? Math.max(1, (b.boss.weakNeed || 1) - (this.weakHits || 0)) : 1;
+  }
+  // A weak point was hit. Usually the Boss's ability ends for this round and the player earns $3;
+  // a multi-stage weak point only cracks until its last hit, and a timed one pays more.
   _breakBoss(text) {
     const b = this.currentBlind;
     if (!b || b.kind !== 'boss' || !this.bossId()) return null;
+    const wk = b.boss.weakKind || 'std';
+    if (wk === 'none') return null;
+    const need = b.boss.weakNeed || 1;
+    this.weakHits = (this.weakHits || 0) + 1;
+    if (this.weakHits < need) {
+      this.money += WEAK_CRACK.money;
+      this.targetScore = Math.max(1, Math.round(this.targetScore * WEAK_CRACK.target));
+      if (b.boss.id === 'flint') this.roundCardsDiscarded = 0; // the count starts over for the next hit
+      this.stats.bossCracks = (this.stats.bossCracks || 0) + 1;
+      this._note = `裂痕 ${this.weakHits}/${need}！${text}——${b.boss.name}還撐著（+$${WEAK_CRACK.money}，目標降為 ${this.targetScore.toLocaleString()}）`;
+      return this._note;
+    }
+    const pay = wk === 'timed' ? WEAK_TIMED.money : 3;
     this._disableBoss();
     this.bossBroken = true;
-    this.money += 3;
+    this.money += pay;
     this.stats.bossesBroken = (this.stats.bossesBroken || 0) + 1;
     const sleuth = this._onBossBroken();
-    this._note = `破綻！${text}——${b.boss.name}的能力失效（+$3）${sleuth}`;
+    this._note = `破綻！${text}——${b.boss.name}的能力失效（+$${pay}）${sleuth}`;
     return this._note;
+  }
+  // How a regular Boss turns up this time. The first meeting is always the Boss as written.
+  _rollBossVariant(base, meta = loadMeta()) {
+    if (!base || base.finisher || base.special) return base;
+    const known = !!((meta.bossesSeen && meta.bossesSeen[base.id]) || (meta.bossesDefeated && meta.bossesDefeated[base.id]));
+    if (!known) return makeBossVariant(base);
+    const forms = BOSS_FORMS[base.id] || [];
+    const formId = forms.length && Math.random() < 0.6 ? pick(forms).id : 'a';
+    let kind = 'std', need = 1;
+    if (base.weak) {
+      const r = Math.random();
+      if (WEAK_ONE_SHOT.includes(base.id)) kind = r < 0.8 ? 'std' : 'none';
+      else if (r < 0.45) kind = 'std';
+      else if (r < 0.75) { kind = 'multi'; need = Math.random() < 0.27 ? 3 : 2; }
+      else if (r < 0.87) kind = 'timed';
+      else kind = 'none';
+    }
+    return makeBossVariant(base, formId, kind, need);
+  }
+  _bossBlind(base, baseScore, meta) {
+    const boss = this._rollBossVariant(base, meta);
+    return { name: boss.name, target: Math.round(baseScore * boss.mult), reward: 5 + (boss.weakKind === 'none' ? WEAK_NONE_REWARD : 0), boss };
   }
   // Detective: paid and sharpened every time a weak point is hit.
   _onBossBroken() {
@@ -315,7 +384,7 @@ export class BalatroRun {
   }
   // Dice Boss: faces 1–6 and what each does to the hand's Mult.
   _rollCraps() { this.crapsFace = 1 + Math.floor(Math.random() * 6); return this.crapsFace; }
-  crapsFactor(face = this.crapsFace) { return [1, 0.5, 0.5, 0.75, 1, 1.25, 2][face] || 1; }
+  crapsFactor(face = this.crapsFace) { return this.bp('crapsTable', [1, 0.5, 0.5, 0.75, 1, 1.25, 2])[face] || 1; }
   hasJoker(id) { return this.jokers.some((j) => j.id === id && !this.isJokerDisabled(j)); }
   // How hands are read right now: Four Fingers shortens straights and flushes, Stonehenge gives Stone cards a rank of their own.
   _evalOpts() { return { fourFingers: this.hasJoker('four_fingers'), stoneRank: this.hasJoker('stonehenge') }; }
@@ -351,18 +420,26 @@ export class BalatroRun {
     if (b.boss.id === 'needle' && live && this.needleHand) return `${b.boss.desc}（今天量的是：${HANDS[this.needleHand].name}）`;
     if (b.boss.id === 'psychic' && live && this.psychicHand) return `${b.boss.desc}（下一手預言：${HANDS[this.psychicHand].name}）`;
     if (b.boss.id === 'water' && live && this.waterLevel > 0) return `${b.boss.desc}（水位：手牌上限 −${this.waterLevel}）`;
-    if (b.boss.id === 'manacle' && live) return `${b.boss.desc}（目前 −${Math.max(0, 3 - this.manacleSlack)}）`;
+    if (b.boss.id === 'manacle' && live) return `${b.boss.desc}（目前 −${Math.max(0, this.bp('manacleN', 3) - this.manacleSlack)}）`;
     if (b.boss.id === 'mouth' && live && this.mouthHandId && this.mouthEaten > 0) return `${b.boss.desc}（已鎖定：${HANDS[this.mouthHandId].name}，下一口 +${5 * (this.mouthEaten + 1)}）`;
-    if (b.boss.id === 'flint' && live && this.roundCardsDiscarded > 0) return `${b.boss.desc}（已棄 ${this.roundCardsDiscarded} / 6 張）`;
+    if (b.boss.id === 'flint' && live && this.roundCardsDiscarded > 0 && b.boss.weakKind !== 'none') return `${b.boss.desc}（已棄 ${this.roundCardsDiscarded} / ${this.bp('flintNeed', 6)} 張）`;
     if (b.boss.id === 'ox') {
       const hid = live && this.oxHandId ? this.oxHandId : this.mostPlayedHandId();
-      return `${b.boss.desc}（目前：${HANDS[hid].name}）`;
+      const second = live ? this.oxHandId2 : (b.boss.p?.oxTwo ? this._oxSecond(hid) : null);
+      const two = second ? `、${HANDS[second].name}` : '';
+      return `${b.boss.desc}（目前：${HANDS[hid].name}${two}）`;
     }
+    if (b.boss.id === 'eye' && b.boss.p?.eyeBan) return `${b.boss.desc}（他盯著：${HANDS[live && this.eyeBanHand ? this.eyeBanHand : this.mostPlayedHandId()].name}）`;
+    if (b.boss.id === 'mouth' && b.boss.p?.mouthPick && !live) return `${b.boss.desc}（他點的是：${HANDS[this.mostPlayedHandId()].name}）`;
     if (b.boss.id === 'mouth' && live && this.mouthHandId) return `${b.boss.desc}（已鎖定：${HANDS[this.mouthHandId].name}）`;
     if (b.boss.id === 'craps' && live && this.crapsFace) return `${b.boss.desc}（現在：🎲${this.crapsFace} 點 ×${this.crapsFactor()}）`;
-    if (b.boss.id === 'tide' && live) return `${b.boss.desc}（下一手：${(this.roundHands || 0) % 2 === 0 ? '漲潮 ×1.5' : '退潮 ×0.5'}）`;
+    if (b.boss.id === 'tide' && live) return `${b.boss.desc}（下一手：${this._tideHigh((this.roundHands || 0) + 1) ? `漲潮 ×${this.bp('tideHi', 1.5)}` : `退潮 ×${this.bp('tideLo', 0.5)}`}）`;
     if (b.boss.id === 'domino' && live && this.dominoRanks?.length) return `${b.boss.desc}（上一手：${[...new Set(this.dominoRanks)].sort((x, y) => y - x).map((r) => RANK_LABEL[r]).join('、')}）`;
-    if (b.boss.id === 'metronome' && live && this.metroLast) return `${b.boss.desc}（上一手 ${this.metroLast} 張${this.metroLast < 5 ? `，這手要 ${this.metroLast + 1} 張以上` : '，這手不限'}）`;
+    if (b.boss.id === 'metronome' && live && this.metroLast) {
+      const mode = this.bp('metroMode', 'up'), n = this.metroLast;
+      const want = mode === 'down' ? (n > 1 ? `這手要 ${n - 1} 張以下` : '這手不限') : mode === 'diff' ? `這手不能是 ${n} 張` : (n < 5 ? `這手要 ${n + 1} 張以上` : '這手不限');
+      return `${b.boss.desc}（上一手 ${n} 張，${want}）`;
+    }
     if (b.boss.id === 'spider' && live && this.stuckUids?.length) return `${b.boss.desc}（已黏住 ${this.stuckUids.length} 張）`;
     if (b.boss.id === 'crown' && live && this.crownBest != null) return `${b.boss.desc}（要大過：${HANDS[HAND_ORDER[this.crownBest]].name}）`;
     if (b.boss.id === 'looking_glass' && live) return `${b.boss.desc}（單手上限：${Math.round(this.targetScore * (this.bossPhase2 ? 0.3 : 0.4)).toLocaleString()}）`;
@@ -386,8 +463,8 @@ export class BalatroRun {
       + 3 * this.countJoker('troubadour') - this.countJoker('merry_andy')
       + this.jokers.reduce((t, j) => t + (j.id === 'turtle_bean' ? (j.state.size || 0) : 0), 0);
     const boss = this.bossId();
-    if (boss === 'manacle') n -= Math.max(0, 3 - (this.manacleSlack || 0));
-    if (boss === 'water' && this.waterLevel > 0) n = Math.max(Math.min(n, 7), n - this.waterLevel);
+    if (boss === 'manacle') n -= Math.max(0, this.bp('manacleN', 3) - (this.manacleSlack || 0));
+    if (boss === 'water' && this.waterLevel > 0) n = Math.max(Math.min(n, this.bp('waterMin', 7)), n - this.waterLevel);
     if (boss === 'bell' && this.bossPhase2) n -= 2;
     return Math.max(1, n);
   }
@@ -478,16 +555,33 @@ export class BalatroRun {
     return out;
   }
 
+  // What the Plant, the Magnet and the Pillar pick on in their current form
+  _plantEats(card) {
+    if (isStone(card)) return false;
+    if (this.bp('plantSmall', false)) return card.rank >= 2 && card.rank <= 5;
+    return isFaceCard(card) || (this.bp('plantAces', false) && card.rank === 14);
+  }
+  _magnetHits(card) {
+    const mode = this.bp('magnetMode', 'enh');
+    if (mode === 'mark') return !!(card.ed || card.seal);
+    if (mode === 'all') return !!(card.enh || card.ed || card.seal);
+    return !!card.enh;
+  }
+  _pillarHit(card) {
+    return ((this.bp('pillarDiscards', false) ? this.anteDiscardedUids : this.antePlayedUids) || []).includes(card.uid);
+  }
   isCardDebuffed(card) {
     const bid = this.bossId();
     if (!bid) return false;
-    if (bid === 'club' && cardHasSuit(card, 'C')) return true;
-    if (bid === 'goad' && cardHasSuit(card, 'S')) return true;
-    if (bid === 'head' && cardHasSuit(card, 'H')) return true;
-    if (bid === 'window' && cardHasSuit(card, 'D')) return true;
-    if (bid === 'plant' && isFaceCard(card)) return true;
-    if (bid === 'magnet' && card.enh) return true;
-    if (bid === 'pillar' && (this.antePlayedUids || []).includes(card.uid)) return true;
+    const sb = BOSS_SUIT[bid];
+    if (sb) {
+      if (cardHasSuit(card, sb) && (!this.bp('suitHigh', false) || (!isStone(card) && card.rank >= 10))) return true;
+      const also = this.bp('suitPair', null);
+      if (also && cardHasSuit(card, also)) return true;
+    }
+    if (bid === 'plant' && this._plantEats(card)) return true;
+    if (bid === 'magnet' && this._magnetHits(card)) return true;
+    if (bid === 'pillar' && this._pillarHit(card)) return true;
     if (bid === 'tooth' && this.toothUnpaid && this.toothUnpaid.includes(card.uid)) return true;
     if (bid === 'leaf' && this.leafActive) return true;
     if (bid === 'house' && ((this.houseSuit && cardHasSuit(card, this.houseSuit)) || (this.houseSuit2 && cardHasSuit(card, this.houseSuit2)))) return true;
@@ -522,12 +616,14 @@ export class BalatroRun {
       if (!used.includes(boss.id)) used.push(boss.id);
     }
     this.antePlayedUids = [];
+    this.anteDiscardedUids = [];
+    const bb = this._bossBlind(boss, base, meta);
     const t1 = pick(SKIP_TAGS);
     const t2 = pick(SKIP_TAGS.filter((t) => t.id !== t1.id));
     this.anteBlinds = [
       { idx: 0, kind: 'small', name: '小盲注', short: 'SB', target: base, reward: 3, tag: t1, status: 'current' },
       { idx: 1, kind: 'big',   name: '大盲注', short: 'BB', target: Math.round(base * 1.5), reward: 4, tag: t2, status: 'upcoming' },
-      { idx: 2, kind: 'boss',  name: boss.name, short: 'BOSS', target: Math.round(base * boss.mult), reward: 5, boss, status: 'upcoming' },
+      { idx: 2, kind: 'boss',  name: bb.name, short: 'BOSS', target: bb.target, reward: bb.reward, boss: bb.boss, status: 'upcoming' },
     ];
     this.blindIdx = 0;
   }
@@ -593,16 +689,25 @@ export class BalatroRun {
     }
     const boss = this.bossId();
     this.targetScore = this.blindTarget(b);
-    this.handsLeft = boss === 'needle' ? 1 : this.getMaxHands();
-    this.discardsLeft = boss === 'water' ? 0 : this.getMaxDiscards();
+    this.weakHits = 0;
+    this.handsLeft = boss === 'needle' ? this.bp('needleHands', 1) : this.getMaxHands();
+    this.discardsLeft = boss === 'water' ? Math.min(this.bp('waterDiscards', 0), this.getMaxDiscards()) : this.getMaxDiscards();
+    if (boss === 'water') this.waterLevel = this.bp('waterStart', 0);
+    if (boss === 'flint') this.discardsLeft = Math.max(0, this.discardsLeft + this.bp('flintDiscards', 0));
     const burglars = this.countJoker('burglar');
     if (burglars > 0) { this.handsLeft += 3 * burglars; this.discardsLeft = 0; }
-    if (boss === 'ox') this.oxHandId = this.mostPlayedHandId();
+    if (boss === 'ox') {
+      this.oxHandId = this.mostPlayedHandId();
+      this.oxHandId2 = this.bp('oxTwo', false) ? this._oxSecond(this.oxHandId) : null; // 瘋牛 also watches the runner-up
+    }
+    this.eyeBanHand = boss === 'eye' && this.bp('eyeBan', false) ? this.mostPlayedHandId() : null;
+    if (boss === 'mouth' && this.bp('mouthPick', false)) this.mouthHandId = this.mostPlayedHandId();
+    if (boss === 'frost' && this.bp('frostStart', 0)) this.frozenJokerUids = this.jokers.slice(0, this.bp('frostStart', 0)).map((j) => j.uid);
     if (boss === 'leaf') this.leafActive = this.jokers.length > 0;
     if (boss === 'acorn' && this.jokers.length > 1) { shuffle(this.jokers); this.jokerOrderLocked = true; }
     this.houseSuit = boss === 'house' ? pick(SUITS) : null;
-    this.needleHand = boss === 'needle' ? pick(BOSS_CALL_HANDS) : null;
-    this.psychicHand = boss === 'psychic' ? pick(BOSS_PROPHECY_HANDS) : null;
+    this.needleHand = boss === 'needle' && this.bp('needleMult', 2) > 1 ? pick(BOSS_CALL_HANDS) : null;
+    this.psychicHand = boss === 'psychic' ? pick(this.bp('psyPool', BOSS_PROPHECY_HANDS)) : null;
     if (boss === 'craps') this._rollCraps();
     // Jokers that act when a blind is selected
     for (const j of this.jokers) this._onJokerGained(j);
@@ -718,7 +823,7 @@ export class BalatroRun {
     this.bossDisabled = true;
     if (wasActive) {
       if (id === 'water' && this.countJoker('burglar') === 0) this.discardsLeft = this.getMaxDiscards();
-      if (id === 'needle') this.handsLeft += Math.max(0, this.getMaxHands() - 1);
+      if (id === 'needle') this.handsLeft += Math.max(0, this.getMaxHands() - this.bp('needleHands', 1));
     }
     this.targetScore = Math.min(this.targetScore, Math.round(getAnteBase(this.ante) * Math.min(b.boss.mult, 2) * (b.targetMod || 1)));
     this.disabledJokerUid = null;
@@ -739,7 +844,10 @@ export class BalatroRun {
   _drawToFull(initial = false) {
     const boss = this.bossId();
     const size = this.getHandSize();
-    const limit = !initial && boss === 'serpent' ? 3 : Infinity;
+    const limit = !initial && boss === 'serpent' ? this.bp('serpentN', 3) : Infinity;
+    const curtain = boss === 'curtain' ? this.bp('curtainMode', 'open') : null;
+    const mask = boss === 'mask' ? this.bp('maskMode', 'face') : null;
+    const masked = (c) => (isStone(c) ? false : mask === 'low' ? c.rank >= 2 && c.rank <= 6 : mask === 'faceAce' ? isFaceCard(c) || c.rank === 14 : isFaceCard(c));
     let drawn = 0;
     // Magnet: pull one card that pairs with something already in hand to the top of the pile
     if (!initial && this.hand.length < size && this.jokers.some((j) => j.id === 'magnet' && !this.isJokerDisabled(j))) {
@@ -749,7 +857,8 @@ export class BalatroRun {
     }
     while (this.hand.length < size && this.drawPile.length > 0 && drawn < limit) {
       const c = this.drawPile.pop();
-      if ((boss === 'curtain' && initial) || (boss === 'mask' && isFaceCard(c))) this.faceDownUids.push(c.uid);
+      const veiled = curtain === 'open' ? initial : curtain === 'later' ? !initial : curtain === 'half' ? Math.random() < 0.5 : false;
+      if (veiled || (mask && masked(c))) this.faceDownUids.push(c.uid);
       this.hand.push(c);
       drawn++;
     }
@@ -788,7 +897,25 @@ export class BalatroRun {
 
   // Domino: a rank links to the last hand when it matches one of its ranks or sits right next to it (A wraps to 2 and K).
   dominoLinks(rank) {
-    return (this.dominoRanks || []).some((r) => { const d = Math.abs(r - rank); return d <= 1 || d === 12; });
+    const strict = this.bp('dominoStrict', false);
+    return (this.dominoRanks || []).some((r) => { const d = Math.abs(r - rank); return (d <= 1 && !(strict && d === 0)) || d === 12; });
+  }
+  // The hand played most often after `top` (for 瘋牛); a pair or a high card when nothing else has been played
+  _oxSecond(top) {
+    const rest = HAND_ORDER.filter((h) => h !== top && (this.handPlayed[h] || 0) > 0).sort((x, y) => (this.handPlayed[y] || 0) - (this.handPlayed[x] || 0));
+    return rest[0] || (top === 'pair' ? 'high_card' : 'pair');
+  }
+  // Mind Reader: how many cards a hand may hold in her current form
+  _psyOk(n) { const max = this.bp('psyMax', 0); return max ? n <= max : n === this.bp('psyN', 5); }
+  // Tide: is hand number n (1-based) a high tide?
+  _tideHigh(n) { return (n % 2 === 1) !== !!this.bp('tideFlip', false); }
+  // Metronome: does a hand of n cards break the pattern set by the last one?
+  _metroMiss(n) {
+    const last = this.metroLast, mode = this.bp('metroMode', 'up');
+    if (!last) return false;
+    if (mode === 'down') return last > 1 && n >= last;
+    if (mode === 'diff') return n === last;
+    return last < 5 && n <= last;
   }
   // A web never holds the whole hand: when every card left is stuck (say the free ones were just destroyed), none of them is.
   isStuck(uid) {
@@ -809,8 +936,8 @@ export class BalatroRun {
     if (!ev) return null;
     const st = this.getHandStats(ev.id);
     if (this.bossId() === 'flint') {
-      st.chips = Math.max(1, Math.round(st.chips / 2));
-      st.mult = Math.max(1, Math.round(st.mult / 2));
+      st.chips = Math.max(1, Math.round(st.chips * this.bp('flintChips', 0.5)));
+      st.mult = Math.max(1, Math.round(st.mult * this.bp('flintMult', 0.5)));
     }
     return { ...ev, ...st };
   }
@@ -848,14 +975,17 @@ export class BalatroRun {
     this.discardsLeft--;
     this.stats.cardsDiscarded += sel.length;
     this.roundCardsDiscarded = (this.roundCardsDiscarded || 0) + sel.length;
+    this.anteDiscardedUids = this.anteDiscardedUids || [];
+    for (const c of sel) if (!this.anteDiscardedUids.includes(c.uid)) this.anteDiscardedUids.push(c.uid);
     {
       // Boss weak points reached by discarding, and the Hourglass running backwards
       const bd = this.bossId();
       let br = null;
       if (bd === 'club' && sel.filter((c) => !isStone(c) && cardHasSuit(c, 'C')).length >= 3) br = '草拔乾淨了';
       else if (bd === 'eye' && sel.length >= 5) br = '五張牌擋住了他的視線';
-      else if (bd === 'plant' && sel.filter((c) => isFaceCard(c)).length >= 2) br = '牠吃飽睡著了';
-      else if (bd === 'flint' && this.roundCardsDiscarded >= 6) br = '火石磨鈍了';
+      else if (bd === 'plant' && sel.filter((c) => this._plantEats(c)).length >= this.bp('plantNeed', 2)) br = '牠吃飽睡著了';
+      else if (bd === 'flint' && this.roundCardsDiscarded >= this.bp('flintNeed', 6)) br = '火石磨鈍了';
+      if (br && !this._weakOpen(false)) br = null;
       if (bd === 'craps') {
         this._rollCraps();
         events.push({ kind: 'info', uid: null, text: `骰子重擲：🎲${this.crapsFace} 點 ×${this.crapsFactor()}` });
@@ -863,8 +993,8 @@ export class BalatroRun {
       if (bd === 'hourglass') {
         const full = this.blindTarget(this.currentBlind);
         const before = this.targetScore;
-        this.targetScore = Math.max(Math.round(full * 0.8), this.targetScore - Math.round(full * 0.1));
-        if (this.targetScore < before) events.push({ kind: 'info', uid: null, text: `沙漏倒轉：目標 ${this.targetScore.toLocaleString()}` });
+        this.targetScore = Math.max(Math.round(full * this.bp('hgFloor', 0.8)), this.targetScore - Math.round(full * this.bp('hgStep', 0.1)));
+        if (this.targetScore !== before) events.push({ kind: 'info', uid: null, text: `${this.targetScore < before ? '沙漏倒轉' : '沙子倒著流'}：目標 ${this.targetScore.toLocaleString()}` });
       }
       if (br) this._breakBoss(br);
     }
@@ -999,8 +1129,8 @@ export class BalatroRun {
       else if (boss === 'goad' && cnt((c) => !isStone(c) && cardHasSuit(c, 'S')) >= 3) br = '馬鞭被扯斷了';
       else if (boss === 'head' && this.headKeyUid && played.length === 1 && played[0].uid === this.headKeyUid) br = '找到鑰匙，鎖打開了';
       else if (boss === 'manacle' && ev.contains.two_pair) br = '鐐銬斷了';
-      else if (boss === 'psychic' && played.length === 5 && ev.id === this.psychicHand) br = '預言應驗了';
-      else if (boss === 'pillar' && played.length === 5 && played.every((c) => (this.antePlayedUids || []).includes(c.uid))) br = '回音太吵，石柱自己裂了';
+      else if (boss === 'psychic' && this._psyOk(played.length) && ev.id === this.psychicHand) br = '預言應驗了';
+      else if (boss === 'pillar' && played.length === 5 && played.every((c) => this._pillarHit(c))) br = '回音太吵，石柱自己裂了';
       else if (boss === 'curtain' && played.length >= 2 && faceDownPlayed === played.length) br = '盲打成功，幕拉開了';
       else if (boss === 'serpent' && played.some((c) => !isStone(c) && c.rank === 7)) br = '打蛇打七寸';
       else if (boss === 'mouth' && ev.id === 'full_house') br = '滿桌菜，他吃撐了';
@@ -1008,17 +1138,18 @@ export class BalatroRun {
       else if (boss === 'mask' && faceDownPlayed >= 2) br = '面具被揭穿了';
       else if (boss === 'tooth' && played.length === 1) br = '一張牌，鉗子夾不住';
       else if (boss === 'ox' && (this.handPlayed[ev.id] || 0) === 0) br = '你晃過了蠻牛';
-      else if (boss === 'magnet' && cnt((c) => !!c.enh) >= 3) br = '電路過載短路';
+      else if (boss === 'magnet' && cnt((c) => this._magnetHits(c)) >= this.bp('magnetNeed', 3)) br = '電路過載短路';
       else if (boss === 'frost' && cnt((c) => !isStone(c) && (cardHasSuit(c, 'H') || cardHasSuit(c, 'D'))) >= 4) br = '冰霜融化了';
       else if (boss === 'craps' && cnt((c) => !isStone(c) && c.rank === (this.crapsFace === 1 ? 14 : this.crapsFace)) >= 2) br = '骰子被你沒收了';
-      else if (boss === 'tide' && this.roundHands % 2 === 0 && played.length === 1) br = '潮水撲了個空';
+      else if (boss === 'tide' && !this._tideHigh(this.roundHands) && played.length === 1) br = '潮水撲了個空';
       else if (boss === 'puppet' && this.puppetUid && ev.scoringIds.has(this.puppetUid)) br = '絲線斷了';
       else if (boss === 'domino' && ev.contains.straight) br = '骨牌一路倒光';
       else if (boss === 'metronome' && played.length === 4 && ev.scoringCards.length === 4) br = '四四拍收尾，指揮棒放下了';
       else if (boss === 'spider' && cnt((c) => !isStone(c) && c.rank === 8) >= 2) br = '八隻腳全被你踩住';
-      if (br) {
+      if (br && this._weakOpen(true)) {
         this.pendingBreak = br;
-        events.push({ kind: 'banner', text: `破綻！${br}` });
+        const left = this.weakLeft();
+        events.push({ kind: 'banner', text: left > 1 ? `裂痕！${br}（還差 ${left - 1} 次）` : `破綻！${br}` });
       }
     }
 
@@ -1029,26 +1160,31 @@ export class BalatroRun {
     }
     this.toothUnpaid = null;
     if (boss === 'tooth' && !this.pendingBreak) {
-      const owe = played.length;
-      const paid = Math.min(Math.max(0, this.money), owe);
-      if (paid > 0) {
-        this.money -= paid;
-        events.push({ kind: 'debuff', text: `牙醫：-$${paid}` });
+      // 金牙 only bills face cards and aces, at a higher fee
+      const fee = this.bp('toothFee', 1);
+      const billed = this.bp('toothFace', false) ? played.filter((c) => !isStone(c) && (isFaceCard(c) || c.rank === 14)) : played;
+      const covered = Math.min(billed.length, Math.floor(Math.max(0, this.money) / fee));
+      if (covered > 0) {
+        this.money -= covered * fee;
+        events.push({ kind: 'debuff', text: `牙醫：-$${covered * fee}` });
       }
-      if (paid < owe) {
-        this.toothUnpaid = played.slice(paid).map((c) => c.uid);
-        events.push({ kind: 'banner', text: `牙醫：付不出錢，${owe - paid} 張牌不計分` });
+      if (covered < billed.length) {
+        this.toothUnpaid = billed.slice(covered).map((c) => c.uid);
+        events.push({ kind: 'banner', text: `牙醫：付不出錢，${billed.length - covered} 張牌不計分` });
       }
     }
 
-    if (boss === 'ox' && !this.pendingBreak && ev.id === this.oxHandId && this.money > 0) {
-      this.money = 0;
-      events.push({ kind: 'banner', text: `蠻牛：打出最常用的【${HANDS[ev.id].name}】，金錢歸零！` });
+    const oxHit = boss === 'ox' && !this.pendingBreak && (ev.id === this.oxHandId || ev.id === this.oxHandId2);
+    if (oxHit && !this.bp('oxScore', 0) && this.money > 0) {
+      const keep = this.bp('oxKeep', 0);
+      this.money = Math.floor(this.money * keep);
+      events.push({ kind: 'banner', text: `蠻牛：打出最常用的【${HANDS[ev.id].name}】，金錢${keep ? '減半' : '歸零'}！` });
     }
-    if (boss === 'arm' && (this.usedHandsThisRound || []).includes(ev.id) && (this.handLevels[ev.id] || 1) > 1) {
-      this.handLevels[ev.id]--;
+    if (boss === 'arm' && (this.bp('armFirst', false) || (this.usedHandsThisRound || []).includes(ev.id)) && (this.handLevels[ev.id] || 1) > 1) {
+      const drop = Math.min(this.bp('armN', 1), (this.handLevels[ev.id] || 1) - 1);
+      this.handLevels[ev.id] -= drop;
       this.armDebt = this.armDebt || {};
-      this.armDebt[ev.id] = (this.armDebt[ev.id] || 0) + 1;
+      this.armDebt[ev.id] = (this.armDebt[ev.id] || 0) + drop;
       events.push({ kind: 'banner', text: `重拳：${HANDS[ev.id].name} 降為 Lv.${this.handLevels[ev.id]}` });
     }
     // Astronaut: a lucky launch levels the hand up before it is scored
@@ -1061,10 +1197,13 @@ export class BalatroRun {
 
     // ----- Boss effects that void the whole hand -----
     let blockMsg = null;
-    if (boss === 'eye' && this.usedHandsThisRound.includes(ev.id)) {
-      blockMsg = '靈視眼：不可重複打出相同牌型！得分 0';
-    } else if (boss === 'psychic' && played.length !== 5) {
-      blockMsg = '讀心者：必須剛好打出 5 張牌！得分 0';
+    const eyeMax = this.bp('eyeMax', 1);
+    if (boss === 'eye' && this.eyeBanHand && ev.id === this.eyeBanHand) {
+      blockMsg = `靈視眼：他盯死了【${HANDS[ev.id].name}】！得分 0`;
+    } else if (boss === 'eye' && this.usedHandsThisRound.filter((h) => h === ev.id).length >= eyeMax) {
+      blockMsg = eyeMax > 1 ? `靈視眼：同一種牌型最多打 ${eyeMax} 次！得分 0` : '靈視眼：不可重複打出相同牌型！得分 0';
+    } else if (boss === 'psychic' && !this._psyOk(played.length)) {
+      blockMsg = this.bp('psyMax', 0) ? `讀心者：最多只能打出 ${this.bp('psyMax', 0)} 張牌！得分 0` : `讀心者：必須剛好打出 ${this.bp('psyN', 5)} 張牌！得分 0`;
     } else if (boss === 'mouth' && this.mouthHandId && this.mouthHandId !== ev.id) {
       blockMsg = `巨口：本回合只有【${HANDS[this.mouthHandId].name}】能得分！得分 0`;
     }
@@ -1084,8 +1223,8 @@ export class BalatroRun {
     let chips = blockMsg ? 0 : st.chips;
     let mult = blockMsg ? 0 : st.mult;
     if (!blockMsg && boss === 'flint') {
-      chips = Math.max(1, Math.round(chips / 2));
-      mult = Math.max(1, Math.round(mult / 2));
+      chips = Math.max(1, Math.round(chips * this.bp('flintChips', 0.5)));
+      mult = Math.max(1, Math.round(mult * this.bp('flintMult', 0.5)));
     }
     if (!blockMsg && mouthWasLocked) {
       this.mouthEaten = (this.mouthEaten || 0) + 1;
@@ -1742,9 +1881,10 @@ export class BalatroRun {
     }
 
     // Seamstress: the measured hand type is made to fit (×2); Vessel, second phase: it drinks a quarter
-    if (!blockMsg && boss === 'needle' && ev.id === this.needleHand) {
-      mult = +(mult * 2).toFixed(2);
-      events.push({ kind: 'xmult', text: '量身訂做 ×2', chips, mult });
+    if (!blockMsg && boss === 'needle' && this.needleHand && ev.id === this.needleHand) {
+      const nm = this.bp('needleMult', 2);
+      mult = +(mult * nm).toFixed(2);
+      events.push({ kind: 'xmult', text: `量身訂做 ×${nm}`, chips, mult });
     }
     // The tower newcomers: dice, tides, strings, dominoes, the metronome and the crown
     const bossScale = (f, text) => {
@@ -1754,10 +1894,11 @@ export class BalatroRun {
     };
     if (!blockMsg && !this.pendingBreak) {
       if (boss === 'craps') bossScale(this.crapsFactor(), `骰子 ${this.crapsFace} 點`);
-      if (boss === 'tide') bossScale(this.roundHands % 2 === 1 ? 1.5 : 0.5, this.roundHands % 2 === 1 ? '漲潮' : '退潮');
-      if (boss === 'puppet' && this.puppetUid && !played.some((c) => c.uid === this.puppetUid)) bossScale(0.5, '提線：沒打出被綁的牌');
+      if (boss === 'tide') { const hi = this._tideHigh(this.roundHands); bossScale(hi ? this.bp('tideHi', 1.5) : this.bp('tideLo', 0.5), hi ? '漲潮' : '退潮'); }
+      if (boss === 'puppet' && this.puppetUid && !played.some((c) => c.uid === this.puppetUid)) bossScale(this.bp('puppetCut', 0.5), '提線：沒打出被綁的牌');
       if (boss === 'domino' && this.dominoRanks?.length && !played.some((c) => !isStone(c) && this.dominoLinks(c.rank))) bossScale(0.5, '骨牌：接不上');
-      if (boss === 'metronome' && this.metroLast && this.metroLast < 5 && played.length <= this.metroLast) bossScale(0.5, '節拍器：沒有漸強');
+      if (boss === 'metronome' && this._metroMiss(played.length)) bossScale(0.5, `節拍器：${{ up: '沒有漸強', down: '沒有漸弱', diff: '拍子重複了' }[this.bp('metroMode', 'up')]}`);
+      if (oxHit && this.bp('oxScore', 0)) bossScale(this.bp('oxScore', 0), `蠻牛：最常用的【${HANDS[ev.id].name}】`);
       if (boss === 'crown' && crownShort) bossScale(0.5, '黃金王冠：牌型不夠大');
     }
     if (boss === 'domino') { const rs = played.filter((c) => !isStone(c)).map((c) => c.rank); this.dominoRanks = rs.length ? rs : null; }
@@ -1809,11 +1950,11 @@ export class BalatroRun {
     this.lastHandTotal = handTotal;
     this.lastPlayedCount = played.length;
     this.roundScore += handTotal;
-    if (boss === 'wall' && !this.pendingBreak && handTotal >= this.targetScore / 4) {
+    if (boss === 'wall' && !this.pendingBreak && this._weakOpen(true) && handTotal >= this.targetScore / this.bp('wallFrac', 4)) {
       this.pendingBreak = '一拳打穿了牆';
-      events.push({ kind: 'banner', text: '破綻！一拳打穿了牆' });
+      events.push({ kind: 'banner', text: this.weakLeft() > 1 ? `裂痕！牆上多了一道縫（還差 ${this.weakLeft() - 1} 次）` : '破綻！一拳打穿了牆' });
     }
-    if (boss === 'psychic' && !this.pendingBreak) this.psychicHand = pick(BOSS_PROPHECY_HANDS.filter((h) => h !== this.psychicHand));
+    if (boss === 'psychic') this.psychicHand = pick(this.bp('psyPool', BOSS_PROPHECY_HANDS).filter((h) => h !== this.psychicHand));
     if (handTotal > this.stats.bestHand) this.stats.bestHand = handTotal;
 
     const meta = loadMeta();
@@ -1887,7 +2028,7 @@ export class BalatroRun {
     const notes = [...early];
     // Boss: The Hook takes the two highest cards left in hand
     if (boss === 'hook') {
-      const taken = this._hookTargets(this.hand);
+      const taken = this._hookTargets(this.hand, true);
       for (const c of taken) {
         this.hand = this.hand.filter((x) => x !== c);
         this.faceDownUids = this.faceDownUids.filter((u) => u !== c.uid);
@@ -1895,13 +2036,14 @@ export class BalatroRun {
       }
       if (taken.length) notes.push(`收帳人勾走了 ${taken.map((c) => (isStone(c) ? '石頭牌' : `${SUIT_INFO[c.suit].symbol}${RANK_LABEL[c.rank]}`)).join('、')}`);
     }
-    if (boss === 'water') {
-      this.waterLevel = (this.waterLevel || 0) + 1;
+    if (boss === 'water' && this.bp('waterRise', 1) > 0) {
+      this.waterLevel = (this.waterLevel || 0) + this.bp('waterRise', 1);
       notes.push(`水位上漲：手牌上限 −${this.waterLevel}`);
     }
-    if (boss === 'manacle' && (this.manacleSlack || 0) < 3) {
-      this.manacleSlack = (this.manacleSlack || 0) + 1;
-      notes.push('鐐銬鬆開一節：手牌上限 +1');
+    if (boss === 'manacle' && this.bp('manacleStep', 1) > 0 && (this.manacleSlack || 0) < this.bp('manacleN', 3)) {
+      const before = this.manacleSlack || 0;
+      this.manacleSlack = Math.min(this.bp('manacleN', 3), before + this.bp('manacleStep', 1));
+      notes.push(`鐐銬鬆開${this.manacleSlack - before > 1 ? '兩' : '一'}節：手牌上限 +${this.manacleSlack - before}`);
     }
     if (boss === 'acorn' && this.bossPhase2 && this.jokers.length > 1) {
       shuffle(this.jokers);
@@ -1909,12 +2051,20 @@ export class BalatroRun {
     }
     // Boss: The Hourglass raises the bar after every hand
     if (boss === 'hourglass') {
-      this.targetScore += Math.round(this.currentBlind.target * 0.1);
-      notes.push(`沙漏：目標提高至 ${this.targetScore.toLocaleString()}`);
+      const step = this.bp('hgStep', 0.1), before = this.targetScore;
+      this.targetScore += Math.round(this.currentBlind.target * step);
+      if (step < 0) this.targetScore = Math.max(Math.round(this.blindTarget(this.currentBlind) * this.bp('hgFloor', 0.8)), this.targetScore);
+      if (this.targetScore !== before) notes.push(`沙漏：目標${this.targetScore > before ? '提高' : '降低'}至 ${this.targetScore.toLocaleString()}`);
     }
-    // Boss: The Frost freezes the leftmost live Joker
-    if (boss === 'frost') {
-      const victim = this.jokers.find((j) => !this.frozenJokerUids.includes(j.uid));
+    // 活牆: the Wall grows a little after every hand
+    if (boss === 'wall' && this.bp('wallGrow', 0) > 0) {
+      this.targetScore += Math.round(this.currentBlind.target * this.bp('wallGrow', 0));
+      notes.push(`牆又長高了：目標 ${this.targetScore.toLocaleString()}`);
+    }
+    // Boss: The Frost freezes the leftmost live Joker (霜降: the rightmost; 冰封 froze two at the start and stops there)
+    if (boss === 'frost' && !this.bp('frostStart', 0)) {
+      const live = this.jokers.filter((j) => !this.frozenJokerUids.includes(j.uid));
+      const victim = this.bp('frostSide', 'left') === 'right' ? live[live.length - 1] : live[0];
       if (victim) {
         this.frozenJokerUids.push(victim.uid);
         notes.push(`寒霜：【${JOKER_MAP[victim.id].name}】被凍結了！`);
@@ -1942,9 +2092,9 @@ export class BalatroRun {
     if (boss === 'spider' && this.bossId() === 'spider') {
       this.stuckUids = (this.stuckUids || []).filter((u) => this.hand.some((c) => c.uid === u));
       const free = this.hand.filter((c) => !this.stuckUids.includes(c.uid));
-      if (this.stuckUids.length < 3 && free.length > 2) {
-        this.stuckUids.push(free[0].uid);
-        const c = free[0];
+      if (this.stuckUids.length < this.bp('spiderMax', 3) && free.length > 2) {
+        const c = this.bp('spiderSide', 'left') === 'right' ? free[free.length - 1] : free[0];
+        this.stuckUids.push(c.uid);
         notes.push(`蛛網黏住了 ${isStone(c) ? '石頭牌' : `${SUIT_INFO[c.suit].symbol}${RANK_LABEL[c.rank]}`}`);
       }
     }
@@ -2073,8 +2223,18 @@ export class BalatroRun {
       { label: `${b.name} 獎勵`, amount: b.reward },
     ];
     const stage = this.stageRuleId();
-    const taxed = boss === 'taxman' && (this.roundHands || 0) > 1;
-    if (boss === 'taxman' && !taxed) {
+    // The Taxman's weak point is judged here: out in one hand and nothing is taken (unless he has none this time)
+    const taxNoWeak = boss === 'taxman' && b.boss.weakKind === 'none';
+    const taxDue = boss === 'taxman' && ((this.roundHands || 0) > 1 || taxNoWeak);
+    const taxCut = taxDue ? this.bp('taxCut', 0) : 0;
+    if (taxCut > 0) {
+      // 查帳: a quarter of what you hold, and the usual pay is left alone
+      const lost = Math.min(this.bp('taxMax', 10), Math.floor(Math.max(0, this.money) * taxCut));
+      this.money -= lost;
+      notes.push(lost > 0 ? `稅吏查帳：抽走 $${lost}。` : '稅吏查帳：你身上沒什麼好抽的。');
+    }
+    const taxed = taxDue && !taxCut;
+    if (boss === 'taxman' && !taxDue) {
       this.bossBroken = true;
       const sleuth = this._onBossBroken();
       if (sleuth) notes.push(`偵探抓到破綻${sleuth.replace('；偵探', '')}`);
@@ -2473,7 +2633,7 @@ export class BalatroRun {
       return res;
     }
     if ((it.kind === 'tarot' && TAROT_MAP[it.id].maxSel > 0) || (it.kind === 'spectral' && SPECTRAL_MAP[it.id].maxSel > 0)) this.selectedUids = [];
-    if (this.phase === 'play' && this.bossId() === 'window' && (it.kind === 'tarot' || it.kind === 'spectral')) {
+    if (this.phase === 'play' && this.bossId() === 'window' && this._weakOpen(false) && (it.kind === 'tarot' || it.kind === 'spectral')) {
       this._breakBoss('魔法震碎了窗戶');
     }
     if (this.phase === 'play') {
@@ -3272,8 +3432,9 @@ export class BalatroRun {
           const used = nb.finisher ? this.usedFinisherIds : this.usedBossIds;
           if (!used.includes(nb.id)) used.push(nb.id);
           const oldName = t.name;
-          t.boss = nb; t.name = nb.name; t.target = Math.round(getAnteBase(this.ante) * nb.mult);
-          out.push(`${oldName} 被調走了，換成【${nb.name}】`);
+          const bb = this._bossBlind(nb, getAnteBase(this.ante));
+          t.boss = bb.boss; t.name = bb.name; t.target = bb.target; t.reward = bb.reward;
+          out.push(`${oldName} 被調走了，換成【${bb.name}】`);
         }
         break;
       }

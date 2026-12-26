@@ -1184,6 +1184,14 @@ button.coll-item:is(:hover, :focus-visible) { outline: 2px solid var(--gold); }
   border-radius: 4px; padding: 0 5px; margin-right: 5px; letter-spacing: 1px; vertical-align: 1px;
 }
 .weak-tag.p2 { background: #f472b6; color: #3b0718; }
+/* Weak points that come in stages, on a timer, or not at all */
+.weak-tag.wk-multi { background: #fb923c; color: #3b1503; }
+.weak-tag.wk-timed { background: #67e8f9; color: #05303a; }
+.weak-tag.wk-none { background: #64748b; color: #f1f5f9; }
+.weak-tag.wk-closed { background: #475569; color: #cbd5e1; text-decoration: line-through; }
+.coll-forms { margin-top: 5px; display: flex; flex-direction: column; gap: 3px; font-size: 11px; line-height: 1.4; color: #cbd5e1; text-align: left; }
+.coll-forms > b { color: #fde68a; font-size: 11px; letter-spacing: 1px; }
+.coll-forms i { font-style: normal; font-weight: 900; color: #fff; background: rgba(148, 163, 184, 0.28); border-radius: 5px; padding: 0 5px; margin-right: 5px; }
 .blind-boss-weak {
   font-size: 11px; font-weight: 700; color: #fef9c3; text-align: center; line-height: 1.4;
   padding: 4px 6px; background: rgba(253, 224, 71, 0.10); border-top: 1.5px dashed rgba(253, 224, 71, 0.45);

@@ -146,6 +146,167 @@ export const BOSS_BLINDS = [
 ];
 export const BOSS_MAP = Object.fromEntries(BOSS_BLINDS.map(b => [b.id, b]));
 
+// ===== Boss variants =====
+// A regular Boss does not always turn up the same way. Each has a few forms of its ability
+// (the one written above is form "a"), and its weak point comes in four kinds:
+//   std   — hit it once and the ability is gone
+//   multi — it has to be hit two or three times; every hit before the last cracks the target
+//   timed — only the first two hands of the round can hit it
+//   none  — there is no weak point this time (the blind pays more)
+// A form: tag (added to the name), desc, optional weak (when the numbers in it change),
+// tmul / mult (target), and p — the numbers the engine reads with bp().
+export const BOSS_FORMS = {
+  hook: [
+    { id: 'b', tag: '三爪', tmul: 0.85, p: { hookN: 3 }, desc: '每次出牌後，勾走手中點數最高的 3 張牌（被盯上的牌標著 🪝）' },
+    { id: 'c', tag: '盲勾', p: { hookRandom: true }, desc: '每次出牌後，隨機勾走手中 2 張牌（事先看不出是哪兩張）' },
+  ],
+  water: [
+    { id: 'b', tag: '暗流', p: { waterDiscards: 1, waterRise: 2, waterMin: 6 }, desc: '開局只有 1 次棄牌；每出一手牌水位漲兩格，手牌上限 −2（最少 6 張）' },
+    { id: 'c', tag: '死水', p: { waterRise: 0, waterStart: 2, waterMin: 6 }, desc: '開局 0 次棄牌；水位不再上漲，但一開始手牌上限就 −2' },
+  ],
+  needle: [
+    { id: 'b', tag: '雙針', p: { needleHands: 2, needleMult: 1 }, desc: '只能出 2 手牌（目標 1×），沒有牌型加成' },
+    { id: 'c', tag: '長針', tmul: 1.5, p: { needleMult: 3 }, desc: '只能出 1 手牌（目標 1.5×）；她先量好一種牌型，用那個牌型出手得分 ×3' },
+  ],
+  wall: [
+    { id: 'b', tag: '城牆', mult: 5, p: { wallFrac: 5 }, desc: '超厚目標分數（5× 基準）', weak: '單手得分達到目標的 1/5，牆被打穿（目標降為 2×）' },
+    { id: 'c', tag: '活牆', mult: 3, p: { wallGrow: 0.1 }, desc: '厚目標分數（3× 基準），而且每出一手牆再長高 10%' },
+  ],
+  club: [
+    { id: 'b', tag: '大牌', tmul: 1.2, p: { suitHigh: true }, desc: '所有 10 以上的梅花 ♣ 牌（10、J、Q、K、A）失效' },
+    { id: 'c', tag: '同色', tmul: 0.75, p: { suitPair: 'S' }, desc: '所有梅花 ♣ 與黑桃 ♠ 牌都失效' },
+  ],
+  goad: [
+    { id: 'b', tag: '大牌', tmul: 1.2, p: { suitHigh: true }, desc: '所有 10 以上的黑桃 ♠ 牌（10、J、Q、K、A）失效，每打出 1 張黑桃 −$1' },
+    { id: 'c', tag: '同色', tmul: 0.75, p: { suitPair: 'C' }, desc: '所有黑桃 ♠ 與梅花 ♣ 牌都失效，每打出 1 張黑桃 −$1' },
+  ],
+  head: [
+    { id: 'b', tag: '大牌', tmul: 1.2, p: { suitHigh: true }, desc: '所有 10 以上的紅心 ♥ 牌（10、J、Q、K、A）失效；鑰匙藏在你手中某一張紅心牌裡（標著 🔑）' },
+    { id: 'c', tag: '同色', tmul: 0.75, p: { suitPair: 'D' }, desc: '所有紅心 ♥ 與方塊 ♦ 牌都失效；鑰匙藏在你手中某一張紅心牌裡（標著 🔑）' },
+  ],
+  window: [
+    { id: 'b', tag: '大牌', tmul: 1.2, p: { suitHigh: true }, desc: '所有 10 以上的方塊 ♦ 牌（10、J、Q、K、A）失效' },
+    { id: 'c', tag: '同色', tmul: 0.75, p: { suitPair: 'H' }, desc: '所有方塊 ♦ 與紅心 ♥ 牌都失效' },
+  ],
+  eye: [
+    { id: 'b', tag: '複眼', tmul: 1.25, p: { eyeMax: 2 }, desc: '本回合同一種牌型最多只能打 2 次' },
+    { id: 'c', tag: '凝視', p: { eyeBan: true }, desc: '本回合不可重複打出相同牌型，而且你本局最常用的牌型直接不算分' },
+  ],
+  plant: [
+    { id: 'b', tag: '雜食', tmul: 0.9, p: { plantAces: true }, desc: '所有人頭牌（J、Q、K）和 A 都失效', weak: '一次棄掉 2 張以上人頭牌或 A 餵牠，牠吃飽就睡了' },
+    { id: 'c', tag: '啃小牌', p: { plantSmall: true, plantNeed: 3 }, desc: '所有 2 到 5 的小牌失效（人頭牌沒事）', weak: '一次棄掉 3 張以上 2 到 5 的小牌餵牠，牠吃飽就睡了' },
+  ],
+  manacle: [
+    { id: 'b', tag: '重鐐', p: { manacleN: 4, manacleStep: 2 }, desc: '手牌上限 −4；每打出一手，鐐銬鬆開兩節（+2）' },
+    { id: 'c', tag: '死鎖', p: { manacleN: 2, manacleStep: 0 }, desc: '手牌上限 −2，而且不會鬆開' },
+  ],
+  psychic: [
+    { id: 'b', tag: '四指', p: { psyN: 4, psyPool: ['pair', 'two_pair', 'three_of_a_kind'] }, desc: '每手必須剛好打出 4 張牌，否則得分為 0；她每手都會預言一種牌型' },
+    { id: 'c', tag: '三指', p: { psyMax: 3, psyPool: ['high_card', 'pair', 'three_of_a_kind'] }, desc: '每手最多只能打出 3 張牌，否則得分為 0；她每手都會預言一種牌型' },
+  ],
+  pillar: [
+    { id: 'b', tag: '回聲', p: { pillarDiscards: true }, desc: '本底注已經棄掉過的牌失效（打出過的不算）' },
+  ],
+  curtain: [
+    { id: 'b', tag: '夜幕', p: { curtainMode: 'later' }, desc: '開局的手牌是明的，但之後補進來的牌全部蓋著' },
+    { id: 'c', tag: '半掩', p: { curtainMode: 'half' }, desc: '整個回合，每張抽到的牌都有一半機率蓋著' },
+  ],
+  serpent: [
+    { id: 'b', tag: '雙頭蛇', tmul: 0.85, p: { serpentN: 2 }, desc: '出牌或棄牌後最多只補 2 張牌' },
+  ],
+  mouth: [
+    { id: 'b', tag: '點菜', p: { mouthPick: true }, desc: '他先點好了菜：本回合只有你本局最常用的牌型能得分；每吃一次，倍率 +5' },
+  ],
+  flint: [
+    { id: 'b', tag: '悶燒', p: { flintChips: 1, flintMult: 0.5, flintDiscards: -1, flintNeed: 4 }, desc: '牌型的基礎倍率減半（籌碼不變），而且這回合 −1 次棄牌', weak: '本回合累計棄掉 4 張牌，火石就磨鈍了' },
+    { id: 'c', tag: '烈火', tmul: 0.8, p: { flintChips: 1 / 3, flintMult: 1 / 3 }, desc: '牌型的基礎籌碼與倍率只剩三分之一' },
+  ],
+  arm: [
+    { id: 'b', tag: '連擊', tmul: 0.85, p: { armFirst: true }, desc: '每打出一手，那種牌型的等級就 −1，第一次也算（過關後還你）' },
+    { id: 'c', tag: '重擊', p: { armN: 2 }, desc: '他記得你出過的招：同一種牌型本回合第二次打出起，等級 −2（過關後還你）' },
+  ],
+  hourglass: [
+    { id: 'b', tag: '急沙', p: { hgStep: 0.15, hgFloor: 0.7 }, desc: '每次出牌後目標提高 15%；每次棄牌讓沙漏倒轉，目標降低 15%（最多降到原目標的 70%）' },
+    { id: 'c', tag: '倒沙', tmul: 1.15, p: { hgStep: -0.08, hgFloor: 0.76 }, desc: '沙漏倒著放（目標 2.3×）：每次出牌後目標降低 8%（最多降到 76%）；每次棄牌目標提高 8%' },
+  ],
+  mask: [
+    { id: 'b', tag: '素面', p: { maskMode: 'low' }, desc: '2 到 6 的小牌以蓋牌狀態抽出（人頭牌是明的）' },
+    { id: 'c', tag: '雙面', p: { maskMode: 'faceAce' }, desc: '人頭牌和 A 都以蓋牌狀態抽出' },
+  ],
+  taxman: [
+    { id: 'b', tag: '查帳', p: { taxCut: 0.25, taxMax: 10 }, desc: '過關時抽走你身上 25% 的錢（最多 $10），利息與獎金照發', weak: '第一手就過關，帳本還來不及翻' },
+  ],
+  tooth: [
+    { id: 'b', tag: '金牙', p: { toothFace: true, toothFee: 2 }, desc: '每打出 1 張人頭牌或 A 付 $2；付不出錢的那幾張不計分' },
+  ],
+  ox: [
+    { id: 'b', tag: '瘋牛', p: { oxTwo: true, oxKeep: 0.5 }, desc: '打出本局最常用的兩種牌型時，金錢減半' },
+    { id: 'c', tag: '鬥牛', p: { oxScore: 0.5 }, desc: '打出本局最常用的牌型時，那一手得分減半（不扣錢）' },
+  ],
+  magnet: [
+    { id: 'b', tag: '靜電', p: { magnetMode: 'mark', magnetNeed: 2 }, desc: '所有帶版本或蠟封的牌失效（增強牌沒事）', weak: '一手打出 2 張以上帶版本或蠟封的牌，電路過載短路' },
+    { id: 'c', tag: '強磁', tmul: 0.85, p: { magnetMode: 'all' }, desc: '所有帶增強、版本或蠟封的牌全部失效', weak: '一手打出 3 張以上被磁暴影響的牌，電路過載短路' },
+  ],
+  frost: [
+    { id: 'b', tag: '霜降', p: { frostSide: 'right' }, desc: '每次出牌後，凍結最右側的小丑牌直到回合結束' },
+    { id: 'c', tag: '冰封', p: { frostStart: 2 }, desc: '開局就凍結最左側的 2 張小丑牌直到回合結束（之後不再多凍）' },
+  ],
+  craps: [
+    { id: 'b', tag: '豪賭', p: { crapsTable: [1, 0.5, 0.5, 0.5, 2, 2, 2] }, desc: '每手的倍率看骰子（點數事先公開）：1 到 3 點 ×0.5，4 到 6 點 ×2；每次棄牌重擲一次' },
+  ],
+  tide: [
+    { id: 'b', tag: '逆潮', p: { tideFlip: true }, desc: '第 1、3、5… 手退潮，得分 ×0.5；第 2、4… 手漲潮，得分 ×1.5' },
+    { id: 'c', tag: '大潮', p: { tideHi: 2, tideLo: 0.25 }, desc: '第 1、3、5… 手漲潮，得分 ×2；第 2、4… 手退潮，得分 ×0.25' },
+  ],
+  puppet: [
+    { id: 'b', tag: '高線', p: { puppetHigh: true }, desc: '手中總有 1 張大牌被綁上絲線（🧵）：這手沒有打出它，得分減半' },
+    { id: 'c', tag: '死結', tmul: 0.85, p: { puppetCut: 0.25 }, desc: '手中總有 1 張小牌被綁上絲線（🧵）：這手沒有打出它，得分只剩四分之一' },
+  ],
+  domino: [
+    { id: 'b', tag: '順接', p: { dominoStrict: true }, desc: '接龍：每一手至少要有 1 張牌和上一手的某張牌剛好差 1（同點數不算；A 接 K 和 2），否則得分減半' },
+  ],
+  metronome: [
+    { id: 'b', tag: '漸弱', p: { metroMode: 'down' }, desc: '漸弱：每一手打出的張數要比上一手少（上一手已經 1 張就不限），否則得分減半' },
+    { id: 'c', tag: '切分', p: { metroMode: 'diff' }, desc: '切分音：每一手打出的張數不能和上一手一樣，否則得分減半' },
+  ],
+  spider: [
+    { id: 'b', tag: '毒蛛', p: { spiderSide: 'right' }, desc: '每次出牌後，手中最右邊的牌被蛛網黏住（🕸）：本回合不能打出也不能棄掉（最多 3 張，黏住的牌仍算留在手上）' },
+    { id: 'c', tag: '密網', tmul: 0.9, p: { spiderMax: 5 }, desc: '每次出牌後，手中最左邊的牌被蛛網黏住（🕸）：本回合不能打出也不能棄掉（最多 5 張，黏住的牌仍算留在手上）' },
+  ],
+};
+// Weak points that cannot come in several hits or on a timer (the Taxman's is judged once, at the till)
+export const WEAK_ONE_SHOT = ['taxman'];
+export const WEAK_CRACK = { money: 2, target: 0.92 };   // what every hit before the last one does
+export const WEAK_TIMED = { hands: 2, money: 5 };        // the window, and what hitting inside it pays
+export const WEAK_NONE_REWARD = 3;                       // extra pay for a Boss with nothing to hit
+// The Boss as it turns up this time: the base definition, one form of its ability, one kind of weak point.
+export function makeBossVariant(base, formId = 'a', weakKind = 'std', weakNeed = 1) {
+  const form = (BOSS_FORMS[base.id] || []).find((f) => f.id === formId) || null;
+  const b = { ...base };
+  if (form) {
+    b.form = form.id;
+    b.formTag = form.tag;
+    b.name = `${base.name}・${form.tag}`;
+    b.desc = form.desc;
+    if (form.weak) b.weak = form.weak;
+    b.mult = +(form.mult ?? base.mult * (form.tmul || 1)).toFixed(3);
+    b.p = { ...form.p };
+  }
+  if (!b.weak || base.finisher || base.special) return b;
+  const own = b.weak;
+  if (weakKind === 'multi' && !WEAK_ONE_SHOT.includes(base.id) && weakNeed > 1) {
+    b.weakKind = 'multi'; b.weakNeed = weakNeed; b.weakTag = weakNeed >= 3 ? '三段破綻' : '二段破綻';
+    b.weak = `${own}（要打中 ${weakNeed} 次才失效；每中一次 +$${WEAK_CRACK.money}、目標 −${Math.round((1 - WEAK_CRACK.target) * 100)}%）`;
+  } else if (weakKind === 'timed' && !WEAK_ONE_SHOT.includes(base.id)) {
+    b.weakKind = 'timed'; b.weakTag = '限時破綻';
+    b.weak = `前 ${WEAK_TIMED.hands} 手內：${own}（+$${WEAK_TIMED.money}）`;
+  } else if (weakKind === 'none') {
+    b.weakKind = 'none'; b.weakTag = '無破綻';
+    b.weak = `這次沒有破綻，只能硬碰硬（賞金 +$${WEAK_NONE_REWARD}）`;
+  }
+  return b;
+}
+
 export const SKIP_TAGS = [
   { id: 'investment', name: '投資標籤', color: '#ca8a04', desc: '擊敗本底注 Boss 後獲得 +$20' },
   { id: 'coupon',     name: '半價標籤', color: '#16a34a', desc: '下一間商店初始商品半價' },
