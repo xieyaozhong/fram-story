@@ -6,7 +6,7 @@ import {
   BOSS_BLINDS, SKIP_TAGS, JOKERS, JOKER_MAP, PLANETS, PLANET_MAP,
   TAROTS, TAROT_MAP, VOUCHERS, VOUCHER_MAP, PACKS, PACK_MAP,
   ENHANCEMENTS, EDITIONS, SEALS, SUIT_INFO, SPECTRALS, SPECTRAL_MAP,
-  RANDOM_ENHANCEMENTS, RANDOM_EDITIONS, RANK_LABEL, STAGE_RULES, EVENTS, EVENT_MAP, EVENT_TAGS, BOSS_FORMS, makeBossVariant, WEAK_ONE_SHOT, WEAK_CRACK, WEAK_TIMED, WEAK_NONE_REWARD, BUILD_MAP, BOSS_CALL_HANDS, BOSS_PROPHECY_HANDS, RARITY_INFO, BUILDS, SHOP_LEGEND_RATE, SHOP_LEGEND_BIAS,
+  RANDOM_ENHANCEMENTS, RANDOM_EDITIONS, RANK_LABEL, STAGE_RULES, EVENTS, EVENT_MAP, EVENT_TAGS, BOSS_FORMS, makeBossVariant, WEAK_ONE_SHOT, WEAK_CRACK, WEAK_TIMED, WEAK_NONE_REWARD, BUILD_MAP, BOSS_CALL_HANDS, BOSS_PROPHECY_HANDS, RARITY_INFO, BUILDS, SHOP_LEGEND_RATE, SHOP_LEGEND_BIAS, GIFT_EVERY, WINDOW_SHOP_PAY, BLANK_BOSSES,
 } from './data.js';
 import { evaluateHand, cardHasSuit, isFaceCard, isStone } from './poker.js';
 
@@ -119,6 +119,16 @@ export class BalatroRun {
     this.skips = 0;
     this.tags = []; // pending tags (e.g. investment, coupon, holo_tag, rare_tag)
     this.vouchers = [];
+    // what the vouchers keep track of
+    this.freePackAnte = 0;   // 試吃券: the floor whose free pack has been handed out
+    this.shopSpent = false;  // 櫥窗購物: any money spent in this shop?
+    this.giftBank = 0;       // 滿額贈: spending towards the next free card
+    this.overtimeAnte = 0;   // 延長賽: the floor that already had its extra hand
+    this.overtimeOn = false; // …and whether the hand about to be played is that one
+    this.recastAnte = 0;     // 換角通知: the floor whose Boss has been swapped
+    this.blankLeft = 0;      // 空白券: Bosses still to beat
+    this.floorNews = null;   // { ante, lines }: what the vouchers did on arriving at this floor
+    this.shopPops = [];      // { at: 'money' | 'cons', text } for the page to pop up once
     this.grosExtinct = false;
     this.wonAnte8 = false;
     this.wonAnte12 = false;
@@ -343,7 +353,7 @@ export class BalatroRun {
       this._note = `裂痕 ${this.weakHits}/${need}！${text}——${b.boss.name}還撐著（+$${WEAK_CRACK.money}，目標降為 ${this.targetScore.toLocaleString()}）`;
       return this._note;
     }
-    const pay = wk === 'timed' ? WEAK_TIMED.money : 3;
+    const pay = (wk === 'timed' ? WEAK_TIMED.money : 3) + (this.hasVoucher('informant') ? 5 : 0);
     this._disableBoss();
     this.bossBroken = true;
     this.money += pay;
@@ -367,6 +377,7 @@ export class BalatroRun {
       else if (r < 0.75) { kind = 'multi'; need = Math.random() < 0.27 ? 3 : 2; }
       else if (r < 0.87) kind = 'timed';
       else kind = 'none';
+      if (this.hasVoucher('informant')) { kind = 'std'; need = 1; } // the inside line always knows where to hit
     }
     return makeBossVariant(base, formId, kind, need);
   }
@@ -398,6 +409,7 @@ export class BalatroRun {
     for (const c of this.deck) { if (c.enh) kinds.add(`e:${c.enh}`); if (c.ed) kinds.add(`d:${c.ed}`); if (c.seal) kinds.add(`s:${c.seal}`); }
     return kinds.size;
   }
+  hasVoucher(id) { return this.vouchers.includes(id); }
   countJoker(id) { return this.jokers.filter((j) => j.id === id && !this.isJokerDisabled(j)).length; }
 
   // Active Boss id for the round in play, or null (not a Boss round / tamed / knocked out).
@@ -558,10 +570,56 @@ export class BalatroRun {
   }
   // 錢伯 (green deck) gives change: $1 back for every $4 spent in the shop
   _spent(n) {
-    if (this.deckId !== 'green' || !(n > 0)) return;
+    if (!(n > 0)) return;
+    this.shopSpent = true;
+    if (this.hasVoucher('gift_threshold')) { this.giftBank = (this.giftBank || 0) + n; this._payGifts(); }
+    if (this.deckId !== 'green') return;
     this.changeBank = (this.changeBank || 0) + n;
     const back = Math.floor(this.changeBank / GREEN_CHANGE_PER);
     if (back > 0) { this.changeBank -= back * GREEN_CHANGE_PER; this.money += back; this.changeGiven = (this.changeGiven || 0) + back; this.stats.change = (this.stats.change || 0) + back; }
+  }
+  _payGifts() {
+    while ((this.giftBank || 0) >= GIFT_EVERY && this.consumables.length < this.maxCons) {
+      this.giftBank -= GIFT_EVERY;
+      const it = Math.random() < 0.5 ? this._makeConsumable('tarot', pick(TAROTS).id) : this._makeConsumable('planet', this._pickRandomPlanet().id);
+      this.consumables.push(it);
+      this.shopPops.push({ at: 'cons', text: `滿額贈：${(it.kind === 'tarot' ? TAROT_MAP : PLANET_MAP)[it.id].name}` });
+    }
+  }
+  takeShopPops() { const p = this.shopPops || []; this.shopPops = []; return p; }
+  // 試吃券: the dearest pack still on the counter costs nothing, once a floor
+  _freePack() {
+    if (!this.hasVoucher('free_pack') || this.freePackAnte === this.ante) return;
+    const left = this.shopPacks.filter((p) => !p.bought).sort((a, b) => b.price - a.price)[0];
+    if (!left) return;
+    left.price = 0;
+    this.freePackAnte = this.ante;
+  }
+  // A pack as it is sold right now (加量包 puts one more card in)
+  packDef(id) {
+    const d = PACK_MAP[id];
+    return this.hasVoucher('big_pack') ? { ...d, count: d.count + 1, desc: d.desc.replace(/從 \d+ 張/, `從 ${d.count + 1} 張`) } : d;
+  }
+  // 換角通知: swap this floor's Boss, once a floor, while choosing a blind
+  canRecast() { return this.hasVoucher('recast') && this.recastAnte !== this.ante && this.phase === 'blinds' && !this.pendingEvent && this._bossSwapPool().length > 0; }
+  recastBoss() {
+    if (!this.canRecast()) return null;
+    this.recastAnte = this.ante;
+    const out = [];
+    this._eventOp(['rerollBoss'], out);
+    this.save();
+    return out[0] || null;
+  }
+  // Vouchers with something to keep an eye on, for the sidebar: [{ name, desc, off }]
+  voucherEffects() {
+    const out = [];
+    const has = (id) => this.hasVoucher(id);
+    if (has('overtime')) { const used = this.overtimeAnte === this.ante; out.push({ id: 'overtime', name: this.overtimeOn ? '延長賽 ×2' : used ? '延長賽 已用' : '延長賽 待命', desc: this.overtimeOn ? '加時的這一手 ×2 倍率。' : used ? '這一關的加時已經用掉，下一關恢復。' : '這一關出牌用完還沒過關時，加時 1 手，那一手 ×2 倍率。', off: used && !this.overtimeOn }); }
+    if (has('opening_night') && this.phase === 'play' && (this.roundHands || 0) === 0) out.push({ id: 'opening_night', name: '首演 ×1.5', desc: '這回合的第一手 ×1.5 倍率。' });
+    if (has('recast')) { const used = this.recastAnte === this.ante; out.push({ id: 'recast', name: used ? '換角 已用' : '換角 可用', desc: used ? '這一關已經換過 Boss，下一關恢復。' : '在選擇盲注的畫面，可以免費換掉這一關的 Boss。', off: used }); }
+    if (has('gift_threshold')) out.push({ id: 'gift_threshold', name: `滿額贈 $${this.giftBank || 0}/${GIFT_EVERY}`, desc: `在商店每花滿 $${GIFT_EVERY}，送 1 張塔羅牌或星球牌。沒有空位時先記著，下次花錢或離開商店時再送。` });
+    if (has('blank') && this.blankLeft > 0) out.push({ id: 'blank', name: `空白券 ${BLANK_BOSSES - this.blankLeft}/${BLANK_BOSSES}`, desc: `再擊敗 ${this.blankLeft} 個 Boss，小丑牌欄位就會 +1 格。` });
+    return out;
   }
   takeChange() { const c = this.changeGiven || 0; this.changeGiven = 0; return c; }
   // What the partner's deck is doing right now, for the sidebar: [{ name, desc }]
@@ -686,6 +744,7 @@ export class BalatroRun {
     this.oxHandId = null;
     this.leafActive = false;
     this.heatMult = 0;
+    this.overtimeOn = false;
     this.roundHands = 0;
     this.extraDealt = 0;
     this.roundDiscards = 0;
@@ -771,6 +830,10 @@ export class BalatroRun {
     this.skips++;
     const got = this._grantTag(b.tag);
     const msg = got.kept ? `跳過！獲得【${b.tag.name}】` : got.msg;
+    if (this.hasVoucher('staff_door')) { // in through the back: the shop is open even though nobody was beaten
+      this._enterShop(); // leaving it moves on to the next blind, as always
+      return msg;
+    }
     this.blindIdx++;
     if (this.anteBlinds[this.blindIdx]) this.anteBlinds[this.blindIdx].status = 'current';
     this.save();
@@ -862,7 +925,7 @@ export class BalatroRun {
 
   _drawToFull(initial = false) {
     const boss = this.bossId();
-    const size = this.getHandSize();
+    const size = this.getHandSize() + (initial && this.hasVoucher('welcome') ? 3 : 0);
     const limit = !initial && boss === 'serpent' ? this.bp('serpentN', 3) : Infinity;
     const curtain = boss === 'curtain' ? this.bp('curtainMode', 'open') : null;
     const mask = boss === 'mask' ? this.bp('maskMode', 'face') : null;
@@ -1125,6 +1188,8 @@ export class BalatroRun {
     this.played = played;
     this.handsLeft--;
     this._luckHits = 0;
+    const overtime = !!this.overtimeOn; // this is the extra hand of an overtime
+    this.overtimeOn = false;
     // All In: every hand that was left rides on this one
     let allInMult = 0;
     if (this.hasJoker('all_in')) { const n = this.handsLeft + 1; allInMult = n * n; this.handsLeft = 0; }
@@ -1880,6 +1945,15 @@ export class BalatroRun {
         });
       }
 
+      if (firstHand && this.hasVoucher('opening_night')) {
+        mult = +(mult * 1.5).toFixed(2);
+        events.push({ kind: 'xmult', text: '首演之夜 ×1.5', chips, mult });
+      }
+      if (overtime) {
+        mult = +(mult * 2).toFixed(2);
+        events.push({ kind: 'xmult', text: '延長賽 ×2', chips, mult });
+      }
+
       // Stage rule "all in": the last hand of the round hits harder
       if (rule === 'allin' && isFinalHand) {
         mult = +(mult * 1.5).toFixed(2);
@@ -2086,6 +2160,13 @@ export class BalatroRun {
       if (early.length && this.cashout) this.cashout.notes.unshift(...early);
       if (early.length && res) res.notes = [...early, ...(res.notes || [])];
       return res;
+    }
+    // Overtime: out of hands and short of the target, one more is granted (once a floor)
+    if (this.handsLeft <= 0 && this.hasVoucher('overtime') && this.overtimeAnte !== this.ante && this.hand.length + this.drawPile.length > 0) {
+      this.overtimeAnte = this.ante;
+      this.overtimeOn = true;
+      this.handsLeft = 1;
+      early.push('延長賽！加時 1 手，這一手 ×2 倍率');
     }
     if (this.handsLeft <= 0) {
       // Mr. Bones: close enough counts, once
@@ -2315,7 +2396,7 @@ export class BalatroRun {
       this.bossBroken = true;
       const sleuth = this._onBossBroken();
       if (sleuth) notes.push(`偵探抓到破綻${sleuth.replace('；偵探', '')}`);
-      rows.push({ label: '破綻！稅單還來不及開', amount: 3 });
+      rows.push({ label: '破綻！稅單還來不及開', amount: 3 + (this.hasVoucher('informant') ? 5 : 0) });
     }
     if (taxed) {
       notes.push('稅吏：利息與剩餘出牌獎金被沒收！');
@@ -2394,6 +2475,11 @@ export class BalatroRun {
         notes.push(`新搭檔加入：解鎖【${unlockDeck.name}】！`);
       }
       this.bossesBeaten = (this.bossesBeaten || 0) + 1;
+      if (this.blankLeft > 0) {
+        this.blankLeft--;
+        if (this.blankLeft === 0) { this.maxJokers++; notes.push('空白券浮出了字：小丑牌欄位 +1 格！'); }
+        else notes.push(`空白券上浮出模糊的字跡……還差 ${this.blankLeft} 個 Boss。`);
+      }
       for (const j of this.jokers) {
         if (j.id === 'ringmaster') { j.state.xmult = (j.state.xmult || 1) + 1; notes.push(`馬戲團長升為 ×${j.state.xmult}`); }
         if (j.id === 'rocket') { j.state.payout = (j.state.payout || 1) + 2; notes.push(`火箭升級：每回合 +$${j.state.payout}`); }
@@ -2443,7 +2529,7 @@ export class BalatroRun {
   // ===== SHOP =====
   _rollEdition(force = null) {
     if (force) return force;
-    const r = Math.random();
+    const r = Math.random() / (this.hasVoucher('neon_sign') ? 3 : 1);
     if (r < 0.015) return 'poly';
     if (r < 0.04) return 'holo';
     if (r < 0.08) return 'foil';
@@ -2491,13 +2577,14 @@ export class BalatroRun {
   _pickRandomJoker(rarityOverride = null, shopShelf = false) {
     const owned = new Set(this.jokers.map((j) => j.id));
     let rarity = rarityOverride;
-    if (!rarity && shopShelf && Math.random() < SHOP_LEGEND_RATE) {
+    const vip = shopShelf && this.hasVoucher('vip_card'); // twice the rare and legendary odds
+    if (!rarity && shopShelf && Math.random() < SHOP_LEGEND_RATE * (vip ? 2 : 1)) {
       const legend = this._pickLegend();
       if (legend) return legend;
     }
     if (!rarity) {
       const r = Math.random();
-      rarity = r < 0.68 ? 'common' : r < 0.93 ? 'uncommon' : 'rare';
+      rarity = vip ? (r < 0.63 ? 'common' : r < 0.86 ? 'uncommon' : 'rare') : r < 0.68 ? 'common' : r < 0.93 ? 'uncommon' : 'rare';
     }
     let pool = JOKERS.filter((j) => j.rarity === rarity && !owned.has(j.id) && (!j.hiddenUntil || this[j.hiddenUntil]));
     // Otherwise Legendary Jokers never appear by chance.
@@ -2524,6 +2611,8 @@ export class BalatroRun {
       { uid: this._uid(), id: p1.id, price: this.priceOf(p1.cost, true), bought: false },
       { uid: this._uid(), id: p2.id, price: this.priceOf(p2.cost, true), bought: false },
     ];
+    this.shopSpent = false;
+    this._freePack();
     this.save();
   }
 
@@ -2645,12 +2734,21 @@ export class BalatroRun {
     if (def.id === 'paint_brush') this.handSize++;
     if (def.id === 'crystal_ball') this.maxCons++;
     if (def.id === 'reroll_surplus') { this.rerollBase = Math.max(2, this.rerollBase - 2); this.rerollCost = Math.max(2, this.rerollCost - 2); }
+    if (def.id === 'free_pack' && (this.phase === 'shop' || this.phase === 'pack')) this._freePack();
+    if (def.id === 'blank') this.blankLeft = BLANK_BOSSES;
+    if (def.id === 'informant') { // this floor's Boss gives up its plain weak point at once
+      const t = this.anteBlinds[2], bs = t && t.boss;
+      if (bs && t.status !== 'done' && bs.weakKind) {
+        if (bs.weakKind === 'none') t.reward -= WEAK_NONE_REWARD;
+        t.boss = makeBossVariant(BOSS_MAP[bs.id], bs.form || 'a', 'std', 1);
+      }
+    }
   }
 
   buyPack(idx) {
     const sp = this.shopPacks[idx];
     if (!sp || sp.bought || this.money < sp.price) return false;
-    const def = PACK_MAP[sp.id];
+    const def = this.packDef(sp.id);
     this.money -= sp.price;
     sp.bought = true;
     this._spent(sp.price);
@@ -2732,6 +2830,13 @@ export class BalatroRun {
     if ((it.kind === 'tarot' && TAROT_MAP[it.id].maxSel > 0) || (it.kind === 'spectral' && SPECTRAL_MAP[it.id].maxSel > 0)) this.selectedUids = [];
     if (this.phase === 'play' && this.bossId() === 'window' && this._weakOpen(false) && (it.kind === 'tarot' || it.kind === 'spectral')) {
       this._breakBoss('魔法震碎了窗戶');
+    }
+    // 再來一張: one in three stays in its slot for a second use (never a third)
+    if (this.hasVoucher('refill') && !it.kept && this.consumables.length < this.maxCons && this.luck(1 / 3)) {
+      it.kept = true;
+      this.consumables.splice(Math.min(idx, this.consumables.length), 0, it);
+      res.msg = `${res.msg || ''}（再來一張！）`;
+      res.kept = true;
     }
     if (this.phase === 'play') {
       this.selectedUids = this.selectedUids.filter((u) => this.hand.some((c) => c.uid === u));
@@ -3037,12 +3142,15 @@ export class BalatroRun {
 
   leaveShop() {
     if (this.phase !== 'shop') return;
+    this._payGifts();
+    if (this.hasVoucher('window_shopping') && !this.shopSpent) { this.money += WINDOW_SHOP_PAY; this.shopPops.push({ at: 'money', text: `櫥窗購物 +$${WINDOW_SHOP_PAY}` }); }
     this.blindIdx++;
     if (this.blindIdx >= 3) {
       this.ante++;
       for (const j of this.jokers) if (j.id === 'regular') j.state.mult = (j.state.mult || 0) + 5;
       const meta = loadMeta();
       if (this.ante > (meta.bestAnte || 1)) { meta.bestAnte = this.ante; saveMeta(meta); }
+      this._voucherFloor();
       this._rollAnteBlinds();
       this._rollAnteVoucher();
       this._rollEvent();
@@ -3051,6 +3159,22 @@ export class BalatroRun {
     }
     this.phase = 'blinds';
     this.save();
+  }
+
+  // Vouchers that do something on arriving at a new floor; the blind screen tells what.
+  _voucherFloor() {
+    const lines = [];
+    if (this.hasVoucher('observatory') && Object.values(this.handPlayed).some((n) => n > 0)) {
+      const hid = this.mostPlayedHandId();
+      this.handLevels[hid] = (this.handLevels[hid] || 1) + 1;
+      lines.push(`觀星台：${HANDS[hid].name} 升到 Lv.${this.handLevels[hid]}`);
+    }
+    if (this.hasVoucher('workshop')) {
+      const got = shuffle(this.deck.filter((c) => !c.enh)).slice(0, 2);
+      for (const c of got) c.enh = pick(RANDOM_ENHANCEMENTS);
+      if (got.length) lines.push(`強化工坊：${got.map((c) => `${SUIT_INFO[c.suit].symbol}${RANK_LABEL[c.rank]} → ${ENHANCEMENTS[c.enh].name}`).join('、')}`);
+    }
+    this.floorNews = lines.length ? { ante: this.ante, lines } : null;
   }
 
   // ===== Tower encounters =====

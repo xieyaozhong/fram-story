@@ -22,6 +22,7 @@ const sheets = {
   "spectral": "talisman deja_vu trance medium aura cryptid familiar grim sigil immolate wraith ectoplasm hex black_hole soul",
   "planets": "pluto mercury uranus venus saturn jupiter earth mars neptune planetx ceres eris",
   "vouchers": "overstock clearance seed_money grabber wasteful paint_brush crystal_ball reroll_surplus",
+  "vouchers-2": "vip_card neon_sign big_pack free_pack gift_threshold window_shopping staff_door overtime welcome opening_night informant recast observatory workshop refill blank",
   "packs": "arcana celestial buffoon standard jumbo_arc mega_cel spectral jumbo_buf jumbo_std",
   // Encounter icons: "ev_" + the encounter's id, so they can never collide with a card of the same name
   "events-1": "ev_pawn_window ev_drunk_bet ev_stargazer ev_smuggler ev_fountain ev_cardsharp ev_blackout ev_informant ev_lost_found ev_mender ev_coupon ev_old_friend ev_tailor ev_dye_vat ev_medusa_mirror ev_photocopier ev_barber ev_lift_boy ev_laundry ev_goldsmith",

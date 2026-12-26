@@ -384,18 +384,18 @@ export const JOKERS = [
   { id: 'runner',      name: '馬拉松跑者', rarity: 'common', cost: 5, bg: '#e0f2fe', ac: '#0369a1', ac2: '#f43f5e', init: { chips: 0 }, desc: (j) => `打出含 <span class="kw-o">順子</span> 的牌時永久 <span class="kw-c">+15 籌碼</span>（目前 <span class="kw-c">+${j.state?.chips ?? 0}</span>）` },
   // --- New uncommon Jokers ---
   { id: 'fibonacci',   name: '黃金螺旋', rarity: 'uncommon', cost: 8, bg: '#fffbeb', ac: '#b45309', ac2: '#0d9488', desc: () => '每張計分的 <span class="kw-o">A、2、3、5、8</span> 給予 <span class="kw-m">+8 倍率</span>' },
-  { id: 'hiker',       name: '登山客',   rarity: 'uncommon', cost: 5, bg: '#ecfdf5', ac: '#047857', ac2: '#f59e0b', desc: () => '每張計分的牌永久獲得 <span class="kw-c">+5 籌碼</span>' },
+  { id: 'hiker',       name: '登山客',   rarity: 'common',   cost: 5, bg: '#ecfdf5', ac: '#047857', ac2: '#f59e0b', desc: () => '每張計分的牌永久獲得 <span class="kw-c">+5 籌碼</span>' },
   { id: 'bull',        name: '金牛',     rarity: 'uncommon', cost: 6, bg: '#fef9c3', ac: '#a16207', ac2: '#dc2626', desc: (_, run) => `每持有 $1 給予 <span class="kw-c">+2 籌碼</span>${run ? `（目前 <span class="kw-c">+${Math.max(0, run.money) * 2}</span>）` : ''}` },
   { id: 'burglar',     name: '夜盜',     rarity: 'uncommon', cost: 6, bg: '#1e293b', ac: '#94a3b8', ac2: '#facc15', dark: true, desc: () => '選擇盲注時 <span class="kw-c">+3 次出牌</span>，但失去 <span class="kw-m">所有棄牌</span>' },
   { id: 'hack',        name: '駭客',     rarity: 'uncommon', cost: 6, bg: '#052e16', ac: '#22c55e', ac2: '#86efac', dark: true, desc: () => '計分的 <span class="kw-o">2、3、4、5</span> 額外 <span class="kw-o">重新觸發 1 次</span>' },
   { id: 'sock',        name: '雙簧搭檔', rarity: 'uncommon', cost: 6, bg: '#fae8ff', ac: '#a21caf', ac2: '#0891b2', desc: () => '計分的 <span class="kw-o">人頭牌</span> 額外 <span class="kw-o">重新觸發 1 次</span>' },
-  { id: 'dusk',        name: '黃昏',     rarity: 'uncommon', cost: 5, bg: '#431407', ac: '#fb923c', ac2: '#fde047', dark: true, desc: () => '本回合 <span class="kw-o">最後一次出牌</span> 時，所有計分牌 <span class="kw-o">重新觸發 1 次</span>' },
+  { id: 'dusk',        name: '黃昏',     rarity: 'common',   cost: 5, bg: '#431407', ac: '#fb923c', ac2: '#fde047', dark: true, desc: () => '本回合 <span class="kw-o">最後一次出牌</span> 時，所有計分牌 <span class="kw-o">重新觸發 1 次</span>' },
   { id: 'acrobat',     name: '空中飛人', rarity: 'uncommon', cost: 6, bg: '#fff1f2', ac: '#e11d48', ac2: '#2563eb', desc: () => '本回合 <span class="kw-o">最後一次出牌</span> 時 <span class="kw-x">×3 倍率</span>' },
   { id: 'card_sharp',  name: '老千',     rarity: 'uncommon', cost: 6, bg: '#f0fdf4', ac: '#166534', ac2: '#b91c1c', desc: () => '若本回合已打出過 <span class="kw-o">相同牌型</span>，<span class="kw-x">×3 倍率</span>' },
   { id: 'ramen',       name: '霓虹拉麵', rarity: 'uncommon', cost: 6, bg: '#fff7ed', ac: '#c2410c', ac2: '#16a34a', init: { xmult: 2 }, desc: (j) => `<span class="kw-x">×${(j.state?.xmult ?? 2).toFixed(2)} 倍率</span>，每棄掉 1 張牌 <span class="kw-x">−×0.01</span>` },
   { id: 'midas',       name: '點金面具', rarity: 'uncommon', cost: 7, bg: '#422006', ac: '#facc15', ac2: '#fde68a', dark: true, desc: () => '打出的計分 <span class="kw-o">人頭牌</span> 會變成 <span class="kw-g">黃金牌</span>' },
-  { id: 'matador',     name: '鬥牛士',   rarity: 'uncommon', cost: 7, bg: '#fef2f2', ac: '#b91c1c', ac2: '#facc15', desc: () => '在 <span class="kw-m">Boss 盲注</span> 中每次出牌獲得 <span class="kw-g">+$3</span>' },
-  { id: 'luchador',    name: '摔角手',   rarity: 'uncommon', cost: 5, bg: '#ecfeff', ac: '#0e7490', ac2: '#e11d48', desc: () => '在 Boss 盲注中 <span class="kw-o">賣出此牌</span>，可使本回合的 <span class="kw-m">Boss 效果失效</span>' },
+  { id: 'matador',     name: '鬥牛士',   rarity: 'common',   cost: 5, bg: '#fef2f2', ac: '#b91c1c', ac2: '#facc15', desc: () => '在 <span class="kw-m">Boss 盲注</span> 中每次出牌獲得 <span class="kw-g">+$3</span>' },
+  { id: 'luchador',    name: '摔角手',   rarity: 'common',   cost: 5, bg: '#ecfeff', ac: '#0e7490', ac2: '#e11d48', desc: () => '在 Boss 盲注中 <span class="kw-o">賣出此牌</span>，可使本回合的 <span class="kw-m">Boss 效果失效</span>' },
   // --- New rare Jokers ---
   { id: 'trio',        name: '三重奏',   rarity: 'rare',     cost: 8, bg: '#fff7ed', ac: '#ea580c', ac2: '#7c3aed', desc: () => '若牌型包含 <span class="kw-o">三條</span>，<span class="kw-x">×3 倍率</span>' },
   { id: 'family',      name: '四世同堂', rarity: 'rare',     cost: 8, bg: '#fdf2f8', ac: '#be185d', ac2: '#0d9488', desc: () => '若牌型包含 <span class="kw-o">四條</span>，<span class="kw-x">×4 倍率</span>' },
@@ -406,12 +406,12 @@ export const JOKERS = [
   // --- Jokers built around the new card families ---
   { id: 'fortune_teller', name: '算命師', rarity: 'common', cost: 5, bg: '#f5f3ff', ac: '#7c3aed', ac2: '#f5c23b', desc: (_, run) => `本局每使用 1 張 <span class="kw-p">塔羅牌</span> <span class="kw-m">+1 倍率</span>（目前 <span class="kw-m">+${run ? run.tarotsUsed || 0 : 0}</span>）` },
   { id: 'cartomancer', name: '牌陣師',   rarity: 'uncommon', cost: 6, bg: '#fdf4ff', ac: '#a21caf', ac2: '#f5c23b', desc: () => '選擇盲注時生成 1 張隨機 <span class="kw-p">塔羅牌</span>（須有空位）' },
-  { id: 'stone_joker', name: '石像小丑', rarity: 'uncommon', cost: 6, bg: '#e7e5e4', ac: '#57534e', ac2: '#0ea5e9', desc: (_, run) => { const n = run ? run.deck.filter(c => c.enh === 'stone').length : 0; return `牌組中每張 <span class="kw-o">石頭牌</span> 給予 <span class="kw-c">+25 籌碼</span>（目前 <span class="kw-c">+${n * 25}</span>）`; } },
-  { id: 'marble',      name: '採石工',   rarity: 'uncommon', cost: 6, bg: '#f5f5f4', ac: '#78716c', ac2: '#f97316', desc: () => '選擇盲注時，在牌組加入 1 張 <span class="kw-o">石頭牌</span>' },
+  { id: 'stone_joker', name: '石像小丑', rarity: 'common',   cost: 5, bg: '#e7e5e4', ac: '#57534e', ac2: '#0ea5e9', desc: (_, run) => { const n = run ? run.deck.filter(c => c.enh === 'stone').length : 0; return `牌組中每張 <span class="kw-o">石頭牌</span> 給予 <span class="kw-c">+25 籌碼</span>（目前 <span class="kw-c">+${n * 25}</span>）`; } },
+  { id: 'marble',      name: '採石工',   rarity: 'common',   cost: 5, bg: '#f5f5f4', ac: '#78716c', ac2: '#f97316', desc: () => '選擇盲注時，在牌組加入 1 張 <span class="kw-o">石頭牌</span>' },
   // --- Build Jokers: ten play styles, see BUILDS below ---
   // 棄牌流
   { id: 'castle',      name: '護城河',   rarity: 'uncommon', cost: 6, bg: '#e2e8f0', ac: '#475569', ac2: '#38bdf8', init: { chips: 0 }, desc: (j, run) => `每棄掉 1 張${run && run.castleSuit ? ` <span class="kw-o">${SUIT_INFO[run.castleSuit].name} ${SUIT_INFO[run.castleSuit].symbol}</span> ` : '指定花色的'}牌永久 <span class="kw-c">+3 籌碼</span>，花色每回合更換（目前 <span class="kw-c">+${j.state?.chips ?? 0}</span>）` },
-  { id: 'trading',     name: '換牌商',   rarity: 'uncommon', cost: 6, bg: '#fef3c7', ac: '#92400e', ac2: '#16a34a', desc: () => '每回合 <span class="kw-o">第一次棄牌</span> 若只棄 1 張，<span class="kw-m">摧毀</span> 該牌並獲得 <span class="kw-g">$3</span>' },
+  { id: 'trading',     name: '換牌商',   rarity: 'common',   cost: 5, bg: '#fef3c7', ac: '#92400e', ac2: '#16a34a', desc: () => '每回合 <span class="kw-o">第一次棄牌</span> 若只棄 1 張，<span class="kw-m">摧毀</span> 該牌並獲得 <span class="kw-g">$3</span>' },
   { id: 'hit_road',    name: '不歸路',   rarity: 'rare',     cost: 8, bg: '#1c1917', ac: '#f97316', ac2: '#fde047', dark: true, init: { xmult: 1 }, desc: (j) => `本回合每棄掉 1 張 <span class="kw-o">J</span>，<span class="kw-x">+×0.5 倍率</span>（目前 <span class="kw-x">×${(j.state?.xmult ?? 1).toFixed(1)}</span>，回合結束重置）` },
   // 手牌流
   { id: 'shoot_moon',  name: '奔月',     rarity: 'common',   cost: 5, bg: '#1e1b4b', ac: '#c4b5fd', ac2: '#fde047', dark: true, desc: () => '每張 <span class="kw-o">留在手中</span> 的 <span class="kw-o">Q</span> 給予 <span class="kw-m">+13 倍率</span>' },
@@ -422,7 +422,7 @@ export const JOKERS = [
   { id: 'to_moon',     name: '複利',     rarity: 'uncommon', cost: 5, bg: '#082f49', ac: '#fde047', ac2: '#7dd3fc', dark: true, desc: () => '過關結算時，<span class="kw-g">利息加倍</span>（每 $5 多拿 $1）' },
   { id: 'rocket',      name: '火箭',     rarity: 'uncommon', cost: 6, bg: '#fee2e2', ac: '#dc2626', ac2: '#f5c23b', init: { payout: 1 }, desc: (j) => `過關結算 <span class="kw-g">+$${j.state?.payout ?? 1}</span>；每擊敗 1 個 Boss 盲注，金額 <span class="kw-g">+$2</span>` },
   // 改牌流
-  { id: 'erosion',     name: '風化',     rarity: 'uncommon', cost: 6, bg: '#f5f5f4', ac: '#78716c', ac2: '#dc2626', desc: (_, run) => `牌組每比開局少 1 張牌 <span class="kw-m">+4 倍率</span>${run ? `（目前 <span class="kw-m">+${Math.max(0, run.startSize() - run.deck.length) * 4}</span>）` : ''}` },
+  { id: 'erosion',     name: '風化',     rarity: 'common',   cost: 5, bg: '#f5f5f4', ac: '#78716c', ac2: '#dc2626', desc: (_, run) => `牌組每比開局少 1 張牌 <span class="kw-m">+4 倍率</span>${run ? `（目前 <span class="kw-m">+${Math.max(0, run.startSize() - run.deck.length) * 4}</span>）` : ''}` },
   { id: 'glass_joker', name: '碎玻璃',   rarity: 'uncommon', cost: 6, bg: '#e0f2fe', ac: '#0284c7', ac2: '#f472b6', init: { xmult: 1 }, desc: (j) => `每有 1 張 <span class="kw-o">玻璃牌</span> 被摧毀，永久 <span class="kw-x">+×0.75 倍率</span>（目前 <span class="kw-x">×${(j.state?.xmult ?? 1).toFixed(2)}</span>）` },
   { id: 'hologram',    name: '全像投影', rarity: 'uncommon', cost: 7, bg: '#0f172a', ac: '#22d3ee', ac2: '#f0abfc', dark: true, init: { xmult: 1 }, desc: (j) => `每在牌組 <span class="kw-o">加入 1 張牌</span>，永久 <span class="kw-x">+×0.25 倍率</span>（目前 <span class="kw-x">×${(j.state?.xmult ?? 1).toFixed(2)}</span>）` },
   { id: 'dna',         name: '複製人',   rarity: 'rare',     cost: 8, bg: '#ecfeff', ac: '#0e7490', ac2: '#e11d48', desc: () => '每回合 <span class="kw-o">第一手</span> 若只打出 1 張牌，將它的 <span class="kw-o">複製品</span> 加入牌組並放進手牌' },
@@ -455,7 +455,7 @@ export const JOKERS = [
   { id: 'court',       name: '宮廷',     rarity: 'uncommon', cost: 7, bg: '#3b0764', ac: '#f5c23b', ac2: '#e9d5ff', dark: true, desc: () => '若打出的牌同時有 <span class="kw-o">J、Q、K</span>（不必都計分），<span class="kw-x">×3 倍率</span>' },
   // 秘術流
   { id: 'eight_ball',  name: '八號球',   rarity: 'common',   cost: 5, bg: '#e5e7eb', ac: '#111827', ac2: '#a855f7', desc: () => '每張計分的 <span class="kw-o">8</span> 有 <span class="kw-o">1/4 機率</span> 生成 1 張 <span class="kw-p">塔羅牌</span>（須有空位）' },
-  { id: 'satellite',   name: '人造衛星', rarity: 'uncommon', cost: 6, bg: '#0c1a3a', ac: '#93c5fd', ac2: '#f5c23b', dark: true, desc: (_, run) => `過關結算時，本局每用過 1 種不同的 <span class="kw-c">星球牌</span> <span class="kw-g">+$1</span>${run ? `（目前 <span class="kw-g">$${(run.planetTypesUsed || []).length}</span>）` : ''}` },
+  { id: 'satellite',   name: '人造衛星', rarity: 'common',   cost: 5, bg: '#0c1a3a', ac: '#93c5fd', ac2: '#f5c23b', dark: true, desc: (_, run) => `過關結算時，本局每用過 1 種不同的 <span class="kw-c">星球牌</span> <span class="kw-g">+$1</span>${run ? `（目前 <span class="kw-g">$${(run.planetTypesUsed || []).length}</span>）` : ''}` },
   { id: 'vagabond',    name: '流浪漢',   rarity: 'rare',     cost: 8, bg: '#fef3c7', ac: '#78350f', ac2: '#7c3aed', desc: () => '出牌時若持有的錢 <span class="kw-g">不超過 $4</span>，生成 1 張 <span class="kw-p">塔羅牌</span>（須有空位）' },
   { id: 'hallucination', name: '幻覺',   rarity: 'common',   cost: 4, bg: '#fdf4ff', ac: '#c026d3', ac2: '#22d3ee', desc: () => '每開 1 個 <span class="kw-o">補充包</span> 有 <span class="kw-o">1/2 機率</span> 生成 1 張 <span class="kw-p">塔羅牌</span>（須有空位）' },
   // 節奏流
@@ -474,10 +474,10 @@ export const JOKERS = [
   { id: 'square',      name: '四方舞',   rarity: 'common',   cost: 4, bg: '#f0f9ff', ac: '#0284c7', ac2: '#f59e0b', init: { chips: 0 }, desc: (j) => `<span class="kw-o">剛好打出 4 張牌</span> 時永久 <span class="kw-c">+4 籌碼</span>（目前 <span class="kw-c">+${j.state?.chips ?? 0}</span>）` },
   { id: 'splash',      name: '潑墨',     rarity: 'common',   cost: 3, bg: '#f8fafc', ac: '#1e293b', ac2: '#06b6d4', desc: () => '打出的 <span class="kw-o">每一張牌都計分</span>，不管有沒有組成牌型' },
   // 買賣流／經濟流
-  { id: 'flash',       name: '閃購',     rarity: 'uncommon', cost: 5, bg: '#fef9c3', ac: '#a16207', ac2: '#dc2626', init: { mult: 0 }, desc: (j) => `每 <span class="kw-o">重抽 1 次商店</span> 永久 <span class="kw-m">+2 倍率</span>（目前 <span class="kw-m">+${j.state?.mult ?? 0}</span>）` },
+  { id: 'flash',       name: '閃購',     rarity: 'common',   cost: 5, bg: '#fef9c3', ac: '#a16207', ac2: '#dc2626', init: { mult: 0 }, desc: (j) => `每 <span class="kw-o">重抽 1 次商店</span> 永久 <span class="kw-m">+2 倍率</span>（目前 <span class="kw-m">+${j.state?.mult ?? 0}</span>）` },
   { id: 'golden_ticket', name: '金獎券', rarity: 'common',   cost: 5, bg: '#fef3c7', ac: '#b45309', ac2: '#f5c23b', desc: () => '每張計分的 <span class="kw-o">黃金牌</span> 給予 <span class="kw-g">$4</span>' },
   // 霓虹塔限定
-  { id: 'tour_guide',  name: '導遊',     rarity: 'uncommon', cost: 6, bg: '#ecfeff', ac: '#0e7490', ac2: '#f97316', init: { mult: 0 }, desc: (j) => `每經歷 1 次 <span class="kw-o">塔內奇遇</span> 永久 <span class="kw-m">+5 倍率</span>（目前 <span class="kw-m">+${j.state?.mult ?? 0}</span>）` },
+  { id: 'tour_guide',  name: '導遊',     rarity: 'common',   cost: 5, bg: '#ecfeff', ac: '#0e7490', ac2: '#f97316', init: { mult: 0 }, desc: (j) => `每經歷 1 次 <span class="kw-o">塔內奇遇</span> 永久 <span class="kw-m">+5 倍率</span>（目前 <span class="kw-m">+${j.state?.mult ?? 0}</span>）` },
   // --- Third wave ---
   // 牌型流
   { id: 'wily',        name: '狡詐小丑', rarity: 'common',   cost: 4, bg: '#ecfeff', ac: '#0891b2', ac2: '#f97316', desc: () => '若打出的牌含有 <span class="kw-o">三條</span>，<span class="kw-c">+100 籌碼</span>' },
@@ -501,11 +501,11 @@ export const JOKERS = [
   { id: 'bounty',      name: '賞金獵人', rarity: 'uncommon', cost: 6, bg: '#fef2f2', ac: '#991b1b', ac2: '#f5c23b', desc: () => '每擊敗 1 個 <span class="kw-o">Boss 盲注</span> 獲得 <span class="kw-g">$15</span>' },
   // 手牌流／棄牌流
   { id: 'troubadour',  name: '吟遊詩人', rarity: 'uncommon', cost: 6, bg: '#fdf4ff', ac: '#a21caf', ac2: '#f59e0b', desc: () => '手牌上限 <span class="kw-c">+3 張</span>，但每回合 <span class="kw-m">−1 次出牌</span>' },
-  { id: 'merry_andy',  name: '快活安迪', rarity: 'uncommon', cost: 7, bg: '#fff1f2', ac: '#e11d48', ac2: '#22c55e', desc: () => '每回合 <span class="kw-m">+3 次棄牌</span>，但手牌上限 <span class="kw-m">−1 張</span>' },
-  { id: 'turtle_bean', name: '龜豆',     rarity: 'uncommon', cost: 6, bg: '#ecfccb', ac: '#4d7c0f', ac2: '#92400e', init: { size: 5 }, desc: (j) => `手牌上限 <span class="kw-c">+${j.state?.size ?? 5} 張</span>，每回合結束減少 1` },
+  { id: 'merry_andy',  name: '快活安迪', rarity: 'common',   cost: 5, bg: '#fff1f2', ac: '#e11d48', ac2: '#22c55e', desc: () => '每回合 <span class="kw-m">+3 次棄牌</span>，但手牌上限 <span class="kw-m">−1 張</span>' },
+  { id: 'turtle_bean', name: '龜豆',     rarity: 'common',   cost: 5, bg: '#ecfccb', ac: '#4d7c0f', ac2: '#92400e', init: { size: 5 }, desc: (j) => `手牌上限 <span class="kw-c">+${j.state?.size ?? 5} 張</span>，每回合結束減少 1` },
   // 豪賭流／節奏流
-  { id: 'mr_bones',    name: '骷髏先生', rarity: 'uncommon', cost: 5, bg: '#f8fafc', ac: '#334155', ac2: '#dc2626', desc: () => '出牌用完時若得分已達目標的 <span class="kw-o">25%</span>，<span class="kw-o">免於落敗</span> 直接過關，然後自毀' },
-  { id: 'regular',     name: '熟客',     rarity: 'uncommon', cost: 6, bg: '#f0fdfa', ac: '#0f766e', ac2: '#f97316', init: { mult: 0 }, desc: (j) => `每 <span class="kw-o">進入新的一關</span> 永久 <span class="kw-m">+5 倍率</span>（目前 <span class="kw-m">+${j.state?.mult ?? 0}</span>）` },
+  { id: 'mr_bones',    name: '骷髏先生', rarity: 'common',   cost: 5, bg: '#f8fafc', ac: '#334155', ac2: '#dc2626', desc: () => '出牌用完時若得分已達目標的 <span class="kw-o">25%</span>，<span class="kw-o">免於落敗</span> 直接過關，然後自毀' },
+  { id: 'regular',     name: '熟客',     rarity: 'common',   cost: 5, bg: '#f0fdfa', ac: '#0f766e', ac2: '#f97316', init: { mult: 0 }, desc: (j) => `每 <span class="kw-o">進入新的一關</span> 永久 <span class="kw-m">+5 倍率</span>（目前 <span class="kw-m">+${j.state?.mult ?? 0}</span>）` },
   // --- Legendary Jokers (The Soul, or a rare shop shelf) ---
   { id: 'ringmaster',  name: '馬戲團長', rarity: 'legendary', cost: 20, bg: '#3b0764', ac: '#f5c23b', ac2: '#ef4444', dark: true, init: { xmult: 1 }, desc: (j) => `每擊敗 1 個 <span class="kw-m">Boss 盲注</span> 永久 <span class="kw-x">+×1</span>（目前 <span class="kw-x">×${(j.state?.xmult ?? 1).toFixed(0)}</span>）` },
   { id: 'royal_pair',  name: '帝后',     rarity: 'legendary', cost: 20, bg: '#1e1b4b', ac: '#f5c23b', ac2: '#f472b6', dark: true, desc: () => '每張計分的 <span class="kw-o">K</span> 與 <span class="kw-o">Q</span> 給予 <span class="kw-x">×2 倍率</span>' },
@@ -564,21 +564,21 @@ export const JOKERS = [
   { id: 'staircase',    name: '樓梯',     rarity: 'common',   cost: 5, bg: '#f1f5f9', ac: '#334155', ac2: '#0ea5e9', desc: () => '打出的牌裡最長的 <span class="kw-o">連續點數</span>（例如 5-6-7）每一階 <span class="kw-m">+5 倍率</span>（至少 2 階）' },
   { id: 'gambler_fallacy', name: '賭徒謬誤', rarity: 'common', cost: 5, bg: '#1c1917', ac: '#fde047', ac2: '#ef4444', dark: true, init: { mult: 0 }, desc: (j) => `「下次一定會中！」每次 <span class="kw-o">機率沒中</span>（幸運牌、輪盤、驚嚇盒…）永久 <span class="kw-m">+1 倍率</span>，中了就歸零（目前 <span class="kw-m">+${j.state?.mult || 0}</span>）` },
   { id: 'symphony',     name: '交響曲',   rarity: 'uncommon', cost: 6, bg: '#fdf4ff', ac: '#86198f', ac2: '#f5c23b', desc: () => '本回合第 3 手起，如果每一手的 <span class="kw-o">牌型都不一樣</span>，<span class="kw-x">×2.5 倍率</span>' },
-  { id: 'understudy',   name: '替身演員', rarity: 'uncommon', cost: 5, bg: '#fff7ed', ac: '#9a3412', ac2: '#475569', desc: () => '<span class="kw-m">+6 倍率</span>；左邊的小丑被 Boss 停用或凍結時，替身 <span class="kw-o">代它上台</span> 發動它的能力' },
+  { id: 'understudy',   name: '替身演員', rarity: 'common',   cost: 5, bg: '#fff7ed', ac: '#9a3412', ac2: '#475569', desc: () => '<span class="kw-m">+6 倍率</span>；左邊的小丑被 Boss 停用或凍結時，替身 <span class="kw-o">代它上台</span> 發動它的能力' },
   { id: 'hydra',        name: '九頭蛇',   rarity: 'rare',     cost: 7, bg: '#064e3b', ac: '#6ee7b7', ac2: '#f43f5e', dark: true, desc: () => '<span class="kw-m">+10 倍率</span>；<span class="kw-o">賣掉時</span> 長出 2 張隨機 <span class="kw-o">普通</span> 小丑牌（須有空位）' },
-  { id: 'magnifier',    name: '放大鏡',   rarity: 'uncommon', cost: 6, bg: '#e0f2fe', ac: '#0369a1', ac2: '#f59e0b', desc: () => '計分牌裡 <span class="kw-o">點數最小</span> 的那張，籌碼放大成 <span class="kw-c">5 倍</span>' },
+  { id: 'magnifier',    name: '放大鏡',   rarity: 'common',   cost: 5, bg: '#e0f2fe', ac: '#0369a1', ac2: '#f59e0b', desc: () => '計分牌裡 <span class="kw-o">點數最小</span> 的那張，籌碼放大成 <span class="kw-c">5 倍</span>' },
   { id: 'yo_yo',        name: '溜溜球',   rarity: 'common',   cost: 4, bg: '#fef2f2', ac: '#dc2626', ac2: '#2563eb', init: { up: false }, desc: (j) => `一手 <span class="kw-m">+4 倍率</span>、下一手 <span class="kw-m">+24 倍率</span>，來回擺盪（下一手：<span class="kw-m">${j.state?.up ? '+24' : '+4'}</span>）` },
   { id: 'lottery',      name: '樂透',     rarity: 'common',   cost: 4, bg: '#fefce8', ac: '#a16207', ac2: '#dc2626', desc: () => '每過 1 關花 <span class="kw-g">$1</span> 買一張彩券：<span class="kw-o">1/20 機率</span> 中 <span class="kw-g">$40</span>' },
-  { id: 'stock',        name: '股票',     rarity: 'uncommon', cost: 5, bg: '#f0fdf4', ac: '#166534', ac2: '#dc2626', init: { sellBonus: 0, last: 0 }, desc: (j, run) => `沒有能力。每過 1 關股價隨機 <span class="kw-m">−$3</span> 到 <span class="kw-g">+$5</span>，低買高賣${run ? `（現在可賣 <span class="kw-g">$${run.sellValue(j)}</span>${j.state?.last ? `，上次 ${j.state.last > 0 ? '漲' : '跌'} $${Math.abs(j.state.last)}` : ''}）` : ''}` },
+  { id: 'stock',        name: '股票',     rarity: 'common',   cost: 5, bg: '#f0fdf4', ac: '#166534', ac2: '#dc2626', init: { sellBonus: 0, last: 0 }, desc: (j, run) => `沒有能力。每過 1 關股價隨機 <span class="kw-m">−$3</span> 到 <span class="kw-g">+$5</span>，低買高賣${run ? `（現在可賣 <span class="kw-g">$${run.sellValue(j)}</span>${j.state?.last ? `，上次 ${j.state.last > 0 ? '漲' : '跌'} $${Math.abs(j.state.last)}` : ''}）` : ''}` },
   { id: 'butterfly',    name: '蝴蝶效應', rarity: 'rare',     cost: 8, bg: '#f0f9ff', ac: '#0369a1', ac2: '#f472b6', desc: () => '每出一手，手上留著的隨機 1 張牌點數 <span class="kw-o">永久 +1</span>（A 不再變）' },
   { id: 'nesting_doll', name: '俄羅斯娃娃', rarity: 'common', cost: 4, bg: '#fef2f2', ac: '#b91c1c', ac2: '#facc15', init: { layer: 4 }, desc: (j) => { const l = j.state?.layer ?? 4; return `<span class="kw-m">+${3 * 2 ** (l - 1)} 倍率</span>；每過 1 關打開一層：倍率減半並給你 <span class="kw-g">$3</span>（還剩 <span class="kw-o">${l}</span> 層，打開最後一層就沒了）`; } },
   { id: 'compass',      name: '羅盤',     rarity: 'common',   cost: 4, bg: '#fffbeb', ac: '#92400e', ac2: '#dc2626', desc: () => '手上留著的牌 <span class="kw-o">缺少的每一種花色</span> <span class="kw-m">+6 倍率</span>' },
   { id: 'vampire',      name: '吸血鬼',   rarity: 'uncommon', cost: 7, bg: '#450a0a', ac: '#fecaca', ac2: '#dc2626', dark: true, init: { xmult: 1 }, desc: (j) => `吸掉計分牌上的 <span class="kw-o">增強效果</span>（石頭牌除外），每吸 1 張永久 <span class="kw-x">+×0.1 倍率</span>（目前 <span class="kw-x">×${(j.state?.xmult ?? 1).toFixed(1)}</span>）` },
   { id: 'ladder',       name: '步步高升', rarity: 'rare',     cost: 8, bg: '#fff7ed', ac: '#c2410c', ac2: '#0ea5e9', desc: () => '打出的牌型比本回合 <span class="kw-o">上一手更大</span> 時 <span class="kw-x">×2.5 倍率</span>' },
   { id: 'prophet',      name: '先知',     rarity: 'uncommon', cost: 6, bg: '#eef2ff', ac: '#3730a3', ac2: '#f5c23b', desc: (_, run) => `每回合預言一種牌型${run && run.prophetHand ? `（這回合：<span class="kw-o">${HANDS[run.prophetHand].name}</span>）` : ''}；本回合第一次打出它時，該牌型 <span class="kw-p">永久升 1 級</span>` },
-  { id: 'parasite',     name: '寄生蟲',   rarity: 'uncommon', cost: 5, bg: '#ecfccb', ac: '#3f6212', ac2: '#a21caf', init: { mult: 0 }, desc: (j) => `每過 1 關吸走 <span class="kw-o">右邊</span> 那張小丑 <span class="kw-g">$1</span> 售價，自己永久 <span class="kw-m">+3 倍率</span>（目前 <span class="kw-m">+${j.state?.mult || 0}</span>）` },
+  { id: 'parasite',     name: '寄生蟲',   rarity: 'common',   cost: 5, bg: '#ecfccb', ac: '#3f6212', ac2: '#a21caf', init: { mult: 0 }, desc: (j) => `每過 1 關吸走 <span class="kw-o">右邊</span> 那張小丑 <span class="kw-g">$1</span> 售價，自己永久 <span class="kw-m">+3 倍率</span>（目前 <span class="kw-m">+${j.state?.mult || 0}</span>）` },
   // --- Stone build: eight Jokers that live off Stone cards ---
-  { id: 'fossil',         name: '化石',     rarity: 'uncommon', cost: 6, bg: '#292524', ac: '#d6a756', ac2: '#34d399', dark: true, desc: () => '每回合 <span class="kw-o">第一手</span>：打出卻 <span class="kw-o">沒有計分</span> 的牌會變成 <span class="kw-o">石頭牌</span>' },
+  { id: 'fossil',         name: '化石',     rarity: 'common',   cost: 5, bg: '#292524', ac: '#d6a756', ac2: '#34d399', dark: true, desc: () => '每回合 <span class="kw-o">第一手</span>：打出卻 <span class="kw-o">沒有計分</span> 的牌會變成 <span class="kw-o">石頭牌</span>' },
   { id: 'pet_rock',       name: '寵物石頭', rarity: 'common',   cost: 5, bg: '#fdf2f8', ac: '#78716c', ac2: '#e11d48', init: { mult: 0 }, desc: (j) => `每張計分的 <span class="kw-o">石頭牌</span> 使此牌永久 <span class="kw-m">+1 倍率</span>（目前 <span class="kw-m">+${j.state?.mult ?? 0}</span>）` },
   { id: 'golem',          name: '石魔像',   rarity: 'uncommon', cost: 7, bg: '#1c1917', ac: '#a8a29e', ac2: '#f97316', dark: true, desc: () => '每張計分的 <span class="kw-o">石頭牌</span> 給予 <span class="kw-x">×1.25 倍率</span>' },
   { id: 'moai',           name: '摩艾',     rarity: 'rare',     cost: 8, bg: '#fed7aa', ac: '#57534e', ac2: '#0d9488', desc: () => '每張留在手中的 <span class="kw-o">石頭牌</span> 給予 <span class="kw-x">×1.35 倍率</span>' },
@@ -678,7 +678,31 @@ export const VOUCHERS = [
   { id: 'paint_brush',name: '魔力畫筆', cost: 10, color: '#9333ea', desc: '手牌上限永久 <span class="kw-o">+1 張</span>' },
   { id: 'crystal_ball', name: '水晶球', cost: 10, color: '#7c3aed', desc: '消耗牌欄位永久 <span class="kw-p">+1 格</span>' },
   { id: 'reroll_surplus', name: '重抽折價', cost: 10, color: '#0d9488', desc: '商店重抽基礎費用 <span class="kw-g">-$2</span>' },
+  // --- shop ---
+  { id: 'vip_card',   name: '貴賓卡',   cost: 10, color: '#a16207', desc: '商店貨架上 <span class="kw-m">稀有</span> 與 <span class="kw-p">傳說</span> 小丑牌的出現機率 <span class="kw-o">加倍</span>' },
+  { id: 'neon_sign',  name: '霓虹招牌', cost: 8,  color: '#db2777', desc: '新出現的小丑牌帶有 <span class="kw-p">閃卡、全息、多彩</span> 版本的機率 <span class="kw-o">×3</span>' },
+  { id: 'big_pack',   name: '加量包',   cost: 10, color: '#ea580c', desc: '每個補充包都多 <span class="kw-o">1 張</span> 可以挑' },
+  { id: 'free_pack',  name: '試吃券',   cost: 10, color: '#65a30d', desc: '每一關的第一間商店，最貴的那個補充包 <span class="kw-g">免費</span>' },
+  { id: 'gift_threshold', name: '滿額贈', cost: 10, color: '#be123c', desc: '在商店每花滿 <span class="kw-g">$15</span>，送 1 張隨機 <span class="kw-p">塔羅牌</span> 或 <span class="kw-c">星球牌</span>（沒空位就先記著）' },
+  { id: 'window_shopping', name: '櫥窗購物', cost: 8, color: '#0891b2', desc: '在商店 <span class="kw-o">一毛錢都沒花</span> 就離開，獲得 <span class="kw-g">$5</span>' },
+  { id: 'staff_door', name: '員工通道', cost: 8,  color: '#475569', desc: '<span class="kw-o">跳過盲注</span> 之後，照樣可以逛商店' },
+  // --- in the round ---
+  { id: 'overtime',   name: '延長賽',   cost: 12, color: '#b91c1c', desc: '出牌用完還沒過關時，<span class="kw-c">加時 1 手</span>，這一手 <span class="kw-x">×2 倍率</span>（每一關 1 次）' },
+  { id: 'welcome',    name: '迎賓牌',   cost: 10, color: '#0369a1', desc: '每回合開局多發 <span class="kw-o">3 張牌</span>（打掉或棄掉後不會補回）' },
+  { id: 'opening_night', name: '首演之夜', cost: 12, color: '#7e22ce', desc: '每回合的 <span class="kw-o">第一手</span> <span class="kw-x">×1.5 倍率</span>' },
+  // --- Bosses ---
+  { id: 'informant',  name: '內線電話', cost: 8,  color: '#dc2626', desc: '一般 Boss 一定有 <span class="kw-o">破綻</span>，而且打中 1 次就失效；打中時多拿 <span class="kw-g">$5</span>' },
+  { id: 'recast',     name: '換角通知', cost: 8,  color: '#334155', desc: '每一關可以 <span class="kw-g">免費</span> 換掉 <span class="kw-m">Boss</span> 1 次（在選擇盲注的畫面）' },
+  // --- things that grow ---
+  { id: 'observatory', name: '觀星台',  cost: 10, color: '#1d4ed8', desc: '每進入新的一關，你 <span class="kw-o">最常打的牌型</span> 升 1 級' },
+  { id: 'workshop',   name: '強化工坊', cost: 10, color: '#c2410c', desc: '每進入新的一關，牌組裡隨機 <span class="kw-o">2 張</span> 沒有增強的牌獲得隨機增強' },
+  { id: 'refill',     name: '再來一張', cost: 10, color: '#6d28d9', desc: '使用欄位裡的消耗牌時，有 <span class="kw-o">1/3 機率</span> 留下來再用一次（每張限 1 次）' },
+  { id: 'blank',      name: '空白券',   cost: 12, color: '#64748b', desc: '現在什麼都沒有。再擊敗 <span class="kw-m">2 個 Boss</span> 後，上面會浮出字：<span class="kw-o">小丑牌欄位 +1 格</span>' },
 ];
+export const GIFT_EVERY = 15;        // 滿額贈: shop spending per free card
+export const WINDOW_SHOP_PAY = 5;    // 櫥窗購物: paid for leaving a shop without spending
+export const BLANK_BOSSES = 2;       // 空白券: Bosses to beat before the Joker slot appears
+
 export const VOUCHER_MAP = Object.fromEntries(VOUCHERS.map(v => [v.id, v]));
 
 export const PACKS = [

@@ -4,7 +4,7 @@
 import {
   DECKS, SUITS, SUIT_INFO, RANKS, RANK_LABEL, RANK_CHIPS, HAND_ORDER, HANDS,
   ENHANCEMENTS, EDITIONS, SEALS, SKIP_TAGS, RARITY_INFO, JOKERS, JOKER_MAP,
-  PLANET_MAP, TAROT_MAP, VOUCHER_MAP, PACK_MAP, BOSS_BLINDS, BOSS_FORMS, makeBossVariant, SPECTRAL_MAP, BOSS_MAP,
+  PLANET_MAP, TAROT_MAP, VOUCHERS, VOUCHER_MAP, BOSS_BLINDS, BOSS_FORMS, makeBossVariant, SPECTRAL_MAP, BOSS_MAP,
   STAGE_RULES, stageRuleFor, EVENTS, EVENT_MAP, BUILDS, BUILD_MAP, JOKER_BUILDS, SHOP_LEGEND_RATE,
 } from './data.js';
 import { SwirlBG } from './bg.js';
@@ -107,10 +107,10 @@ function showStory(opts, onDone) {
     renderPortrait();
     card.appendChild(art);
   }
-  if (opts.joker) {
+  if (opts.joker || opts.voucher) {
     const cv = document.createElement('canvas');
     cv.className = 'story-portrait';
-    paintJokerCard(cv, opts.joker);
+    if (opts.voucher) paintVoucherCard(cv, opts.voucher); else paintJokerCard(cv, opts.joker);
     card.appendChild(cv);
   }
   if (opts.icon && hasEventIcon(opts.icon)) {
@@ -122,7 +122,7 @@ function showStory(opts, onDone) {
     frame.appendChild(cv);
     card.appendChild(frame);
   }
-  const body = opts.boss || opts.portrait || opts.joker ? document.createElement('div') : card;
+  const body = opts.boss || opts.portrait || opts.joker || opts.voucher ? document.createElement('div') : card;
   if (body !== card) {
     body.className = 'story-details';
     card.appendChild(body);
@@ -572,6 +572,7 @@ function buildJokerEl(jk, opts = {}) {
 
 function buildConsumableEl(it, opts = {}) {
   const { el, cv } = makeCardShell(it.uid, opts.mini ? 'mini' : '');
+  if (it.kept) el.insertAdjacentHTML('beforeend', '<div class="kept-tag">續用</div>');
   if (it.kind === 'planet') {
     const def = PLANET_MAP[it.id];
     paintPlanetCard(cv, def);
@@ -778,6 +779,7 @@ function renderSidebar() {
   // 錢伯 hands back change for what was just spent in the shop
   const change = run.takeChange();
   if (change > 0) { audio.play('coin'); spawnPop($('stat-money'), `錢伯找零 +$${change}`, 'pop-gold'); }
+  for (const p of run.takeShopPops()) { audio.play('coin'); spawnPop($(p.at === 'cons' ? 'cons-tray' : 'stat-money'), p.text, 'pop-gold'); }
   $('stat-ante').textContent = run.ante;
   $('stat-round').textContent = Math.max(1, run.round);
 
@@ -840,6 +842,15 @@ function renderSidebar() {
     p.className = 'tag-pill fx-pill' + (fx.good ? '' : ' harsh');
     p.textContent = fx.name;
     p.addEventListener('mouseenter', (e) => showTip(e, fx.name, fx.desc, '塔內奇遇', fx.good ? '#0e7490' : '#b82921'));
+    p.addEventListener('mouseleave', hideTip);
+    tagsEl.appendChild(p);
+  }
+  for (const fx of run.voucherEffects()) {
+    const p = document.createElement('div');
+    p.className = 'tag-pill voucher-pill' + (fx.off ? ' off' : '');
+    p.style.borderColor = VOUCHER_MAP[fx.id].color;
+    p.textContent = fx.name;
+    p.addEventListener('mouseenter', (e) => showTip(e, VOUCHER_MAP[fx.id].name, fx.desc, '優惠券', VOUCHER_MAP[fx.id].color));
     p.addEventListener('mouseleave', hideTip);
     tagsEl.appendChild(p);
   }
@@ -981,6 +992,15 @@ function renderBlinds() {
   $('chapter-banner').innerHTML = `<span class="cb-act">${ACT_NAMES[ch.act]}</span><span class="cb-name">${chapterLabel(run.ante)}　${ch.name}</span><span class="cb-en">${ch.en}</span>`;
   const stageRule = stageRuleFor(run.ante);
   if (stageRule) $('chapter-banner').insertAdjacentHTML('beforeend', `<span class="cb-rule${stageRule.good ? '' : ' harsh'}"><b>場地規則【${stageRule.name}】</b>${stageRule.desc}</span>`);
+  if (run.floorNews?.ante === run.ante) $('chapter-banner').insertAdjacentHTML('beforeend', `<span class="cb-rule cb-news"><b>優惠券</b>${run.floorNews.lines.join('　｜　')}</span>`);
+  if (run.canRecast()) { // 換角通知: up here, where a phone shows it without scrolling down to the Boss
+    const line = document.createElement('span'); line.className = 'cb-rule cb-news cb-recast';
+    line.innerHTML = `<b>換角通知</b>這一關的 Boss 是【${run.anteBlinds[2].name}】`;
+    const rc = document.createElement('button'); rc.className = 'b-btn b-green b-xs recast-btn'; rc.textContent = '免費換掉';
+    rc.onclick = () => { audio.unlock(); hideTip(); const msg = run.recastBoss(); if (msg) { audio.play('boss_in'); renderAll(); spawnPop($('chapter-banner'), msg, 'pop-info'); } };
+    line.appendChild(rc);
+    $('chapter-banner').appendChild(line);
+  }
   run.anteBlinds.forEach((b) => {
     const col = document.createElement('div');
     col.className = `blind-col ${b.status}`;
@@ -1032,7 +1052,7 @@ function renderBlinds() {
       sk.innerHTML = `
         <button class="b-btn b-red b-xs" ${b.status !== 'current' ? 'disabled' : ''}>跳過盲注</button>
         <div class="tag-pill" style="background:${b.tag.color}">${b.tag.name}</div>
-        <div class="skip-tag-desc">${b.tag.desc}</div>
+        <div class="skip-tag-desc">${b.tag.desc}${run.hasVoucher('staff_door') ? '<br/><b class="staff-note">員工通道：跳過後照樣進商店</b>' : ''}</div>
       `;
       sk.querySelector('button').onclick = () => {
         audio.unlock(); audio.play('coin');
@@ -1585,12 +1605,12 @@ function renderShop() {
       const emp = document.createElement('div'); emp.className = 'tray-empty'; emp.style.width = '88px'; emp.style.textAlign = 'center'; emp.textContent = '已開啟';
       ptWrap.appendChild(emp); return;
     }
-    const def = PACK_MAP[sp.id];
+    const def = run.packDef(sp.id);
     const can = run.money >= sp.price;
     const { el, cv } = makeCardShell(sp.uid);
     paintPackCard(cv, def);
     el.addEventListener('mouseenter', (e) => showTip(e, def.name, def.desc, '補充包', def.color));
-    const pt = document.createElement('div'); pt.className = 'price-tag' + (can ? '' : ' cant'); pt.textContent = `$${sp.price}`;
+    const pt = document.createElement('div'); pt.className = 'price-tag' + (can ? '' : ' cant') + (sp.price === 0 ? ' free' : ''); pt.textContent = sp.price === 0 ? '免費' : `$${sp.price}`;
     el.appendChild(pt);
     const bar = document.createElement('div'); bar.className = 'card-act-bar';
     const buy = document.createElement('button'); buy.className = 'card-act-btn cab-buy'; buy.textContent = '開啟'; buy.disabled = !can;
@@ -1671,9 +1691,18 @@ function openRunInfo() {
     }
     body.appendChild(tbl);
     if (run && run.vouchers.length > 0) {
-      const v = document.createElement('div');
-      v.style.cssText = 'font-size:12px;color:#fde047;font-weight:700;margin-top:4px';
-      v.textContent = '已啟用優惠券：' + run.vouchers.map((id) => VOUCHER_MAP[id]?.name || id).join('、');
+      const v = document.createElement('div'); v.className = 'voucher-list';
+      v.innerHTML = `<div class="vl-title">已啟用的優惠券（${run.vouchers.length}）</div>`;
+      for (const id of run.vouchers) {
+        const def = VOUCHER_MAP[id]; if (!def) continue;
+        const row = document.createElement('div'); row.className = 'vl-row'; row.style.setProperty('--vc', def.color);
+        const { el, cv } = makeCardShell(null, 'mini'); paintVoucherCard(cv, def);
+        row.appendChild(el);
+        const st = run.voucherEffects().find((x) => x.id === id);
+        const extra = id === 'blank' && !run.blankLeft ? '<br/><span class="vl-state">已經浮出字：小丑牌欄位 +1 格</span>' : st ? `<br/><span class="vl-state">${st.name}</span>` : '';
+        row.insertAdjacentHTML('beforeend', `<div class="vl-text"><b>${def.name}</b><div>${def.desc}${extra}</div></div>`);
+        v.appendChild(row);
+      }
       body.appendChild(v);
     }
   });
@@ -1709,10 +1738,10 @@ function openCollectionModal(startBuild = 'all') {
     const apply = (id) => {
       bar.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.build === id));
       let shown = 0;
-      grid.querySelectorAll('.coll-item').forEach((it) => { const ok = id === 'all' || it.dataset.builds.split(',').includes(id); it.classList.toggle('hidden', !ok); if (ok) shown++; });
-      count.textContent = id === 'all' ? `全部 ${shown} 張` : `${BUILD_MAP[id].name}：${shown} 張 — ${BUILD_MAP[id].how}`;
+      grid.querySelectorAll('.coll-item').forEach((it) => { const v = it.dataset.builds === 'voucher'; const ok = id === 'all' ? !v : it.dataset.builds.split(',').includes(id); it.classList.toggle('hidden', !ok); if (ok) shown++; });
+      count.textContent = id === 'voucher' ? `優惠券：${shown} 張 — 每一關的商店會出 1 張，買下後整局有效。` : id === 'all' ? `全部 ${shown} 張` : `${BUILD_MAP[id].name}：${shown} 張 — ${BUILD_MAP[id].how}`;
     };
-    for (const b of [{ id: 'all', name: '全部', color: '#475569' }, ...BUILDS]) {
+    for (const b of [{ id: 'all', name: '全部', color: '#475569' }, ...BUILDS, { id: 'voucher', name: '🎟 優惠券', color: '#f5c23b' }]) {
       const btn = document.createElement('button'); btn.className = 'build-chip'; btn.dataset.build = b.id; btn.textContent = b.name;
       btn.style.setProperty('--bc', b.color);
       btn.onclick = () => { audio.play('btn'); apply(b.id); };
@@ -1741,8 +1770,24 @@ function openCollectionModal(startBuild = 'all') {
       };
       grid.appendChild(item);
     }
+    for (const def of VOUCHERS) {
+      const item = document.createElement('button'); item.className = 'coll-item'; item.dataset.builds = 'voucher';
+      const { el, cv } = makeCardShell(null);
+      paintVoucherCard(cv, def);
+      item.appendChild(el);
+      const on = !!run && run.vouchers.includes(def.id);
+      item.insertAdjacentHTML('beforeend', `<b>${def.name}</b><span class="tt-badge" style="background:${def.color};margin:0">優惠券 · $${def.cost}</span><div class="coll-desc">${def.desc}</div>${on ? '<div class="coll-how">這一局已啟用</div>' : ''}`);
+      item.onclick = () => {
+        audio.play('btn');
+        showStory({
+          kind: 'joker', voucher: def, accent: def.color, title: def.name, kicker: `優惠券　·　$${def.cost}`,
+          lines: [item.querySelector('.coll-desc').textContent], btn: '關閉', preview: true,
+        }, () => item.focus({ preventScroll: true }));
+      };
+      grid.appendChild(item);
+    }
     body.appendChild(grid);
-    apply(BUILD_MAP[startBuild] ? startBuild : 'all');
+    apply(startBuild === 'voucher' || BUILD_MAP[startBuild] ? startBuild : 'all');
   });
 }
 
