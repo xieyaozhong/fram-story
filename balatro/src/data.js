@@ -61,12 +61,14 @@ export const HANDS = {
   high_card:       { id: 'high_card',       name: '高牌',     chips: 5,   mult: 1,  dChips: 10, dMult: 1 },
 };
 
-// Base Small Blind score for Ante 1..8 (Endless scales exponentially beyond 8)
-export const ANTE_BASE = [0, 300, 950, 2600, 6600, 15000, 28000, 50000, 75000];
+// Base Small Blind score for floors 1-12 (both acts); every floor grows a little faster than the one before
+// from floor 5 on, with no flat stretch and no sudden wall. The endless floors carry the same curve on.
+export const ANTE_BASE = [0, 300, 950, 2600, 6800, 12000, 25000, 50000, 100000, 230000, 600000, 1700000, 5200000];
 export function getAnteBase(ante) {
-  if (ante <= 8) return ANTE_BASE[ante] || 300;
-  const extra = ante - 8;
-  return Math.round(ANTE_BASE[8] * Math.pow(2.4 + extra * 0.45, extra) / 1000) * 1000;
+  if (ante <= 12) return ANTE_BASE[ante] || 300;
+  let base = ANTE_BASE[12];
+  for (let a = 13; a <= ante; a++) base *= 3 + 0.4 * (a - 12);
+  return +base.toPrecision(3);
 }
 
 export const ENHANCEMENTS = {
