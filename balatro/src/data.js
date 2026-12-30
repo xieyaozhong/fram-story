@@ -61,13 +61,13 @@ export const HANDS = {
   high_card:       { id: 'high_card',       name: '高牌',     chips: 5,   mult: 1,  dChips: 10, dMult: 1 },
 };
 
-// Base Small Blind score for floors 1-12 (both acts); every floor grows a little faster than the one before
-// from floor 5 on, with no flat stretch and no sudden wall. The endless floors carry the same curve on.
-export const ANTE_BASE = [0, 300, 950, 2600, 6800, 12000, 25000, 50000, 100000, 230000, 600000, 1700000, 5200000];
+// Base Small Blind score for floors 1-12. The tower (1-8) settles at about x2 a floor; Act II (9-12) is meant to be
+// hard, and its growth climbs step by step (x2.5, 3.4, 4.6, 5.9) instead of jumping. Endless keeps climbing from there.
+export const ANTE_BASE = [0, 300, 950, 2600, 6800, 12000, 25000, 50000, 100000, 250000, 850000, 3900000, 23000000];
 export function getAnteBase(ante) {
   if (ante <= 12) return ANTE_BASE[ante] || 300;
   let base = ANTE_BASE[12];
-  for (let a = 13; a <= ante; a++) base *= 3 + 0.4 * (a - 12);
+  for (let a = 13; a <= ante; a++) base *= 5.9 + 1.1 * (a - 12);
   return +base.toPrecision(3);
 }
 
