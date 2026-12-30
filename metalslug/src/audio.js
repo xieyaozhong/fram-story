@@ -11,6 +11,8 @@ export class MetalSlugAudio {
     this.currentTrack = null;
     this.step = 0;
     this.noiseBuf = null;
+    this._sfxLast = Object.create(null);
+    this._lastAnnounce = 0;
   }
 
   unlock() {
@@ -50,23 +52,27 @@ export class MetalSlugAudio {
     return this.muted;
   }
 
-  // Classic Arcade Voice Callout ("MISSION 1 START!", "HEAVY MACHINE GUN!", "THANK YOU!", "MISSION COMPLETE!")
+  // Classic Arcade Voice Callout — Non-Blocking Synth Fanfare + Rate-Limited Async Speech (Zero Main-Thread Freeze!)
   announce(phrase) {
     if (this.muted) return;
-    // Also play a punchy radio-squelch chime so callouts feel instant even if speechSynthesis isn't available!
-    this.playTone(660, 0.06, 'square', 0.14, 0.0);
-    this.playTone(990, 0.08, 'square', 0.12, 0.05);
-    try {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(phrase);
-        u.lang = 'en-US';
-        u.rate = 1.22;
-        u.pitch = 0.72; // deep punchy arcade announcer timbre!
-        u.volume = 0.78;
-        window.speechSynthesis.speak(u);
-      }
-    } catch {}
+    // Instant crisp NeoGeo radio-squelch chime!
+    this.playTone(660, 0.055, 'square', 0.13, 0.0);
+    this.playTone(990, 0.075, 'square', 0.11, 0.045);
+    const now = performance.now();
+    if (now - this._lastAnnounce < 1600) return;
+    this._lastAnnounce = now;
+    setTimeout(() => {
+      try {
+        if (!this.muted && typeof window !== 'undefined' && 'speechSynthesis' in window && !window.speechSynthesis.speaking) {
+          const u = new SpeechSynthesisUtterance(phrase);
+          u.lang = 'en-US';
+          u.rate = 1.24;
+          u.pitch = 0.72;
+          u.volume = 0.72;
+          window.speechSynthesis.speak(u);
+        }
+      } catch {}
+    }, 0);
   }
 
   playTone(freq, dur, type = 'square', vol = 0.2, delay = 0, slideTo = null, dest = null) {
@@ -107,6 +113,14 @@ export class MetalSlugAudio {
   sfx(kind) {
     this.unlock();
     if (!this.ctx || this.muted) return;
+    // Per-SFX rate limiter prevents Web Audio node saturation & GC crackle during heavy firefights!
+    const now = performance.now();
+    const minGap = kind === 'hit_metal' ? 48
+      : (kind === 'H' || kind === 'pistol' ? 46
+        : (kind === 'item_bounce' || kind === 'explosion' || kind === 'enemy_ko' ? 54
+          : (kind === 'L' || kind === 'F' ? 60 : 28)));
+    if (now - (this._sfxLast[kind] || 0) < minGap) return;
+    this._sfxLast[kind] = now;
     switch (kind) {
       case 'pistol':
         this.playNoise(0.06, 2400, 'highpass', 0.28);
@@ -511,7 +525,7 @@ export class MetalSlugAudio {
     const stepMs = (60 / tr.bpm / 2) * 1000; // 8th-note driving tempo
 
     this.bgmTimer = setInterval(() => {
-      if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
+      if (!this.ctx || this.muted || this.ctx.state !== 'running' || (typeof document !== 'undefined' && document.hidden)) return;
       const idx = this.step;
       const lNote = tr.lead[idx % tr.lead.length];
       const bNote = tr.bass[idx % tr.bass.length];

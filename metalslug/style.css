@@ -223,8 +223,9 @@ button, a { touch-action: manipulation; }
 .chip-ally  { border-color: #5ef2ff; color: #c4fcff; background: rgba(14, 62, 88, 0.88); }
 .chip-metalish { border-color: #ffe048; color: #fff8b8; background: rgba(128, 78, 10, 0.92); box-shadow: 0 0 12px rgba(255, 214, 56, 0.72); animation: chasePulse 0.55s infinite alternate; }
 .chip-route { border-color: #68f2ff; color: #d8fbff; background: rgba(18, 54, 86, 0.9); }
-.chip-chase { border-color: #ff4228; color: #fff0a8; background: rgba(154, 18, 16, 0.94); box-shadow: 0 0 12px rgba(255, 58, 32, 0.78); animation: chasePulse 0.65s infinite alternate; }
-@keyframes chasePulse { from { filter: brightness(0.95); } to { filter: brightness(1.3); } }
+.chip-lock { border-color: #ffb838; color: #fff6b8; background: rgba(112, 54, 12, 0.92); will-change: opacity; animation: chasePulse 0.7s infinite alternate; }
+.chip-chase { border-color: #ff4228; color: #fff0a8; background: rgba(154, 18, 16, 0.94); box-shadow: 0 0 10px rgba(255, 58, 32, 0.65); will-change: opacity; animation: chasePulse 0.65s infinite alternate; }
+@keyframes chasePulse { from { opacity: 0.78; } to { opacity: 1; } }
 
 .slug-armor-bar {
   display: flex;
@@ -369,8 +370,7 @@ button, a { touch-action: manipulation; }
   position: absolute;
   inset: 0;
   z-index: 10;
-  background: rgba(10, 12, 18, 0.78);
-  backdrop-filter: blur(2px);
+  background: rgba(10, 12, 18, 0.84);
   display: flex;
   align-items: center;
   justify-content: center;

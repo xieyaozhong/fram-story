@@ -1,8 +1,8 @@
 // METAL SLUG (越南大戰) — UI Controller, Keyboard + Multi-Touch Arcade Pad & Mission Flow
-import { HERO_ROSTER, WEAPON_META, renderHeroPortrait, preloadMetalSlugAssets } from './sprites.js?v=arcade6';
-import { MISSIONS, SERIES_ERAS } from './levels.js?v=arcade6';
-import { MetalSlugAudio } from './audio.js?v=arcade6';
-import { MetalSlugGame } from './game.js?v=arcade6';
+import { HERO_ROSTER, WEAPON_META, renderHeroPortrait, preloadMetalSlugAssets } from './sprites.js?v=opt7';
+import { MISSIONS, SERIES_ERAS } from './levels.js?v=opt7';
+import { MetalSlugAudio } from './audio.js?v=opt7';
+import { MetalSlugGame } from './game.js?v=opt7';
 
 const $ = (id) => document.getElementById(id);
 
@@ -23,6 +23,7 @@ const hudZombie = $('hud-zombie');
 const hudAlly = $('hud-ally');
 const hudMetalish = $('hud-metalish');
 const hudRoute = $('hud-route');
+const hudLock = $('hud-lock');
 const hudChase = $('hud-chase');
 const hudRushBox = $('hud-rush-box');
 const hudRushMult = $('hud-rush-mult');
@@ -60,106 +61,125 @@ let selectedEraId = 'ms1';
 let selectedMissionIdx = 0;
 let selectedDifficulty = 'normal';
 
+const prevHud = Object.create(null);
+function setTxt(el, key, val) {
+  if (!el || prevHud[key] === val) return;
+  prevHud[key] = val;
+  el.textContent = val;
+}
+function setCls(el, key, cls, on) {
+  if (!el || prevHud[key] === on) return;
+  prevHud[key] = on;
+  el.classList.toggle(cls, on);
+}
+function setStyle(el, key, prop, val) {
+  if (!el || prevHud[key] === val) return;
+  prevHud[key] = val;
+  el.style[prop] = val;
+}
+
 const game = new MetalSlugGame(canvas, audio, {
   onHudUpdate(h) {
-    hudHeroName.textContent = `1UP ${h.hero.name}`;
-    hudScore.textContent = String(h.score).padStart(6, '0');
-    hudHiScore.textContent = String(h.hiScore).padStart(6, '0');
-    hudLives.textContent = `♥ ×${Math.max(0, h.lives)}`;
+    setTxt(hudHeroName, 'hero', `1UP ${h.hero.name}`);
+    setTxt(hudScore, 'score', String(h.score).padStart(6, '0'));
+    setTxt(hudHiScore, 'hi', String(h.hiScore).padStart(6, '0'));
+    setTxt(hudLives, 'lives', `♥ ×${Math.max(0, h.lives)}`);
     const wm = WEAPON_META[h.weapon] || WEAPON_META.pistol;
-    hudArms.textContent = h.weapon === 'pistol'
+    const armsStr = h.weapon === 'pistol'
       ? 'ARMS ∞'
       : (h.ammo === Infinity ? `[${wm.code}] ∞` : `[${wm.code}] ${h.ammo}`);
-    hudArms.style.color = wm.color;
-    hudArms.classList.toggle('low-ammo', !!h.lowAmmo);
+    setTxt(hudArms, 'arms', armsStr);
+    setStyle(hudArms, 'armsCol', 'color', wm.color);
+    setCls(hudArms, 'lowAmmo', 'low-ammo', !!h.lowAmmo);
     if (hudSubArms) {
       const hasSub = !!(h.subWeapon && h.subWeapon !== 'pistol' && h.subAmmo > 0);
-      hudSubArms.classList.toggle('hidden', !hasSub);
+      setCls(hudSubArms, 'hasSub', 'hidden', !hasSub);
       if (hasSub) {
         const swm = WEAPON_META[h.subWeapon] || WEAPON_META.H;
-        hudSubArms.textContent = `Q:[${swm.code}] ${h.subAmmo}`;
-        hudSubArms.style.color = swm.color;
+        setTxt(hudSubArms, 'subTxt', `Q:[${swm.code}] ${h.subAmmo}`);
+        setStyle(hudSubArms, 'subCol', 'color', swm.color);
       }
-      if (btnTouchSwap) btnTouchSwap.classList.toggle('hidden', !hasSub);
+      setCls(btnTouchSwap, 'swapVis', 'hidden', !hasSub);
     }
-    hudBombs.textContent = `BOMB ${h.bombs}`;
-    hudPows.textContent = `POW ${h.pows}`;
-    if (hudShield) hudShield.classList.toggle('hidden', !h.toughShield);
-    if (hudFat) hudFat.classList.toggle('hidden', !h.isFat);
-    if (hudMummy) hudMummy.classList.toggle('hidden', !h.isMummy);
-    if (hudZombie) hudZombie.classList.toggle('hidden', !h.isZombie);
-    if (hudAlly) hudAlly.classList.toggle('hidden', !h.hasHyakutaro);
+    setTxt(hudBombs, 'bombs', `BOMB ${h.bombs}`);
+    setTxt(hudPows, 'pows', `POW ${h.pows}`);
+    setCls(hudShield, 'shield', 'hidden', !h.toughShield);
+    setCls(hudFat, 'fat', 'hidden', !h.isFat);
+    setCls(hudMummy, 'mummy', 'hidden', !h.isMummy);
+    setCls(hudZombie, 'zombie', 'hidden', !h.isZombie);
+    setCls(hudAlly, 'ally', 'hidden', !h.hasHyakutaro);
     if (hudMetalish) {
       const mActive = (h.metalishTimer || 0) > 0;
-      hudMetalish.classList.toggle('hidden', !mActive);
-      if (mActive) hudMetalish.textContent = `🏅 METALISH ${Math.ceil(h.metalishTimer)}s (${h.metalishMedals || 0})`;
+      setCls(hudMetalish, 'metVis', 'hidden', !mActive);
+      if (mActive) setTxt(hudMetalish, 'metTxt', `🏅 METALISH ${Math.ceil(h.metalishTimer)}s (${h.metalishMedals || 0})`);
     }
     if (hudRoute) {
-      hudRoute.classList.toggle('hidden', !h.routeTaken);
-      if (h.routeTaken) hudRoute.textContent = `🔀 ${h.routeTaken}`;
+      setCls(hudRoute, 'rtVis', 'hidden', !h.routeTaken);
+      if (h.routeTaken) setTxt(hudRoute, 'rtTxt', `🔀 ${h.routeTaken}`);
     }
-    if (hudChase) hudChase.classList.toggle('hidden', !h.inChase);
-    if (hudTimerBox) hudTimerBox.classList.toggle('hurry-up', !!h.hurryUp);
-    if (hudTimerLbl) hudTimerLbl.textContent = h.hurryUp ? 'HURRY!' : 'TIME';
+    if (hudLock) {
+      const locked = (h.ambushRemaining || 0) > 0;
+      setCls(hudLock, 'lockVis', 'hidden', !locked);
+      if (locked) setTxt(hudLock, 'lockTxt', `🔒 殲滅伏擊：剩餘 ${h.ambushRemaining} 敵`);
+    }
+    setCls(hudChase, 'chase', 'hidden', !h.inChase);
+    setCls(hudTimerBox, 'hurry', 'hurry-up', !!h.hurryUp);
+    setTxt(hudTimerLbl, 'tLbl', h.hurryUp ? 'HURRY!' : 'TIME');
     if (hudRushBox && hudRushMult && hudRushFill) {
       const showRush = (h.rushGauge || 0) > 2;
-      hudRushBox.classList.toggle('hidden', !showRush);
-      hudRushBox.classList.toggle('is-max', (h.rushMult || 1) >= 4);
-      hudRushMult.textContent = (h.rushMult || 1) >= 4 ? '×4 MAX!' : `×${h.rushMult || 1}`;
-      hudRushFill.style.width = `${Math.max(0, Math.min(100, h.rushGauge || 0))}%`;
+      setCls(hudRushBox, 'rushVis', 'hidden', !showRush);
+      setCls(hudRushBox, 'rushMax', 'is-max', (h.rushMult || 1) >= 4);
+      setTxt(hudRushMult, 'rushM', (h.rushMult || 1) >= 4 ? '×4 MAX!' : `×${h.rushMult || 1}`);
+      setStyle(hudRushFill, 'rushW', 'width', `${Math.round(Math.max(0, Math.min(100, h.rushGauge || 0)))}%`);
     }
-    hudTime.textContent = String(h.time).padStart(2, '0');
+    setTxt(hudTime, 'time', String(h.time).padStart(2, '0'));
     if (h.mission) {
-      hudMissionPill.textContent = h.zoneName
-        ? `${h.mission.code} · ${h.zoneName}`
-        : `${h.mission.code} · ${h.mission.name}`;
+      const pill = h.zoneName ? `${h.mission.code} · ${h.zoneName}` : `${h.mission.code} · ${h.mission.name}`;
+      setTxt(hudMissionPill, 'pill', pill);
     }
     if (hudProgFill && typeof h.progress === 'number') {
-      hudProgFill.style.width = `${Math.max(0, Math.min(100, h.progress * 100))}%`;
+      setStyle(hudProgFill, 'progW', 'width', `${Math.round(Math.max(0, Math.min(100, h.progress * 100)))}%`);
     }
     if (hudProgTank && typeof h.tankProgress === 'number') {
-      hudProgTank.style.left = `${Math.max(5, Math.min(92, h.tankProgress * 100))}%`;
-      hudProgTank.style.opacity = h.tankAlive ? '1' : '0.32';
+      setStyle(hudProgTank, 'tkL', 'left', `${Math.round(Math.max(5, Math.min(92, h.tankProgress * 100)))}%`);
+      setStyle(hudProgTank, 'tkOp', 'opacity', h.tankAlive ? '1' : '0.32');
     }
     if (hudProgZone && typeof h.zone2Progress === 'number') {
-      hudProgZone.style.left = `${Math.max(15, Math.min(82, h.zone2Progress * 100))}%`;
+      setStyle(hudProgZone, 'z2L', 'left', `${Math.round(Math.max(15, Math.min(82, h.zone2Progress * 100)))}%`);
     }
 
     const slugTitle = h.slugKind === 'camel' ? 'CAMEL SLUG'
       : (h.slugKind === 'slugnoid' ? 'SLUGNOID' : (h.slugKind === 'astro' ? 'ASTRO SLUG' : 'SV-001'));
+    setCls(hudTankBar, 'tkBarVis', 'hidden', !h.inTank);
     if (h.inTank) {
-      hudTankBar.classList.remove('hidden');
-      if (hudTankLabel) hudTankLabel.textContent = slugTitle;
-      hudTankFill.style.width = `${Math.max(0, (h.tankHp / h.tankMaxHp) * 100)}%`;
-    } else {
-      hudTankBar.classList.add('hidden');
+      setTxt(hudTankLabel, 'tkLbl', slugTitle);
+      setStyle(hudTankFill, 'tkHpW', 'width', `${Math.round(Math.max(0, (h.tankHp / h.tankMaxHp) * 100))}%`);
     }
 
-    if (h.boss) {
-      bossBar.classList.remove('hidden');
-      bossName.textContent = h.boss.name;
+    const hasBoss = !!h.boss;
+    setCls(bossBar, 'bossVis', 'hidden', !hasBoss);
+    if (hasBoss) {
+      setTxt(bossName, 'bossNm', h.boss.name);
       const ratio = Math.max(0, h.boss.hp / h.boss.maxHp);
-      bossHpFill.style.width = `${ratio * 100}%`;
-      bossBar.classList.toggle('enraged', ratio < 0.5);
+      setStyle(bossHpFill, 'bossHpW', 'width', `${(ratio * 100).toFixed(1)}%`);
+      setCls(bossBar, 'bossEnr', 'enraged', ratio < 0.5);
     } else {
-      bossBar.classList.add('hidden');
-      bossBar.classList.remove('enraged');
+      setCls(bossBar, 'bossEnr', 'enraged', false);
     }
 
     if (touchWeaponName) {
-      touchWeaponName.textContent = h.inTank ? `${slugTitle} VULCAN` : `${wm.name}${h.weapon === 'pistol' ? '' : ` (${h.ammo})`}`;
-      touchWeaponName.style.color = h.inTank ? '#8beeff' : wm.color;
+      const tw = h.inTank ? `${slugTitle} VULCAN` : `${wm.name}${h.weapon === 'pistol' || h.ammo === Infinity ? '' : ` (${h.ammo})`}`;
+      setTxt(touchWeaponName, 'twName', tw);
+      setStyle(touchWeaponName, 'twCol', 'color', h.inTank ? '#8beeff' : wm.color);
     }
-    if (btnTouchFire) {
-      btnTouchFire.style.borderColor = h.inTank ? '#8beeff' : wm.color;
-    }
+    setStyle(btnTouchFire, 'tfCol', 'borderColor', h.inTank ? '#8beeff' : wm.color);
     if (btnTouchSlug) {
       const showSlug = (h.inTank && !h.spaceMode) || h.nearTank;
-      btnTouchSlug.classList.toggle('hidden', !showSlug);
-      btnTouchSlug.textContent = h.inTank ? '💥 彈射自爆' : `🚜 搭乘 ${slugTitle}`;
+      setCls(btnTouchSlug, 'tsVis', 'hidden', !showSlug);
+      setTxt(btnTouchSlug, 'tsTxt', h.inTank ? '💥 彈射自爆' : `🚜 搭乘 ${slugTitle}`);
     }
 
-    pauseOverlay.classList.toggle('hidden', h.state !== 'paused');
+    setCls(pauseOverlay, 'pauseVis', 'hidden', h.state !== 'paused');
   },
   onMissionClear(sum) {
     $('clear-badge').textContent = `★ ${sum.mission.code} COMPLETE! ★`;
@@ -275,6 +295,7 @@ document.querySelectorAll('.diff-btn').forEach((btn) => {
 });
 
 function launchSelectedMission() {
+  clearAllInputs();
   audio.unlock();
   titleOverlay.classList.add('hidden');
   clearOverlay.classList.add('hidden');
@@ -285,6 +306,7 @@ function launchSelectedMission() {
 }
 
 function showTitleMenu() {
+  clearAllInputs();
   audio.stopTrack();
   game.state = 'title';
   hudEl.classList.add('hidden');
@@ -297,16 +319,18 @@ function showTitleMenu() {
 
 $('btn-start-mission').onclick = launchSelectedMission;
 $('btn-next-mission').onclick = () => {
+  clearAllInputs();
   clearOverlay.classList.add('hidden');
   game.loadMission(game.missionIdx + 1);
 };
 $('btn-continue').onclick = () => {
+  clearAllInputs();
   gameoverOverlay.classList.add('hidden');
   game.continueArcade();
 };
 $('btn-resume').onclick = () => game.togglePause();
 $('btn-pause').onclick = () => { if (game.state === 'playing' || game.state === 'paused') game.togglePause(); };
-$('btn-pause-restart').onclick = () => { pauseOverlay.classList.add('hidden'); game.loadMission(game.missionIdx); };
+$('btn-pause-restart').onclick = () => { clearAllInputs(); pauseOverlay.classList.add('hidden'); game.loadMission(game.missionIdx); };
 $('btn-pause-title').onclick = showTitleMenu;
 $('btn-clear-title').onclick = showTitleMenu;
 $('btn-gameover-title').onclick = showTitleMenu;
@@ -338,7 +362,7 @@ if (btnCrt) {
   };
 }
 
-// ==================== KEYBOARD CONTROLS ====================
+// ==================== KEYBOARD CONTROLS (Zero Stuck-Key Reference-Counted Sets!) ====================
 const KEY_MAP = {
   ArrowLeft: 'left', KeyA: 'left',
   ArrowRight: 'right', KeyD: 'right',
@@ -349,6 +373,13 @@ const KEY_MAP = {
   KeyL: 'bomb', KeyC: 'bomb',
   KeyE: 'slug', ShiftLeft: 'slug', ShiftRight: 'slug',
 };
+const heldKeySources = Object.create(null);
+function setInputSource(act, srcId, active) {
+  if (!heldKeySources[act]) heldKeySources[act] = new Set();
+  if (active) heldKeySources[act].add(srcId);
+  else heldKeySources[act].delete(srcId);
+  game.input[act] = heldKeySources[act].size > 0;
+}
 
 if (hudSubArms) hudSubArms.onclick = () => { if (game.state === 'playing') game.swapWeapon(); };
 if (btnTouchSwap) btnTouchSwap.onclick = () => { if (game.state === 'playing') game.swapWeapon(); };
@@ -362,15 +393,16 @@ window.addEventListener('keydown', (e) => {
     if (game.state === 'playing') { e.preventDefault(); game.swapWeapon(); }
     return;
   }
-  if (e.code === 'Enter' && game.state === 'title') {
-    launchSelectedMission();
-    return;
+  if (e.code === 'Enter') {
+    if (game.state === 'title') { launchSelectedMission(); return; }
+    if (game.state === 'mission_clear') { $('btn-next-mission')?.click(); return; }
+    if (game.state === 'gameover') { $('btn-continue')?.click(); return; }
   }
   const act = KEY_MAP[e.code];
   if (act) {
     e.preventDefault();
     audio.unlock();
-    game.input[act] = true;
+    setInputSource(act, `kbd:${e.code}`, true);
   }
 });
 
@@ -378,32 +410,44 @@ window.addEventListener('keyup', (e) => {
   const act = KEY_MAP[e.code];
   if (act) {
     e.preventDefault();
-    game.input[act] = false;
+    setInputSource(act, `kbd:${e.code}`, false);
   }
 });
 
-window.addEventListener('blur', () => {
+function clearAllInputs() {
+  for (const act of Object.keys(heldKeySources)) heldKeySources[act].clear();
   for (const k of Object.keys(game.input)) game.input[k] = false;
+  document.querySelectorAll('[data-key].pressed').forEach((b) => b.classList.remove('pressed'));
+}
+window.addEventListener('blur', clearAllInputs);
+window.addEventListener('contextmenu', clearAllInputs);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) clearAllInputs();
 });
 
-// ==================== MULTI-TOUCH ARCADE PAD ====================
-document.querySelectorAll('[data-key]').forEach((btn) => {
+// ==================== MULTI-TOUCH ARCADE PAD (Pointer-Captured & Multi-Finger Safe!) ====================
+document.querySelectorAll('[data-key]').forEach((btn, idx) => {
   const key = btn.dataset.key;
+  const activePtrs = new Set();
   const press = (e) => {
     e.preventDefault();
     audio.unlock();
-    game.input[key] = true;
+    activePtrs.add(e.pointerId);
+    try { btn.setPointerCapture(e.pointerId); } catch {}
+    setInputSource(key, `touch:${idx}:${e.pointerId}`, true);
     btn.classList.add('pressed');
   };
   const release = (e) => {
+    if (!activePtrs.has(e.pointerId)) return;
     e.preventDefault();
-    game.input[key] = false;
-    btn.classList.remove('pressed');
+    activePtrs.delete(e.pointerId);
+    setInputSource(key, `touch:${idx}:${e.pointerId}`, false);
+    if (activePtrs.size === 0) btn.classList.remove('pressed');
   };
   btn.addEventListener('pointerdown', press);
   btn.addEventListener('pointerup', release);
   btn.addEventListener('pointercancel', release);
-  btn.addEventListener('pointerleave', release);
+  btn.addEventListener('lostpointercapture', release);
 });
 
 renderHeroSelect();

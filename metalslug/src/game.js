@@ -5,8 +5,8 @@
 import {
   HERO_ROSTER, WEAPON_META,
   drawMissionBackground, drawBossArena, drawCampfire, drawBridgeScorch, drawSecretGlint, drawCollapsedChute, drawChicken, drawRouteFork, drawGroundTrack, drawMotionTrail, drawPursuer, drawPlatform, drawHero, drawMetalSlug, drawPOW, drawHyakutaro, drawRumi, drawEnemy, drawCorpse, drawDebris, drawProp, drawPickup, drawBoss, drawExplosionSprite,
-} from './sprites.js?v=arcade6';
-import { WORLD_W, WORLD_H, GROUND_Y, MISSIONS, POW_CALLSIGNS } from './levels.js?v=arcade6';
+} from './sprites.js?v=opt7';
+import { WORLD_W, WORLD_H, GROUND_Y, MISSIONS, POW_CALLSIGNS } from './levels.js?v=opt7';
 
 const GRAVITY = 720;
 
@@ -45,6 +45,11 @@ export class MetalSlugGame {
     this.shake = 0;
     this.camX = 0;
     this.camLockX = null;
+    this.camLockCount = 0;
+    this.camLockIdleTimer = 0;
+    this.missionZones = [];
+    this.coyoteTimer = 0;
+    this.jumpBufferTimer = 0;
     this.goArrowTimer = 0;
     this.banner = null; // { title, sub, timer, color }
 
@@ -124,7 +129,7 @@ export class MetalSlugGame {
   }
 
   continueArcade() {
-    this.lives = 3;
+    this.lives = this.difficulty === 'easy' ? 5 : 3;
     this.score = Math.floor(this.score * 0.5);
     this.state = 'playing';
     this.player.alive = true;
@@ -142,8 +147,8 @@ export class MetalSlugGame {
       this.player.onGround = false;
       this.player.parachuting = true;
     }
-    this.player.weapon = this.hero.startWeapon;
-    this.player.ammo = this.hero.startAmmo;
+    this.player.weapon = this.difficulty === 'easy' ? 'H' : this.hero.startWeapon;
+    this.player.ammo = this.difficulty === 'easy' ? Infinity : this.hero.startAmmo;
     this.player.bombs = Math.max(this.player.bombs, this.hero.startBombs);
     this.player.toughShield = !!this.hero.toughShield;
     this.showBanner('CONTINUE!', '重返前線！', 1.6, '#ffe45e');
@@ -159,6 +164,11 @@ export class MetalSlugGame {
     this.missionPows = 0;
     this.camX = 0;
     this.camLockX = null;
+    this.camLockCount = 0;
+    this.camLockIdleTimer = 0;
+    this.coyoteTimer = 0;
+    this.jumpBufferTimer = 0;
+    this.missionZones = (this.mission.zones || []).map((z) => ({ ...z }));
     this.goArrowTimer = 0;
     this.shake = 0;
     this.boss = null;
@@ -289,6 +299,7 @@ export class MetalSlugGame {
       selfDestruct: false,
       selfDestructTimer: 0,
       invuln: 0,
+      boardGrace: 0,
     };
 
     this.enemies = [];
@@ -349,7 +360,13 @@ export class MetalSlugGame {
   }
 
   addPopup(x, y, text, color = '#ffe868') {
+    if (this.popups.length >= 20) this.popups.shift();
     this.popups.push({ x, y, text, color, life: 0.95, vy: -28 });
+  }
+
+  _pushParticle(pt) {
+    if (this.particles.length >= 140) this.particles.shift();
+    this.particles.push(pt);
   }
 
   addScore(pts, x = null, y = null, label = null) {
@@ -375,7 +392,7 @@ export class MetalSlugGame {
 
   _addGroundTrack(x, y, kind = 'boot') {
     if (this.mission?.spaceMode) return;
-    if (this.groundTracks.length > 160) this.groundTracks.shift();
+    if (this.groundTracks.length >= 88) this.groundTracks.shift();
     const snow = this._getActiveZone()?.weather === 'snow';
     this.groundTracks.push({
       x, y, kind,
@@ -386,7 +403,7 @@ export class MetalSlugGame {
   }
 
   _addMotionTrail(spec) {
-    if (this.motionTrails.length > 180) this.motionTrails.shift();
+    if (this.motionTrails.length >= 90) this.motionTrails.shift();
     this.motionTrails.push({
       life: spec.life ?? 0.22,
       maxLife: spec.life ?? 0.22,
@@ -437,7 +454,7 @@ export class MetalSlugGame {
   }
 
   _getActiveZone() {
-    const zs = this.mission?.zones;
+    const zs = this.missionZones;
     if (!zs || !zs.length) return null;
     return zs[Math.min(this.activeZoneIdx, zs.length - 1)] || zs[0];
   }
@@ -447,7 +464,7 @@ export class MetalSlugGame {
       this.zoneTransition.alpha = Math.max(0, this.zoneTransition.alpha - dt * 1.15);
       if (this.zoneTransition.alpha <= 0) this.zoneTransition = null;
     }
-    const zs = this.mission?.zones;
+    const zs = this.missionZones;
     if (!zs || zs.length < 2) return;
     const nextIdx = this.activeZoneIdx + 1;
     if (nextIdx < zs.length) {
@@ -481,6 +498,11 @@ export class MetalSlugGame {
     const ch = this.mission?.chase;
     if (!ch || this.chaseCompleted) return;
     if (!this.pursuer && this.player.x >= ch.startX) {
+      if (this.camLockX !== null && !this.boss && !this.miniboss?.alive) {
+        this.camLockX = null;
+        this.camLockCount = 0;
+        this.camLockIdleTimer = 0;
+      }
       this.pursuer = {
         kind: ch.kind,
         x: this.camX - 46,
@@ -569,7 +591,7 @@ export class MetalSlugGame {
     if (this._raf) return;
     this._lastTs = performance.now();
     const tick = (now) => {
-      const dt = Math.min(0.05, (now - this._lastTs) / 1000);
+      const dt = Math.min(0.033, Math.max(0, (now - this._lastTs) / 1000));
       this._lastTs = now;
       if (this.state === 'playing') {
         this.update(dt);
@@ -643,13 +665,18 @@ export class MetalSlugGame {
     }
     if (this.goArrowTimer > 0) this.goArrowTimer -= dt;
 
-    // Arcade countdown timer + classic HURRY UP!! warning under 15 seconds!
+    // Arcade countdown timer + classic HURRY UP!! warning under 15 seconds & automatic Overtime Extension!
     this.missionTimer = Math.max(0, this.missionTimer - dt * 0.25);
     if (!this.hurryWarned && this.missionTimer <= 15 && this.missionTimer > 0) {
       this.hurryWarned = true;
       this.audio.sfx('hurry_up');
       this.showBanner('HURRY UP!!', '時間緊迫！全速推進戰線！', 1.6, '#ff3c28');
       this.audio.announce('Hurry up!');
+    } else if (this.missionTimer <= 0) {
+      this.missionTimer = 60;
+      this.hurryWarned = false;
+      this.audio.sfx('hurry_up');
+      this.showBanner('TIME EXTENDED!', '激戰延長 60 秒！全力突破至魔王戰場！', 1.6, '#ffae38');
     }
     if (this.metalishTimer > 0) {
       this.metalishTimer = Math.max(0, this.metalishTimer - dt);
@@ -660,11 +687,12 @@ export class MetalSlugGame {
     this._updateZoneTransition(dt);
     this._updateRouteFork();
     this._updateChase(dt);
-    this._checkSpawns();
+    this._checkSpawns(dt);
     this._updateChickens(dt);
     for (const pr of this.props) {
       if (pr.hitFlash > 0) pr.hitFlash = Math.max(0, pr.hitFlash - dt);
     }
+    this.props = this.props.filter((pr) => pr.alive);
     this._updateEnemies(dt);
     this._updateMiniboss(dt);
     this._updateBoss(dt);
@@ -842,8 +870,8 @@ export class MetalSlugGame {
       else if (inp.down && !tk.onGround) wantAngle = Math.PI / 2;
       tk.vulcanAngle += (wantAngle - tk.vulcanAngle) * Math.min(1, dt * 16);
 
-      // Eject OR Self-Destruct SLUG ATTACK! (Down + Jump OR Slug Button!)
-      if ((inp.down && jumpPressed) || slugPressed) {
+      // Eject OR Self-Destruct SLUG ATTACK! (Down + Jump OR Slug Button! Protected by 0.34s boardGrace!)
+      if ((tk.boardGrace || 0) <= 0 && ((inp.down && jumpPressed) || slugPressed)) {
         p.inTank = false;
         tk.occupied = false;
         p.x = tk.x;
@@ -953,10 +981,21 @@ export class MetalSlugGame {
     const aimSpeed = p.weapon === 'H' ? 7.6 : 30;
     p.aimAngle += (targetAim - p.aimAngle) * Math.min(1, dt * aimSpeed);
 
-    if (jumpPressed || slugPressed) {
-      if (this.tank && this.tank.alive && !this.tank.occupied && !this.tank.selfDestruct && !isTransformed && Math.abs(p.x - this.tank.x) < 38 && Math.abs(p.y - this.tank.y) < 36) {
+    if (jumpPressed && !inp.down) this.jumpBufferTimer = 0.11;
+    else if (this.jumpBufferTimer > 0) this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
+    if (p.onGround) this.coyoteTimer = 0.09;
+    else if (this.coyoteTimer > 0) this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
+
+    if (jumpPressed || slugPressed || this.jumpBufferTimer > 0) {
+      if ((jumpPressed || slugPressed) && this.tank && this.tank.alive && !this.tank.occupied && !this.tank.selfDestruct && !isTransformed && Math.abs(p.x - this.tank.x) < 38 && Math.abs(p.y - this.tank.y) < 36) {
+        if (p.parachuting) {
+          this._detachChute(p.x, p.y - 54, 'hero', 25, false);
+          p.parachuting = false;
+        }
         p.inTank = true;
         this.tank.occupied = true;
+        this.tank.boardGrace = 0.34;
+        this.jumpBufferTimer = 0;
         p.x = this.tank.x;
         p.y = this.tank.y;
         this.audio.sfx('tank_board');
@@ -969,11 +1008,14 @@ export class MetalSlugGame {
         p.slideTimer = 0.34;
         p.slideCd = 0.72;
         p.invuln = Math.max(p.invuln, 0.32);
+        this.jumpBufferTimer = 0;
         this.audio.sfx('slide');
         this._spawnDust(p.x, p.y - 1, 6);
-      } else if (jumpPressed && p.onGround) {
+      } else if ((jumpPressed || this.jumpBufferTimer > 0) && (p.onGround || this.coyoteTimer > 0) && !inp.down) {
         p.vy = isTransformed ? -245 : -318;
         p.onGround = false;
+        this.coyoteTimer = 0;
+        this.jumpBufferTimer = 0;
         this.audio.sfx('jump');
       }
     }
@@ -1290,10 +1332,10 @@ export class MetalSlugGame {
       life: 0.28,
       maxLife: 0.28,
     });
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 16; i++) {
       const a = ang + (Math.random() - 0.5) * 0.58;
       const sp = 140 + Math.random() * 260;
-      this.particles.push({
+      this._pushParticle({
         x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
         size: 5 + Math.random() * 6,
         color: i % 3 === 0 ? '#ffffff' : (i % 2 === 0 ? '#ffe468' : '#ff6818'),
@@ -1358,6 +1400,7 @@ export class MetalSlugGame {
     if (tk.cannonCd > 0) tk.cannonCd -= dt;
     if (tk.cannonRecoil > 0) tk.cannonRecoil -= dt;
     if (tk.invuln > 0) tk.invuln -= dt;
+    if (tk.boardGrace > 0) tk.boardGrace = Math.max(0, tk.boardGrace - dt);
     if (tk.jetTimer > 0) tk.jetTimer = Math.max(0, tk.jetTimer - dt);
     if (this.mission.spaceMode) return;
 
@@ -1390,7 +1433,7 @@ export class MetalSlugGame {
         if (tk.kind === 'slugnoid') {
           this._addMotionTrail({ kind: 'ring', x: tk.x, y: GROUND_Y, r0: 6, rGrow: 12, color: 'rgba(180,210,235,0.65)', life: 0.2 });
         } else if (tk.kind === 'sv001') {
-          this.particles.push({
+          this._pushParticle({
             x: tk.x - tk.facing * 20, y: tk.y - 36,
             vx: -tk.facing * 18 + (Math.random() - 0.5) * 12, vy: -24 - Math.random() * 16,
             size: 4.5, color: 'rgba(85, 92, 102, 0.58)', life: 0.36, maxLife: 0.36,
@@ -1413,7 +1456,7 @@ export class MetalSlugGame {
     // FLAMING SELF-DESTRUCT SLUG ATTACK!!
     if (tk.selfDestruct) {
       tk.selfDestructTimer -= dt;
-      this.particles.push({
+      this._pushParticle({
         x: tk.x - 18, y: tk.y - 18 - Math.random() * 14,
         vx: -40, vy: -30 - Math.random() * 40,
         size: 7, color: Math.random() < 0.5 ? '#ff7018' : '#ffe868', life: 0.35, maxLife: 0.35,
@@ -1447,12 +1490,17 @@ export class MetalSlugGame {
     }
   }
 
-  _checkSpawns() {
+  _checkSpawns(dt = 0.016) {
     for (const w of this.spawnWaves) {
       if (!w.spawned && this.player.x >= w.triggerX) {
+        // Never allow a regular camera-lock wave to overwrite an active Boss / Mini-Boss / Chase lock!
+        if (w.lockX !== undefined && (this.boss || this.miniboss?.alive || this.pursuer?.alive)) {
+          continue;
+        }
         w.spawned = true;
         if (w.lockX !== undefined) {
-          this.camLockX = w.lockX;
+          this.camLockX = Math.max(this.camX, w.lockX);
+          this.camLockIdleTimer = 0;
         }
         for (const spec of w.enemies) {
           this._spawnEnemy(spec);
@@ -1460,14 +1508,39 @@ export class MetalSlugGame {
       }
     }
 
-    // Release camera lock when all on-screen / ambush enemies & miniboss are defeated!
+    // Release camera lock cleanly (Anti-Softlock: ignore off-screen left / surrendering / fleeing rebels,
+    // pull edge-drifting hostiles back inside the arena, and auto-unlock after 2.6s with 0 visible hostiles!)
     if (this.camLockX !== null && !this.boss && !this.miniboss?.alive) {
-      const remaining = this.enemies.filter((e) => e.alive && e.x < this.camLockX + WORLD_W + 140);
-      if (remaining.length === 0) {
+      const lockL = this.camLockX - 28;
+      const lockR = this.camLockX + WORLD_W + 90;
+      const remaining = this.enemies.filter((e) => e.alive && !e.surrendering && !e.fleeing && e.x >= lockL && e.x <= lockR);
+
+      let visibleHostiles = 0;
+      for (const e of remaining) {
+        if (e.relaxing) e.relaxing = false;
+        if (!e.parachuting) {
+          if (e.x < this.camLockX + 16) e.x = Math.min(this.camLockX + 24, e.x + 85 * dt);
+          else if (e.x > this.camLockX + WORLD_W - 18) e.x = Math.max(this.camLockX + WORLD_W - 24, e.x - 85 * dt);
+        }
+        if (e.x >= this.camLockX - 10 && e.x <= this.camLockX + WORLD_W + 30) {
+          visibleHostiles++;
+        }
+      }
+      this.camLockCount = remaining.length;
+
+      if (visibleHostiles === 0) this.camLockIdleTimer += dt;
+      else this.camLockIdleTimer = 0;
+
+      if (remaining.length === 0 || this.camLockIdleTimer > 2.6) {
         this.camLockX = null;
+        this.camLockCount = 0;
+        this.camLockIdleTimer = 0;
         this.goArrowTimer = 3.2;
         this.audio.sfx('pickup');
       }
+    } else {
+      this.camLockCount = 0;
+      this.camLockIdleTimer = 0;
     }
 
     // Trigger scripted Red-White Parachute Air-Drop Supply Deliveries!
@@ -1516,10 +1589,10 @@ export class MetalSlugGame {
       const tookUpper = this.player.y < GROUND_Y - 22 || this.input.up;
       this.routeTaken = tookUpper ? 'ROUTE A' : 'ROUTE B';
       if (tookUpper) {
-        // Switch Zone 2 into alternate secret vista + shower Metalish Emblem, Bear & Laser airdrop!
-        if (this.mission.zones?.[1] && fork.altBgKey) {
-          this.mission.zones[1] = {
-            ...this.mission.zones[1],
+        // Switch Zone 2 into alternate secret vista on per-run clone + shower Metalish Emblem, Bear & Laser airdrop!
+        if (this.missionZones?.[1] && fork.altBgKey) {
+          this.missionZones[1] = {
+            ...this.missionZones[1],
             bgKey: fork.altBgKey,
             name: fork.altName || 'ROUTE A · 秘密上層路線',
             tint: 'rgba(42, 118, 178, 0.14)',
@@ -1738,6 +1811,11 @@ export class MetalSlugGame {
       if (e.surrendering) {
         e.vx = 0;
         e.facing = dx >= 0 ? 1 : -1;
+        e.surrenderTimer = (e.surrenderTimer || 0) + dt;
+        if (e.surrenderTimer > 3.2) {
+          e.surrendering = false;
+          e.fleeing = true;
+        }
         continue;
       }
       if (e.fleeing) {
@@ -1763,7 +1841,7 @@ export class MetalSlugGame {
         const wantBank = Math.max(-0.22, Math.min(0.22, -Math.abs(e.vx) * 0.0018));
         e.bankAngle += (wantBank - e.bankAngle) * Math.min(1, dt * 8);
         if (e.hp < e.maxHp * 0.5 && Math.random() < dt * 10) {
-          this.particles.push({
+          this._pushParticle({
             x: e.x + 8, y: e.y - 16, vx: -e.vx * 0.15, vy: -22 - Math.random() * 14,
             size: 6, color: 'rgba(42, 42, 50, 0.7)', life: 0.5, maxLife: 0.5,
           });
@@ -1786,14 +1864,14 @@ export class MetalSlugGame {
           e.dustCd = 0.14;
           this._spawnDust(e.x - e.facing * 24, e.y - 2, 2);
           this._addGroundTrack(e.x - e.facing * 16, GROUND_Y, 'tread');
-          this.particles.push({
+          this._pushParticle({
             x: e.x - e.facing * 18, y: e.y - 42,
             vx: -e.facing * 14 + (Math.random() - 0.5) * 10, vy: -26 - Math.random() * 14,
             size: 5, color: 'rgba(72, 76, 84, 0.62)', life: 0.42, maxLife: 0.42,
           });
         }
         if (e.hp < e.maxHp * 0.5 && Math.random() < dt * 9) {
-          this.particles.push({
+          this._pushParticle({
             x: e.x + (Math.random() - 0.5) * 28, y: e.y - 32,
             vx: (Math.random() - 0.5) * 12, vy: -32,
             size: 6, color: 'rgba(40, 38, 46, 0.72)', life: 0.52, maxLife: 0.52,
@@ -1976,11 +2054,13 @@ export class MetalSlugGame {
         }
       }
     }
+    // Prune defeated & far-behind off-screen enemies so entity loops stay tiny across 5,100px stages!
+    this.enemies = this.enemies.filter((e) => e.alive && (e.x >= this.camX - 200 || e.parachuting));
   }
 
   // ==================== ALLEN O'NEIL GATEKEEPER MINI-BOSS (FINAL MISSION 6!) ====================
   _spawnMiniboss() {
-    this.camLockX = this.mission.minibossX - 340;
+    this.camLockX = Math.max(this.camX, this.mission.minibossX - 340);
     this.miniboss = {
       kind: 'allen',
       spriteKey: 'boss_allen',
@@ -2091,7 +2171,7 @@ export class MetalSlugGame {
   }
 
   _spawnBoss() {
-    this.camLockX = this.mission.length - WORLD_W;
+    this.camLockX = Math.max(this.camX, this.mission.length - WORLD_W);
     const mid = this.mission.id;
     const kind = this.mission.bossKind || 'iron_nokana';
     const isAerial = ['morden_hido', 'riberts', 'ufo_rugname', 'root_mars', 'avatar_evil'].includes(kind);
@@ -2159,7 +2239,7 @@ export class MetalSlugGame {
     }
 
     if (b.hp < b.maxHp * 0.6 && Math.random() < dt * 11) {
-      this.particles.push({
+      this._pushParticle({
         x: b.x + (Math.random() - 0.5) * 76,
         y: b.y - 45 - Math.random() * 55,
         vx: (Math.random() - 0.5) * 18,
@@ -2537,7 +2617,7 @@ export class MetalSlugGame {
       if (b.kind === 'R') {
         b.vx *= (1 + dt * 1.8);
         b.vy *= (1 + dt * 1.8);
-        this.particles.push({ x: b.x, y: b.y, vx: 0, vy: -8, size: 4, color: 'rgba(220,224,230,0.65)', life: 0.22, maxLife: 0.22 });
+        this._pushParticle({ x: b.x, y: b.y, vx: 0, vy: -8, size: 4, color: 'rgba(220,224,230,0.65)', life: 0.22, maxLife: 0.22 });
       } else if (b.kind === 'C') {
         // [C] ENEMY CHASER smooth homing guidance toward nearest enemy / miniboss / boss!
         let best = null, bestD = 380;
@@ -2564,11 +2644,11 @@ export class MetalSlugGame {
           b.vx = Math.cos(b.ang) * b.speed;
           b.vy = Math.sin(b.ang) * b.speed;
         }
-        this.particles.push({ x: b.x, y: b.y, vx: 0, vy: -6, size: 3.5, color: 'rgba(245,230,255,0.65)', life: 0.22, maxLife: 0.22 });
+        this._pushParticle({ x: b.x, y: b.y, vx: 0, vy: -6, size: 3.5, color: 'rgba(245,230,255,0.65)', life: 0.22, maxLife: 0.22 });
       } else if (b.kind === 'I') {
         if (b.y < GROUND_Y - 5) { b.vy += 420 * dt; }
         else { b.y = GROUND_Y - 5; b.vy = 0; b.vx = Math.sign(b.vx || 1) * 320; b.ang = b.vx >= 0 ? 0 : Math.PI; }
-        this.particles.push({ x: b.x, y: b.y, vx: 0, vy: -10, size: 3.5, color: '#ffae28', life: 0.16, maxLife: 0.16 });
+        this._pushParticle({ x: b.x, y: b.y, vx: 0, vy: -10, size: 3.5, color: '#ffae28', life: 0.16, maxLife: 0.16 });
       }
       const prevBx = b.x, prevBy = b.y;
       b.x += b.vx * dt;
@@ -2746,7 +2826,7 @@ export class MetalSlugGame {
         this._addMotionTrail({ kind: 'ribbon', x1: prevEbx, y1: prevEby, x2: eb.x, y2: eb.y, color: ebCol, width: eb.kind === 'shot' ? 1.8 : 3.2, alpha: 0.6, life: 0.15 });
       }
 
-      if (eb.y >= GROUND_Y) {
+      if (!this.mission.spaceMode && eb.y >= GROUND_Y) {
         if (eb.kind === 'roller' && eb.life > 1.2) {
           eb.y = GROUND_Y - 1;
           eb.vy = -125;
@@ -2784,6 +2864,7 @@ export class MetalSlugGame {
       }
     }
     this.eBullets = this.eBullets.filter((b) => b.life > 0 && b.x > this.camX - 60 && b.x < this.camX + WORLD_W + 80);
+    if (this.eBullets.length > 75) this.eBullets.splice(0, this.eBullets.length - 75);
   }
 
   _detonateRocket(b) {
@@ -3357,17 +3438,18 @@ export class MetalSlugGame {
         }
       }
     }
+    if (this.blasts.length >= 24) this.blasts.shift();
     this.blasts.push({
       x, y,
       size: (big ? 62 : 44) * scale,
       life: big ? 0.44 : 0.34,
       maxLife: big ? 0.44 : 0.34,
     });
-    const cnt = Math.round(10 * scale);
+    const cnt = Math.min(14, Math.round(9 * scale));
     for (let i = 0; i < cnt; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = (25 + Math.random() * 115) * scale;
-      this.particles.push({
+      this._pushParticle({
         x: x + (Math.random() - 0.5) * 10 * scale,
         y: y + (Math.random() - 0.5) * 10 * scale,
         vx: Math.cos(a) * sp,
@@ -3379,8 +3461,8 @@ export class MetalSlugGame {
       });
     }
     if (big) {
-      for (let s = 0; s < 5; s++) {
-        this.particles.push({
+      for (let s = 0; s < 4; s++) {
+        this._pushParticle({
           x: x + (Math.random() - 0.5) * 18,
           y: y - 4,
           vx: (Math.random() - 0.5) * 35,
@@ -3398,7 +3480,7 @@ export class MetalSlugGame {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = 55 + Math.random() * 120;
-      this.particles.push({
+      this._pushParticle({
         x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 35,
         size: 2 + Math.random() * 2, color, life: 0.18 + Math.random() * 0.14, maxLife: 0.32,
       });
@@ -3412,7 +3494,7 @@ export class MetalSlugGame {
       : (this.mission?.id === 3 ? 'rgba(235, 248, 255, 0.72)'
         : (this.mission?.id === 2 ? 'rgba(236, 192, 134, 0.65)' : 'rgba(182, 158, 122, 0.62)'));
     for (let i = 0; i < count; i++) {
-      this.particles.push({
+      this._pushParticle({
         x: x + (Math.random() - 0.5) * 10,
         y: y - Math.random() * 2,
         vx: (Math.random() - 0.5) * (inWater ? 64 : 44),
@@ -3429,6 +3511,7 @@ export class MetalSlugGame {
     const colors = kind === 'metal' ? ['#6e7c8c', '#4c5664', '#9aa8b8', '#d46228']
       : (kind === 'rope' ? ['#cfa056', '#a47234'] : ['#b47438', '#8a5222']);
     for (let i = 0; i < count; i++) {
+      if (this.debris.length >= 65) this.debris.shift();
       this.debris.push({
         kind,
         x: x + (Math.random() - 0.5) * 16,
@@ -3447,6 +3530,7 @@ export class MetalSlugGame {
   }
 
   _spawnCasing(x, y, dir) {
+    if (this.casings.length >= 45) this.casings.shift();
     this.casings.push({
       x, y, vx: dir * (40 + Math.random() * 45), vy: -(75 + Math.random() * 45), life: 0.7,
     });
@@ -3470,7 +3554,7 @@ export class MetalSlugGame {
         c.x += c.runDir * 102 * dt;
         c.y = GROUND_Y;
         if (Math.random() < dt * 28) {
-          this.particles.push({
+          this._pushParticle({
             x: c.x + (Math.random() - 0.5) * 10, y: c.y - 16 - Math.random() * 14,
             vx: (Math.random() - 0.5) * 20, vy: -42,
             size: 5.5, color: Math.random() < 0.5 ? '#ff6a14' : '#ffe858', life: 0.28, maxLife: 0.28,
@@ -3497,7 +3581,7 @@ export class MetalSlugGame {
         }
       }
       if (c.burning && Math.random() < dt * 20) {
-        this.particles.push({
+        this._pushParticle({
           x: c.x, y: c.y - 12, vx: (Math.random() - 0.5) * 18, vy: -35,
           size: 5, color: Math.random() < 0.5 ? '#ff7818' : '#ffe858', life: 0.25, maxLife: 0.25,
         });
@@ -3519,6 +3603,7 @@ export class MetalSlugGame {
       }
     }
     this.corpses = this.corpses.filter((c) => c.life > 0);
+    if (this.corpses.length > 24) this.corpses.splice(0, this.corpses.length - 24);
 
     for (const d of this.debris) {
       d.life -= dt;
@@ -3540,7 +3625,7 @@ export class MetalSlugGame {
         this._addMotionTrail({ kind: 'ribbon', x1: prevDx, y1: prevDy, x2: d.x, y2: d.y, color: '#cfe0a8', width: 2.0, alpha: 0.52, life: 0.18 });
       }
       if (d.kind === 'metal' && Math.random() < dt * 10) {
-        this.particles.push({
+        this._pushParticle({
           x: d.x, y: d.y, vx: 0, vy: -14, size: 3.5,
           color: 'rgba(62, 60, 68, 0.55)', life: 0.28, maxLife: 0.28,
         });
@@ -3562,7 +3647,7 @@ export class MetalSlugGame {
 
     for (const g of this.grenades) {
       if (Math.random() < dt * 26) {
-        this.particles.push({
+        this._pushParticle({
           x: g.x, y: g.y, vx: 0, vy: -6, size: g.kind === 'shell' ? 4 : 2.6,
           color: g.kind === 'shell' ? 'rgba(255, 224, 128, 0.68)' : 'rgba(225, 232, 236, 0.5)',
           life: 0.2, maxLife: 0.2,
@@ -3595,6 +3680,7 @@ export class MetalSlugGame {
       pt.vx *= 0.94;
     }
     this.particles = this.particles.filter((p) => p.life > 0);
+    if (this.particles.length > 150) this.particles.splice(0, this.particles.length - 150);
 
     for (const c of this.casings) {
       c.life -= dt;
@@ -3658,8 +3744,9 @@ export class MetalSlugGame {
       metalishTimer: this.metalishTimer,
       metalishMedals: this.metalishMedals,
       routeTaken: this.routeTaken,
+      ambushRemaining: this.camLockCount || 0,
       difficulty: this.difficulty,
-      zone2Progress: this.mission?.zones?.[1] ? (this.mission.zones[1].startX / Math.max(1, this.mission.bossX)) : 0.42,
+      zone2Progress: this.missionZones?.[1] ? (this.missionZones[1].startX / Math.max(1, this.mission.bossX)) : 0.42,
       progress: this.mission ? Math.max(0, Math.min(1, (p?.x || 0) / Math.max(1, this.mission.bossX))) : 0,
       tankProgress: this.mission ? (this.mission.tankSpawnX / Math.max(1, this.mission.bossX)) : 0.45,
       tankAlive: !!this.tank?.alive,
@@ -3693,7 +3780,9 @@ export class MetalSlugGame {
     const activeZone = this._getActiveZone();
     drawMissionBackground(ctx, this.mission, this.camX, this.time, WORLD_W, WORLD_H, GROUND_Y, activeZone, this.zoneTransition);
 
-    // World Space
+    // World Space (with Viewport Culling across 5,100px Stages for Solid 60FPS!)
+    const viewL = this.camX - 110;
+    const viewR = this.camX + WORLD_W + 110;
     ctx.save();
     ctx.translate(-Math.round(this.camX), 0);
 
@@ -3703,39 +3792,56 @@ export class MetalSlugGame {
     }
 
     // 1B. Persistent Ground Footprints, Camel Hooves, Mech Footprints & Tank Tread Tracks!
-    for (const tr of this.groundTracks) drawGroundTrack(ctx, tr);
+    for (const tr of this.groundTracks) {
+      if (tr.x >= viewL && tr.x <= viewR) drawGroundTrack(ctx, tr);
+    }
 
     // 1C. Rebel Outpost Campfires (with simmering soup pots!), Bridge Scorch Fires & Hidden Secret Glints
     for (const cx of (this.mission.campfires || [])) {
-      drawCampfire(ctx, cx, GROUND_Y, this.time);
+      if (cx >= viewL && cx <= viewR) drawCampfire(ctx, cx, GROUND_Y, this.time);
     }
     for (const bf of this.bridgeFires) {
-      drawBridgeScorch(ctx, bf, this.time);
+      if (bf.x >= viewL && bf.x <= viewR) drawBridgeScorch(ctx, bf, this.time);
     }
     for (const sec of this.secrets) {
-      drawSecretGlint(ctx, sec, this.time);
+      if (sec.x >= viewL && sec.x <= viewR) drawSecretGlint(ctx, sec, this.time);
     }
 
     // 2. Elevated Jump-Through Platforms (Adapts to Current Zone Map Texture!)
     const platTheme = activeZone?.platKey ? { ...this.mission, platKey: activeZone.platKey } : this.mission;
     for (const pl of this.mission.platforms) {
-      drawPlatform(ctx, pl, platTheme);
+      if (pl.x + pl.w >= viewL && pl.x <= viewR) drawPlatform(ctx, pl, platTheme);
     }
 
     // 2B. Global Kinetic Motion Trails, Propulsion Rings & Afterimage Silhouettes!
-    for (const mt of this.motionTrails) drawMotionTrail(ctx, mt);
+    for (const mt of this.motionTrails) {
+      const mx = mt.x !== undefined ? mt.x : mt.x1;
+      if (mx >= viewL && mx <= viewR) drawMotionTrail(ctx, mt);
+    }
 
     // 3. Destructible 16-Bit NeoGeo Props
-    for (const pr of this.props) if (pr.alive) drawProp(ctx, pr, this.time);
+    for (const pr of this.props) {
+      if (pr.alive && pr.x >= viewL && pr.x <= viewR) drawProp(ctx, pr, this.time);
+    }
 
     // 4. Detached Collapsing Parachutes, Route Fork Signpost, Village Chickens, P.O.W.s, Hyakutaro, Rumi & 15 Pickups!
-    for (const ch of this.chutes) drawCollapsedChute(ctx, ch, this.time);
-    if (this.routeFork && !this.routeFork.chosen) drawRouteFork(ctx, this.routeFork, this.time);
-    for (const chk of this.chickens) if (chk.alive) drawChicken(ctx, chk, this.time);
-    for (const pw of this.pows) if (pw.alive) drawPOW(ctx, pw, this.time);
+    for (const ch of this.chutes) {
+      if (ch.x >= viewL && ch.x <= viewR) drawCollapsedChute(ctx, ch, this.time);
+    }
+    if (this.routeFork && !this.routeFork.chosen && this.routeFork.x >= viewL && this.routeFork.x <= viewR) {
+      drawRouteFork(ctx, this.routeFork, this.time);
+    }
+    for (const chk of this.chickens) {
+      if (chk.alive && chk.x >= viewL && chk.x <= viewR) drawChicken(ctx, chk, this.time);
+    }
+    for (const pw of this.pows) {
+      if (pw.alive && pw.x >= viewL && pw.x <= viewR) drawPOW(ctx, pw, this.time);
+    }
     if (this.ally) drawHyakutaro(ctx, this.ally, this.time);
-    if (this.rumi && this.rumi.alive) drawRumi(ctx, this.rumi, this.time);
-    for (const it of this.pickups) if (it.alive) drawPickup(ctx, it, this.time, GROUND_Y);
+    if (this.rumi && this.rumi.alive && this.rumi.x >= viewL && this.rumi.x <= viewR) drawRumi(ctx, this.rumi, this.time);
+    for (const it of this.pickups) {
+      if (it.alive && it.x >= viewL && it.x <= viewR) drawPickup(ctx, it, this.time, GROUND_Y);
+    }
 
     // 5. Allen O'Neil Mini-Boss & Mission Boss + Mega Plasma Beam
     if (this.miniboss && this.miniboss.alive) {
@@ -3758,13 +3864,19 @@ export class MetalSlugGame {
     }
 
     // 6. Rebel Army Enemies, Active Chase Sequence Pursuer, Corpses & Flying Helmets/Debris!
-    for (const c of this.corpses) drawCorpse(ctx, c, this.time);
+    for (const c of this.corpses) {
+      if (c.x >= viewL && c.x <= viewR) drawCorpse(ctx, c, this.time);
+    }
     if (this.pursuer && this.pursuer.alive) drawPursuer(ctx, this.pursuer, this.time);
-    for (const e of this.enemies) if (e.alive) drawEnemy(ctx, e, this.time);
-    for (const d of this.debris) drawDebris(ctx, d);
+    for (const e of this.enemies) {
+      if (e.alive && e.x >= viewL && e.x <= viewR) drawEnemy(ctx, e, this.time);
+    }
+    for (const d of this.debris) {
+      if (d.x >= viewL && d.x <= viewR) drawDebris(ctx, d);
+    }
 
     // 7. SV-001 / Camel / Slugnoid / Astro Slug (Real Walking + Night-Stage Headlights!) & Hero!
-    if (this.tank && this.tank.alive) {
+    if (this.tank && this.tank.alive && this.tank.x >= viewL - 40 && this.tank.x <= viewR + 40) {
       const nearTank = !this.tank.occupied && !this.tank.selfDestruct && this.player.alive && Math.abs(this.player.x - this.tank.x) < 62;
       const isDark = !!(activeZone?.darkStage || this.mission.darkStage);
       drawMetalSlug(ctx, this.tank, this.time, nearTank, isDark);
@@ -3786,6 +3898,7 @@ export class MetalSlugGame {
 
     // 8. Spent Brass Shell Casings (with warm metallic glint!)
     for (const c of this.casings) {
+      if (c.x < viewL || c.x > viewR) continue;
       ctx.fillStyle = '#52340a';
       ctx.fillRect(Math.round(c.x) - 1, Math.round(c.y) - 1, 4, 3);
       ctx.fillStyle = '#ffe878';
@@ -3913,18 +4026,19 @@ export class MetalSlugGame {
       drawExplosionSprite(ctx, bl.x, bl.y, curSize, alpha);
     }
     for (const pt of this.particles) {
+      if (pt.x < viewL || pt.x > viewR) continue;
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
       ctx.fillStyle = pt.color;
       const sz = Math.max(2, Math.round(pt.size * (pt.life / pt.maxLife + 0.3)));
-      ctx.beginPath();
-      ctx.arc(Math.round(pt.x), Math.round(pt.y), sz * 0.55, 0, Math.PI * 2);
-      ctx.fill();
+      const half = Math.floor(sz * 0.5);
+      ctx.fillRect(Math.round(pt.x) - half, Math.round(pt.y) - half, sz, sz);
     }
     ctx.globalAlpha = 1;
 
     ctx.font = '900 9px monospace';
     ctx.textAlign = 'center';
     for (const pop of this.popups) {
+      if (pop.x < viewL || pop.x > viewR) continue;
       ctx.fillStyle = '#141016';
       ctx.fillText(pop.text, Math.round(pop.x) + 1, Math.round(pop.y) + 1);
       ctx.fillStyle = pop.color;

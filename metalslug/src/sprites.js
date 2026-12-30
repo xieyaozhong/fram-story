@@ -807,6 +807,28 @@ export function drawMotionTrail(ctx, mt) {
 }
 
 // ==================== 1. PAINTED 16-BIT NEOGEO RASTER SPLIT-SCROLL PARALLAX + MULTI-ZONE MAP TRANSITION ====================
+// Cached static background gradients (eliminates 180+ per-second createLinearGradient allocations!)
+const BG_GRAD_CACHE = new WeakMap();
+function getBgGrads(ctx, groundY) {
+  let entry = BG_GRAD_CACHE.get(ctx);
+  if (!entry || entry.groundY !== groundY) {
+    const splitY = groundY - 6;
+    const seam = ctx.createLinearGradient(0, splitY - 4, 0, splitY + 7);
+    seam.addColorStop(0, 'rgba(14, 12, 10, 0)');
+    seam.addColorStop(0.5, 'rgba(14, 12, 10, 0.24)');
+    seam.addColorStop(1, 'rgba(14, 12, 10, 0)');
+    const desert = ctx.createLinearGradient(0, groundY - 68, 0, groundY);
+    desert.addColorStop(0, 'rgba(255, 168, 68, 0)');
+    desert.addColorStop(1, 'rgba(255, 152, 58, 0.2)');
+    const ember = ctx.createLinearGradient(0, groundY - 76, 0, groundY);
+    ember.addColorStop(0, 'rgba(255, 86, 28, 0)');
+    ember.addColorStop(1, 'rgba(255, 92, 32, 0.16)');
+    entry = { groundY, seam, desert, ember };
+    BG_GRAD_CACHE.set(ctx, entry);
+  }
+  return entry;
+}
+
 function drawBgLayer(ctx, bgImg, weather, camX, time, W, H, groundY, tint = null) {
   const splitY = groundY - 6;
   const natW = bgImg.naturalWidth || 960;
@@ -844,11 +866,7 @@ function drawBgLayer(ctx, bgImg, weather, camX, time, W, H, groundY, tint = null
   } else {
     drawMirroredBand(0.48, 0, srcSplitY + 8, 0, splitY + 4);
     drawMirroredBand(1.0, srcSplitY, natH - srcSplitY, splitY, H - splitY);
-    const seamGrad = ctx.createLinearGradient(0, splitY - 4, 0, splitY + 7);
-    seamGrad.addColorStop(0, 'rgba(14, 12, 10, 0)');
-    seamGrad.addColorStop(0.5, 'rgba(14, 12, 10, 0.24)');
-    seamGrad.addColorStop(1, 'rgba(14, 12, 10, 0)');
-    ctx.fillStyle = seamGrad;
+    ctx.fillStyle = getBgGrads(ctx, groundY).seam;
     ctx.fillRect(0, splitY - 4, W, 11);
   }
   if (tint) {
@@ -905,10 +923,7 @@ export function drawMissionBackground(ctx, missionOrId, camX, time, W, H, ground
         px(ctx, mx, my, 2, 2, i % 3 === 0 ? 'rgba(255, 248, 175, 0.5)' : 'rgba(225, 255, 244, 0.42)');
       }
     } else if (weather === 'desert') {
-      const haze = ctx.createLinearGradient(0, groundY - 68, 0, groundY);
-      haze.addColorStop(0, 'rgba(255, 168, 68, 0)');
-      haze.addColorStop(1, 'rgba(255, 152, 58, 0.2)');
-      ctx.fillStyle = haze;
+      ctx.fillStyle = getBgGrads(ctx, groundY).desert;
       ctx.fillRect(0, groundY - 68, W, 68);
       for (let i = 0; i < 18; i++) {
         const dx = W - ((time * 165 + i * 89) % (W + 50)) + 15;
@@ -917,10 +932,7 @@ export function drawMissionBackground(ctx, missionOrId, camX, time, W, H, ground
       }
     } else if (weather === 'embers') {
       // Burning city ash & glowing crimson embers drifting upward across war-torn sky!
-      const glow = ctx.createLinearGradient(0, groundY - 76, 0, groundY);
-      glow.addColorStop(0, 'rgba(255, 86, 28, 0)');
-      glow.addColorStop(1, 'rgba(255, 92, 32, 0.16)');
-      ctx.fillStyle = glow;
+      ctx.fillStyle = getBgGrads(ctx, groundY).ember;
       ctx.fillRect(0, groundY - 76, W, 76);
       for (let i = 0; i < 26; i++) {
         const ex = ((i * 47 - time * (16 + (i % 4) * 6) + Math.sin(time * 2 + i) * 14) % W + W) % W;
