@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20261230a" />
+  <link rel="stylesheet" href="./style.css?v=20261231a" />
   <!-- Critical test-shop layout, inline so a stale cached style.css can never
        reintroduce the portrait overlap (shop rows painting over the picker). -->
   <style>
@@ -60,8 +60,14 @@
           <button id="btn-title-builds" class="b-btn b-blue b-md">🧭 流派指南</button>
           <button id="btn-title-bosses" class="b-btn b-orange b-md">👹 魔王圖鑑</button>
           <button id="btn-title-chapters" class="b-btn b-green b-md">📖 關卡劇情</button>
+          <button id="btn-title-feats" class="b-btn b-gold b-md">🏅 成就</button>
           <button id="btn-title-audio" class="b-btn b-dark b-md">🎵 音樂盒</button>
         </div>
+
+        <a class="title-reverse" href="./reverse/">
+          <img src="./reverse/icons/door.webp" width="54" height="54" alt="" />
+          <div><b>反向小丑牌</b><span>換你當魔王，安排手下、場地和奇遇，把挑戰者趕下樓。</span></div>
+        </a>
 
         <div id="title-best" class="title-best"></div>
 
@@ -301,6 +307,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261230a"></script>
+  <script type="module" src="./src/main.js?v=20261231a"></script>
 </body>
 </html>

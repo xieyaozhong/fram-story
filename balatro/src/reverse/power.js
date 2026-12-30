@@ -1,0 +1,28 @@
+// How strong each Joker is in the hands of the challenger AI (1 = no help at all), measured by playing
+// nine-round gauntlets with it, alone and beside a plain three-Joker kit.
+export const JOKER_POWER = {
+  joker: 1.67, greedy: 1.54, lusty: 1.55, wrathful: 1.53, gluttonous: 1.53, jolly: 1.96, zany: 1.5, mad: 1.79, crazy: 1.3, droll: 1.36, sly: 1.41,
+  crafty: 1.22, half: 1.78, banner: 1.82, mystic: 1.23, even_steven: 1.97, odd_todd: 1.55, scholar: 1.46, smiley: 1.81, chad: 1.2, photograph: 1.31,
+  ice_cream: 1.35, popcorn: 2.12, gros_michel: 2.12, cavendish: 2.95, golden: 1.43, green: 2.39, supernova: 2.07, constellation: 0.99,
+  steel_joker: 0.99, four_fingers: 1.35, baron: 1.07, duo: 1.67, tribe: 1.16, blueprint: 1, abstract: 1.85, scary_face: 1.31, walkie: 1.62,
+  juggler: 1.03, drunkard: 1, blue_joker: 1.69, raised_fist: 2.98, egg: 1, runner: 1.44, fibonacci: 2.82, hiker: 1.3, bull: 1.9, burglar: 1.39,
+  hack: 1.03, sock: 1.11, dusk: 1.09, acrobat: 1.49, card_sharp: 1.67, ramen: 1.46, midas: 1.06, matador: 1, luchador: 0.98, trio: 1.6, family: 1.07,
+  order: 1.3, obelisk: 1.28, brainstorm: 1.13, tamer: 0.98, fortune_teller: 1, cartomancer: 0.99, stone_joker: 1, marble: 1.17, castle: 1.48,
+  trading: 1, hit_road: 1.24, shoot_moon: 1.79, mime: 0.99, blackboard: 1.54, bootstraps: 3.21, to_moon: 1.49, rocket: 1.11, erosion: 0.99,
+  glass_joker: 0.98, hologram: 0.97, dna: 0.99, flower_pot: 1.3, ancient: 1.56, seeing_double: 1.6, campfire: 0.99, swashbuckler: 1.09, gift_card: 0.99,
+  stencil: 3.13, baseball: 0.98, riffraff: 3.33, dice: 1, lucky_cat: 1, bloodstone: 1.18, ride_bus: 1.21, wee: 1.52, throwback: 0.99, stuntman: 3.19,
+  business: 1.38, reserved: 1.17, court: 1.12, eight_ball: 0.99, satellite: 1.01, vagabond: 0.99, hallucination: 1, loyalty: 1.46, selzer: 1.08,
+  trousers: 3.33, mail: 1.43, faceless: 1.02, burnt: 1.43, space: 2.18, certificate: 1.17, square: 1.48, splash: 1.12, flash: 0.99, golden_ticket: 0.99,
+  tour_guide: 0.99, wily: 1.38, clever: 1.33, devious: 1.17, todo: 1.22, superposition: 0.99, seance: 0.98, sixth_sense: 0.99, arrowhead: 1.57,
+  onyx: 2.18, rough_gem: 1.41, idol: 1.04, drivers: 0.98, cloud9: 1.44, delayed: 1.07, bounty: 0.99, troubadour: 0.84, merry_andy: 0.93,
+  turtle_bean: 1.06, mr_bones: 0.99, regular: 0.99, ringmaster: 0.98, royal_pair: 1.69, phantom: 1.34, alchemist: 2.62, detective: 0.99, umbrella: 0.98,
+  lighthouse: 0.99, trophy: 0.99, chameleon: 2.51, yinyang: 1.46, lantern: 1.55, reflection: 1, beat: 2.3, snowball: 1.22, sprout: 2.33, piggy: 3.29,
+  pawn_ticket: 1, roulette: 1.61, abacus: 1.5, topple: 1.06, beehive: 1.41, sculptor: 0.99, gravekeeper: 3.33, candle: 0.98, echo_chamber: 1.31,
+  pinata: 1.19, time_capsule: 1.19, magnet: 1.07, curtain_call: 1.07, paper_crane: 1.34, blackjack: 1.12, black_cat: 1.69, shapeshifter: 1.54,
+  stamp_album: 3.6, vending: 0.82, disco: 2.71, boomerang: 0.98, chain_letter: 1.49, hot_potato: 2.35, jack_box: 2.01, sundial: 2.87, tightrope: 1.21,
+  last_will: 1, gacha: 1, jenga: 2.77, cuckoo: 1.05, loan_shark: 1.5, odd_one: 1.05, staircase: 2.93, gambler_fallacy: 0.99, symphony: 1.2,
+  understudy: 1.99, hydra: 2.59, magnifier: 1.29, yo_yo: 3.18, lottery: 1.03, stock: 1, butterfly: 1.08, nesting_doll: 2.02, compass: 2.91,
+  vampire: 0.99, ladder: 1.43, prophet: 1.28, parasite: 0.99, fossil: 1.12, pet_rock: 0.99, golem: 0.98, moai: 0.99, stonehenge: 1.01, geode: 0.98,
+  skipping_stone: 0.99, sisyphus: 0.99, phoenix: 2.17, octo_dealer: 1.65, kaleidoscope: 0.99, prism: 2.11, gavel: 0.98, janus: 1.18, clover: 0.99,
+  gougu: 2.08, all_in: 2.2, grimoire: 0.98, pocket_watch: 3.47, one_sword: 1.05, spirit_stone: 0.99,
+};

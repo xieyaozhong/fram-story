@@ -19,6 +19,8 @@ import { paintBoss } from './bosses.js';
 import './partners.js'; // vector silhouettes for the four stage-unlocked partners
 import { BalatroRun, loadMeta, disableMetaWrites, isDeckUnlocked, deckUnlockedByBoss, decksUnlockedByStage } from './engine.js';
 import { preloadCardSheets, paintEventIcon, hasEventIcon } from './cardArt.js';
+import { Book, buildsHeld } from './achievements.js';
+import { announce, renderAchievements } from './achievementsView.js';
 
 const $ = (id) => document.getElementById(id);
 const bg = new SwirlBG($('bg-canvas'));
@@ -34,6 +36,33 @@ let crtOn = true;
 let activeTrayUid = null; // selected joker/consumable/shop item uid for action drawer
 let dragJokerIdx = null;
 let bannerTimer = null;
+
+// ===== Achievements =====
+const feats = new Book('main', { meta: loadMeta, onUnlock: (list, quiet) => announce(list, quiet, { play: () => audio.play('legend'), open: openFeatsModal }) });
+// Looked over after every change of the table (renderAll)
+function featState() {
+  for (const j of run.jokers) feats.put('jokers', j.id);
+  for (const b of buildsHeld(run)) if (b.n >= 4) feats.put('builds', b.id);
+  feats.best('topLevel', Math.max(...Object.values(run.handLevels)));
+  if (run.phase === 'victory' && run.victoryKind === 'act1') feats.put('deckWins', run.deckId);
+  feats.fire('state', { run });
+}
+// A blind has just been beaten
+function featWin() {
+  const b = run.currentBlind;
+  if (b?.kind === 'boss') {
+    if (run.bossBroken) feats.add('weak');
+    if (b.boss.form) feats.put('forms', `${b.boss.id}-${b.boss.form}`);
+  }
+  feats.fire('win', { run });
+}
+function openFeatsModal() {
+  openModal('成就', (body) => {
+    const page = document.createElement('div');
+    renderAchievements(page, { main: feats, rev: new Book('rev') }, 'main');
+    body.appendChild(page);
+  });
+}
 
 // Small persisted UI preference: story cut-ins on/off.
 const OPTS_KEY = 'jester_deck_opts_v1';
@@ -685,6 +714,9 @@ function renderTitle() {
     btnCont.classList.add('hidden');
   }
 
+  feats.scan();
+  $('btn-title-feats').textContent = `🏅 成就 ${feats.done()} / ${feats.total()}`;
+
   const meta = loadMeta();
   $('title-best').textContent = `通關：${meta.wins || 0} ｜ 真結局：${meta.trueWins || 0} ｜ 最遠：${chapterLabel(meta.bestAnte || 1)}「${chapterFor(meta.bestAnte || 1).name}」｜ 最高單手：${fmtNum(meta.bestHand || 0)}`;
   syncMusicBar();
@@ -738,6 +770,7 @@ function renderAll() {
   maybeShowChapterStory();
   maybeShowEvent();
   maybeShowUnlocks();
+  featState();
 }
 
 function renderSidebar() {
@@ -1329,7 +1362,11 @@ async function handlePlayHand() {
   await sleep(580);
 
   busy = false;
+  feats.put('hands', plan.evalResult.id);
+  feats.fire('hand', { run, plan });
   const res = run.finishPlayStep();
+  if (res.outcome === 'win') featWin();
+  else if (res.outcome === 'gameover') feats.fire('over', { run });
   if (res.outcome === 'win') {
     audio.play('win');
     if (res.notes?.length) showBanner(res.notes.join(' ｜ '), 3000);
@@ -2033,7 +2070,9 @@ function openOptionsModal() {
     btnHome.onclick = () => { closeModal(); renderTitle(); };
     const btnBuilds = document.createElement('button'); btnBuilds.className = 'b-btn b-green b-md'; btnBuilds.textContent = '🧭 流派指南';
     btnBuilds.onclick = () => openBuildsModal();
-    acts.append(btnMusic, btnColl, btnBuilds, btnBoss, btnCh, btnNew, btnHome);
+    const btnFeats = document.createElement('button'); btnFeats.className = 'b-btn b-gold b-md'; btnFeats.textContent = '🏅 成就';
+    btnFeats.onclick = () => openFeatsModal();
+    acts.append(btnMusic, btnColl, btnBuilds, btnBoss, btnCh, btnFeats, btnNew, btnHome);
     body.appendChild(acts);
   });
 }
@@ -2070,6 +2109,7 @@ function openEndModal(isWin) {
 function startNewRun() {
   audio.unlock(); audio.play('btn');
   run = new BalatroRun(chosenDeck);
+  run.feat = { whole: true, rerolls: 0 }; // what achievements need to know about the run from its first shop on
   run.save();
   activeTrayUid = null;
   busy = false;
@@ -2087,6 +2127,7 @@ $('btn-title-collection').onclick = () => { audio.unlock(); audio.play('btn'); o
 $('btn-title-bosses').onclick = () => { audio.unlock(); audio.play('btn'); openBossModal(); };
 $('btn-title-builds').onclick = () => { audio.unlock(); audio.play('btn'); openBuildsModal(); };
 $('btn-title-chapters').onclick = () => { audio.unlock(); audio.play('btn'); openChaptersModal(); };
+$('btn-title-feats').onclick = () => { audio.unlock(); audio.play('btn'); openFeatsModal(); };
 $('btn-title-audio').onclick = () => { audio.unlock(); audio.play('btn'); openMusicModal(); };
 $('btn-bgm-toggle').onclick = () => { audio.unlock(); audio.toggleMute(); syncMusicBar(); };
 $('btn-bgm-box').onclick = () => { audio.unlock(); audio.play('btn'); openMusicModal(); };
@@ -2104,13 +2145,13 @@ $('btn-discard').onclick = () => {
   const { events, outcome } = run.discardSelected();
   for (const ev of events) spawnPop(findCardEl(ev.uid), ev.text, 'pop-info');
   const brk = run.takeNote(); if (brk) { audio.play('legend'); showBanner(brk, 2800); }
-  if (outcome === 'gameover') audio.play('lose');
+  if (outcome === 'gameover') { audio.play('lose'); feats.fire('over', { run }); }
   renderAll();
 };
 $('btn-sort-rank').onclick = () => { if (busy) return; hideTip(); audio.play('card'); run.sortHand('rank'); renderPlay(); };
 $('btn-sort-suit').onclick = () => { if (busy) return; hideTip(); audio.play('card'); run.sortHand('suit'); renderPlay(); };
 $('btn-cashout').onclick = () => { audio.play('coin'); run.claimCashout(); renderAll(); };
-$('btn-reroll').onclick = () => { if (run.rerollShop()) { audio.play('reroll'); renderAll(); } };
+$('btn-reroll').onclick = () => { if (run.rerollShop()) { if (run.feat) { run.feat.rerolls++; run.save(); } audio.play('reroll'); renderAll(); } };
 $('btn-next-round').onclick = () => { audio.play('btn'); run.leaveShop(); activeTrayUid = null; renderAll(); };
 $('btn-pack-skip').onclick = () => { audio.play('btn'); run.skipPack(); renderAll(); };
 
@@ -2155,6 +2196,7 @@ window.addEventListener('keydown', (e) => {
 const testParam = new URLSearchParams(location.search).get('test');
 if (testParam === 'jokers' || testParam === '1') {
   disableMetaWrites();
+  feats.off = true; // nor does it hand out achievements
   run = new BalatroRun('red');
   run.testMode = true;
   run.money = 999;

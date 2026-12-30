@@ -84,6 +84,17 @@ export function paintEventIcon(canvas, id, size = 240) {
   if (!withTile(canvas, 'ev_' + id, render, plain)) plain();
 }
 
+// Any tile of any sheet as a plain square picture (achievement medals).
+export function paintTile(canvas, key, size = 160) {
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  const render = (blit) => { ctx.clearRect(0, 0, size, size); blit(ctx, 0, 0, size, size); };
+  const plain = () => render(loadingBlit);
+  if (!withTile(canvas, key, render, plain)) plain();
+}
+
 // Fetch every card sheet in the background so cards show their art at once.
 export function preloadCardSheets() {
   preloadImages(Object.keys(sheets).map((name) => '../cards/' + name + '.webp')); // same keys withTile uses

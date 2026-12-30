@@ -2455,6 +2455,7 @@ export class BalatroRun {
     this.cashout = { rows, total, notes };
     this.phase = 'cashout';
     this.disabledJokerUid = null;
+    this.disabledJokerUid2 = null;
     this.frozenJokerUids = [];
     this.faceDownUids = [];
     this.forcedUid = null;

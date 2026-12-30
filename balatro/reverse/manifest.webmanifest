@@ -1,0 +1,22 @@
+{
+  "id": "/fram-story/balatro/reverse/",
+  "name": "反向小丑牌：換你坐莊",
+  "short_name": "反向小丑牌",
+  "description": "這次你是魔王。安排手下、場地和奇遇，把上樓的挑戰者趕下去。",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#1d0f1c",
+  "theme_color": "#1d0f1c",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-256.png", "sizes": "256x256", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon-monochrome-192.png", "sizes": "192x192", "type": "image/png", "purpose": "monochrome" },
+    { "src": "icons/icon-monochrome-512.png", "sizes": "512x512", "type": "image/png", "purpose": "monochrome" }
+  ]
+}

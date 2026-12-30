@@ -1,0 +1,212 @@
+// 成就: what can be earned in 小丑牌 and in 反向小丑牌, and the book that keeps track of it.
+// No DOM in here. Each entry either listens for something happening (on + test) or counts towards
+// a goal (goal + at), and `at` may read the main game's profile, so old records are honoured.
+import { BOSS_BLINDS, DECKS, HANDS, HAND_ORDER, JOKERS, JOKER_MAP, BUILDS, EVENTS } from './data.js';
+
+export const ACH_KEY = 'jester_achievements_v1';
+export const TIERS = { 1: { name: '銅', color: '#c98a53' }, 2: { name: '銀', color: '#b9c7d6' }, 3: { name: '金', color: '#f5c23b' } };
+
+const LEGENDS = JOKERS.filter((j) => j.rarity === 'legendary').map((j) => j.id);
+const FINISHERS = BOSS_BLINDS.filter((b) => b.finisher).map((b) => b.id);
+const PLAIN_HANDS = HAND_ORDER.filter((h) => !HANDS[h].secret);
+const SECRET_HANDS = HAND_ORDER.filter((h) => HANDS[h].secret);
+const has = (o, ids) => ids.filter((id) => o && o[id]).length;
+const isBoss = (e) => e.run.currentBlind?.kind === 'boss';
+const floor = (m) => Math.max(m.bestAnte || 1, 1);
+export const buildsHeld = (run) => BUILDS.map((b) => ({ id: b.id, n: run.jokers.filter((j) => b.core.includes(j.id) || b.support.includes(j.id) || b.legend === j.id).length }));
+
+// art: a tile of the card sheets ('ev_…' are encounter icons), 'boss|id' or 'char|id'
+export const MAIN = [
+  { cat: '登塔', list: [
+    { id: 'first_blind', tier: 1, art: 'welcome', name: '開張', desc: '打贏第一場盲注。', on: 'win', test: () => true, old: (m) => floor(m) > 1 },
+    { id: 'floor4', tier: 1, art: 'ev_mirror_hall', name: '鏡子裡的贏家', desc: '通過第 4 關「鏡廳」。', goal: 1, at: (b, m) => (m.stagesCleared?.[4] ? 1 : 0) },
+    { id: 'act1', tier: 2, art: 'joker', name: '笑聲要回來了', desc: '通過第 8 關，看到第一幕的結局。', goal: 1, at: (b, m) => Math.min(1, m.wins || 0) },
+    { id: 'act2', tier: 3, art: 'boss|house', name: '輪到他離席', desc: '通過第 12 關，看到真結局。', goal: 1, at: (b, m) => Math.min(1, m.trueWins || 0) },
+    { id: 'wins5', tier: 2, art: 'regular', name: '老主顧', desc: '通過第 8 關 5 次。', goal: 5, at: (b, m) => m.wins || 0 },
+    { id: 'endless15', tier: 2, art: 'ev_lift_boy', name: '塔沒有頂', desc: '走到第 15 關。', goal: 15, at: (b, m) => floor(m) },
+    { id: 'endless20', tier: 3, art: 'black_hole', name: '樓梯還在往上', desc: '走到第 20 關。', goal: 20, at: (b, m) => floor(m) },
+    { id: 'all_partners', tier: 2, art: 'ev_joker_union', name: '全員到齊', desc: '解鎖全部 11 位搭檔。', goal: DECKS.length, at: (b, m) => DECKS.filter((d) => !d.unlock || (d.unlock.boss ? m.bossesDefeated?.[d.unlock.boss] : m.stagesCleared?.[d.unlock.stage])).length },
+    { id: 'decks3', tier: 2, art: 'trio', name: '換副牌也一樣', desc: '用 3 款不同的牌組通過第 8 關。', goal: 3, at: (b) => b.size('deckWins') },
+    { id: 'decks11', tier: 3, art: 'court', name: '每一副牌都贏過', desc: '用全部 11 款牌組通過第 8 關。', goal: DECKS.length, at: (b) => b.size('deckWins') },
+  ] },
+  { cat: '魔王', list: [
+    { id: 'boss1', tier: 1, art: 'boss|hook', name: '第一個攔路的', desc: '擊敗第一位 Boss。', goal: 1, at: (b, m) => Math.min(1, Object.keys(m.bossesDefeated || {}).length) },
+    { id: 'boss20', tier: 2, art: 'boss|wall', name: '一半的塔', desc: '擊敗過 20 位不同的 Boss。', goal: 20, at: (b, m) => has(m.bossesDefeated, BOSS_BLINDS.map((x) => x.id)) },
+    { id: 'boss39', tier: 3, art: 'boss|crown', name: '沒有人攔得住', desc: `擊敗過全部 ${BOSS_BLINDS.length} 位 Boss。`, goal: BOSS_BLINDS.length, at: (b, m) => has(m.bossesDefeated, BOSS_BLINDS.map((x) => x.id)) },
+    { id: 'relics', tier: 3, art: 'boss|vessel', name: '聖物收藏家', desc: `擊敗過全部 ${FINISHERS.length} 位終局 Boss。`, goal: FINISHERS.length, at: (b, m) => has(m.bossesDefeated, FINISHERS) },
+    { id: 'weak10', tier: 1, art: 'detective', name: '看穿', desc: '打中破綻、讓 Boss 能力失效，累計 10 次。', goal: 10, at: (b) => b.n('weak') },
+    { id: 'weak50', tier: 2, art: 'ev_informant', name: '全都寫在臉上', desc: '打中破綻、讓 Boss 能力失效，累計 50 次。', goal: 50, at: (b) => b.n('weak') },
+    { id: 'forms15', tier: 2, art: 'boss|mask', name: '換了衣服也認得', desc: '擊敗過 15 種 Boss 變種。', goal: 15, at: (b) => b.size('forms') },
+    { id: 'one_hand', tier: 2, art: 'one_sword', name: '一刀兩斷', desc: '第 3 關以後，只用 1 手打敗 Boss。', on: 'win', test: (e) => isBoss(e) && e.run.ante >= 3 && e.run.roundHands === 1 },
+    { id: 'no_discard', tier: 1, art: 'delayed', name: '手上這些就夠了', desc: '一張都不棄，打敗 Boss。', on: 'win', test: (e) => isBoss(e) && !e.run.roundDiscards },
+    { id: 'last_breath', tier: 1, art: 'dusk', name: '最後一口氣', desc: '用最後一次出牌打敗 Boss。', on: 'win', test: (e) => isBoss(e) && e.run.handsLeft === 0 },
+  ] },
+  { cat: '牌型與分數', list: [
+    { id: 'hands9', tier: 1, art: 'runner', name: '基本功', desc: `打出過全部 ${PLAIN_HANDS.length} 種基本牌型。`, goal: PLAIN_HANDS.length, at: (b) => b.count('hands', PLAIN_HANDS) },
+    { id: 'hands_secret', tier: 3, art: 'family', name: '不存在的牌型', desc: `打出過全部 ${SECRET_HANDS.length} 種隱藏牌型。`, goal: SECRET_HANDS.length, at: (b) => b.count('hands', SECRET_HANDS) },
+    { id: 'four_types', tier: 2, art: 'symphony', name: '什麼都會一點', desc: '同一回合打出 4 種不同的牌型。', on: 'hand', test: (e) => new Set(e.run.usedHandsThisRound || []).size >= 4 },
+    { id: 'lv10', tier: 2, art: 'observatory', name: '練到爐火純青', desc: '把任何一種牌型升到 Lv.10。', goal: 10, at: (b) => b.n('topLevel') },
+    { id: 'lv20', tier: 3, art: 'star', name: '一招走天下', desc: '把任何一種牌型升到 Lv.20。', goal: 20, at: (b) => b.n('topLevel') },
+    { id: 'score5', tier: 1, art: 'half', name: '十萬一手', desc: '單手得分 100,000 以上。', on: 'hand', test: (e) => e.plan.handTotal >= 1e5, old: (m) => (m.bestHand || 0) >= 1e5 },
+    { id: 'score6', tier: 2, art: 'space', name: '百萬一手', desc: '單手得分 1,000,000 以上。', on: 'hand', test: (e) => e.plan.handTotal >= 1e6, old: (m) => (m.bestHand || 0) >= 1e6 },
+    { id: 'score9', tier: 3, art: 'supernova', name: '數字寫不下了', desc: '單手得分 1,000,000,000 以上。', on: 'hand', test: (e) => e.plan.handTotal >= 1e9, old: (m) => (m.bestHand || 0) >= 1e9 },
+  ] },
+  { cat: '小丑牌與流派', list: [
+    { id: 'own50', tier: 1, art: 'stamp_album', name: '集郵', desc: '擁有過 50 種不同的小丑牌。', goal: 50, at: (b) => b.size('jokers') },
+    { id: 'own150', tier: 2, art: 'abstract', name: '塔裡都是熟人', desc: '擁有過 150 種不同的小丑牌。', goal: 150, at: (b) => b.size('jokers') },
+    { id: 'own_all', tier: 3, art: 'ev_costume_trunk', name: '一個都不少', desc: `擁有過全部 ${JOKERS.length} 種小丑牌。`, goal: JOKERS.length, at: (b) => b.count('jokers', JOKERS.map((j) => j.id)) },
+    { id: 'legend1', tier: 2, art: 'soul', name: '傳說降臨', desc: '得到第一張傳說小丑牌。', goal: 1, at: (b) => Math.min(1, b.count('jokers', LEGENDS)) },
+    { id: 'legends', tier: 3, art: 'ringmaster', name: `${LEGENDS.length} 段傳說`, desc: `擁有過全部 ${LEGENDS.length} 張傳說小丑牌。`, goal: LEGENDS.length, at: (b) => b.count('jokers', LEGENDS) },
+    { id: 'negative', tier: 1, art: 'ectoplasm', name: '負負得正', desc: '擁有一張負片版本的小丑牌。', on: 'state', test: (e) => e.run.jokers.some((j) => j.ed === 'neg') },
+    { id: 'eight', tier: 2, art: 'riffraff', name: '擠不下了', desc: '同時擁有 8 張小丑牌。', on: 'state', test: (e) => e.run.jokers.length >= 8 },
+    { id: 'shiny', tier: 2, art: 'hologram', name: '閃閃發光', desc: '5 張以上的小丑牌，每一張都帶著版本。', on: 'state', test: (e) => e.run.jokers.length >= 5 && e.run.jokers.every((j) => j.ed) },
+    { id: 'grown', tier: 2, art: 'snowball', name: '越養越大', desc: '把一張小丑牌養到 ×5 倍率以上。', on: 'state', test: (e) => e.run.jokers.some((j) => (j.state?.xmult || 1) >= 5) },
+    { id: 'build4', tier: 1, art: 'compass', name: '找到路了', desc: '同時擁有 4 張同一個流派的小丑牌。', on: 'state', test: (e) => buildsHeld(e.run).some((x) => x.n >= 4) },
+    { id: 'builds16', tier: 3, art: 'world', name: '十六條路都走過', desc: `在每一個流派（共 ${BUILDS.length} 種）都湊到過 4 張小丑牌。`, goal: BUILDS.length, at: (b) => b.size('builds') },
+    { id: 'stone15', tier: 2, art: 'golem', name: '鐵石心腸', desc: '牌組裡同時有 15 張石頭牌。', on: 'state', test: (e) => e.run.deck.filter((c) => c.enh === 'stone').length >= 15 },
+  ] },
+  { cat: '錢、奇遇與挑戰', list: [
+    { id: 'money50', tier: 1, art: 'piggy', name: '口袋很深', desc: '身上有 $50。', on: 'state', test: (e) => e.run.money >= 50 },
+    { id: 'money150', tier: 2, art: 'midas', name: '金庫也是這樣開始的', desc: '身上有 $150。', on: 'state', test: (e) => e.run.money >= 150 },
+    { id: 'broke', tier: 2, art: 'vagabond', name: '身無分文也要上', desc: '第 3 關以後，身上 $0 打敗 Boss。', on: 'win', test: (e) => isBoss(e) && e.run.ante >= 3 && e.run.money <= 0 },
+    { id: 'vouchers8', tier: 2, art: 'overstock', name: '券券在握', desc: '同一局擁有 8 張優惠券。', on: 'state', test: (e) => e.run.vouchers.length >= 8 },
+    { id: 'events35', tier: 1, art: 'tour_guide', name: '什麼人都遇過', desc: '遇過 35 種塔內奇遇。', goal: 35, at: (b, m) => Object.keys(m.eventsSeen || {}).length },
+    { id: 'events_all', tier: 3, art: 'ev_meteor_shower', name: '七十個夜晚', desc: `遇過全部 ${EVENTS.length} 種塔內奇遇。`, goal: EVENTS.length, at: (b, m) => has(Object.fromEntries(Object.keys(m.eventsSeen || {}).map((k) => [k, 1])), EVENTS.map((x) => x.id)) },
+    { id: 'wager', tier: 1, art: 'ev_high_roller', name: '願賭服輸，但沒輸', desc: '贏下一場奇遇裡的對賭。', on: 'win', test: (e) => (e.run.cashout?.rows || []).some((r) => /對賭贏了/.test(r.label)) },
+    { id: 'skips6', tier: 2, art: 'throwback', name: '有門不走', desc: '一局之內跳過 6 次盲注。', on: 'state', test: (e) => e.run.skips >= 6 },
+    { id: 'thin', tier: 2, art: 'erosion', name: '瘦身成功', desc: '牌組只剩 30 張以下，打敗 Boss。', on: 'win', test: (e) => isBoss(e) && e.run.deck.length <= 30 },
+    { id: 'alone', tier: 3, art: 'stuntman', name: '不靠別人', desc: '第 3 關以後，一張小丑牌都沒有，打敗 Boss。', on: 'win', test: (e) => isBoss(e) && e.run.ante >= 3 && e.run.jokers.length === 0 },
+    { id: 'no_reroll', tier: 3, art: 'reroll_surplus', name: '有什麼就買什麼', desc: '整局不重擲商店，通過第 8 關。', on: 'state', test: (e) => e.run.phase === 'victory' && e.run.victoryKind === 'act1' && e.run.feat?.whole && !e.run.feat.rerolls },
+  ] },
+  { cat: '隱藏', list: [
+    { id: 'h_exact', tier: 2, art: 'ev_time_clock', secret: true, name: '剛剛好', desc: '過關時，得分只比目標多不到 1%。', on: 'win', test: (e) => e.run.roundScore >= e.run.targetScore && e.run.roundScore < e.run.targetScore * 1.01 },
+    { id: 'h_overkill', tier: 2, art: 'ev_rockslide', secret: true, name: '太用力了', desc: '一手打出目標分數的 100 倍。', on: 'hand', test: (e) => e.plan.handTotal >= e.run.targetScore * 100 },
+    { id: 'h_red', tier: 3, art: 'char|red', secret: true, name: '他戴著你的臉', desc: '不靠任何搭檔，用無名小丑的紅色牌組打敗莊家。', on: 'win', test: (e) => e.run.currentBlind?.boss?.id === 'house' && e.run.deckId === 'red' },
+    { id: 'h_first', tier: 1, art: 'ev_lost_found', secret: true, name: '明天再來', desc: '在第 1 關就輸掉。', on: 'over', test: (e) => e.run.ante === 1 },
+    { id: 'h_banana', tier: 1, art: 'gros_michel', secret: true, name: '滅絕事件', desc: '親眼看著大米歇爾蕉滅絕。', on: 'state', test: (e) => !!e.run.grosExtinct },
+  ] },
+];
+
+// ---------------------------------------------------------------- 反向小丑牌
+export const REVERSE = [
+  { cat: '坐莊', list: [
+    { id: 'r_first', tier: 1, art: 'ev_voucher_desk', name: '開門大吉', desc: '第一次把挑戰者趕下樓。', on: 'r_end', test: (e) => e.won },
+    { id: 'r_five', tier: 2, art: 'ev_joker_union', name: '訪客名單', desc: '趕走 5 位不同的挑戰者。', goal: 5, at: (b) => b.size('r_beaten') },
+    { id: 'r_all', tier: 3, art: 'ev_photo_booth', name: '十一位都來過了', desc: '趕走全部 11 位挑戰者。', goal: 11, at: (b) => b.size('r_beaten') },
+    { id: 'r_s', tier: 2, art: 'ev_elevator_stuck', name: '椅子都還沒坐熱', desc: '在第 5 關以前就趕走挑戰者（評價 S）。', on: 'r_end', test: (e) => e.won && e.game.rank === 'S' },
+    { id: 'r_s5', tier: 3, art: 'ev_toll_guard', name: '閉門羹', desc: '對 5 位不同的挑戰者拿到評價 S。', goal: 5, at: (b) => b.size('r_srank') },
+    { id: 'r_masters3', tier: 1, art: 'boss|bell', name: '換張臉坐坐', desc: '用 3 位不同的魔王獲勝。', goal: 3, at: (b) => b.size('r_masters') },
+    { id: 'r_masters8', tier: 3, art: 'boss|looking_glass', name: '莊家的八張臉', desc: '用全部 8 位魔王各贏一次。', goal: 8, at: (b) => b.size('r_masters') },
+    { id: 'r_top', tier: 2, art: 'boss|crown', name: '千鈞一髮', desc: '在第 8 關的魔王戰才把他趕下樓。', on: 'r_end', test: (e) => e.won && e.game.floor === 8 && e.game.slot === 2 },
+    { id: 'r_black', tier: 3, art: 'char|black', name: '今晚換我值夜', desc: '趕走夜鴉。', on: 'r_end', test: (e) => e.won && e.game.challenger === 'black' },
+  ] },
+  { cat: '佈置', list: [
+    { id: 'r_sweep', tier: 2, art: 'ev_auction', name: '一關全倒', desc: '同一關的三場，他全部倒下。', on: 'r_fight', test: (e) => !e.out.won && e.out.slot === 2 && e.game.fightLog.every((x) => x && !x.won) },
+    { id: 'r_pact3', tier: 1, art: 'ev_twin_dealers', name: '全部門出動', desc: '同一關派出 3 位同部門的手下，並且打倒他。', on: 'r_fight', test: (e) => !e.out.won && e.pact >= 3 },
+    { id: 'r_home', tier: 2, art: 'ev_shrine', name: '主場優勢', desc: '在主場場地上，用同部門的手下打倒他 5 次。', goal: 5, at: (b) => b.n('r_home') },
+    { id: 'r_counter', tier: 2, art: 'ev_mender', name: '對症下藥', desc: '用標著「剋」的手下打倒他 10 次。', goal: 10, at: (b) => b.n('r_counter') },
+    { id: 'r_seat', tier: 2, art: 'ev_goldsmith', name: '親自動手', desc: '親自坐鎮時打倒他 5 次。', goal: 5, at: (b) => b.n('r_seat') },
+    { id: 'r_staff', tier: 3, art: 'ev_professor', name: '人事檔案', desc: '31 位手下都派出過。', goal: 31, at: (b) => b.size('r_staff') },
+    { id: 'r_venues', tier: 2, art: 'ev_quarry', name: '每一層都裝潢過', desc: '13 種場地都用過。', goal: 13, at: (b) => b.size('r_venues') },
+    { id: 'r_empty', tier: 2, art: 'ev_laundry', name: '空城計', desc: '三桌都沒派手下的那一關，他還是倒下了。', on: 'r_fight', test: (e) => !e.out.won && e.game.plan.slots.every((c) => !c) },
+    { id: 'r_thrift', tier: 3, art: 'ev_pawn_window', name: '省著點花', desc: '整局花不到 45 枚黑籌碼就獲勝。', on: 'r_end', test: (e) => e.won && e.game.stats.spent < 45 },
+    { id: 'r_rich', tier: 1, art: 'ev_high_roller', name: '籌碼山', desc: '手上有 25 枚黑籌碼。', on: 'r_state', test: (e) => e.game.chips >= 25 },
+  ] },
+  { cat: '奇遇與暗手', list: [
+    { id: 'r_bait', tier: 1, art: 'ev_fountain', name: '願者上鉤', desc: '讓挑戰者上鉤 15 次。', goal: 15, at: (b) => b.n('r_bait') },
+    { id: 'r_traps', tier: 2, art: 'ev_vending', name: '十四種餌', desc: '14 種奇遇都用過。', goal: 14, at: (b) => b.size('r_traps') },
+    { id: 'r_tricks', tier: 1, art: 'ev_cardsharp', name: '手比眼快', desc: '使出 50 張暗手。', goal: 50, at: (b) => b.n('r_tricks') },
+    { id: 'r_tricks10', tier: 2, art: 'ev_smuggler', name: '十根手指十種把戲', desc: '10 種暗手都使過。', goal: 10, at: (b) => b.size('r_trickset') },
+    { id: 'r_clean', tier: 3, art: 'ev_old_friend', name: '光明正大', desc: '整局一張暗手都不用就獲勝。', on: 'r_end', test: (e) => e.won && e.game.stats.tricks === 0 },
+    { id: 'r_blind', tier: 2, art: 'ev_blackout', name: '不用偷看', desc: '整局不用水晶球就獲勝。', on: 'r_end', test: (e) => e.won && !e.game.stats.peeks },
+  ] },
+  { cat: '對戰', list: [
+    { id: 'r_last', tier: 2, art: 'ev_time_clock', name: '榨乾', desc: '逼到他只剩最後一手，累計 25 次。', goal: 25, at: (b) => b.n('r_last') },
+    { id: 'r_falls', tier: 2, art: 'ev_stone_lions', name: '門口的鈴鐺掉了一地', desc: '打倒挑戰者累計 50 次。', goal: 50, at: (b) => b.n('r_falls') },
+    { id: 'r_crush', tier: 2, art: 'ev_rockslide', name: '門都沒有', desc: '他打完所有手，連目標的四分之一都不到。', on: 'r_fight', test: (e) => !e.out.won && e.out.score < e.out.target * 0.25 },
+  ] },
+  { cat: '隱藏', list: [
+    { id: 'rh_close', tier: 2, art: 'ev_mirror_hall', secret: true, name: '就差一點點', desc: '他倒下時，離目標只差不到 3%。', on: 'r_fight', test: (e) => !e.out.won && e.out.score >= e.out.target * 0.97 },
+    { id: 'rh_face', tier: 2, art: 'char|red', secret: true, name: '這張臉現在是我的', desc: '用莊家趕走無名小丑。', on: 'r_end', test: (e) => e.won && e.game.master === 'house' && e.game.challenger === 'red' },
+    { id: 'rh_saw', tier: 2, art: 'ev_saw_box', secret: true, name: '變不回來', desc: '大鋸箱讓他失去一張稀有或傳說小丑牌。', on: 'r_trap', test: (e) => e.game.trapResult?.id === 'saw_box' && ['rare', 'legendary'].includes(JOKER_MAP[e.lost]?.rarity) },
+    { id: 'rh_lost', tier: 1, art: 'ev_lost_found', secret: true, name: '他坐上了你的椅子', desc: '讓挑戰者打到塔頂。', on: 'r_end', test: (e) => !e.won },
+  ] },
+];
+export const SETS = { main: MAIN, rev: REVERSE };
+export const listOf = (which) => SETS[which].flatMap((g) => g.list);
+const RANKS = {
+  main: [[0, '忘了名字的小丑'], [5, '熟面孔'], [12, '牌桌常客'], [22, '塔裡的老手'], [34, '千燈城的傳說'], [46, '把笑聲贏回來的人']],
+  rev: [[0, '代班荷官'], [4, '領班'], [9, '樓層經理'], [15, '塔主'], [22, '真正的莊家'], [29, '千燈城的夜']],
+};
+
+export class Book {
+  constructor(which, { meta = () => ({}), onUnlock = () => {} } = {}) {
+    this.which = which; this.meta = meta; this.onUnlock = onUnlock; this.off = false;
+    this.read();
+  }
+  read() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(ACH_KEY) || 'null'); } catch {}
+    this.firstTime = !s?.since?.[this.which];
+    this.store = { got: {}, n: {}, sets: {}, since: {}, ...(s && typeof s === 'object' ? s : {}) };
+  }
+  // The other game may be open in another tab with the same book: what it wrote is kept, never overwritten.
+  save() {
+    if (this.off) return;
+    const s = this.store;
+    s.since[this.which] = s.since[this.which] || Date.now();
+    try {
+      const o = JSON.parse(localStorage.getItem(ACH_KEY) || 'null') || {};
+      s.got = { ...o.got, ...s.got };
+      s.since = { ...o.since, ...s.since };
+      for (const [k, v] of Object.entries(o.n || {})) s.n[k] = Math.max(v, s.n[k] || 0);
+      for (const [k, v] of Object.entries(o.sets || {})) s.sets[k] = { ...v, ...s.sets[k] };
+      localStorage.setItem(ACH_KEY, JSON.stringify(s));
+    } catch {}
+  }
+  // ----- Tallies -----
+  n(k) { return this.store.n[k] || 0; }
+  add(k, by = 1) { if (by) { this.store.n[k] = this.n(k) + by; this.dirty = true; } }
+  best(k, v) { if (v > this.n(k)) { this.store.n[k] = v; this.dirty = true; } }
+  size(k) { return Object.keys(this.store.sets[k] || {}).length; }
+  count(k, ids) { return has(this.store.sets[k], ids); }
+  put(k, id) { const s = (this.store.sets[k] = this.store.sets[k] || {}); if (!s[id]) { s[id] = 1; this.dirty = true; } }
+  // ----- Asking -----
+  has(id) { return !!this.store.got[id]; }
+  progress(a) {
+    if (!a.goal) return null;
+    return [Math.min(a.goal, this.has(a.id) ? a.goal : a.at(this, this.meta()) || 0), a.goal];
+  }
+  total() { return listOf(this.which).length; }
+  done() { return listOf(this.which).filter((a) => this.has(a.id)).length; }
+  title() { const d = this.done(); return [...RANKS[this.which]].reverse().find(([n]) => d >= n)[1]; }
+  nextTitle() { const d = this.done(); return RANKS[this.which].find(([n]) => n > d) || null; }
+  // ----- Earning -----
+  _grant(a, out) { this.store.got[a.id] = Date.now(); this.dirty = true; out.push(a); }
+  // Something happened: { run, plan … } for the main game, { game, out … } for the other
+  fire(type, e = {}) {
+    if (this.off) return [];
+    const out = [];
+    for (const a of listOf(this.which)) {
+      if (this.has(a.id) || a.on !== type) continue;
+      let ok = false;
+      try { ok = !!a.test(e); } catch {}
+      if (ok) this._grant(a, out);
+    }
+    this.scan(out);
+    return out;
+  }
+  // Goals that count up, and what the old profile already proves
+  scan(out = []) {
+    if (this.off) return [];
+    const m = this.meta();
+    for (const a of listOf(this.which)) {
+      if (this.has(a.id)) continue;
+      if (a.goal ? (a.at(this, m) || 0) >= a.goal : this.firstTime && a.old && a.old(m)) this._grant(a, out);
+    }
+    const quiet = this.firstTime;
+    if (this.dirty || this.firstTime) { this.firstTime = false; this.dirty = false; this.save(); }
+    if (out.length) this.onUnlock(out, quiet);
+    return out;
+  }
+}
