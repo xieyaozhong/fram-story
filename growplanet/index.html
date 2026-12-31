@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>GROW PLANET · 成長星球（經典 12 要素雙結局解謎復刻版）</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css?v=gp2" />
+</head>
+<body>
+  <div id="app">
+    <!-- Top Bar + Cross-Game Portal -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <span class="brand-en">GROW PLANET</span>
+        <span class="brand-zh">成長星球 Ver.3</span>
+        <span class="ending-counter" id="ending-counter" title="已解鎖官方雙結局數">🏆 結局 0 / 2</span>
+      </div>
+      <div class="bar-controls">
+        <button type="button" id="btn-speed" class="ctrl-btn" title="切換動畫速度 (F)">🐢 正常速</button>
+        <button type="button" id="btn-hint" class="ctrl-btn ctrl-hint" title="查看推理提示與雙結局圖鑑">💡 提示</button>
+        <button type="button" id="btn-mute" class="ctrl-btn" title="音效／音樂開關 (M)">🔊 音樂</button>
+        <button type="button" id="btn-reset" class="ctrl-btn ctrl-reset" title="重置星球 (R)">🔄 重來</button>
+        <nav class="portal-nav" aria-label="遊戲傳送門">
+          <a class="p-pill p-farm" href="../" target="_blank" rel="noopener noreferrer">🌱 牧場</a>
+          <a class="p-pill p-aqua" href="../insaniquarium/" target="_blank" rel="noopener noreferrer">🐠 水族</a>
+          <a class="p-pill p-joker" href="../balatro/" target="_blank" rel="noopener noreferrer">🃏 小丑</a>
+          <a class="p-pill p-mario" href="../mario/" target="_blank" rel="noopener noreferrer">🍄 馬力歐</a>
+          <a class="p-pill p-raiden" href="../raiden/" target="_blank" rel="noopener noreferrer">⚡ 雷電</a>
+          <a class="p-pill p-unlight" href="../unlight/" target="_blank" rel="noopener noreferrer">⚜ UNLIGHT</a>
+          <a class="p-pill p-ms" href="../metalslug/" target="_blank" rel="noopener noreferrer">🔫 越南大戰</a>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Main EYEZMAZE 3-Column Layout: 6 Left Panels | Spherical Planet Stage | 6 Right Panels -->
+    <main class="play-layout">
+      <aside class="panel-tray" id="tray-left" aria-label="左側 6 個成長要素"></aside>
+
+      <section class="planet-stage">
+        <div class="stage-hud-top">
+          <div class="hud-badge turn-badge">TURN <strong id="hud-turn">0 / 12</strong></div>
+          <div class="lv-meter-wrap" title="星球總成長等級">
+            <span class="lv-label">TOTAL LV</span>
+            <div class="lv-bar-track"><div class="lv-bar-fill" id="hud-lv-fill"></div></div>
+            <strong class="lv-num" id="hud-lv-num">0 / 54</strong>
+          </div>
+          <div class="hud-badge max-badge">★ MAX <strong id="hud-max-count">0 / 12</strong></div>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="planet-canvas" width="1200" height="900"></canvas>
+
+          <!-- Turn Story Event Ticker -->
+          <div class="event-ticker" id="event-ticker">
+            ✨ 依序點擊左右 12 個面板放到星球上！每放置一項，先前的所有要素都會成長並產生連鎖反應！
+          </div>
+
+          <!-- Ending Celebration / Result Overlay -->
+          <div class="overlay hidden" id="result-overlay">
+            <div class="modal-card result-card">
+              <div class="res-badge" id="res-badge">🌟 COMPLETE!</div>
+              <h2 class="res-title" id="res-title">黃金星際奇蹟星球</h2>
+              <div class="res-meta">
+                <span class="res-rank" id="res-rank">S 完美</span>
+                <span class="res-score" id="res-score">總等級 54 / 54</span>
+              </div>
+              <p class="res-desc" id="res-desc"></p>
+              <div class="res-grid" id="res-grid"></div>
+              <div class="res-tip" id="res-tip"></div>
+              <div class="modal-actions">
+                <button type="button" id="btn-res-close" class="btn-soft">👀 欣賞星球</button>
+                <button type="button" id="btn-res-retry" class="btn-primary">🔄 挑戰其他順序</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hint & Endings Codex Overlay -->
+          <div class="overlay hidden" id="hint-overlay">
+            <div class="modal-card hint-card">
+              <div class="hint-head">
+                <h2>📖 進化推理指南 &amp; 雙結局圖鑑</h2>
+                <button type="button" id="btn-hint-close" class="btn-close">✕</button>
+              </div>
+
+              <div class="codex-badges">
+                <div class="codex-item" id="codex-normal">
+                  <span class="cx-icon">🌟</span>
+                  <div>
+                    <strong>完美星際結局 (ALL Lv.MAX)</strong>
+                    <small id="codex-normal-state">尚未解鎖</small>
+                  </div>
+                </div>
+                <div class="codex-item" id="codex-volcano">
+                  <span class="cx-icon">🌋</span>
+                  <div>
+                    <strong>地心火山隱藏結局 (SECRET)</strong>
+                    <small id="codex-volcano-state">尚未解鎖</small>
+                  </div>
+                </div>
+              </div>
+
+              <div class="clues-box">
+                <h3>💡 無雷推理線索</h3>
+                <ul>
+                  <li><b>梯子與方塊</b>：需要最多回合才會長成太空天梯與巨型機器人，正常路線適合最先擺放。</li>
+                  <li><b>蛋與山丘／橘球</b>：蛋怕冷！必須等「橘球太陽」升空且有「山丘」遮風才能安心孵化。</li>
+                  <li><b>水管與山丘</b>：先有山丘，再接水管才能引出飛瀑與河流（但若先放風車再放山丘＋水管會喚醒地底岩漿！）。</li>
+                  <li><b>風車與龍捲風</b>：風車必須先放並升級穩固，再召喚龍捲風就能超載發電；反過來會把風車吹壞！</li>
+                  <li><b>螢幕</b>：非常吃電力與訊號，正常路線留到最後壓軸放就能瞬間滿級！</li>
+                </ul>
+              </div>
+
+              <div class="spoiler-zone">
+                <button type="button" id="btn-toggle-spoiler" class="btn-soft">🔓 顯示雙結局完整 12 步順序攻略</button>
+                <div class="spoiler-content hidden" id="spoiler-content">
+                  <div class="recipe-row">
+                    <strong>🌟 完美星際結局 (ALL Lv.MAX)：</strong>
+                    <span>梯子 → 方塊 → 橘球 → 山丘 → 蛋 → 水管 → 風車 → 龍捲風 → 齒輪 → 圓盤 → 螺絲 → 螢幕</span>
+                  </div>
+                  <div class="recipe-row">
+                    <strong>🌋 地心火山隱藏結局 (SECRET)：</strong>
+                    <span>風車 → 山丘 → 水管 → 龍捲風 → 齒輪 → 螺絲 → 方塊 → 螢幕 → 蛋 → 圓盤 → 橘球 → 梯子</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Sequence Strip -->
+        <div class="seq-strip" id="seq-strip" aria-label="已擺放順序紀錄">
+          <span class="seq-placeholder">點擊左右面板開始培育你的星球（共 12 回合）</span>
+        </div>
+      </section>
+
+      <aside class="panel-tray" id="tray-right" aria-label="右側 6 個成長要素"></aside>
+    </main>
+  </div>
+
+  <script type="module" src="./src/main.js?v=gp2"></script>
+</body>
+</html>
