@@ -1,19 +1,18 @@
 // 反向小丑牌: the run seen from the other side of the table.
-// Challenger is the main game's engine with your arrangements bolted on; ReverseGame is your side:
-// black chips, staff cards, the floor plan, tricks, house rules and the challenger's nerve.
-// No DOM in here, so whole games can be played headless.
+// Challenger is the main game's engine with your arrangements bolted on; House is your side: three leaders,
+// black chips, a venue and an encounter for each guest, tricks, house rules, and the duel itself, hand against hand.
+// No DOM in here, so whole nights can be played headless.
 import { BalatroRun, disableMetaWrites } from '../engine.js';
-import {
-  SUITS, SUIT_INFO, HANDS, HAND_ORDER, RANK_LABEL, BOSS_MAP, JOKERS, JOKER_MAP, VOUCHERS, BUILD_MAP, RANKS,
-} from '../data.js';
+import { SUITS, SUIT_INFO, HANDS, HAND_ORDER, RANK_LABEL, JOKERS, JOKER_MAP, VOUCHERS, BUILD_MAP, getAnteBase } from '../data.js';
 import { cardHasSuit, isFaceCard, isStone } from '../poker.js';
 import {
-  FLOORS, SAVE_KEY, META_KEY, USUAL, BAR_PULL, SLOT_ASK, FLOOR_ASK, SLOT_NAMES, SLOT_PAY, SLOT_NERVE, PITY, SEAT_FLOORS, HAND_CAP, TRICK_CAP,
-  FACTIONS, FACTION_OF, PACT, HOME_BONUS, STAFF_COST, STAFF_K, formsFor, staffBoss, MASTERS, MASTER_MAP, SEAT_MULT,
-  VENUES, VENUE_MAP, TRAPS, TRAP_MAP, SEEN_THROUGH_PAY, TRICKS, TRICK_MAP, HOUSE_RULES, RULE_MAP,
-  CHALLENGERS, CHALLENGER_MAP, BANNED_JOKERS, BANNED_VOUCHERS,
+  SAVE_KEY, OLD_SAVE_KEY, META_KEY, climbOf, usualOf, PULL, LEVELS, askOf, RAW, START_CHIPS, INCOME, FALL_PAY, ROUT_PAY, ROUT, HAND_CAP, TRICK_CAP, START_TRICKS,
+  RULE_EVERY, TIRED, TIRED_CAP, LAST_STAND, PROMOTE, promoteCost, FULL_ROUND, FACTIONS, FACTION_OF, PACT, HOME_BONUS, MASTER_MAP, LEADERS,
+  OPEN_FROM_START, REPORT_ORDER, FORM_WINS, leadOf, leadBoss, formsOf, VENUES, VENUE_MAP, TRAPS, TRAP_MAP, SEEN_THROUGH_PAY, TRICKS, TRICK_MAP,
+  HOUSE_RULES, CHALLENGERS, CHALLENGER_MAP, BANNED_JOKERS, BANNED_VOUCHERS,
 } from './data.js';
 import { decide, shop, useTarots, arrange, bestJoker, jokerWorth, cloneRun, relink } from './ai.js';
+import { Table, advise, HAND_SIZE, HANDS_PER_FIGHT, DISCARDS } from './table.js';
 
 // This page plays the engine as somebody else: the visitor's own save and records are never touched.
 disableMetaWrites();
@@ -29,7 +28,7 @@ export class Challenger extends BalatroRun {
   static create(def) {
     const run = new Challenger(def.id);
     run.testMode = true;
-    run.env = { style: def.style, fx: {}, venue: null, master: null, rules: [], debt: null, firstHands: 0, fight: null };
+    run.env = { style: def.style, fx: {}, auras: [], rules: [], hands: 0, fight: null };
     for (const id of def.gift || []) run.jokers.push(run._makeJoker(id, 'none'));
     for (const [op, n] of def.start || []) if (op === 'levelMost') run.handLevels.pair += n;
     return run;
@@ -43,7 +42,8 @@ export class Challenger extends BalatroRun {
   stageRuleId() { return null; }
   _rollEvent() { this.pendingEvent = null; }
   _rollAnteBlinds() {
-    this.anteBlinds = [0, 1, 2].map((s) => ({ idx: s, slot: s, kind: ['small', 'big', 'big'][s], name: SLOT_NAMES[s], short: ['SB', 'BB', 'BOSS'][s], target: 100, reward: SLOT_PAY[s], status: 'upcoming' }));
+    const t = getAnteBase(this.ante);
+    this.anteBlinds = [0, 1, 2].map((s) => ({ idx: s, slot: s, kind: s ? 'big' : 'small', name: '一路上', short: 'SB', target: Math.round(t * [0.6, 0.9, 1.2][s]), reward: 3 + s, status: 'upcoming' }));
     this.blindIdx = 0;
   }
   _rollAnteVoucher() {
@@ -68,26 +68,25 @@ export class Challenger extends BalatroRun {
   }
 
   // ----- Your arrangements, where the engine asks for its numbers -----
-  slot() { return this.currentBlind?.slot ?? 0; }
+  has(aura) { return !!this.env?.auras.includes(aura) && !!this.env.fight; }
   getHandSize() {
     const e = this.env; let n = super.getHandSize();
-    if (e) { n += e.fx.handSize || 0; if (e.rules.includes('cold') && this.phase === 'play' && this.slot() === 2) n -= 1; if (e.master === 'bell' && this.phase === 'play' && this.slot() >= 1) n -= 1; }
+    if (e?.fight) { n += e.fx.handSize || 0; if (e.rules.includes('cold')) n -= 1; if (this.has('bell')) n -= 1; }
     return Math.max(4, n);
   }
   getMaxDiscards() {
     const e = this.env; let n = super.getMaxDiscards();
-    if (e) { n += e.fx.discards || 0; if (e.master === 'bell' && this.slot() >= 1) n -= 1; }
+    if (e?.fight) { n += e.fx.discards || 0; if (this.has('bell')) n -= 1; }
     return Math.max(0, n);
   }
   getMaxHands() {
     const n = super.getMaxHands();
-    return Math.max(1, this.env?.firstHands && this.slot() === 0 ? n + this.env.firstHands : n);
+    return Math.max(1, this.env?.fight ? n + (this.env.hands || 0) : n);
   }
-  priceOf(base, first = false) { return Math.max(1, Math.round(super.priceOf(base, first) * (this.env?.fx.price || 1))); }
   isJokerDisabled(j) { const f = this.env?.fight; return super.isJokerDisabled(j) || !!(j && f && (f.frozen.includes(j.uid) || f.chill.includes(j.uid) || (f.beat?.left > 0 && f.beat.uid === j.uid))); }
   isCardDebuffed(c) {
-    return super.isCardDebuffed(c) || !!(this.env?.fight?.suits || []).some((s) => cardHasSuit(c, s))
-      || !!(this.env?.stared && this.env.fight && !isStone(c) && c.rank >= 11);
+    const f = this.env?.fight;
+    return super.isCardDebuffed(c) || !!f && (f.suits.some((s) => cardHasSuit(c, s)) || f.wet.includes(c.uid) || (!!this.env.stared && !isStone(c) && c.rank >= 11));
   }
   getHandStats(id) {
     const st = super.getHandStats(id), k = this.env?.fight ? this.env.fx.handK : 0;
@@ -105,21 +104,21 @@ export class Challenger extends BalatroRun {
   }
   canDiscard() { return super.canDiscard() && this.money >= (this.env?.fx.toll || 0); }
   _disableBoss() {
-    const t = this.targetScore, b = this.currentBlind;
+    const t = this.targetScore;
     super._disableBoss();
-    // Finding a weak point ends the ability; the price on the door stays (only the Wall itself can be knocked down)
-    if (b?.plain) this.targetScore = b.boss?.id === 'wall' ? Math.min(t, Math.round(b.plain * (b.targetMod || 1))) : t;
+    this.targetScore = t; // a weak point ends the ability; your score stays your score
   }
 
   selectBlind() {
     const e = this.env, notes = [];
-    e.fight = { frozen: [], chill: [], beat: null, suits: [], dull: false, tricks: [] };
+    if (!e.duel) { super.selectBlind(); return notes; } // still on the way up
+    e.fight = { frozen: [], chill: [], beat: null, suits: [], wet: [], dull: false, siphon: false, tricks: [] };
     this.currentBlind = this.anteBlinds[this.blindIdx];
     super.selectBlind();
     const freeze = (j, why) => { if (j) { e.fight.frozen.push(j.uid); notes.push(`${why}【${JOKER_MAP[j.id].name}】不能發動`); } };
     if (e.fx.lockLeft) freeze(this.jokers[0], '寄物櫃：');
     if (e.haunted) freeze(this.jokers.find((j) => j.uid === e.haunted), '幽靈附身：');
-    if (e.master === 'heart' && this.slot() === 2) {
+    if (e.auras.includes('heart')) {
       const j = pick(this.jokers.filter((x) => !this.isJokerDisabled(x)));
       if (j) { e.fight.beat = { uid: j.uid, left: 2 }; notes.push(`心跳：【${JOKER_MAP[j.id].name}】兩手之內不能發動`); }
     }
@@ -143,12 +142,18 @@ export class Challenger extends BalatroRun {
     const before = [...(this.usedHandsThisRound || [])], nth = (this.roundHands || 0) + 1;
     const plan = super.playSelected();
     if (!plan || !e) return plan;
+    if (!e.fight) return plan;
     let k = 1; const why = [];
     if (fx.firstMul && nth === 1) { k *= fx.firstMul; why.push('鋼琴酒吧：聽得入迷'); }
     if (fx.lateMul && nth >= 3) { k *= fx.lateMul; why.push('打卡室：加班不算分'); }
     if (fx.repeatMul && before.includes(plan.evalResult.id)) { k *= fx.repeatMul; why.push('鏡廳：同樣的牌型'); }
-    if (e.fight?.dull) { k *= 0.25; e.fight.dull = false; why.push('熱氣：牌面起霧'); }
-    if (e.fight) { e.fight.chill = []; if (e.fight.beat) e.fight.beat.left--; }
+    if (fx.hisMul) { k *= fx.hisMul; why.push('高額桌：他也加碼'); }
+    if (e.decay && nth > 1) { k *= Math.max(0.1, 1 - e.decay * (nth - 1)); why.push('高利貸：利滾利'); }
+    if (e.fight.dull) { k *= 0.4; e.fight.dull = false; why.push('熱氣：牌面起霧'); }
+    const full = plan.handTotal * k;
+    if (fx.tax) { k *= 1 - fx.tax; plan.tax = Math.round(full * fx.tax); why.push('稅務窗口：抽稅'); }
+    e.fight.chill = [];
+    if (e.fight.beat) e.fight.beat.left--;
     if (k !== 1 && plan.handTotal > 0) {
       const now = Math.round(plan.handTotal * k);
       this.roundScore += now - plan.handTotal;
@@ -158,22 +163,20 @@ export class Challenger extends BalatroRun {
     }
     return plan;
   }
+  // The target is what you have scored, and you are not done yet: until your last hand is down nobody can win.
+  finishPlayStep() {
+    const d = this.env?.duel;
+    if (d && !d.done) this.targetScore = Math.max(this.targetScore, this.roundScore + 1);
+    const r = super.finishPlayStep();
+    // what the engine has to say about its own target means nothing here
+    if (d && r.notes) r.notes = r.notes.filter((n) => !/^(沙漏：目標|牆又長高了)/.test(n));
+    return r;
+  }
   _winBlind() {
-    const e = this.env, fx = e.fx;
-    const r = super._winBlind();
-    const co = this.cashout;
+    const r = super._winBlind(), co = this.cashout;
     co.notes = co.notes.filter((n) => !/新搭檔加入|馬戲團長/.test(n));
     this.newUnlocks = [];
-    if (fx.payCut) { co.rows[0].amount = Math.floor(co.rows[0].amount * fx.payCut); co.rows[0].label += '（稅務窗口抽走一半）'; }
-    if (fx.pay) co.rows.push({ label: '高額桌的彩頭', amount: fx.pay });
-    const cuts = e.rules.filter((x) => x === 'cut').length * 2;
-    if (cuts) co.rows.push({ label: '家規・抽成', amount: -cuts });
-    if (e.debt && e.debt.left > 0) {
-      co.rows.push({ label: '還高利貸', amount: -e.debt.amt });
-      if (--e.debt.left <= 0) e.debt = null;
-    }
-    co.total = co.rows.reduce((s, x) => s + x.amount, 0);
-    e.fight = null;
+    this.env.fight = null;
     return r;
   }
   claimCashout() {
@@ -182,17 +185,12 @@ export class Challenger extends BalatroRun {
     this.cashout = null; this.pendingVictory = null; this.wonAnte8 = true;
     this._enterShop();
   }
-  // Knocked down: no pay, but the climb goes on. Losing stings, and that makes them sharper.
-  fallAndRise(grit = true) {
+  // Lost a fight on the way up: up again, a little poorer. Only the ones who make it knock on your door.
+  scrapeBy() {
     this._repayArm();
-    this.currentBlind.status = 'lost';
-    if (this.env) this.env.fight = null;
-    Object.assign(this, { played: [], hand: [], selectedUids: [], disabledJokerUid: null, disabledJokerUid2: null, frozenJokerUids: [], faceDownUids: [], forcedUid: null,
-      jokerOrderLocked: false, leafActive: false, houseSuit: null, houseSuit2: null, stuckUids: [], pendingBreak: null, overtimeOn: false, wager: null });
-    let note = null;
-    if (grit) { const h = this.mostPlayedHandId(); this.handLevels[h]++; this.money += PITY; note = `不甘心：${HANDS[h].name} 升到 Lv.${this.handLevels[h]}，樓下的客人湊了 $${PITY} 給他`; }
+    Object.assign(this, { played: [], hand: [], selectedUids: [], pendingBreak: null, overtimeOn: false, wager: null });
+    this.money += 4;
     this._enterShop();
-    return note;
   }
   leaveShop() {
     if (this.phase !== 'shop') return;
@@ -211,24 +209,39 @@ export class Challenger extends BalatroRun {
     }
     this.antePlayedUids = []; this.anteDiscardedUids = [];
     this.floorFx = null;
-    this.env.firstHands = 0; this.env.haunted = null; this.env.stared = false;
-    this.env.fx = {};
     this._rollAnteBlinds();
     this.phase = 'blinds';
   }
+  // n fights of the original tower, played by himself: real hands, real shops, a hand that grows as it would.
+  // A generator, so that the page can breathe between two fights.
+  * climbing(n) {
+    this.env.duel = null; this.env.fight = null;
+    if (!n) this.enterFloor(1);
+    for (let i = 0; i < n; i++) {
+      const slot = i % 3;
+      if (slot === 0) this.enterFloor(1 + Math.floor(i / 3));
+      this.blindIdx = slot; this.phase = 'blinds';
+      arrange(this); this.selectBlind(); useTarots(this);
+      if (playOut(this)) this.claimCashout(); else this.scrapeBy();
+      shop(this); this.leaveShop();
+      yield;
+    }
+    this._rollAnteBlinds();
+    this.phase = 'blinds';
+  }
+  climb(n) { for (const _ of this.climbing(n)); }
 
   // Encounter bait: the engine's own operations plus the nastier ones.
   spring(ops) {
     const out = [];
-    const boss = (k) => { const t = this.anteBlinds[2]; t.targetMod = +((t.targetMod || 1) * k).toFixed(3); };
     for (const op of ops) {
       const [k, a, b] = op;
-      if (k === 'debt') { this.env.debt = { amt: a, left: b }; out.push(`接下來 ${b} 場，每過一場還 $${a}`); }
-      else if (k === 'floorTarget') { for (const t of this.anteBlinds) t.targetMod = +((t.targetMod || 1) * a).toFixed(3); out.push(`這一關所有目標 +${Math.round((a - 1) * 100)}%`); }
-      else if (k === 'bossTarget') { boss(a); out.push(`魔王戰目標 +${Math.round((a - 1) * 100)}%`); }
-      else if (k === 'slots') {
-        if (Math.random() < 0.1) { this.money += 15; out.push('……三個 7。他贏了 $15。'); }
-        else { const n = Math.ceil(this.money * 2 / 3); this.money -= n; out.push(`輸掉 $${n}`); }
+      if (k === 'decay') { this.env.decay = a; out.push(`他每多打一手，得分再少 ${Math.round(a * 100)}%`); }
+      else if (k === 'hands') { this.env.hands += a; out.push(`這一場他少 ${-a} 次出牌`); }
+      else if (k === 'fx') { this.env.fx[a] = (this.env.fx[a] || 0) + b; out.push(`這一場他的${{ handSize: '手牌上限', discards: '棄牌次數' }[a]} ${b > 0 ? '+' : '−'}${Math.abs(b)}`); }
+      else if (k === 'betHand') {
+        if (Math.random() < a) { this.env.hands += 1; out.push('……三個 7。這一場他多 1 次出牌。'); }
+        else { this.env.hands -= 1; out.push('押下去的那一手，沒有回來：他少 1 次出牌'); }
       } else if (k === 'sawBest') {
         const j = bestJoker(this);
         if (!j) out.push('他沒有小丑牌可以放進去。');
@@ -242,7 +255,7 @@ export class Challenger extends BalatroRun {
         const got = shuffle(this.deck.filter((c) => !isStone(c))).slice(0, a);
         for (const c of got) c.suit = pick(SUITS);
         out.push(`${got.length} 張牌的花色被打亂`);
-      } else if (k === 'stare') { this.env.stared = true; out.push('這一關 J、Q、K、A 都不算分');
+      } else if (k === 'stare') { this.env.stared = true; out.push('這一場他的 J、Q、K、A 都不算分');
       } else if (k === 'shave') {
         let n = 0;
         for (const j of this.jokers) {
@@ -259,12 +272,11 @@ export class Challenger extends BalatroRun {
         const o = pick(HAND_ORDER.filter((x) => x !== h && !HANDS[x].secret));
         this.handLevels[o]++;
         out.push(`${HANDS[h].name} Lv.${was} → Lv.${this.handLevels[h]}`, `${HANDS[o].name} 升到 Lv.${this.handLevels[o]}`);
-      } else if (k === 'firstHands') { this.env.firstHands = a; out.push('第一場少 1 次出牌'); }
-      else if (k === 'seize') { const n = Math.min(b, Math.floor(this.money * a)); this.money -= n; out.push(n ? `沒收 $${n}` : '他身上沒錢可以收。'); }
+      } else if (k === 'seize') { const n = this.money; this.money = 0; out.push(n ? `沒收 $${n}` : '他身上沒錢可以收。'); }
       else if (k === 'haunt') {
         const j = pick(this.jokers);
         this.env.haunted = j ? j.uid : null;
-        out.push(j ? `【${JOKER_MAP[j.id].name}】這一關不能發動` : '他沒有小丑牌，幽靈無聊地走了。');
+        out.push(j ? `【${JOKER_MAP[j.id].name}】這一場不能發動` : '他沒有小丑牌，幽靈無聊地走了。');
       } else this._eventOp(op, out);
     }
     return out;
@@ -276,252 +288,262 @@ export function loadMeta() {
   let m = null;
   try { m = JSON.parse(localStorage.getItem(META_KEY) || 'null'); } catch {}
   if (!m || typeof m !== 'object') m = {};
-  return { beaten: m.beaten || {}, games: m.games || 0, wins: m.wins || 0, seenHelp: !!m.seenHelp };
+  return { ...m, beaten: m.beaten || {}, games: m.games || 0, wins: m.wins || 0, sent: m.sent || {}, total: m.total || 0, best: m.best || 0, leads: m.leads || {}, helped: !!m.helped };
 }
 export function saveMeta(m) { try { localStorage.setItem(META_KEY, JSON.stringify(m)); } catch {} }
-const beatenCount = (m) => Object.keys(m.beaten).length;
-// Three challengers wait at the door to begin with; each new one sent home lets the next in.
-export function challengerOpen(id, m = loadMeta()) { return CHALLENGERS.findIndex((c) => c.id === id) < 3 + beatenCount(m); }
-export function masterNeeds(id) { const shut = MASTERS.filter((x) => !x.open); const i = shut.findIndex((x) => x.id === id); return i < 0 ? 0 : i + 1; }
-export function masterOpen(id, m = loadMeta()) { return beatenCount(m) >= masterNeeds(id); }
-export function rankFor(floor) { return floor <= 5 ? 'S' : floor === 6 ? 'A' : floor === 7 ? 'B' : 'C'; }
+// Challengers beaten in the first edition of this page count double, so nobody starts over.
+export const credit = (m = loadMeta()) => m.total + 2 * Object.keys(m.beaten).length;
+export function leaderOpen(id, m = loadMeta()) { const i = REPORT_ORDER.indexOf(id); return i < 0 ? OPEN_FROM_START.includes(id) : credit(m) > i; }
+export function leaderNeeds(id, m = loadMeta()) { return Math.max(0, REPORT_ORDER.indexOf(id) + 1 - credit(m)); }
+export function formOpen(id, form, m = loadMeta()) { return form === 'a' || (m.leads[id] || 0) >= FORM_WINS; }
+export function rankFor(n) { return n >= 16 ? 'SS' : n >= FULL_ROUND ? 'S' : n >= 7 ? 'A' : n >= 4 ? 'B' : 'C'; }
 
-// ===== Your side =====
-export class ReverseGame {
-  constructor(masterId, challengerId) {
-    this.v = 1;
-    this.master = masterId;
-    this.challenger = challengerId;
-    this.floor = 0;
-    this.chips = 0;
-    this.nerve = this.def().nerve;
-    this.cards = [];
-    this.rules = [];
-    this.tricks = [];
+const nice = (x) => { const d = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, x))) - 2); return Math.round(x / d) * d; };
+
+// ===== Your side: one night =====
+export class House {
+  constructor(leaders) {
+    this.v = 2;
+    this.leaders = leaders.slice(0, 3).map((l) => ({ id: l.id, form: l.form || 'a', lv: 0, tired: 0, wins: 0, down: false }));
+    this.duty = 0;                 // who is at the table
+    this.wave = 0;                 // how many have come up
+    this.sent = 0;                 // …and how many went down again
+    this.streak = 0;
+    this.chips = START_CHIPS;
+    this.cards = []; this.tricks = []; this.rules = [];
     this.nextUid = 1;
-    this.plan = { slots: [null, null, null], venue: null, trap: null };
-    this.crystal = 0;
-    this.mirrorUsed = false;
-    this.phase = 'plan';          // plan → trap → ready → fight → settled → (ready | rule | won | lost)
-    this.stats = { falls: 0, lastHands: 0, tricks: 0, baited: 0, spent: 0, peeks: 0, staff: {}, best: 0 };
+    this.plan = { venue: null, trap: null };
+    this.queue = []; this.seen = [];
+    this.phase = 'call';           // call → plan → (trap) → ready → duel → settled → plan | rule | call | over
+    this.stats = { spent: 0, tricks: 0, baited: 0, peeks: 0, routs: 0, best: 0, foeBest: 0, closest: null, sent: [], fell: [] };
     this.report = null;
-    this.run = Challenger.create(this.def());
-    this.run.env.master = masterId;
-    this.tricks.push(MASTER_MAP[masterId].signature);
-    this.nextFloor();
+    this.gainTricks(START_TRICKS);
+    this.draw('venue'); this.draw('trap');
+    this.line();
   }
-  def() { return CHALLENGER_MAP[this.challenger]; }
-  masterDef() { return MASTER_MAP[this.master]; }
   has(rule) { return this.rules.filter((r) => r === rule).length; }
+  def() { return CHALLENGER_MAP[this.challenger]; }
+  lead(i = this.duty) { return this.leaders[i]; }
+  standing() { return this.leaders.filter((l) => !l.down); }
+  aura(id) { return this.leaders.some((l) => l.id === id && !l.down); }
+  auras() { return this.standing().filter((l) => MASTER_MAP[l.id]).map((l) => l.id); }
 
   // ----- Save -----
-  toJSON() { const { run, ...rest } = this; return { ...rest, run: { ...run } }; }
+  toJSON() { const { run, table, ...rest } = this; return { ...rest, run: run ? { ...run } : null, table: table ? { ...table } : null }; }
   save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this)); } catch {} }
   static clear() { try { localStorage.removeItem(SAVE_KEY); } catch {} }
   static load() {
     try {
+      localStorage.removeItem(OLD_SAVE_KEY);
       const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-      if (!d || d.v !== 1 || !CHALLENGER_MAP[d.challenger] || !MASTER_MAP[d.master]) return null;
-      const g = Object.assign(Object.create(ReverseGame.prototype), d);
-      g.run = Challenger.revive(d.run);
+      if (!d || d.v !== 2 || !Array.isArray(d.leaders) || d.leaders.length !== 3 || !d.leaders.every((l) => LEADERS.includes(l.id)) || (d.challenger && !CHALLENGER_MAP[d.challenger])) return null;
+      const g = Object.assign(Object.create(House.prototype), d);
+      g.run = d.run ? Challenger.revive(d.run) : null;
+      g.table = d.table ? Table.revive(d.table) : null;
       return g;
     } catch { return null; }
   }
 
-  // ----- A new floor -----
-  income(floor = this.floor) { return 6 + Math.ceil(floor / 2) + 2 * this.has('rent') + (this.master === 'crown' ? 1 : 0); }
-  cap() { return HAND_CAP + (this.master === 'acorn' ? 3 : 0); }
-  nextFloor() {
-    this.floor++;
-    this.news = [];
-    this.chips += this.income();
-    this.run.env.rules = this.rules;
-    this.run.enterFloor(this.floor);
-    if (this.master === 'leaf' && this.run.deck.length > 24) {
-      const gone = this.run.deck.filter((c) => !isStone(c)).sort((a, b) => b.rank - a.rank).slice(0, 2);
-      this.run._destroyCards(gone);
-      if (gone.length) this.news.push(`落葉吹走了 ${gone.map(cardName).join('、')}`);
+  // ----- The stairs: they come by themselves, in no particular order -----
+  line() { // keep the next three known; everyone comes once before anyone comes again
+    while (this.queue.length < 3) {
+      let pool = CHALLENGERS.map((c) => c.id).filter((id) => !this.seen.includes(id));
+      if (!pool.length) { this.seen = []; pool = CHALLENGERS.map((c) => c.id).filter((id) => !this.queue.includes(id)); }
+      const nth = this.wave + this.queue.length + 1, soon = pool.filter((x) => (CHALLENGER_MAP[x].from || 1) <= nth);
+      const id = pick(soon.length ? soon : pool);
+      this.queue.push(id); this.seen.push(id);
     }
-    this.weight = weigh(this.run);
-    const grown = this.floor > 1 ? this.bar * USUAL[this.floor] / USUAL[this.floor - 1] : USUAL[1];
-    this.bar = grown ** (1 - BAR_PULL) * this.weight ** BAR_PULL;
-    this.crystal = 2 + (this.master === 'house' ? 2 : 0) + 2 * this.has('scout');
-    this.mirrorUsed = false;
-    this.freeRedraws = this.master === 'crown' ? 2 : 0;
-    this.peek = null;
-    const nTricks = 1 + (this.master === 'house' ? 1 : 0) + this.has('glove');
-    if (this.floor > 1 || this.master === 'house') this.gainTricks(this.floor > 1 ? nTricks : 1);
-    this.plan = { slots: [null, null, null], venue: null, trap: null };
-    if (this.isSeat()) this.plan.slots[2] = { type: 'seat' };
-    const staff = 3 + this.has('hire') + (this.master === 'acorn' ? 1 : 0) + (this.floor === 1 ? 1 : 0);
-    for (let i = 0; i < staff; i++) this.draw('staff');
-    this.draw('venue');
-    this.draw('trap');
-    this.fightLog = [];
+  }
+  income() { return INCOME + 2 * this.has('rent') + (this.aura('crown') ? 2 : 0); }
+  // The next one comes up. Heavy: he plays his whole climb first, so the page takes it in small steps.
+  call() { for (const _ of this.calling()); return this.phase === 'plan'; }
+  async callSoftly(wait) { for (const _ of this.calling()) await wait(); return this.phase === 'plan'; }
+  * calling() {
+    if (this.phase !== 'call') return;
+    this.wave++;
+    this.challenger = this.queue.shift();
+    this.line();
+    this.again = this.stats.sent.filter((id) => id === this.challenger).length;
+    this.climbed = climbOf(this.wave);
+    let off = Infinity;
+    for (let i = 0; i < 5 && off > 0; i++) {
+      const run = Challenger.create(this.def());
+      yield* run.climbing(this.climbed);
+      const r = (yield* weighing(run, 7)) / usualOf(this.climbed), far = Math.max(0, r / LEVELS[1] - 1, LEVELS[0] / r - 1);
+      if (far < off) { off = far; this.run = run; }
+    }
+    this.news = [];
+    if (this.aura('leaf') && this.run.deck.length > 26) {
+      const gone = this.run.deck.filter((c) => !isStone(c)).sort((a, b) => b.rank - a.rank).slice(0, 4);
+      this.run._destroyCards(gone);
+      this.news.push(`落葉吹走了 ${gone.map(cardName).join('、')}`);
+    }
+    this.chips += this.income();
+    if (this.wave > 1) {
+      this.gainTricks(1 + (this.aura('house') ? 1 : 0) + this.has('glove'));
+      this.draw('venue'); this.draw('trap');
+    } else {
+      if (this.aura('house')) this.gainTricks(1);
+      // the first guest has hardly anything on him yet: nothing in your first hand should be wasted on him
+      for (let i = 0; i < this.cards.length; i++) for (let k = 0; k < 30 && this.dud(this.cards[i]); k++) this.cards[i] = this.makeCard(this.cards[i].type);
+    }
+    for (let i = 0; i < this.has('hire'); i++) this.draw(Math.random() < 0.5 ? 'venue' : 'trap');
+    this.crystal = 2 + this.has('scout');
+    yield* this.sitting();
+  }
+  _ask(wave) { return askOf(wave); }
+  // Weigh the guest and open the planning for the next fight
+  sit() { for (const _ of this.sitting()); }
+  * sitting() {
+    this.weight = yield* weighing(this.run);
+    this.level = +(this.weight / usualOf(this.climbed)).toFixed(3); // against what is usual this late in the night
+    this.bar = usualOf(this.climbed) ** (1 - PULL) * this.weight ** PULL;
+    this.stake = this.bar * this._ask(this.wave) / RAW;
+    this.plan = { venue: null, trap: null };
+    this.mods = { mine: 0, last: 1 };
+    this.trapResult = null; this.peek = null; this.table = null; this.report = null;
+    if (this.lead().down) this.duty = this.leaders.findIndex((l) => !l.down);
     this.phase = 'plan';
     this.save();
   }
-  isSeat(floor = this.floor) { return SEAT_FLOORS.includes(floor); }
   gainTricks(n) {
     const got = [];
     for (let i = 0; i < n && this.tricks.length < TRICK_CAP; i++) {
-      const pool = TRICKS.filter((t) => this.tricks.filter((x) => x === t.id).length < 2);
-      const t = pick(pool); this.tricks.push(t.id); got.push(t.id);
+      const t = pick(TRICKS.filter((x) => this.tricks.filter((y) => y === x.id).length < 2));
+      this.tricks.push(t.id); got.push(t.id);
     }
     return got;
   }
-  draw(type, free = false) {
-    if (!free && this.cards.length >= this.cap()) return null;
-    const c = this.makeCard(type);
-    if (c) this.cards.push(c);
+  draw(type) {
+    if (this.cards.length >= HAND_CAP) return null;
+    const c = this.makeCard(type); this.cards.push(c);
     return c;
   }
   makeCard(type) {
-    const held = new Set(this.cards.filter((c) => c.type === type).map((c) => c.id));
-    const placed = type === 'staff' ? this.plan.slots.filter((c) => c?.type === 'staff').map((c) => c.id) : [this.plan[type]?.id];
-    const free = (id) => !held.has(id) && !placed.includes(id);
-    const uid = `r${this.nextUid++}`;
-    if (type === 'staff') {
-      const ids = Object.keys(STAFF_COST).filter(free);
-      const id = pick(ids), form = pick(formsFor(id, this.floor));
-      let weak = 'std', need = 1;
-      if (BOSS_MAP[id].weak && this.floor >= 2 && id !== 'taxman') {
-        const r = Math.random();
-        if (r < 0.2) { weak = 'multi'; need = 2; } else if (r < 0.32) weak = 'none';
-      }
-      return { uid, type, id, form, weak, need, cost: STAFF_COST[id] + (weak === 'none' ? 1 : 0) };
-    }
-    const pool = (type === 'venue' ? VENUES : TRAPS).filter((x) => free(x.id));
-    const d = pick(pool);
-    return { uid, type, id: d.id, cost: d.cost };
+    const held = this.cards.filter((c) => c.type === type).map((c) => c.id).concat(this.plan[type]?.id || []);
+    const d = pick((type === 'venue' ? VENUES : TRAPS).filter((x) => !held.includes(x.id)));
+    return { uid: `r${this.nextUid++}`, type, id: d.id, cost: d.cost };
   }
-  costOf(card) { return Math.max(0, card.cost - (card.type !== 'staff' && this.has('regular') ? 1 : 0)); }
+  costOf(card) { return Math.max(0, card.cost - this.has('regular')); }
 
   // ----- Planning -----
-  place(uid, where) {
+  setDuty(i) {
+    if (this.phase !== 'plan' || !this.leaders[i] || this.leaders[i].down) return false;
+    if (i !== this.duty) { this.duty = i; this.peek = null; this.save(); }
+    return true;
+  }
+  place(uid) {
     if (this.phase !== 'plan') return { ok: false };
-    const i = this.cards.findIndex((c) => c.uid === uid);
-    const card = this.cards[i];
+    const card = this.cards.find((c) => c.uid === uid);
     if (!card) return { ok: false };
-    const isSlot = typeof where === 'number';
-    if (card.type === 'staff' ? !isSlot : where !== card.type) return { ok: false, why: '放不進這個位置' };
-    const cur = isSlot ? this.plan.slots[where] : this.plan[where];
-    if (cur?.type === 'seat') return { ok: false, why: '這一關的魔王是你自己' };
-    const refund = cur ? this.costOf(cur) : 0;
+    const cur = this.plan[card.type], refund = cur ? this.costOf(cur) : 0;
     if (this.chips + refund < this.costOf(card)) return { ok: false, why: '黑籌碼不夠' };
-    if (cur) this.unplace(where);
-    this.cards.splice(this.cards.findIndex((c) => c.uid === uid), 1);
+    if (cur) this.unplace(card.type);
+    this.cards = this.cards.filter((c) => c !== card);
     this.chips -= this.costOf(card);
-    if (isSlot) this.plan.slots[where] = card; else this.plan[where] = card;
+    this.plan[card.type] = card;
     this.peek = null;
     this.save();
     return { ok: true };
   }
-  unplace(where) {
-    if (this.phase !== 'plan') return false;
-    const isSlot = typeof where === 'number';
-    const cur = isSlot ? this.plan.slots[where] : this.plan[where];
-    if (!cur || cur.type === 'seat') return false;
+  unplace(type) {
+    const cur = this.phase === 'plan' ? this.plan[type] : null;
+    if (!cur) return false;
     this.chips += this.costOf(cur);
-    if (isSlot) this.plan.slots[where] = null; else this.plan[where] = null;
+    this.plan[type] = null;
     this.cards.push(cur);
     this.peek = null;
     this.save();
     return true;
   }
-  swapSlots(a, b) {
-    const s = this.plan.slots;
-    if (this.phase !== 'plan' || s[a]?.type === 'seat' || s[b]?.type === 'seat') return false;
-    [s[a], s[b]] = [s[b], s[a]]; this.peek = null; this.save();
-    return true;
-  }
-  redrawCost() { return this.freeRedraws > 0 ? 0 : 1; }
-  canRedraw() { return this.phase === 'plan' && this.chips >= this.redrawCost(); }
+  canRedraw() { return this.phase === 'plan' && this.chips >= 1; }
   redraw(uid) {
     const i = this.cards.findIndex((c) => c.uid === uid);
     if (i < 0 || !this.canRedraw()) return null;
-    if (this.freeRedraws > 0) this.freeRedraws--; else this.chips -= 1;
+    this.chips -= 1;
     const nc = this.makeCard(this.cards[i].type);
     this.cards.splice(i, 1, nc);
     this.save();
     return nc;
   }
-  // Everything that raises (or lowers) the bar of one fight: [{ label, pct }] and the total factor
-  bonuses(slot, plan = this.plan) {
-    const out = [];
+  promoteCost(i = this.duty) { return promoteCost(this.leaders[i].lv); }
+  promote(i = this.duty) {
+    const l = this.leaders[i];
+    if (this.phase !== 'plan' || !l || l.down || this.chips < this.promoteCost(i)) return false;
+    this.chips -= this.promoteCost(i);
+    this.stats.spent += this.promoteCost(i);
+    l.lv++; this.peek = null;
+    this.save();
+    return true;
+  }
+
+  // ----- Your own multiplier: the stake on the table × what the leader brings × everything that adds to it -----
+  bonuses(i = this.duty, plan = this.plan) {
+    const l = this.leaders[i], f = FACTION_OF[l.id], out = [];
     const add = (label, v) => { if (v) out.push({ label, v }); };
-    add('加高門檻', 0.1 * this.has('stairs'));
-    if (slot === 0) add('門房', 0.22 * this.has('door'));
-    if (slot === 1) add('夜班', 0.2 * this.has('night'));
-    if (slot === 2) add('王座', 0.18 * this.has('throne'));
-    if (this.master === 'vessel') add('滿溢', 0.08);
-    const me = plan.slots[slot];
-    if (me?.type === 'staff') {
-      const f = FACTION_OF[me.id];
-      const n = plan.slots.filter((c) => c?.type === 'staff' && FACTION_OF[c.id] === f).length;
-      if (n >= 2) add(`${FACTIONS[f].name}默契 ×${n}`, (this.has('pact') ? { 2: 0.35, 3: 0.8 } : PACT)[n]);
-      if (plan.venue && VENUE_MAP[plan.venue.id].home === f) add(`${FACTIONS[f].name}主場`, this.has('home') ? 0.45 : HOME_BONUS);
+    if (f) {
+      const n = this.standing().filter((x) => FACTION_OF[x.id] === f).length;
+      if (!l.down && n >= 2) add(`${FACTIONS[f].name}默契 ×${n}`, (this.has('pact') ? { 2: 0.35, 3: 0.8 } : PACT)[n]);
+      if (plan.venue && VENUE_MAP[plan.venue.id].home === f) add(`${FACTIONS[f].name}主場`, this.has('home') ? 0.5 : HOME_BONUS);
     }
-    const venueMul = plan.venue ? VENUE_MAP[plan.venue.id].fx.targetMul || 1 : 1;
-    if (venueMul !== 1) add(VENUE_MAP[plan.venue.id].name, venueMul - 1);
-    return { list: out, k: 1 + out.reduce((t, x) => t + x.v, 0) };
+    if (plan.venue && VENUE_MAP[plan.venue.id].mine) add(VENUE_MAP[plan.venue.id].name, VENUE_MAP[plan.venue.id].mine);
+    if (this.mods?.mine) add(TRAP_MAP.contract.name, this.mods.mine);
+    if (l.lv) add(`提拔 ×${l.lv}`, PROMOTE * l.lv);
+    add('加高門檻', 0.12 * this.has('stairs'));
+    if (this.has('streak')) add('趁勝追擊', Math.min(0.4, 0.05 * this.streak));
+    if (this.standing().length === 1) add('背水一戰', LAST_STAND);
+    else if (l.tired) add('連續上場', -TIRED * Math.min(TIRED_CAP, l.tired));
+    return { list: out, k: Math.max(0.2, 1 + out.reduce((t, x) => t + x.v, 0)) };
   }
-  staffK(card) { return card?.type === 'staff' ? STAFF_K[card.form && card.form !== 'a' ? `${card.id}-${card.form}` : card.id] || 1 : 1; }
-  bossFor(card) {
-    if (!card) return null;
-    if (card.type === 'seat') return { ...BOSS_MAP[this.master], mult: SEAT_MULT[this.master] || BOSS_MAP[this.master].mult };
-    return staffBoss(card);
-  }
-  targetOf(slot, plan = this.plan) {
-    const boss = this.bossFor(plan.slots[slot]);
-    const plain = (this.bar / this.def().skill) * SLOT_ASK[slot] * FLOOR_ASK[this.floor] * this.bonuses(slot, plan).k;
-    const nice = (x) => { const d = 10 ** Math.max(0, Math.floor(Math.log10(x)) - 2); return Math.round(x / d) * d; };
-    return { plain: nice(plain), target: nice(plain * (boss ? boss.mult / 2 : 1) * this.staffK(plan.slots[slot])), boss };
-  }
-  _build(run) {
-    const p = this.plan, e = run.env;
-    e.rules = this.rules; e.master = this.master; e.firstHands = 0;
-    e.venue = p.venue?.id || null;
-    e.fx = p.venue ? { ...VENUE_MAP[p.venue.id].fx } : {};
-    run.anteBlinds = [0, 1, 2].map((s) => {
-      const t = this.targetOf(s);
-      return { idx: s, slot: s, kind: t.boss ? 'boss' : ['small', 'big', 'big'][s], name: t.boss ? t.boss.name : SLOT_NAMES[s], short: ['SB', 'BB', 'BOSS'][s],
-        target: t.target, plain: t.plain, reward: SLOT_PAY[s] + (t.boss?.weakKind === 'none' ? 3 : 0), boss: t.boss, status: 'upcoming' };
-    });
-    if (e.fx.noInterest) run.floorFx = { ...(run.floorFx || {}), ante: run.ante, noInterest: 1 };
-    run.blindIdx = 0;
-    run.phase = 'blinds';
-  }
+  power(i = this.duty, plan = this.plan) { return this.stake * leadOf(this.leaders[i]).m * this.bonuses(i, plan).k; }
+  // What a fight usually comes to for this leader, the rule played well
+  expect(i = this.duty, plan = this.plan) { return nice(RAW * this.stake * leadOf(this.leaders[i]).p * this.bonuses(i, plan).k); }
+
   // How likely the challenger is to take the bait
   baitOdds(trapId) {
     const t = TRAP_MAP[trapId];
     if (t.forced) return 1;
     const tr = this.def().traits[t.lure] || 0;
-    let p = 0.3 + 0.17 * tr;
-    if (t.lure === 'greed') p += this.run.money < 6 ? 0.18 : this.run.money > 25 ? -0.12 : 0;
+    let p = 0.35 + 0.17 * tr;
+    if (t.lure === 'greed') p += this.run.money < 6 ? 0.15 : this.run.money > 25 ? -0.1 : 0;
     if (t.lure === 'pride') p += this.run.jokers.length >= 4 ? 0.06 : 0;
-    if (t.lure === 'vice') p += this.stats.falls >= 1 ? 0.1 : 0;
+    if (t.lure === 'vice') p += this.wave >= 6 ? 0.08 : 0;
     if (this.has('sweet')) p += 0.2;
     return Math.max(0.1, Math.min(0.95, p));
   }
 
   // ----- Opening the doors -----
+  _seat(run) { // your arrangements on the challenger's side of the table
+    const e = run.env, v = this.plan.venue, boss = leadBoss(this.lead());
+    e.rules = this.rules; e.auras = this.auras();
+    e.fx = v ? { ...VENUE_MAP[v.id].fx } : {};
+    e.hands = 0; e.decay = 0; e.haunted = null; e.stared = false; e.fight = null;
+    e.duel = { done: false };
+    const target = Math.max(1, Math.round(this.expect()));
+    run.anteBlinds = [{ idx: 0, slot: 0, kind: 'boss', name: boss.name, short: 'BOSS', target, reward: 6, boss, status: 'upcoming' }];
+    run.blindIdx = 0; run.phase = 'blinds';
+  }
+  _bait(run, mods, id) {
+    const d = TRAP_MAP[id];
+    if (Math.random() >= this.baitOdds(id)) { run.money += SEEN_THROUGH_PAY; return { id, bit: false, lines: [`他看穿了，順手撿走桌上的 $${SEEN_THROUGH_PAY}`] }; }
+    const lines = [], his = [];
+    for (const op of d.ops) {
+      if (op[0] === 'mine') { mods.mine += op[1]; lines.push(`這一場你的倍率 +${Math.round(op[1] * 100)}%`); }
+      else if (op[0] === 'myLast') { mods.last *= op[1]; lines.push(`你的最後一手倍率 ×${op[1]}`); }
+      else if (op[0] === 'seize') { const n = Math.min(op[2], Math.floor(run.money / op[1])); his.push(op); mods.chips = n; if (n) lines.push(`換成你的 ${n} 枚黑籌碼`); }
+      else his.push(op);
+    }
+    return { id, bit: true, lines: [...run.spring(his), ...lines] };
+  }
   open() {
     if (this.phase !== 'plan') return null;
-    for (const c of [...this.plan.slots, this.plan.venue, this.plan.trap]) if (c && c.type !== 'seat') this.stats.spent += this.costOf(c);
-    for (const c of this.plan.slots) if (c?.type === 'staff') this.stats.staff[c.id] = this.stats.staff[c.id] || 0;
-    this.hot = this.plan.slots.map((c) => !!(c?.type === 'staff' && this.counter(c)));
-    this._build(this.run);
-    this.slot = 0;
-    this.fightLog = [null, null, null];
-    this.trapResult = null;
+    for (const c of [this.plan.venue, this.plan.trap]) if (c) this.stats.spent += this.costOf(c);
+    this.hot = !!this.counter({ type: 'lead', ...this.lead() });
+    this._seat(this.run);
     if (this.plan.trap) {
-      const d = TRAP_MAP[this.plan.trap.id];
-      const bit = Math.random() < this.baitOdds(d.id);
-      let lines;
-      if (bit) { lines = this.run.spring(d.ops); this.stats.baited++; }
-      else { this.run.money += SEEN_THROUGH_PAY; lines = [`他看穿了，順手撿走桌上的 $${SEEN_THROUGH_PAY}`]; }
-      this.trapResult = { id: d.id, bit, lines };
+      this.trapResult = this._bait(this.run, this.mods, this.plan.trap.id);
+      if (this.trapResult.bit) this.stats.baited++;
+      if (this.mods.chips) this.chips += this.mods.chips;
       this.phase = 'trap';
     } else this.phase = 'ready';
     this.save();
@@ -529,141 +551,255 @@ export class ReverseGame {
   }
   trapDone() { if (this.phase === 'trap') { this.phase = 'ready'; this.save(); } }
 
-  // ----- One fight -----
-  startFight() {
-    if (this.phase !== 'ready') return null;
-    this.run.blindIdx = this.slot;
-    this.run.phase = 'blinds';
-    arrange(this.run);
-    const notes = this.run.selectBlind();
-    this.phase = 'fight';
-    this.trickReady = true;
-    this.lastTrick = null;
-    return { notes, used: useTarots(this.run) };
+  // ----- The duel: you play a hand, they play a hand. What you have scored is what they have to reach. -----
+  _table() {
+    const last = (1 + 0.4 * this.has('throne')) * this.mods.last;
+    return new Table({ leader: this.lead().id, power: this.power(), purse: this.chips,
+      size: HAND_SIZE + this.has('dealer') + (this.aura('vessel') ? 1 : 0), hands: HANDS_PER_FIGHT, discards: DISCARDS + this.has('luck') + (this.aura('acorn') ? 1 : 0),
+      turns: { first: 1 + 0.35 * this.has('door'), late: 1 + 0.18 * this.has('night'), last } });
   }
-  // Decide without doing it, so the page can show them thinking.
-  think() { return decide(this.run); }
+  startDuel() {
+    if (this.phase !== 'ready') return null;
+    const run = this.run;
+    arrange(run);
+    const notes = run.selectBlind();
+    const used = useTarots(run);
+    this.table = this._table();
+    this.hoped = this.expect();     // what the abilities that ask for a target go by until your last hand is down
+    this.phase = 'duel'; this.turn = 'me';
+    this.trickReady = true; this.lastTrick = null; this.mirrorUsed = false; this.foeLast = 0; this.sand = 1;
+    this._sync(this.table, run, this.hoped);
+    this.save();
+    return { notes, used };
+  }
+  // Both sides see where the other one stands
+  _sync(t, run, hoped) {
+    const left = t.handsLeft, all = left + t.log.length;
+    run.env.duel.done = t.done();
+    run.targetScore = Math.max(1, Math.round(t.done() ? t.total : t.total + hoped * left / Math.max(1, all)));
+    t.foe = run.roundScore;
+    t.down = run.jokers.filter((j) => run.isJokerDisabled(j)).length;
+  }
+  sync() { this._sync(this.table, this.run, this.hoped); }
+  myTurn() { return this.phase === 'duel' && this.turn === 'me'; }
+  play(uids) {
+    if (!this.myTurn()) return null;
+    const p = this.table.play(uids);
+    if (!p) return null;
+    this.chips = this.table.purse;
+    this.stats.best = Math.max(this.stats.best, p.total);
+    this._next();
+    return p;
+  }
+  toss(uids) {
+    const r = this.myTurn() ? this.table.toss(uids) : null;
+    if (r) this.save();
+    return r;
+  }
+  hint() { return advise(this.table, 20); }
+  // Whose move is it? They hold back while they have no more hands than you: the last word is always theirs.
+  _next() {
+    this.sync();
+    const t = this.table, run = this.run;
+    if (run.phase !== 'play') this.turn = 'over';
+    else if (t.done()) this.turn = run.roundScore >= t.total ? 'over' : 'foe';
+    else this.turn = this.turn === 'me' && run.handsLeft > t.handsLeft ? 'foe' : 'me';
+    this.save();
+  }
+  think() { return foeThinks(this.run, this.table); }
   act(a) {
     const run = this.run;
     if (a.type === 'sell') { const name = JOKER_MAP[a.joker.id].name; run.sellJoker(a.joker.uid); return { ...a, name }; }
     run.selectedUids = a.cards.map((c) => c.uid);
-    if (a.type === 'discard') { const r = run.discardSelected(); return { ...a, res: r, over: run.phase === 'gameover' }; }
+    if (a.type === 'discard') {
+      const r = run.discardSelected(), sand = this._grow('discard');
+      r.events = r.events.filter((e) => !/^(沙漏倒轉|沙子倒著流)/.test(e.text || ''));
+      if (sand) r.events.push({ kind: 'info', uid: null, text: sand });
+      this.sync();
+      return { ...a, res: r, over: run.phase === 'gameover' };
+    }
     if (!run.canPlay()) run.selectedUids = [run.forcedUid || run.hand[0]?.uid].filter(Boolean);
-    const cards = run.getSelectedCards();
-    const plan = run.playSelected();
-    if (plan) this.stats.best = Math.max(this.stats.best, plan.handTotal);
+    const cards = run.getSelectedCards(), plan = run.playSelected();
+    if (plan) this.stats.foeBest = Math.max(this.stats.foeBest, plan.handTotal);
     return { type: 'play', cards, plan };
   }
-  // After a played hand has been shown. 'continue' | 'win' | 'gameover'
-  finishHand() {
-    const r = this.run.finishPlayStep();
-    this.trickReady = true;
-    return r;
+  // Two leaders work on what you have already scored: the Hourglass with every move he makes, the living Wall with every hand.
+  _grow(how) {
+    const run = this.run, t = this.table, id = run.bossId(), was = this.sand || 1;
+    let k = 1, name = '';
+    if (id === 'hourglass') {
+      const step = run.bp('hgStep', 0.1) * (how === 'play' ? 1 : -1);
+      this.sand = Math.max(run.bp('hgFloor', 0.8), +(was + step).toFixed(3));
+      k = this.sand / was; name = '沙漏';
+    } else if (id === 'wall' && how === 'play' && run.bp('wallGrow', 0)) { k = 1 + run.bp('wallGrow', 0); name = '活牆'; }
+    if (Math.abs(k - 1) < 1e-6 || !t.total) return null;
+    t.total = Math.round(t.total * k);
+    return `${name}：莊家的分數 ${k > 1 ? '+' : '−'}${Math.round(Math.abs(k - 1) * 100)}%`; // no 你 here: the page takes that for the challenger
   }
-  canTrick(id) { return this.phase === 'fight' && this.run.phase === 'play' && this.trickReady && this.tricks.includes(id); }
+  // After his hand has been shown: what leaks to your side, then whose move it is.
+  finishHand(plan) {
+    const run = this.run, t = this.table, d = run.env.duel, f = run.env.fight, got = [];
+    const take = (label, n) => { n = Math.round(n); if (n > 0) { t.total += n; got.push({ label, n }); } };
+    if (plan) {
+      take('稅務窗口', plan.tax || 0);
+      if (t.rule().tax) take('稅吏', plan.handTotal * t.rule().tax);
+      if (f?.siphon) { f.siphon = false; take('分流', plan.handTotal * 0.4); }
+      t.foeType = plan.evalResult.id; this.foeLast = plan.handTotal;
+    }
+    d.done = t.done();
+    if (d.done) run.targetScore = Math.max(1, t.total);
+    const r = run.finishPlayStep(), sand = run.phase === 'play' ? this._grow('play') : null;
+    this.trickReady = true;
+    this._next();
+    return { ...r, notes: sand ? [...(r.notes || []), sand] : r.notes, got };
+  }
+  canTrick(id) {
+    if (this.phase !== 'duel' || this.turn === 'over' || this.run.phase !== 'play' || !this.trickReady || !this.tricks.includes(id)) return false;
+    const t = this.table;
+    if (id === 'raise') return !t.done();
+    if (id === 'swap') return !t.done() && this.run.hand.some((c) => !isStone(c) && !this.run.isStuck(c.uid));
+    if (id === 'erase') return this.foeLast > 0;
+    return true;
+  }
   useTrick(id) {
     if (!this.canTrick(id)) return null;
-    const run = this.run, f = run.env.fight, d = TRICK_MAP[id];
+    const run = this.run, t = this.table, f = run.env.fight, d = TRICK_MAP[id];
     let msg = d.now;
-    if (id === 'raise') run.targetScore = Math.round(run.targetScore * 1.3);
+    const free = run.hand.filter((c) => !run.isStuck(c.uid));
+    if (id === 'raise') t.boosts.push({ label: '加碼', k: 1.6 });
     else if (id === 'snatch') {
-      const take = run.hand.filter((c) => !run.isStuck(c.uid)).sort((a, b) => (isStone(b) ? 0 : b.rank) - (isStone(a) ? 0 : a.rank)).slice(0, 3);
+      const take = free.sort((a, b) => (isStone(b) ? 0 : b.rank) - (isStone(a) ? 0 : a.rank)).slice(0, 3);
       run.hand = run.hand.filter((c) => !take.includes(c));
       run.discardPile.push(...take);
       run.sortHand(); run._refreshBossMarks(); run._ensureForced();
       msg = `抽走 ${take.map(cardName).join('、')}`;
     } else if (id === 'freeze') { const j = bestJoker(run); if (j) { f.chill.push(j.uid); msg = `【${JOKER_MAP[j.id].name}】凍住了`; } else msg = '他沒有小丑牌可以凍。'; }
-    else if (id === 'spill') run.discardsLeft = Math.max(0, run.discardsLeft - 3);
+    else if (id === 'spill') { const wet = shuffle(run.hand.filter((c) => !isStone(c) && !run.isCardDebuffed(c))).slice(0, 5); f.wet.push(...wet.map((c) => c.uid)); msg = wet.length ? `弄濕了 ${wet.map(cardName).join('、')}` : '湯灑了一桌，沒有牌遭殃。'; }
     else if (id === 'dull') f.dull = true;
     else if (id === 'ink') {
       const n = {}; for (const c of run.hand) if (!isStone(c)) n[c.suit] = (n[c.suit] || 0) + 1;
       const s = Object.keys(n).filter((x) => !f.suits.includes(x)).sort((a, b) => n[b] - n[a])[0];
       if (s) { f.suits.push(s); msg = `${SUIT_INFO[s].name} ${SUIT_INFO[s].symbol} 這一場不算分`; }
     } else if (id === 'rush') run.handsLeft = Math.max(1, run.handsLeft - 1);
-    else if (id === 'pinch') { const n = Math.min(10, run.money); run.money -= n; this.chips += 2; msg = n ? `摸走 $${n}，換到 2 枚黑籌碼` : '他身上沒錢，你自己掏了 2 枚黑籌碼出來。'; }
-    else if (id === 'water_deck') {
-      const got = Array.from({ length: 8 }, () => run._addCardToDeck(2 + Math.floor(Math.random() * 3), pick(SUITS)));
-      for (const c of got.slice(0, 4)) { run.drawPile = run.drawPile.filter((x) => x !== c); run.drawPile.push(c); }
-    } else if (id === 'mark') { run.discardsLeft = 0; run.targetScore = Math.round(run.targetScore * 1.05); }
+    else if (id === 'pinch') { const n = Math.min(10, run.money); run.money -= n; this.chips += 3; t.purse = this.chips; msg = `${n ? `摸走 $${n}` : '他身上沒錢，只摸到收據'}，換到 3 枚黑籌碼`; }
+    else if (id === 'copies') {
+      const top = free.filter((c) => !isStone(c)).sort((a, b) => b.rank - a.rank).slice(0, 4), was = top.map(cardName);
+      for (const c of top) c.rank = 2 + Math.floor(Math.random() * 3);
+      run.sortHand(); run._refreshBossMarks();
+      msg = was.length ? `${was.join('、')} 變成 ${top.map(cardName).join('、')}` : '他手上沒有牌可以影印。';
+    } else if (id === 'mark') run.discardsLeft = 0;
+    else if (id === 'swap') {
+      const his = free.filter((c) => !isStone(c)).sort((a, b) => b.rank - a.rank)[0], mine = [...t.hand].sort((a, b) => a.rank - b.rank)[0];
+      run._destroyCards([his]);
+      run.hand = run.hand.filter((c) => c !== his);
+      const put = run._addCardToDeck(mine.rank, mine.suit);
+      run.drawPile = run.drawPile.filter((x) => x !== put);
+      run.hand.push(put); run.sortHand(); run._refreshBossMarks(); run._ensureForced();
+      t.hand = t.hand.filter((c) => c !== mine);
+      t.hand.push({ uid: `sw${this.nextUid++}`, suit: his.suit, rank: his.rank, enh: null, ed: null, seal: null });
+      if (t.bell === mine.uid) t.bell = t.hand[t.hand.length - 1].uid;
+      t.arrange();
+      msg = `用 ${cardName(mine)} 換到他的 ${cardName(his)}`;
+    } else if (id === 'dark') { for (const c of run.hand) if (!run.faceDownUids.includes(c.uid)) run.faceDownUids.push(c.uid); }
+    else if (id === 'erase') { const n = Math.min(run.roundScore, Math.round(this.foeLast / 2)); run.roundScore -= n; this.foeLast -= n; msg = `他的上一手少了 ${n.toLocaleString()} 分`; }
+    else if (id === 'siphon') f.siphon = true;
     this.trickReady = false;
-    this.stats.tricks++;
+    this.stats.tricks++; t.tricks++;
     this.lastTrick = id;
     f.tricks.push(id);
-    const back = this.master === 'looking_glass' && !this.mirrorUsed;
+    const back = this.aura('looking_glass') && !this.mirrorUsed;
     if (back) this.mirrorUsed = true;
     else this.tricks.splice(this.tricks.indexOf(id), 1);
+    this.sync();
+    this.save();
     return { id, msg, back };
   }
-  // The fight is over: count the damage, send them shopping, move on.
+  // The cards are down: somebody leaves the table.
   settle() {
-    if (this.phase !== 'fight') return null;
-    const run = this.run, won = run.phase === 'cashout';
-    const b = run.currentBlind, slot = this.slot;
-    const out = { slot, won, name: b.name, score: run.roundScore, target: run.targetScore, hands: run.roundHands, handsLeft: run.handsLeft, nerve: 0, chips: 0, rows: [], notes: [], broke: !!run.bossBroken };
-    const card = this.plan.slots[slot];
-    if (won) {
-      out.rows = run.cashout.rows; out.pay = run.cashout.total; out.notes = run.cashout.notes;
-      if (run.handsLeft === 0) { out.chips = 1 + this.has('crowd'); this.stats.lastHands++; }
-      run.claimCashout();
+    if (this.phase !== 'duel' || this.turn !== 'over') return null;
+    const run = this.run, t = this.table, me = this.lead();
+    const lost = run.phase === 'cashout' || (run.phase === 'play' && run.roundScore >= t.total);
+    if (lost && run.phase === 'play') run._winBlind();
+    if (this.standing().length === 1 && !lost) this.stats.solo = (this.stats.solo || 0) + 1;
+    const out = { won: !lost, leader: { ...me }, name: leadBoss(me).name, me: t.total, foe: run.roundScore, types: t.log.map((x) => x.type), tossed: t.shed, behind: !!this.behind, foeHands: run.roundHands, chips: 0, rows: [], broke: !!run.bossBroken,
+      hot: this.hot, venue: this.plan.venue?.id || null, trap: this.trapResult, who: this.challenger };
+    const pay = (label, n) => { if (n) { out.rows.push({ label, n }); out.chips += n; } };
+    for (const l of this.leaders) l.tired = l === me ? l.tired + 1 : 0;
+    run.env.fight = null; run.env.duel = null;
+    if (!lost) {
+      this.sent++; this.streak++; me.wins++;
+      this.stats.sent.push(this.challenger);
+      out.rout = t.total >= ROUT * Math.max(1, run.roundScore);
+      if (out.rout) { pay('大勝', ROUT_PAY + 2 * this.has('crowd')); this.stats.routs++; }
+      const v = this.plan.venue && VENUE_MAP[this.plan.venue.id];
+      if (v?.bounty) pay(v.name, v.bounty);
+      this._record(out, me);
+      this.phase = 'settled'; this.next = this.sent % RULE_EVERY === 0 ? 'rule' : 'call';
     } else {
-      out.nerve = Math.min(this.nerve, SLOT_NERVE[slot]);
-      this.nerve -= out.nerve;
-      out.chips = 1;
-      this.stats.falls++;
-      if (card?.type === 'staff') this.stats.staff[card.id] = (this.stats.staff[card.id] || 0) + 1;
-      out.grit = run.fallAndRise(!this.has('cruel'));
+      this.streak = 0; me.down = true;
+      this.stats.fell.push({ id: me.id, by: this.challenger, wave: this.wave });
+      out.gap = run.roundScore / Math.max(1, t.total);
+      if (!this.standing().length) { this.finish(); out.end = true; this.report = out; return out; }
+      pay('其他首領湊的', FALL_PAY);
+      const c = this.draw(this.cards.filter((x) => x.type === 'venue').length <= this.cards.filter((x) => x.type === 'trap').length ? 'venue' : 'trap');
+      if (c) out.card = (c.type === 'venue' ? VENUE_MAP : TRAP_MAP)[c.id].name;
+      run.claimCashout();
+      out.shop = shop(run);
+      run.leaveShop();
+      run._rollAnteBlinds();
+      this.climbed++;                // one fight and one shop further than when he arrived
+      this.phase = 'settled'; this.next = 'stay';
     }
     this.chips += out.chips;
-    this.fightLog[slot] = { won, nerve: out.nerve };
-    if (this.nerve <= 0) { this.finish(true); out.end = 'won'; this.report = out; return out; }
-    if (won && slot === 2 && this.floor === FLOORS) { this.finish(false); out.end = 'lost'; this.report = out; return out; }
-    out.before = run.jokers.map((j) => j.id);
-    out.shop = shop(run);
-    run.leaveShop();
     this.report = out;
-    this.phase = 'settled';
-    // Knocked down at the very top: they get up and sit down again
-    if (!won && slot === 2 && this.floor === FLOORS) { out.rematch = true; this.next = 'again'; }
-    else this.next = slot < 2 ? 'fight' : 'floor';
     this.save();
     return out;
   }
+  _record(out, me) {
+    const m = loadMeta(), was = LEADERS.filter((id) => leaderOpen(id, m)), learnt = formOpen(me.id, 'b', m);
+    m.total++; m.sent[this.challenger] = (m.sent[this.challenger] || 0) + 1;
+    m.leads[me.id] = (m.leads[me.id] || 0) + 1;
+    m.best = Math.max(m.best, this.sent);
+    if (this.sent === FULL_ROUND) { m.wins++; out.round = true; }
+    saveMeta(m);
+    out.report = LEADERS.filter((id) => leaderOpen(id, m) && !was.includes(id));
+    out.learnt = !learnt && formOpen(me.id, 'b', m) && formsOf(me.id).length > 1;
+  }
   advance() {
     if (this.phase !== 'settled') return;
-    if (this.next === 'fight') { this.slot++; this.phase = 'ready'; }
-    else if (this.next === 'again') { this.phase = 'ready'; }
-    else { this.offer = this._offerRules(); this.phase = 'rule'; }
-    this.next = null;
+    const next = this.next; this.next = null;
+    if (next === 'stay') { this.sit(); return; }
+    if (next === 'rule') { this.offer = this._offerRules(); this.phase = 'rule'; } else this.phase = 'call';
     this.save();
   }
   _offerRules() {
-    const pool = HOUSE_RULES.filter((r) => this.has(r.id) < r.max);
-    return shuffle(pool).slice(0, 3).map((r) => r.id);
+    const staff = this.standing().filter((l) => FACTION_OF[l.id]), f = staff.map((l) => FACTION_OF[l.id]);
+    const fits = { staff: staff.length > 0, pact: new Set(f).size < f.length, fallen: this.leaders.some((l) => l.down) };
+    const pool = shuffle(HOUSE_RULES.filter((r) => this.has(r.id) < r.max && (!r.need || fits[r.need])).map((r) => r.id));
+    const got = pool.slice(0, 3);
+    // someone on the floor: the infirmary is on the list at least every other time
+    if (pool.includes('medic') && !got.includes('medic') && Math.random() < 0.5) got[2] = 'medic';
+    return got;
   }
-  takeRule(id) {
+  takeRule(id, who = null) {
     if (this.phase !== 'rule' || !this.offer.includes(id)) return false;
     this.rules.push(id);
     if (id === 'scout') this.gainTricks(2);
+    if (id === 'medic') { const l = this.leaders[who] && this.leaders[who].down ? this.leaders[who] : this.leaders.find((x) => x.down); if (l) { l.down = false; l.tired = 0; } }
     this.offer = null;
-    this.nextFloor();
+    this.phase = 'call';
+    this.save();
     return true;
   }
-  finish(won) {
-    this.phase = won ? 'won' : 'lost';
-    this.endFloor = this.floor;
-    this.rank = won ? rankFor(this.floor) : null;
+  finish() {
+    this.phase = 'over';
+    this.rank = rankFor(this.sent);
     const m = loadMeta();
-    m.games++;
-    if (won) {
-      const before = { c: CHALLENGERS.filter((c) => challengerOpen(c.id, m)).map((c) => c.id), k: MASTERS.filter((x) => masterOpen(x.id, m)).map((x) => x.id) };
-      m.wins++;
-      const old = m.beaten[this.challenger];
-      const better = !old || 'SABC'.indexOf(this.rank) < 'SABC'.indexOf(old.rank) || (this.rank === old.rank && this.floor < old.floor);
-      if (better) m.beaten[this.challenger] = { rank: this.rank, floor: this.floor, master: this.master };
-      this.unlocked = { challengers: CHALLENGERS.filter((c) => challengerOpen(c.id, m) && !before.c.includes(c.id)).map((c) => c.id), masters: MASTERS.filter((x) => masterOpen(x.id, m) && !before.k.includes(x.id)).map((x) => x.id) };
-    }
+    this.record = this.sent > (m.bestDone || 0);
+    m.bestDone = Math.max(m.bestDone || 0, this.sent);
+    m.games++; m.best = Math.max(m.best, this.sent);
     saveMeta(m);
-    ReverseGame.clear();
+    House.clear();
   }
 
   // ----- Reading the challenger -----
@@ -679,39 +815,37 @@ export class ReverseGame {
       topShare: total ? played[0][1] / total : 0, total,
     };
   }
-  // Why this card would be wasted on this challenger right now (null = it would not)
+  // Why this card (or this leader's ability) would be wasted on this challenger right now (null = it would not)
   dud(card) {
     const i = this.intel(), run = this.run, none = '他現在一張小丑牌都沒有';
-    if (card.type === 'staff') {
+    if (card.type === 'lead') {
       const suit = { club: 'C', goad: 'S', head: 'H', window: 'D' }[card.id];
       if (suit && card.form !== 'c' && i.suits[suit] === 0) return `他的牌組裡沒有${SUIT_INFO[suit].name}`;
       if (card.id === 'plant' && card.form !== 'c' && i.faces === 0) return '他的牌組裡沒有人頭牌';
       if (card.id === 'mask' && card.form !== 'b' && i.faces === 0) return '他的牌組裡沒有人頭牌';
       if (card.id === 'magnet' && (card.form === 'b' ? !run.deck.some((c) => c.ed || c.seal) : i.enh === 0)) return '他的牌組裡沒有這種牌';
-      if (card.id === 'frost' && !run.jokers.length) return none;
+      if (['frost', 'heart', 'acorn', 'leaf'].includes(card.id) && !run.jokers.length) return none;
       return null;
     }
     if (card.type === 'venue') return card.id === 'locker' && !run.jokers.length ? none : null;
     if (['saw_box', 'auction', 'ghost'].includes(card.id) && !run.jokers.length) return none;
     if (card.id === 'barber' && !run.jokers.some((j) => (j.state?.mult || 0) > 1 || (j.state?.xmult || 1) > 1 || (j.state?.chips || 0) > 1)) return '他還沒有養大的小丑牌';
     if (card.id === 'fortune' && run.handLevels[run.mostPlayedHandId()] <= 1) return '他最常打的牌型還是 Lv.1';
-    if (['slot', 'collector'].includes(card.id) && i.money < 5) return `他身上只有 $${i.money}`;
+    if (card.id === 'collector' && i.money < 5) return `他身上只有 $${i.money}`;
     return null;
   }
-  // Why this card bites this challenger right now (null = nothing special)
+  // Why it bites this challenger right now (null = nothing special)
   counter(card) {
     const i = this.intel(), run = this.run;
-    if (card.type === 'staff') {
+    if (card.type === 'lead') {
       const suitOf = { club: 'C', goad: 'S', head: 'H', window: 'D' }[card.id];
       if (suitOf && i.suits[suitOf] / i.size >= 0.32) return `他有 ${i.suits[suitOf]} 張${SUIT_INFO[suitOf].name}`;
-      if (suitOf && i.suits[suitOf] === 0) return null;
+      if (suitOf) return null;
       const top = i.hands[0];
       if (i.total >= 5 && i.topShare >= 0.45 && ['eye', 'arm'].includes(card.id)) return `他 ${Math.round(i.topShare * 100)}% 都打${top.name}`;
       if (i.total >= 5 && i.topShare < 0.4 && card.id === 'mouth') return '他的牌型很雜';
       if (card.id === 'magnet' && i.enh >= 6) return `他有 ${i.enh} 張增強牌`;
-      if (card.id === 'frost' && run.jokers.length && run.jokers.length <= 3) return `他只靠 ${run.jokers.length} 張小丑`;
-      if (card.id === 'taxman' && i.money >= 20) return `他身上有 $${i.money}`;
-      if (card.id === 'ox' && i.money >= 15 && run.jokers.some((j) => ['bootstraps', 'bull', 'alchemist', 'piggy'].includes(j.id))) return '他靠存款算分';
+      if (['frost', 'heart'].includes(card.id) && run.jokers.length && run.jokers.length <= 3) return `他只靠 ${run.jokers.length} 張小丑`;
       if (card.id === 'tooth' && i.money <= 4) return '他付不出錢';
       if (card.id === 'plant' && i.faces / i.size >= 0.26) return `他有 ${i.faces} 張人頭牌`;
       if (['water', 'manacle'].includes(card.id) && ['straight', 'flush'].includes(top?.id)) return `他靠${top.name}，最怕手牌少`;
@@ -719,78 +853,89 @@ export class ReverseGame {
       return null;
     }
     if (card.type === 'trap') {
-      const p = this.baitOdds(card.id);
-      const d = TRAP_MAP[card.id];
+      const p = this.baitOdds(card.id), d = TRAP_MAP[card.id];
       if (card.id === 'dye_vat' && this.challenger === 'checkered') return '他全靠兩種花色';
       if (card.id === 'medusa' && i.faces === 0) return null;
       if (card.id === 'medusa' && i.faces / i.size >= 0.26) return `他有 ${i.faces} 張人頭牌`;
+      if (card.id === 'collector' && i.money >= 20) return `他身上有 $${i.money}`;
       if (card.id === 'barber' && run.jokers.some((j) => (j.state?.mult || 0) >= 8 || (j.state?.xmult || 1) >= 1.8 || (j.state?.chips || 0) >= 60)) return '他有養大的小丑牌';
-      return !d.forced && p >= 0.7 ? '他很容易上鉤' : null;
+      return !d.forced && p >= 0.7 && !this.dud(card) ? '他很容易上鉤' : null;
     }
     const v = VENUE_MAP[card.id];
     if (v.fx.repeatMul && i.total >= 5 && i.topShare >= 0.5) return `他 ${Math.round(i.topShare * 100)}% 都打${i.hands[0].name}`;
     if (v.fx.lockLeft && run.jokers.length && run.jokers.length <= 3) return `他只靠 ${run.jokers.length} 張小丑`;
     if (v.fx.storm && Object.values(i.suits).filter((n) => n > 0).length === 2) return '他只有兩種花色';
     if (v.fx.toll && i.money <= 4) return '他付不出錢';
-    if (v.fx.noInterest && i.money >= 25) return `他身上有 $${i.money}`;
     return null;
   }
 
-  // ----- The crystal ball: play the coming floor out many times on copies -----
-  _sample() {
-    const run = cloneRun(this.run);
-    const from = this.phase === 'plan' ? 0 : this.slot;
-    if (this.phase === 'plan') {
-      this._build(run);
-      if (this.plan.trap) {
-        const d = TRAP_MAP[this.plan.trap.id];
-        if (Math.random() < this.baitOdds(d.id)) run.spring(d.ops); else run.money += SEEN_THROUGH_PAY;
+  // ----- The crystal ball: play the coming fight out many times on copies, no tricks -----
+  copy() { // everything a duel can change, twice; nothing of it is saved
+    return Object.assign(Object.create(House.prototype), this, {
+      run: cloneRun(this.run), table: null, tricks: [], leaders: this.leaders.map((l) => ({ ...l })), mods: { mine: 0, last: 1 }, stats: { ...this.stats }, save() {},
+    });
+  }
+  sample(n = 8) {
+    const h = this.copy();
+    h.open(); h.trapDone(); h.startDuel();
+    return h.playOn(n);
+  }
+  // Both sides play the rest of this duel by themselves.
+  playOn(n = 8) {
+    let guard = 300;
+    while (this.turn !== 'over' && guard-- > 0) {
+      if (this.turn === 'me') {
+        const a = advise(this.table, n), u = a.cards.map((c) => c.uid);
+        if (a.type === 'discard') this.toss(u); else if (!this.play(u)) break;
+      } else {
+        const r = this.act(this.think());
+        if (r.type === 'play' && r.plan) this.finishHand(r.plan); else if (this.run.phase !== 'play') this._next();
       }
     }
-    const res = [null, null, null];
-    for (let s = from; s < 3; s++) {
-      run.blindIdx = s; run.phase = 'blinds';
-      arrange(run);
-      run.selectBlind();
-      useTarots(run);
-      const ok = playOut(run);
-      res[s] = ok;
-      if (s === 2) break;
-      if (ok) run.claimCashout(); else run.fallAndRise(!this.has('cruel'));
-      shop(run);
-      run.leaveShop();
-    }
-    return res;
+    const run = this.run;
+    return { won: !(run.phase === 'cashout' || run.roundScore >= this.table.total), me: this.table.total, foe: run.roundScore };
   }
   async foresee(n = 24, tick = null, wait = null) {
-    const sum = [0, 0, 0], cnt = [0, 0, 0];
+    let won = 0, me = [], foe = [];
     for (let i = 0; i < n; i++) {
-      const r = this._sample();
-      r.forEach((ok, s) => { if (ok !== null) { cnt[s]++; if (ok) sum[s]++; } });
+      const r = this.sample();
+      if (r.won) won++;
+      me.push(r.me); foe.push(r.foe);
       if (tick) tick((i + 1) / n);
       if (wait) await wait();
     }
-    const pass = sum.map((x, s) => (cnt[s] ? x / cnt[s] : null));
-    return { pass, n, nerve: pass.reduce((t, p, s) => t + (p === null ? 0 : (1 - p) * SLOT_NERVE[s]), 0) };
+    const mid = (a) => a.sort((x, y) => x - y)[Math.floor(a.length / 2)];
+    return { win: won / n, n, me: mid(me), foe: mid(foe) };
   }
 }
 
-// What this challenger usually scores in one whole fight right now: the median of a few played out on copies.
-export function weigh(run, n = 15) {
+// He does not know how far you will get. Until your last hand is down he reckons with a good deal more than it looks like.
+function foeThinks(run, t) {
+  const real = run.targetScore;
+  if (!t.done()) run.targetScore = Math.round(Math.max(real * 1.25, run.roundScore * 1.8));
+  const a = decide(run);
+  run.targetScore = real;
+  return a;
+}
+
+// What this challenger usually scores in one whole plain fight right now: the median of a few played out on copies.
+export function weigh(run, n = 15) { const g = weighing(run, n); for (;;) { const r = g.next(); if (r.done) return r.value; } }
+export function* weighing(run, n = 15) {
   const got = [];
   for (let i = 0; i < n; i++) {
     const c = cloneRun(run);
-    c.env.fx = {}; c.env.firstHands = 0;
+    c.env.fight = null; c.env.duel = null;
     c.blindIdx = 0; c.phase = 'blinds';
     arrange(c); c.selectBlind(); useTarots(c);
     c.targetScore = 1e15;
     playOut(c);
     got.push(c.roundScore);
+    yield;
   }
   return Math.max(60, got.sort((a, b) => a - b)[Math.floor(n / 2)]);
 }
 
-// Play the current fight to its end with no tricks. True if they get past.
+// Play the current fight to its end. True if they get past.
 export function playOut(run) {
   let guard = 60;
   while (run.phase === 'play' && guard-- > 0) {
@@ -804,4 +949,4 @@ export function playOut(run) {
   }
   return run.phase === 'cashout';
 }
-export { jokerWorth, bestJoker, cloneRun, strip };
+export { jokerWorth, bestJoker, cloneRun, strip, cardName, nice };
