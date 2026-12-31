@@ -3,10 +3,10 @@
 // SV-001 Metal Slug Tank (Board/Drive/Cannon/Self-Destruct Slug Attack), P.O.W.s & 3 Multi-Part Bosses!
 
 import {
-  HERO_ROSTER, WEAPON_META, preloadMissionAssets,
+  HERO_ROSTER, WEAPON_META, preloadMissionAssets, drawProjectileSprite,
   drawMissionBackground, drawBossArena, drawCampfire, drawBridgeScorch, drawSecretGlint, drawCollapsedChute, drawChicken, drawRouteFork, drawGroundTrack, drawMotionTrail, drawPursuer, drawPlatform, drawHero, drawMetalSlug, drawPOW, drawHyakutaro, drawRumi, drawEnemy, drawCorpse, drawDebris, drawProp, drawPickup, drawBoss, drawExplosionSprite,
-} from './sprites.js?v=food9';
-import { WORLD_W, WORLD_H, GROUND_Y, MISSIONS, POW_CALLSIGNS } from './levels.js?v=food9';
+} from './sprites.js?v=art10';
+import { WORLD_W, WORLD_H, GROUND_Y, MISSIONS, POW_CALLSIGNS } from './levels.js?v=art10';
 
 const GRAVITY = 720;
 
@@ -3979,21 +3979,23 @@ export class MetalSlugGame {
         ctx.fillStyle = '#ffffff';
         ctx.beginPath(); ctx.arc(2, 0, 4.5, 0, Math.PI * 2); ctx.fill();
       } else if (b.kind === 'I') {
-        ctx.fillStyle = '#ff7818'; ctx.fillRect(-10, -2, 4, 4);
-        ctx.fillStyle = '#141c12'; ctx.fillRect(-6, -3.5, 13, 7);
-        ctx.fillStyle = '#9ce64e'; ctx.fillRect(-5, -2.5, 9, 5);
-        ctx.fillStyle = '#ffe858'; ctx.fillRect(3, -2.5, 3, 5);
+        // Authentic 16-Bit NeoGeo [I] IRON LIZARD Wheeled Rocket-Car!!
+        ctx.fillStyle = '#ff7818'; ctx.beginPath(); ctx.ellipse(-11, 0, 5, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+        if (!drawProjectileSprite(ctx, 'proj_ironlizard', 14)) {
+          ctx.fillStyle = '#9ce64e'; ctx.fillRect(-5, -3, 12, 6);
+        }
       } else if (b.kind === 'G') {
-        ctx.fillStyle = '#ff6818'; ctx.fillRect(-13, -3, 6, 6);
-        ctx.fillStyle = '#1a1214'; ctx.fillRect(-7, -4.5, 15, 9);
-        ctx.fillStyle = '#ff4438'; ctx.fillRect(-6, -3.5, 12, 7);
-        ctx.fillStyle = '#ffe878'; ctx.fillRect(-2, -2, 7, 3);
+        // Authentic 16-Bit NeoGeo [G] SUPER GRENADE Heavy Warhead!
+        ctx.fillStyle = '#ff6818'; ctx.beginPath(); ctx.ellipse(-13, 0, 6, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+        if (!drawProjectileSprite(ctx, 'proj_rocket', 15)) {
+          ctx.fillStyle = '#ff4438'; ctx.fillRect(-6, -3.5, 12, 7);
+        }
       } else if (b.kind === 'C') {
-        // [C] ENEMY CHASER homing micro-missile (magenta-gold warhead + thruster!)
-        ctx.fillStyle = '#ff7818'; ctx.fillRect(-11, -2, 5, 4);
-        ctx.fillStyle = '#14161a'; ctx.fillRect(-6, -3.5, 13, 7);
-        ctx.fillStyle = '#f2eef8'; ctx.fillRect(-5, -2.5, 8, 5);
-        ctx.fillStyle = '#ff4cd0'; ctx.fillRect(2, -2.5, 4, 5);
+        // Authentic 16-Bit NeoGeo [C] ENEMY CHASER Homing Micro-Missile!
+        ctx.fillStyle = '#ff9838'; ctx.beginPath(); ctx.ellipse(-10, 0, 4.5, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+        if (!drawProjectileSprite(ctx, 'proj_chaser', 12)) {
+          ctx.fillStyle = '#ff4cd0'; ctx.fillRect(-5, -2.5, 11, 5);
+        }
       } else if (b.kind === 'L') {
         ctx.fillStyle = 'rgba(56, 232, 255, 0.35)'; ctx.fillRect(-20, -5, 40, 10);
         ctx.fillStyle = '#3ce6ff'; ctx.fillRect(-18, -3, 36, 6);
@@ -4002,13 +4004,12 @@ export class MetalSlugGame {
         const s = 12 + (0.55 - b.life) * 26;
         drawExplosionSprite(ctx, 0, 0, s, 0.92);
       } else if (b.kind === 'R') {
-        // Thruster flame cone + detailed finned rocket warhead
-        ctx.fillStyle = '#ff7818'; ctx.fillRect(-14, -2, 6, 4);
-        ctx.fillStyle = '#fff082'; ctx.fillRect(-11, -1, 4, 2);
-        ctx.fillStyle = '#14161a'; ctx.fillRect(-8, -4, 17, 8);
-        ctx.fillStyle = '#d4dce6'; ctx.fillRect(-7, -3, 12, 6);
-        ctx.fillStyle = '#e83024'; ctx.fillRect(4, -3, 4, 6);
-        ctx.fillStyle = '#ffffff'; ctx.fillRect(-5, -2, 8, 1);
+        // Authentic 16-Bit NeoGeo [R] ROCKET LAUNCHER Finned Warhead + Glowing Thruster!
+        ctx.fillStyle = '#ff7818'; ctx.beginPath(); ctx.ellipse(-12, 0, 5.5, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff498'; ctx.beginPath(); ctx.ellipse(-10, 0, 3, 1.5, 0, 0, Math.PI * 2); ctx.fill();
+        if (!drawProjectileSprite(ctx, 'proj_rocket', 13)) {
+          ctx.fillStyle = '#d4dce6'; ctx.fillRect(-7, -3, 12, 6);
+        }
       } else if (b.kind === 'H' || b.kind === 'vulcan') {
         // Iconic NeoGeo elongated tapered golden Heavy Machine Gun tracer!
         ctx.fillStyle = 'rgba(255, 112, 24, 0.85)'; ctx.fillRect(-10, -2.5, 17, 5);
@@ -4025,16 +4026,16 @@ export class MetalSlugGame {
     for (const g of this.grenades) {
       ctx.save();
       ctx.translate(Math.round(g.x), Math.round(g.y));
-      ctx.rotate(this.time * (g.kind === 'shell' ? 4 : 14));
+      ctx.rotate(this.time * (g.kind === 'shell' ? 4 : 13));
+      if (g.fat) ctx.scale(1.4, 1.4);
       if (g.kind === 'shell') {
-        ctx.fillStyle = '#141418'; ctx.fillRect(-6, -4, 12, 8);
-        ctx.fillStyle = '#ffe048'; ctx.fillRect(-5, -3, 10, 6);
-        ctx.fillStyle = '#fff8c8'; ctx.fillRect(-3, -2, 6, 2);
+        if (!drawProjectileSprite(ctx, 'proj_rocket', 12)) {
+          ctx.fillStyle = '#ffe048'; ctx.fillRect(-5, -3, 10, 6);
+        }
       } else {
-        ctx.fillStyle = '#141c12'; ctx.fillRect(-4, -5, 8, 9);
-        ctx.fillStyle = '#5c8a3c'; ctx.fillRect(-3, -3, 6, 6);
-        ctx.fillStyle = '#a4d86c'; ctx.fillRect(-2, -2, 2, 3);
-        ctx.fillStyle = '#ffe468'; ctx.fillRect(-1, -5, 2, 2); // pin lever
+        if (!drawProjectileSprite(ctx, 'proj_grenade', 13)) {
+          ctx.fillStyle = '#5c8a3c'; ctx.fillRect(-3, -3, 6, 6);
+        }
       }
       ctx.restore();
     }
@@ -4061,7 +4062,16 @@ export class MetalSlugGame {
         ctx.fillStyle = '#ffffff'; ctx.fillRect(rx - 1.5, ry - 1.5, 3, 3);
       } else if (eb.kind === 'flame') {
         drawExplosionSprite(ctx, rx, ry, 18, 0.94);
-      } else if (eb.kind === 'bomb' || eb.kind === 'shell' || eb.kind === 'roller' || eb.kind === 'rocket') {
+      } else if (eb.kind === 'rocket') {
+        ctx.save();
+        ctx.translate(rx, ry);
+        ctx.rotate(Math.atan2(eb.vy || 0, eb.vx || -1));
+        ctx.fillStyle = '#ff7818'; ctx.beginPath(); ctx.ellipse(-10, 0, 4.5, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+        if (!drawProjectileSprite(ctx, 'proj_rocket', 11)) {
+          ctx.fillStyle = '#ff5818'; ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      } else if (eb.kind === 'bomb' || eb.kind === 'shell' || eb.kind === 'roller') {
         ctx.fillStyle = '#141418';
         ctx.beginPath(); ctx.arc(rx, ry, 5.5, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = pulse ? '#ff5818' : '#ff9c24';
