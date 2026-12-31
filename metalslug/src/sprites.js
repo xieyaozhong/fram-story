@@ -177,6 +177,18 @@ const ASSET_PATHS = {
   prop_barrel: './assets/sprites/prop_barrel.png',
   prop_sandbag: './assets/sprites/prop_sandbag.png',
   prop_tower: './assets/sprites/prop_tower.png',
+  food_meat: './assets/sprites/food_meat.png?v=food9',
+  food_fish: './assets/sprites/food_fish.png?v=food9',
+  food_banana: './assets/sprites/food_banana.png?v=food9',
+  food_apple: './assets/sprites/food_apple.png?v=food9',
+  food_canned: './assets/sprites/food_canned.png?v=food9',
+  food_burger: './assets/sprites/food_burger.png?v=food9',
+  food_golden_egg: './assets/sprites/food_golden_egg.png?v=food9',
+  chicken_hen: './assets/sprites/chicken_hen.png?v=food9',
+  chicken_peck: './assets/sprites/chicken_peck.png?v=food9',
+  chicken_golden: './assets/sprites/chicken_golden.png?v=food9',
+  chicken_egg: './assets/sprites/chicken_egg.png?v=food9',
+  chicken_chick: './assets/sprites/chicken_chick.png?v=food9',
 };
 
 // ==================== 2-PART NEOGEO ARTICULATED WALK/RUN/CROUCH/JUMP RIGS ====================
@@ -270,7 +282,11 @@ function startIdleTrickle() {
 // Immediately stream ONLY the assets needed for a specific mission (zero startup hang!)
 export function preloadMissionAssets(mission) {
   if (!mission) return Promise.resolve();
-  const keys = new Set(['explosion', 'pow', 'pow_tied', 'pow_rumi', 'prop_crate', 'prop_barrel', 'prop_sandbag', 'prop_tower']);
+  const keys = new Set([
+    'explosion', 'pow', 'pow_tied', 'pow_rumi', 'prop_crate', 'prop_barrel', 'prop_sandbag', 'prop_tower',
+    'food_meat', 'food_fish', 'food_banana', 'food_apple', 'food_canned', 'food_burger', 'food_golden_egg',
+    'chicken_hen', 'chicken_peck', 'chicken_golden', 'chicken_egg', 'chicken_chick',
+  ]);
   if (mission.bgKey) keys.add(mission.bgKey);
   if (mission.platKey) keys.add(mission.platKey);
   if (mission.bossSprite) keys.add(mission.bossSprite);
@@ -309,6 +325,8 @@ export function preloadMetalSlugAssets(onReady) {
       'bg1', 'sv001', 'explosion', 'pow', 'pow_tied', 'plat_jungle',
       'prop_crate', 'prop_barrel', 'prop_sandbag', 'prop_tower',
       'enemy_rifle', 'enemy_shield', 'enemy_bazooka', 'dicokka', 'rshobu', 'boss1',
+      'food_meat', 'food_fish', 'food_banana', 'food_apple', 'food_canned', 'food_burger', 'food_golden_egg',
+      'chicken_hen', 'chicken_peck', 'chicken_golden', 'chicken_egg', 'chicken_chick',
     ];
     corePreloadPromise = Promise.all(bootKeys.map(loadSpriteKey)).then((res) => {
       startIdleTrickle();
@@ -2605,53 +2623,24 @@ export function drawPickup(ctx, it, time, groundY = 232) {
     px(ctx, -5, -15, 10, 5, '#96ffe2');
     px(ctx, -1, -13, 2, 8, '#ffffff');
     px(ctx, -4, -10, 8, 2, '#ffffff');
-  } else if (it.kind === 'meat') {
-    // ICONIC METAL SLUG ROAST HAM / TURKEY LEG ON BONE!
-    pxOut(ctx, -12, -16, 18, 13, '#be4a20', '#2c0e06');
-    px(ctx, -10, -15, 13, 5, '#f29656');
-    px(ctx, -8, -14, 6, 2, '#ffe4ba');
-    px(ctx, -4, -9, 7, 2, '#8a2c10');
-    pxOut(ctx, 5, -12, 8, 5, '#f8f4e8', '#3c3024');
-    pxOut(ctx, 11, -14, 3, 9, '#f8f4e8', '#3c3024');
-  } else if (it.kind === 'fish') {
-    // CLASSIC METAL SLUG WHOLE SALTED FISH!
-    pxOut(ctx, 7, -14, 6, 9, '#5e96b8', '#142430');  // forked tail fin
-    pxOut(ctx, -11, -15, 19, 10, '#78b4d8', '#142430');
-    px(ctx, -9, -14, 14, 3, '#cdeeff');              // shiny top scale sheen
-    px(ctx, -8, -8, 13, 2, '#e6f6ff');               // silver belly
-    px(ctx, -8, -12, 2, 2, '#101418');               // eye
-    px(ctx, -4, -13, 1.5, 6, '#345870');             // gill line
-  } else if (it.kind === 'banana') {
-    // CLASSIC METAL SLUG GOLDEN BANANA BUNCH!
-    pxOut(ctx, -3, -21, 5, 4, '#547828', '#1c280c'); // green stalk
-    for (const [bx, by, w] of [[-10, -17, 13], [-6, -14, 15], [-2, -11, 14]]) {
-      pxOut(ctx, bx, by, w, 5, '#ffe038', '#4a3008');
-      px(ctx, bx + 2, by + 1, w - 5, 2, '#fff8a4');
-      px(ctx, bx + w - 2, by + 2, 2, 2, '#5c3810');  // brown tip
+  } else if (it.kind === 'meat' || it.kind === 'fish' || it.kind === 'banana' || it.kind === 'apple' || it.kind === 'canned' || it.kind === 'burger') {
+    // AUTHENTIC 16-BIT NEOGEO METAL SLUG CLASSIC FOOD SPRITES!
+    const foodSpec = {
+      meat:   { key: 'food_meat',   h: 22 },
+      fish:   { key: 'food_fish',   h: 17 },
+      banana: { key: 'food_banana', h: 22 },
+      apple:  { key: 'food_apple',  h: 20 },
+      canned: { key: 'food_canned', h: 22 },
+      burger: { key: 'food_burger', h: 21 },
+    }[it.kind];
+    if (!drawSpriteCentered(ctx, foodSpec.key, foodSpec.h, false, 0, 1)) {
+      pxOut(ctx, -9, -18, 18, 16, '#d87432', '#281006');
     }
-  } else if (it.kind === 'apple') {
-    // CLASSIC GLOSSY RED APPLE!
-    px(ctx, -1, -21, 2, 4, '#5a3618');
-    pxOut(ctx, 1, -21, 5, 3, '#52c844', '#163810');  // crisp green leaf
-    pxOut(ctx, -7, -17, 14, 14, '#e02824', '#380a08');
-    px(ctx, -5, -15, 4, 5, '#ff8878');
-    px(ctx, -4, -14, 2, 2, '#ffffff');               // glossy shine dot
-  } else if (it.kind === 'canned') {
-    // AUTHENTIC METAL SLUG MILITARY C-RATION TIN CAN WITH CURLED LID!
-    pxOut(ctx, -8, -21, 16, 4, '#d2dce6', '#181e26'); // tin top rim
-    pxOut(ctx, 5, -24, 5, 4, '#b0bcc8', '#181e26');   // peeled-back curled lid!
-    pxOut(ctx, -8, -17, 16, 15, '#c82824', '#280a0a');
-    px(ctx, -7, -13, 14, 6, '#f6e8b8');               // cream ration band
-    px(ctx, -5, -11, 10, 2, '#c82824');
-    px(ctx, -7, -4, 14, 2, '#a8b6c4');                // bottom silver rim
-  } else if (it.kind === 'burger') {
-    // ICONIC DELUXE CHEESEBURGER!
-    pxOut(ctx, -9, -18, 18, 6, '#e09638', '#3c1e08'); // domed top bun
-    px(ctx, -6, -17, 2, 1, '#fff6cc'); px(ctx, 0, -17, 2, 1, '#fff6cc'); px(ctx, 5, -16, 2, 1, '#fff6cc'); // sesame seeds
-    px(ctx, -10, -12, 20, 2.5, '#52c844');            // lettuce
-    px(ctx, -9, -10, 18, 2.5, '#ffe038');             // melted cheddar
-    pxOut(ctx, -9, -8, 18, 4, '#6e2e16', '#240e06');  // beef patty
-    pxOut(ctx, -9, -4, 18, 3.5, '#d48830', '#3c1e08');// bottom bun
+    if (Math.floor(time * 8 + it.x) % 5 === 0) {
+      ctx.fillStyle = 'rgba(255, 255, 232, 0.85)';
+      ctx.fillRect(4, -foodSpec.h + 2, 4, 1);
+      ctx.fillRect(5.5, -foodSpec.h + 0.5, 1, 4);
+    }
   } else if (it.kind === 'treasure' && it.item === 'piggy') {
     // CLASSIC METAL SLUG GOLDEN PIGGY BANK (+5,000 pts!)
     pxOut(ctx, -10, -16, 20, 14, '#ffd838', '#4c2c06');
@@ -2724,16 +2713,20 @@ export function drawPickup(ctx, it, time, groundY = 232) {
   } else if (it.kind === 'golden_egg') {
     // LEGENDARY VILLAGE CHICKEN GOLDEN EGG (+5,000 pts!)
     ctx.save();
-    ctx.globalAlpha = 0.3 + Math.sin(time * 12) * 0.12;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.28 + Math.sin(time * 12) * 0.12;
     ctx.fillStyle = '#ffe852';
-    ctx.beginPath(); ctx.arc(0, -9, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -10, 13, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
-    ctx.fillStyle = '#4c2c06';
-    ctx.beginPath(); ctx.ellipse(0, -9, 6.5, 8.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffd838';
-    ctx.beginPath(); ctx.ellipse(0, -9, 5.2, 7.2, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fffbe0';
-    ctx.beginPath(); ctx.ellipse(-1.8, -12, 1.8, 2.8, -0.3, 0, Math.PI * 2); ctx.fill();
+    if (!drawSpriteCentered(ctx, 'food_golden_egg', 21, false, 0, 1)) {
+      ctx.fillStyle = '#ffd838';
+      ctx.beginPath(); ctx.ellipse(0, -9, 5.2, 7.2, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    if (Math.floor(time * 10 + it.x) % 3 === 0) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-5, -16, 5, 1);
+      ctx.fillRect(-3, -18, 1, 5);
+    }
   } else if (it.kind === 'medal') {
     // CLASSIC METAL SLUG MILITARY HONOR MEDAL WITH RED RIBBON (+1,000 pts!)
     pxOut(ctx, -5, -23, 10, 8, '#d82828', '#380a0a');
@@ -2756,46 +2749,60 @@ export function drawPickup(ctx, it, time, groundY = 232) {
   ctx.restore();
 }
 
-// ==================== 6B. FAMOUS METAL SLUG CHICKEN LIFE-CYCLE EASTER EGG (EGG -> CHICK -> HEN -> GOLDEN EGG!) ====================
+// ==================== 6B. AUTHENTIC METAL SLUG VILLAGE CHICKEN LIFE-CYCLE (EGG -> CHICK -> HEN -> GOLDEN HEN -> GOLDEN EGG!) ====================
 export function drawChicken(ctx, ch, time) {
   ctx.save();
   ctx.translate(Math.round(ch.x), Math.round(ch.y));
-  ctx.fillStyle = 'rgba(0,0,0,0.3)';
-  ctx.beginPath(); ctx.ellipse(0, 0, ch.stage === 'egg' ? 5 : 8, 2, 0, 0, Math.PI * 2); ctx.fill();
+  const shW = ch.stage === 'egg' ? 5.5 : (ch.stage === 'chick' ? 7 : 10);
+  ctx.fillStyle = 'rgba(0,0,0,0.34)';
+  ctx.beginPath(); ctx.ellipse(0, 0, shW, 2.2, 0, 0, Math.PI * 2); ctx.fill();
 
   if (ch.stage === 'egg') {
-    const wiggle = Math.sin(time * 18 + ch.seed) * (ch.age > 3.5 ? 0.2 : 0.04);
+    // Authentic farm egg with gentle pre-hatch rocking wobble!
+    const wiggle = Math.sin(time * 18 + ch.seed) * (ch.age > 3.2 ? 0.22 : 0.04);
     ctx.rotate(wiggle);
-    ctx.fillStyle = '#382a1c';
-    ctx.beginPath(); ctx.ellipse(0, -6, 5, 6.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#f8f0dc';
-    ctx.beginPath(); ctx.ellipse(0, -6, 4, 5.4, 0, 0, Math.PI * 2); ctx.fill();
-    px(ctx, -2, -8, 1.5, 2, '#ffffff');
+    if (!drawSpriteCentered(ctx, 'chicken_egg', 15, false, 0, 1)) {
+      ctx.fillStyle = '#f8f0dc';
+      ctx.beginPath(); ctx.ellipse(0, -6, 4.5, 6, 0, 0, Math.PI * 2); ctx.fill();
+    }
   } else if (ch.stage === 'chick') {
+    // Adorable yellow baby chick hopping & chirping!
     if (ch.facing < 0) ctx.scale(-1, 1);
-    const hop = Math.abs(Math.sin(time * 14 + ch.seed)) * 3;
+    const hop = Math.abs(Math.sin(time * 13 + ch.seed)) * 2.8;
+    const tilt = Math.sin(time * 13 + ch.seed) * 0.06;
     ctx.translate(0, -hop);
-    px(ctx, -2, -2, 1.5, 3, '#e88a24'); px(ctx, 1, -2, 1.5, 3, '#e88a24');
-    pxOut(ctx, -4, -9, 8, 7, '#ffe448', '#4c3408');
-    px(ctx, 2, -7, 1.5, 1.5, '#181410'); // eye
-    px(ctx, 4, -6, 3, 2, '#ff7e18');     // tiny beak
+    ctx.rotate(tilt);
+    if (!drawSpriteCentered(ctx, 'chicken_chick', 17, false, 0, 1)) {
+      pxOut(ctx, -4, -9, 8, 7, '#ffe448', '#4c3408');
+    }
   } else {
-    // Full Adult Village Hen (or shimmering Golden Hen!)
+    // Full Adult Metal Slug White Village Hen (Walk + Pecking Ground!) OR Shimmering Golden Hen!
     if (ch.facing < 0) ctx.scale(-1, 1);
-    const peck = (Math.sin(time * 3.2 + ch.seed) > 0.72) ? 0.35 : 0;
-    const walkBob = Math.abs(ch.vx) > 2 ? Math.abs(Math.sin(time * 14 + ch.seed)) * 2 : 0;
+    const isGolden = ch.stage === 'golden_hen';
+    const pecking = !isGolden && Math.sin(time * 2.8 + ch.seed) > 0.62;
+    const walkBob = (!pecking && Math.abs(ch.vx) > 2) ? Math.abs(Math.sin(time * 13 + ch.seed)) * 2.0 : 0;
+    const peckNod = pecking ? Math.sin(time * 18 + ch.seed) * 0.07 : 0;
+    const walkTilt = (!pecking && Math.abs(ch.vx) > 2) ? Math.sin(time * 13 + ch.seed) * 0.045 : 0;
+    if (isGolden) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.22 + Math.sin(time * 10 + ch.seed) * 0.08;
+      ctx.fillStyle = '#ffe458';
+      ctx.beginPath(); ctx.arc(0, -12, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
     ctx.translate(0, -walkBob);
-    ctx.rotate(peck);
-    const body = ch.stage === 'golden_hen' ? '#ffe048' : '#f8f6ee';
-    const wing = ch.stage === 'golden_hen' ? '#f0a818' : '#dcd8cc';
-    px(ctx, -2, -3, 1.5, 4, '#e88a24'); px(ctx, 2, -3, 1.5, 4, '#e88a24');
-    pxOut(ctx, -7, -12, 13, 9, body, '#28221c');
-    px(ctx, -5, -10, 7, 5, wing);         // wing
-    pxOut(ctx, 3, -17, 6, 7, body, '#28221c'); // head
-    px(ctx, 4, -20, 4, 3, '#e02820');     // red comb!
-    px(ctx, 7, -15, 1.5, 1.5, '#141210'); // eye
-    px(ctx, 9, -14, 3, 2, '#ff8e18');     // beak
-    px(ctx, -9, -14, 3, 4, body);         // tail feathers
+    ctx.rotate(pecking ? peckNod : walkTilt);
+    const spKey = isGolden ? 'chicken_golden' : (pecking ? 'chicken_peck' : 'chicken_hen');
+    const targetH = pecking ? 23 : 24;
+    if (!drawSpriteCentered(ctx, spKey, targetH, false, 0, 1)) {
+      pxOut(ctx, -7, -12, 13, 9, isGolden ? '#ffe048' : '#f8f6ee', '#28221c');
+    }
+    if (isGolden && Math.floor(time * 9 + ch.seed) % 3 === 0) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(4, -22, 5, 1);
+      ctx.fillRect(6, -24, 1, 5);
+    }
   }
   ctx.restore();
 }

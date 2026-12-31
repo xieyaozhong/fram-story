@@ -5,8 +5,8 @@
 import {
   HERO_ROSTER, WEAPON_META, preloadMissionAssets,
   drawMissionBackground, drawBossArena, drawCampfire, drawBridgeScorch, drawSecretGlint, drawCollapsedChute, drawChicken, drawRouteFork, drawGroundTrack, drawMotionTrail, drawPursuer, drawPlatform, drawHero, drawMetalSlug, drawPOW, drawHyakutaro, drawRumi, drawEnemy, drawCorpse, drawDebris, drawProp, drawPickup, drawBoss, drawExplosionSprite,
-} from './sprites.js?v=hd8';
-import { WORLD_W, WORLD_H, GROUND_Y, MISSIONS, POW_CALLSIGNS } from './levels.js?v=hd8';
+} from './sprites.js?v=food9';
+import { WORLD_W, WORLD_H, GROUND_Y, MISSIONS, POW_CALLSIGNS } from './levels.js?v=food9';
 
 const GRAVITY = 720;
 

@@ -1,8 +1,8 @@
 // METAL SLUG (越南大戰) — UI Controller, Keyboard + Multi-Touch Arcade Pad & Mission Flow
-import { HERO_ROSTER, WEAPON_META, renderHeroPortrait, preloadMetalSlugAssets } from './sprites.js?v=hd8';
-import { MISSIONS, SERIES_ERAS } from './levels.js?v=hd8';
-import { MetalSlugAudio } from './audio.js?v=hd8';
-import { MetalSlugGame } from './game.js?v=hd8';
+import { HERO_ROSTER, WEAPON_META, renderHeroPortrait, preloadMetalSlugAssets } from './sprites.js?v=food9';
+import { MISSIONS, SERIES_ERAS } from './levels.js?v=food9';
+import { MetalSlugAudio } from './audio.js?v=food9';
+import { MetalSlugGame } from './game.js?v=food9';
 
 const $ = (id) => document.getElementById(id);
 
