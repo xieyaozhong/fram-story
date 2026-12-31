@@ -1,8 +1,8 @@
 // METAL SLUG (越南大戰) — UI Controller, Keyboard + Multi-Touch Arcade Pad & Mission Flow
-import { HERO_ROSTER, WEAPON_META, renderHeroPortrait, preloadMetalSlugAssets } from './sprites.js?v=opt7';
-import { MISSIONS, SERIES_ERAS } from './levels.js?v=opt7';
-import { MetalSlugAudio } from './audio.js?v=opt7';
-import { MetalSlugGame } from './game.js?v=opt7';
+import { HERO_ROSTER, WEAPON_META, renderHeroPortrait, preloadMetalSlugAssets } from './sprites.js?v=hd8';
+import { MISSIONS, SERIES_ERAS } from './levels.js?v=hd8';
+import { MetalSlugAudio } from './audio.js?v=hd8';
+import { MetalSlugGame } from './game.js?v=hd8';
 
 const $ = (id) => document.getElementById(id);
 
@@ -96,7 +96,8 @@ const game = new MetalSlugGame(canvas, audio, {
       setCls(hudSubArms, 'hasSub', 'hidden', !hasSub);
       if (hasSub) {
         const swm = WEAPON_META[h.subWeapon] || WEAPON_META.H;
-        setTxt(hudSubArms, 'subTxt', `Q:[${swm.code}] ${h.subAmmo}`);
+        const subStr = h.subAmmo === Infinity ? '∞' : h.subAmmo;
+        setTxt(hudSubArms, 'subTxt', `Q:[${swm.code}] ${subStr}`);
         setStyle(hudSubArms, 'subCol', 'color', swm.color);
       }
       setCls(btnTouchSwap, 'swapVis', 'hidden', !hasSub);
@@ -232,7 +233,7 @@ function renderHeroSelect() {
     card.className = 'hero-card' + (h.id === selectedHeroId ? ' selected' : '');
     card.dataset.heroId = h.id;
     card.innerHTML = `
-      <canvas class="hero-portrait-canvas" width="72" height="76"></canvas>
+      <canvas class="hero-portrait-canvas" width="144" height="152"></canvas>
       <div class="hero-en">${h.name}</div>
       <div class="hero-zh">${h.zhName}</div>
       <div class="hero-perk">${h.perk}</div>`;
@@ -294,7 +295,14 @@ document.querySelectorAll('.diff-btn').forEach((btn) => {
   };
 });
 
+function releaseButtonFocus() {
+  if (document.activeElement && typeof document.activeElement.blur === 'function') {
+    document.activeElement.blur();
+  }
+}
+
 function launchSelectedMission() {
+  releaseButtonFocus();
   clearAllInputs();
   audio.unlock();
   titleOverlay.classList.add('hidden');
@@ -302,10 +310,12 @@ function launchSelectedMission() {
   gameoverOverlay.classList.add('hidden');
   pauseOverlay.classList.add('hidden');
   hudEl.classList.remove('hidden');
+  game.resizeCanvas();
   game.startCampaign(selectedHeroId, selectedMissionIdx, selectedDifficulty);
 }
 
 function showTitleMenu() {
+  releaseButtonFocus();
   clearAllInputs();
   audio.stopTrack();
   game.state = 'title';
@@ -319,47 +329,65 @@ function showTitleMenu() {
 
 $('btn-start-mission').onclick = launchSelectedMission;
 $('btn-next-mission').onclick = () => {
+  releaseButtonFocus();
   clearAllInputs();
   clearOverlay.classList.add('hidden');
   game.loadMission(game.missionIdx + 1);
 };
 $('btn-continue').onclick = () => {
+  releaseButtonFocus();
   clearAllInputs();
   gameoverOverlay.classList.add('hidden');
   game.continueArcade();
 };
-$('btn-resume').onclick = () => game.togglePause();
-$('btn-pause').onclick = () => { if (game.state === 'playing' || game.state === 'paused') game.togglePause(); };
-$('btn-pause-restart').onclick = () => { clearAllInputs(); pauseOverlay.classList.add('hidden'); game.loadMission(game.missionIdx); };
+$('btn-resume').onclick = () => { releaseButtonFocus(); game.togglePause(); };
+$('btn-pause').onclick = () => { releaseButtonFocus(); if (game.state === 'playing' || game.state === 'paused') game.togglePause(); };
+$('btn-pause-restart').onclick = () => { releaseButtonFocus(); clearAllInputs(); pauseOverlay.classList.add('hidden'); game.loadMission(game.missionIdx); };
 $('btn-pause-title').onclick = showTitleMenu;
 $('btn-clear-title').onclick = showTitleMenu;
 $('btn-gameover-title').onclick = showTitleMenu;
 $('btn-home').onclick = showTitleMenu;
 
 $('btn-mute').onclick = () => {
+  releaseButtonFocus();
   audio.unlock();
   const m = audio.toggleMute();
   $('btn-mute').textContent = m ? '🔇 靜音' : '🔊 音效';
   $('btn-mute').classList.toggle('is-off', m);
 };
 
-// CRT Scanlines Toggle (saved in localStorage)
-let crtEnabled = true;
-try { crtEnabled = localStorage.getItem('metalslug_crt_v1') !== '0'; } catch {}
+// CRT Scanlines Toggle — Defaults to OFF for Crystal-Clear Full-HD Remaster Quality!
+let crtEnabled = false;
+try { crtEnabled = localStorage.getItem('metalslug_crt_v2') === '1'; } catch {}
 function applyCrtState() {
   if (crtLayer) crtLayer.classList.toggle('crt-off', !crtEnabled);
   if (btnCrt) {
     btnCrt.classList.toggle('is-off', !crtEnabled);
-    btnCrt.textContent = crtEnabled ? '📺 CRT' : '📺 原畫';
+    btnCrt.textContent = crtEnabled ? '📺 CRT' : '✨ HD畫質';
   }
 }
 applyCrtState();
 if (btnCrt) {
   btnCrt.onclick = () => {
+    releaseButtonFocus();
     crtEnabled = !crtEnabled;
-    try { localStorage.setItem('metalslug_crt_v1', crtEnabled ? '1' : '0'); } catch {}
+    try { localStorage.setItem('metalslug_crt_v2', crtEnabled ? '1' : '0'); } catch {}
     applyCrtState();
   };
+}
+
+// Keep Full-HD canvas razor sharp on resize / orientation change / fullscreen!
+let resizeRaf = 0;
+const scheduleResize = () => {
+  if (resizeRaf) return;
+  resizeRaf = requestAnimationFrame(() => {
+    resizeRaf = 0;
+    game.resizeCanvas();
+  });
+};
+window.addEventListener('resize', scheduleResize);
+if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
+  new ResizeObserver(scheduleResize).observe(canvas.parentElement);
 }
 
 // ==================== KEYBOARD CONTROLS (Zero Stuck-Key Reference-Counted Sets!) ====================
@@ -374,19 +402,37 @@ const KEY_MAP = {
   KeyE: 'slug', ShiftLeft: 'slug', ShiftRight: 'slug',
 };
 const heldKeySources = Object.create(null);
+let lastHoriz = 0; // Classic Arcade SOCD: latest pressed horizontal direction wins when both A+D are overlapped!
 function setInputSource(act, srcId, active) {
   if (!heldKeySources[act]) heldKeySources[act] = new Set();
-  if (active) heldKeySources[act].add(srcId);
-  else heldKeySources[act].delete(srcId);
-  game.input[act] = heldKeySources[act].size > 0;
+  if (active) {
+    heldKeySources[act].add(srcId);
+    if (act === 'left') lastHoriz = -1;
+    else if (act === 'right') lastHoriz = 1;
+  } else {
+    heldKeySources[act].delete(srcId);
+  }
+  const hasL = (heldKeySources.left?.size || 0) > 0;
+  const hasR = (heldKeySources.right?.size || 0) > 0;
+  if (act === 'left' || act === 'right') {
+    if (hasL && hasR) {
+      game.input.left = lastHoriz < 0;
+      game.input.right = lastHoriz > 0;
+    } else {
+      game.input.left = hasL;
+      game.input.right = hasR;
+    }
+  } else {
+    game.input[act] = heldKeySources[act].size > 0;
+  }
 }
 
-if (hudSubArms) hudSubArms.onclick = () => { if (game.state === 'playing') game.swapWeapon(); };
-if (btnTouchSwap) btnTouchSwap.onclick = () => { if (game.state === 'playing') game.swapWeapon(); };
+if (hudSubArms) hudSubArms.onclick = () => { releaseButtonFocus(); if (game.state === 'playing') game.swapWeapon(); };
+if (btnTouchSwap) btnTouchSwap.onclick = () => { releaseButtonFocus(); if (game.state === 'playing') game.swapWeapon(); };
 
 window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyP' || e.code === 'Escape') {
-    if (game.state === 'playing' || game.state === 'paused') game.togglePause();
+    if (game.state === 'playing' || game.state === 'paused') { e.preventDefault(); game.togglePause(); }
     return;
   }
   if (e.code === 'KeyQ' || e.code === 'Tab') {
@@ -394,15 +440,18 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.code === 'Enter') {
-    if (game.state === 'title') { launchSelectedMission(); return; }
-    if (game.state === 'mission_clear') { $('btn-next-mission')?.click(); return; }
-    if (game.state === 'gameover') { $('btn-continue')?.click(); return; }
+    if (game.state === 'title') { e.preventDefault(); launchSelectedMission(); return; }
+    if (game.state === 'mission_clear') { e.preventDefault(); $('btn-next-mission')?.click(); return; }
+    if (game.state === 'gameover') { e.preventDefault(); $('btn-continue')?.click(); return; }
   }
   const act = KEY_MAP[e.code];
   if (act) {
     e.preventDefault();
     audio.unlock();
     setInputSource(act, `kbd:${e.code}`, true);
+  } else if (game.state === 'playing' && !e.ctrlKey && !e.metaKey && !e.altKey && (e.code.startsWith('Key') || e.code === 'Space')) {
+    // Prevent Windows Traditional Chinese IME (微軟注音) candidate window from popping up & locking keyboard!
+    e.preventDefault();
   }
 });
 
@@ -415,12 +464,15 @@ window.addEventListener('keyup', (e) => {
 });
 
 function clearAllInputs() {
+  lastHoriz = 0;
   for (const act of Object.keys(heldKeySources)) heldKeySources[act].clear();
   for (const k of Object.keys(game.input)) game.input[k] = false;
   document.querySelectorAll('[data-key].pressed').forEach((b) => b.classList.remove('pressed'));
 }
 window.addEventListener('blur', clearAllInputs);
 window.addEventListener('contextmenu', clearAllInputs);
+window.addEventListener('compositionstart', clearAllInputs);
+window.addEventListener('compositionend', clearAllInputs);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) clearAllInputs();
 });

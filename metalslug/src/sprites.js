@@ -112,18 +112,18 @@ export const WEAPON_META = {
 
 // ==================== ASSET REGISTRY & PRELOADER ====================
 const ASSET_PATHS = {
-  bg1: './assets/bg/bg1_jungle.jpg',
-  bg2_city: './assets/bg/bg2_city.jpg',
-  bg3_snow: './assets/bg/bg3_snow.jpg',
-  bg2: './assets/bg/bg2_desert.jpg',
-  bg5_metropolis: './assets/bg/bg5_metropolis.jpg',
-  bg3: './assets/bg/bg3_citadel.jpg',
-  bg7_pyramid: './assets/bg/bg7_pyramid.jpg',
-  bg8_mothership: './assets/bg/bg8_mothership.jpg',
-  bg9_zombie: './assets/bg/bg9_zombie.jpg',
-  bg10_space: './assets/bg/bg10_space.jpg',
-  bg11_temple: './assets/bg/bg11_temple.jpg',
-  bg12_hive: './assets/bg/bg12_hive.jpg',
+  bg1: './assets/bg/bg1_jungle.jpg?v=hd8',
+  bg2_city: './assets/bg/bg2_city.jpg?v=hd8',
+  bg3_snow: './assets/bg/bg3_snow.jpg?v=hd8',
+  bg2: './assets/bg/bg2_desert.jpg?v=hd8',
+  bg5_metropolis: './assets/bg/bg5_metropolis.jpg?v=hd8',
+  bg3: './assets/bg/bg3_citadel.jpg?v=hd8',
+  bg7_pyramid: './assets/bg/bg7_pyramid.jpg?v=hd8',
+  bg8_mothership: './assets/bg/bg8_mothership.jpg?v=hd8',
+  bg9_zombie: './assets/bg/bg9_zombie.jpg?v=hd8',
+  bg10_space: './assets/bg/bg10_space.jpg?v=hd8',
+  bg11_temple: './assets/bg/bg11_temple.jpg?v=hd8',
+  bg12_hive: './assets/bg/bg12_hive.jpg?v=hd8',
   hero_marco: './assets/sprites/hero_marco.png',
   hero_tarma: './assets/sprites/hero_tarma.png',
   hero_eri: './assets/sprites/hero_eri.png',
@@ -203,52 +203,120 @@ const CHAR_RIGS = {
 
 export const SPRITES = {};
 const WHITE_MASKS = {};
-let preloadPromise = null;
+const LOAD_PROMISES = Object.create(null);
+let corePreloadPromise = null;
+let idleTrickleStarted = false;
 
-function buildWhiteMask(img) {
-  const c = document.createElement('canvas');
-  c.width = img.naturalWidth || img.width;
-  c.height = img.naturalHeight || img.height;
-  const g = c.getContext('2d');
-  g.drawImage(img, 0, 0);
-  g.globalCompositeOperation = 'source-in';
-  g.fillStyle = '#fff8dc';
-  g.fillRect(0, 0, c.width, c.height);
-  return c;
+// Build white hit-flash mask lazily on first hit (zero startup canvas stutter!)
+function getWhiteMask(key) {
+  if (WHITE_MASKS[key]) return WHITE_MASKS[key];
+  const img = SPRITES[key];
+  if (!img || key.startsWith('bg')) return null;
+  try {
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth || img.width;
+    c.height = img.naturalHeight || img.height;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = '#fff8dc';
+    g.fillRect(0, 0, c.width, c.height);
+    WHITE_MASKS[key] = c;
+    return c;
+  } catch {
+    return null;
+  }
+}
+
+function loadSpriteKey(key) {
+  if (!key || !ASSET_PATHS[key]) return Promise.resolve(null);
+  if (SPRITES[key]) return Promise.resolve(SPRITES[key]);
+  if (LOAD_PROMISES[key]) return LOAD_PROMISES[key];
+  LOAD_PROMISES[key] = new Promise((resolve) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      SPRITES[key] = img;
+      resolve(img);
+    };
+    img.onerror = () => {
+      delete LOAD_PROMISES[key];
+      resolve(null);
+    };
+    img.src = ASSET_PATHS[key];
+  });
+  return LOAD_PROMISES[key];
+}
+
+function startIdleTrickle() {
+  if (idleTrickleStarted) return;
+  idleTrickleStarted = true;
+  const rest = Object.keys(ASSET_PATHS);
+  let idx = 0;
+  const step = () => {
+    while (idx < rest.length && (SPRITES[rest[idx]] || LOAD_PROMISES[rest[idx]])) idx++;
+    if (idx >= rest.length) return;
+    loadSpriteKey(rest[idx++]).finally(() => {
+      if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+        window.requestIdleCallback(step, { timeout: 400 });
+      } else {
+        setTimeout(step, 90);
+      }
+    });
+  };
+  setTimeout(step, 600);
+}
+
+// Immediately stream ONLY the assets needed for a specific mission (zero startup hang!)
+export function preloadMissionAssets(mission) {
+  if (!mission) return Promise.resolve();
+  const keys = new Set(['explosion', 'pow', 'pow_tied', 'pow_rumi', 'prop_crate', 'prop_barrel', 'prop_sandbag', 'prop_tower']);
+  if (mission.bgKey) keys.add(mission.bgKey);
+  if (mission.platKey) keys.add(mission.platKey);
+  if (mission.bossSprite) keys.add(mission.bossSprite);
+  if (mission.minibossX) keys.add('boss_allen');
+  const slugMap = { sv001: 'sv001', camel: 'slug_camel', slugnoid: 'slug_noid', astro: 'slug_astro' };
+  keys.add(slugMap[mission.slugKind || 'sv001'] || 'sv001');
+  if (mission.zones) {
+    for (const z of mission.zones) {
+      if (z.bgKey) keys.add(z.bgKey);
+      if (z.platKey) keys.add(z.platKey);
+    }
+  }
+  if (mission.routeFork?.altBgKey) keys.add(mission.routeFork.altBgKey);
+  const enemySpriteMap = {
+    rifleman: 'enemy_rifle', shield: 'enemy_shield', arab: 'enemy_arab', bazooka: 'enemy_bazooka',
+    commando: 'enemy_commando', officer: 'enemy_officer', mummy: 'enemy_mummy', mars: 'enemy_mars',
+    zombie: 'enemy_zombie', invader: 'enemy_invader', guntruck: 'enemy_guntruck', sarubia: 'enemy_sarubia',
+    dicokka: 'dicokka', rshobu: 'rshobu',
+  };
+  for (const w of (mission.spawns || [])) {
+    for (const e of (w.enemies || [])) {
+      if (enemySpriteMap[e.kind]) keys.add(enemySpriteMap[e.kind]);
+    }
+  }
+  if (mission.chase?.kind === 'hermit_chase') keys.add('boss_hermit');
+  if (mission.chase?.kind === 'convoy_chase') keys.add('dicokka');
+  if (mission.chase?.kind === 'chopper_chase') keys.add('rshobu');
+  return Promise.all([...keys].map(loadSpriteKey));
 }
 
 export function preloadMetalSlugAssets(onReady) {
-  if (!preloadPromise) {
-    // Load through a clean 6-worker concurrency queue (heroes & common assets first!) so 59 sprites never saturate HTTP connections!
-    const entries = Object.entries(ASSET_PATHS);
-    entries.sort(([a], [b]) => {
-      const rank = (k) => (k.startsWith('hero_') ? 0 : (k === 'bg1' || k === 'explosion' || k === 'sv001' ? 1 : 2));
-      return rank(a) - rank(b);
+  if (!corePreloadPromise) {
+    // Priority Boot Bundle: 6 Heroes + Mission 1 essentials (~16 files) -> instant crisp start!
+    const bootKeys = [
+      'hero_marco', 'hero_tarma', 'hero_eri', 'hero_fio', 'hero_ralf', 'hero_clark',
+      'bg1', 'sv001', 'explosion', 'pow', 'pow_tied', 'plat_jungle',
+      'prop_crate', 'prop_barrel', 'prop_sandbag', 'prop_tower',
+      'enemy_rifle', 'enemy_shield', 'enemy_bazooka', 'dicokka', 'rshobu', 'boss1',
+    ];
+    corePreloadPromise = Promise.all(bootKeys.map(loadSpriteKey)).then((res) => {
+      startIdleTrickle();
+      return res;
     });
-    let cursor = 0;
-    const loadOne = ([key, url]) => new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => {
-        SPRITES[key] = img;
-        if (!key.startsWith('bg')) {
-          try { WHITE_MASKS[key] = buildWhiteMask(img); } catch {}
-        }
-        resolve(img);
-      };
-      img.onerror = () => resolve(null);
-      img.src = url;
-    });
-    const worker = async () => {
-      while (cursor < entries.length) {
-        const item = entries[cursor++];
-        await loadOne(item);
-      }
-    };
-    const workers = Array.from({ length: 6 }, () => worker());
-    preloadPromise = Promise.all(workers);
   }
-  if (onReady) preloadPromise.then(onReady);
-  return preloadPromise;
+  if (onReady) corePreloadPromise.then(onReady);
+  return corePreloadPromise;
 }
 
 preloadMetalSlugAssets();
@@ -271,7 +339,7 @@ function drawSpriteCentered(ctx, key, targetH, flash = false, offsetX = 0, offse
   const ratio = img.naturalWidth / Math.max(1, img.naturalHeight);
   const h = targetH;
   const w = h * ratio;
-  const src = flash && WHITE_MASKS[key] ? WHITE_MASKS[key] : img;
+  const src = (flash && getWhiteMask(key)) || img;
   ctx.drawImage(src, -w * 0.5 + offsetX, -h + offsetY, w, h);
   return true;
 }
@@ -375,7 +443,7 @@ function drawArticulatedChar(ctx, key, targetH, opts) {
   const img = SPRITES[key];
   const rig = CHAR_RIGS[key];
   if (!img) return false;
-  const src = flash && WHITE_MASKS[key] ? WHITE_MASKS[key] : img;
+  const src = (flash && getWhiteMask(key)) || img;
   const natW = img.naturalWidth || img.width;
   const natH = img.naturalHeight || img.height;
   const ratio = natW / Math.max(1, natH);
@@ -482,7 +550,7 @@ function drawArticulatedMech(ctx, key, targetH, opts) {
   } = opts;
   const img = SPRITES[key];
   if (!img) return false;
-  const src = flash && WHITE_MASKS[key] ? WHITE_MASKS[key] : img;
+  const src = (flash && getWhiteMask(key)) || img;
   const natW = img.naturalWidth || img.width;
   const natH = img.naturalHeight || img.height;
   const w = targetH * (natW / Math.max(1, natH));
@@ -596,7 +664,7 @@ function drawArticulatedCamel(ctx, key, targetH, opts) {
   const { mode = 'idle', walkPhase = 0, flash = false, offsetY = 2 } = opts;
   const img = SPRITES[key];
   if (!img) return false;
-  const src = flash && WHITE_MASKS[key] ? WHITE_MASKS[key] : img;
+  const src = (flash && getWhiteMask(key)) || img;
   const natW = img.naturalWidth || img.width;
   const natH = img.naturalHeight || img.height;
   const w = targetH * (natW / Math.max(1, natH));
@@ -675,7 +743,7 @@ function drawArticulatedCamel(ctx, key, targetH, opts) {
 function drawArticulatedHermit(ctx, key, targetH, walkPhase, flash) {
   const img = SPRITES[key];
   if (!img) return false;
-  const src = flash && WHITE_MASKS[key] ? WHITE_MASKS[key] : img;
+  const src = (flash && getWhiteMask(key)) || img;
   const natW = img.naturalWidth || img.width;
   const natH = img.naturalHeight || img.height;
   const w = targetH * (natW / Math.max(1, natH));
@@ -806,16 +874,21 @@ export function drawMotionTrail(ctx, mt) {
   ctx.restore();
 }
 
-// ==================== 1. PAINTED 16-BIT NEOGEO RASTER SPLIT-SCROLL PARALLAX + MULTI-ZONE MAP TRANSITION ====================
-// Cached static background gradients (eliminates 180+ per-second createLinearGradient allocations!)
+// ==================== 1. SEAMLESS HD 3-LAYER PANORAMIC PARALLAX + MULTI-ZONE MAP TRANSITION ====================
+// Cached static atmospheric & horizon gradients (zero per-frame gradient allocations!)
 const BG_GRAD_CACHE = new WeakMap();
 function getBgGrads(ctx, groundY) {
   let entry = BG_GRAD_CACHE.get(ctx);
   if (!entry || entry.groundY !== groundY) {
     const splitY = groundY - 6;
-    const seam = ctx.createLinearGradient(0, splitY - 4, 0, splitY + 7);
+    const skySplitY = Math.round(groundY * 0.42);
+    const skyMist = ctx.createLinearGradient(0, skySplitY - 12, 0, skySplitY + 14);
+    skyMist.addColorStop(0, 'rgba(210, 236, 248, 0)');
+    skyMist.addColorStop(0.5, 'rgba(210, 236, 248, 0.14)');
+    skyMist.addColorStop(1, 'rgba(210, 236, 248, 0)');
+    const seam = ctx.createLinearGradient(0, splitY - 6, 0, splitY + 8);
     seam.addColorStop(0, 'rgba(14, 12, 10, 0)');
-    seam.addColorStop(0.5, 'rgba(14, 12, 10, 0.24)');
+    seam.addColorStop(0.5, 'rgba(14, 12, 10, 0.22)');
     seam.addColorStop(1, 'rgba(14, 12, 10, 0)');
     const desert = ctx.createLinearGradient(0, groundY - 68, 0, groundY);
     desert.addColorStop(0, 'rgba(255, 168, 68, 0)');
@@ -823,7 +896,12 @@ function getBgGrads(ctx, groundY) {
     const ember = ctx.createLinearGradient(0, groundY - 76, 0, groundY);
     ember.addColorStop(0, 'rgba(255, 86, 28, 0)');
     ember.addColorStop(1, 'rgba(255, 92, 32, 0.16)');
-    entry = { groundY, seam, desert, ember };
+    const vignette = ctx.createLinearGradient(0, 0, 0, groundY + 40);
+    vignette.addColorStop(0, 'rgba(6, 10, 18, 0.14)');
+    vignette.addColorStop(0.2, 'rgba(6, 10, 18, 0)');
+    vignette.addColorStop(0.84, 'rgba(6, 10, 18, 0)');
+    vignette.addColorStop(1, 'rgba(6, 8, 12, 0.26)');
+    entry = { groundY, skyMist, seam, desert, ember, vignette };
     BG_GRAD_CACHE.set(ctx, entry);
   }
   return entry;
@@ -831,32 +909,23 @@ function getBgGrads(ctx, groundY) {
 
 function drawBgLayer(ctx, bgImg, weather, camX, time, W, H, groundY, tint = null) {
   const splitY = groundY - 6;
-  const natW = bgImg.naturalWidth || 960;
-  const natH = bgImg.naturalHeight || 540;
+  const natW = bgImg.naturalWidth || 1200;
+  const natH = bgImg.naturalHeight || 756;
   const srcSplitY = Math.round((splitY / H) * natH);
+  // Preserve 100% natural 1:1 artwork proportions (no horizontal stretch & ZERO mirror/horizontal seam!)
+  const tileW = Math.max(W * 0.82, Math.round(H * (natW / Math.max(1, natH))));
 
-  const drawMirroredBand = (scrollFactor, sy, sh, dy, dh) => {
-    const tileW = W;
-    const scroll = camX * scrollFactor;
-    const firstTile = Math.floor(scroll / tileW);
-    const offsetX = -(scroll - firstTile * tileW);
-    for (let i = 0; i < 2; i++) {
-      const tileIdx = firstTile + i;
-      const drawX = Math.floor(offsetX + i * tileW);
-      ctx.save();
-      if (Math.abs(tileIdx) % 2 === 1) {
-        ctx.translate(drawX + tileW, 0);
-        ctx.scale(-1, 1);
-        ctx.drawImage(bgImg, 0, sy, natW, sh, 0, dy, tileW + 1, dh);
-      } else {
-        ctx.drawImage(bgImg, 0, sy, natW, sh, drawX, dy, tileW + 1, dh);
-      }
-      ctx.restore();
+  const drawSeamlessBand = (scrollFactor, sy, sh, dy, dh) => {
+    const scroll = ((camX * scrollFactor) % tileW + tileW) % tileW;
+    let drawX = -scroll;
+    while (drawX < W + 2) {
+      ctx.drawImage(bgImg, 0, sy, natW, sh, drawX, dy, tileW + 0.8, dh);
+      drawX += tileW;
     }
   };
 
   if (weather === 'space') {
-    drawMirroredBand(0.45, 0, natH, 0, H);
+    drawSeamlessBand(0.4, 0, natH, 0, H);
     for (let i = 0; i < 42; i++) {
       const speed = i % 3 === 0 ? 190 : 85;
       const sx = W - (((time * speed + i * 67) % (W + 40)) - 20);
@@ -864,10 +933,14 @@ function drawBgLayer(ctx, bgImg, weather, camX, time, W, H, groundY, tint = null
       px(ctx, sx, sy, i % 3 === 0 ? 9 : 2, 1, i % 4 === 0 ? '#86f2ff' : '#ffffff');
     }
   } else {
-    drawMirroredBand(0.48, 0, srcSplitY + 8, 0, splitY + 4);
-    drawMirroredBand(1.0, srcSplitY, natH - srcSplitY, splitY, H - splitY);
-    ctx.fillStyle = getBgGrads(ctx, groundY).seam;
-    ctx.fillRect(0, splitY - 4, W, 11);
+    // Unbroken Full-HD Scenic Panorama (0.46x) + World-Locked Foreground Ground Road (1.0x) — ZERO Cut Lines!
+    drawSeamlessBand(0.46, 0, srcSplitY + 8, 0, splitY + 4);
+    drawSeamlessBand(1.0, srcSplitY, natH - srcSplitY, splitY, H - splitY);
+    const grads = getBgGrads(ctx, groundY);
+    ctx.fillStyle = grads.seam;
+    ctx.fillRect(0, splitY - 6, W, 14);
+    ctx.fillStyle = grads.vignette;
+    ctx.fillRect(0, 0, W, H);
   }
   if (tint) {
     ctx.fillStyle = tint;
@@ -2400,80 +2473,113 @@ export function drawPickup(ctx, it, time, groundY = 232) {
   }
 
   if (it.kind === 'weapon') {
-    // ICONIC METAL SLUG RIVETED STEEL WEAPON CRATE (H / S / R / F / L / C / I / D / G)
+    // HD METALLIC BEVELED NEOGEO WEAPON CRATE (H / S / R / F / L / C / I / D / G)
     const m = WEAPON_META[it.weapon] || WEAPON_META.H;
+    // Soft additive energy aura glow behind crate
     ctx.save();
-    ctx.globalAlpha = 0.24 + Math.sin(time * 10 + it.x) * 0.1;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.22 + Math.sin(time * 10 + it.x) * 0.08;
     ctx.fillStyle = m.color;
-    ctx.beginPath(); ctx.arc(0, -11, 15, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -11.5, 16, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
-    // Heavy beveled steel outer plate + 4 corner rivets
-    pxOut(ctx, -12, -23, 24, 23, '#98a6b6', '#10141c');
-    px(ctx, -11, -22, 22, 2, '#eef6ff');       // top sunlit bevel
-    px(ctx, -11, -22, 2, 21, '#d2e0ee');       // left bevel
-    px(ctx, -11, -2, 22, 2, '#445060');        // bottom shadow bevel
-    px(ctx, 9, -20, 2, 19, '#566474');         // right shadow bevel
-    px(ctx, -9, -20, 18, 17, '#161b28');       // recessed dark interior panel
-    // 4 embossed steel rivets
-    for (const [rvx, rvy] of [[-11, -21], [9, -21], [-11, -3], [9, -3]]) {
-      px(ctx, rvx, rvy, 2, 2, '#2d3540');
-      px(ctx, rvx, rvy, 1, 1, '#e8f2ff');
+    // Heavy metallic brushed-steel outer housing with 3D beveled borders & 4 rivets
+    const frameGrad = ctx.createLinearGradient(-12, -23, 12, 0);
+    frameGrad.addColorStop(0, '#eef6ff');
+    frameGrad.addColorStop(0.35, '#9eacb8');
+    frameGrad.addColorStop(0.75, '#5a6878');
+    frameGrad.addColorStop(1, '#343e4c');
+    pxOut(ctx, -12, -23, 24, 23, frameGrad, '#0d1017');
+    px(ctx, -11, -22, 22, 1.5, 'rgba(255,255,255,0.75)');
+    px(ctx, -11, -22, 1.5, 21, 'rgba(225,240,255,0.45)');
+    px(ctx, -11, -1.5, 22, 1.5, 'rgba(18,24,34,0.75)');
+
+    // Deep glossy recessed screen interior
+    const screenGrad = ctx.createLinearGradient(0, -20, 0, -3);
+    screenGrad.addColorStop(0, '#1e2638');
+    screenGrad.addColorStop(0.5, '#0f1420');
+    screenGrad.addColorStop(1, '#1a2030');
+    ctx.fillStyle = screenGrad;
+    ctx.fillRect(-9, -20, 18, 17);
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(-8.8, -19.8, 17.6, 16.6);
+
+    // 4 gleaming corner steel bolts
+    for (const [rvx, rvy] of [[-10.5, -21], [9.5, -21], [-10.5, -2.5], [9.5, -2.5]]) {
+      ctx.fillStyle = '#242c36';
+      ctx.beginPath(); ctx.arc(rvx, rvy, 1.3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f2f8ff';
+      ctx.fillRect(rvx - 0.6, rvy - 0.7, 0.9, 0.9);
     }
-    // Diagonal glossy glass sheen sweep across badge!
+
+    // Diagonal glass sheen sweep
     const sweep = ((time * 38 + it.x) % 44) - 16;
     if (sweep > -9 && sweep < 9) {
-      ctx.fillStyle = 'rgba(255,255,255,0.24)';
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
       ctx.beginPath();
-      ctx.moveTo(Math.round(sweep) - 3, -20); ctx.lineTo(Math.round(sweep) + 1, -20);
-      ctx.lineTo(Math.round(sweep) - 3, -3);  ctx.lineTo(Math.round(sweep) - 7, -3);
+      ctx.moveTo(sweep - 3, -20); ctx.lineTo(sweep + 1.5, -20);
+      ctx.lineTo(sweep - 3, -3);  ctx.lineTo(sweep - 7.5, -3);
       ctx.closePath(); ctx.fill();
     }
-    // Chunky embossed arcade letter (shadow + primary color + glint!)
-    ctx.font = '900 13.5px monospace';
+
+    // Bold HD NeoGeo Embossed Weapon Emblem
+    ctx.font = '900 13.5px "Black Ops One", Impact, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#0a0810';
-    ctx.fillText(m.code, 1, -10.5);
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = '#080a10';
+    ctx.strokeText(m.code, 0, -11);
     ctx.fillStyle = m.color;
-    ctx.fillText(m.code, 0, -11.5);
+    ctx.fillText(m.code, 0, -11);
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.fillRect(-4, -17, 8, 1);
     if (Math.floor(time * 9 + it.x) % 4 === 0) {
-      px(ctx, 8, -21, 5, 1, '#ffffff');
-      px(ctx, 10, -23, 1, 5, '#ffffff');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(7.5, -21, 5, 1);
+      ctx.fillRect(9.5, -23, 1, 5);
     }
   } else if (it.kind === 'bomb') {
-    // ICONIC METAL SLUG OLIVE STEEL GRENADE CRATE ("BOMB") WITH TOP HANDLE & LATCHES!
-    pxOut(ctx, -5, -24, 10, 4, '#6e844c', '#121c0e'); // top carry handle
+    // HD OLIVE STEEL GRENADE CRATE ("BOMB") WITH TOP HANDLE & BRASS LATCHES!
+    pxOut(ctx, -5, -24, 10, 4, '#6e844c', '#121c0e');
     px(ctx, -3, -22, 6, 2, '#162010');
-    pxOut(ctx, -13, -20, 26, 20, '#446234', '#101a0c');
-    px(ctx, -12, -19, 24, 5, '#8ac05e');              // lid highlight
-    px(ctx, -12, -14, 24, 1.5, '#203016');            // lid seam
-    px(ctx, -9, -15, 3, 4, '#d8b448');                // left brass clasp
-    px(ctx, 6, -15, 3, 4, '#d8b448');                 // right brass clasp
-    px(ctx, -12, -2, 24, 2, '#24361a');
-    ctx.font = '900 8px monospace';
+    const bGrad = ctx.createLinearGradient(0, -20, 0, 0);
+    bGrad.addColorStop(0, '#78ad50');
+    bGrad.addColorStop(0.28, '#4a6e36');
+    bGrad.addColorStop(1, '#263a1c');
+    pxOut(ctx, -13, -20, 26, 20, bGrad, '#0e160a');
+    px(ctx, -12, -19, 24, 2, 'rgba(218,255,172,0.45)');
+    px(ctx, -12, -14, 24, 1.4, '#1a2812');
+    pxOut(ctx, -9, -15, 3, 4.5, '#f0c848', '#2c1e06');
+    pxOut(ctx, 6, -15, 3, 4.5, '#f0c848', '#2c1e06');
+    ctx.font = '900 8px "Black Ops One", Impact, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#121a0c';
-    ctx.fillText('BOMB', 1, -4.5);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#0e140a';
+    ctx.strokeText('BOMB', 0, -4.5);
     ctx.fillStyle = '#ffe85c';
-    ctx.fillText('BOMB', 0, -5.5);
+    ctx.fillText('BOMB', 0, -4.5);
   } else if (it.kind === 'ammo') {
-    // CLASSIC METAL SLUG HEAVY AMMO CRATE ("AMMO" WITH BRASS BULLET BELT!)
-    pxOut(ctx, -13, -20, 26, 20, '#4d5d38', '#12180e');
-    px(ctx, -12, -19, 24, 4, '#7d9258');
-    // 4 gleaming brass bullet tips peeking in a brass belt!
+    // HD HEAVY AMMO CRATE ("AMMO" WITH GLEAMING BRASS BULLET BELT!)
+    const aGrad = ctx.createLinearGradient(0, -20, 0, 0);
+    aGrad.addColorStop(0, '#7c9456');
+    aGrad.addColorStop(0.3, '#4c5e36');
+    aGrad.addColorStop(1, '#26301b');
+    pxOut(ctx, -13, -20, 26, 20, aGrad, '#0f140a');
+    px(ctx, -12, -19, 24, 1.5, 'rgba(220,245,175,0.4)');
     for (let i = -9; i <= 7; i += 5) {
-      pxOut(ctx, i, -17, 3, 6, '#e8b638', '#261806');
-      px(ctx, i, -17, 1.5, 2, '#fff6b0');
+      pxOut(ctx, i, -17, 3, 6.5, '#f0bc38', '#261806');
+      px(ctx, i + 0.5, -17, 1.2, 2.5, '#fff8c0');
     }
-    ctx.font = '900 7.5px monospace';
+    ctx.font = '900 7.5px "Black Ops One", Impact, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#10140a';
-    ctx.fillText('AMMO', 1, -3.5);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#0c1208';
+    ctx.strokeText('AMMO', 0, -3.5);
     ctx.fillStyle = '#92f4ff';
-    ctx.fillText('AMMO', 0, -4.5);
+    ctx.fillText('AMMO', 0, -3.5);
   } else if (it.kind === 'gas') {
     // ICONIC METAL SLUG RED STEEL FUEL JERRYCAN ("GAS" — REPAIRS SLUG ARMOR!)
     pxOut(ctx, 3, -24, 5, 4, '#d4dde6', '#181414');   // angled spout cap
@@ -3076,40 +3182,53 @@ export function drawPursuer(ctx, pur, time) {
   ctx.restore();
 }
 
-// ==================== 8. ICONIC NEOGEO FIREBALL EXPLOSION SPRITE ====================
+// ==================== 8. HD NEOGEO FIREBALL EXPLOSION SPRITE + ADDITIVE FIERY BLOOM ====================
 export function drawExplosionSprite(ctx, x, y, size, alpha = 1) {
   const img = SPRITES.explosion;
   ctx.save();
-  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  const a = Math.max(0, Math.min(1, alpha));
+  // Warm additive explosion bloom halo!
+  if (size >= 26 && a > 0.2) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = a * 0.26;
+    ctx.fillStyle = '#ff8a24';
+    ctx.beginPath();
+    ctx.arc(x, y, size * 0.52, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.globalAlpha = a;
   if (img) {
-    ctx.drawImage(img, Math.round(x - size * 0.5), Math.round(y - size * 0.5), Math.round(size), Math.round(size));
+    ctx.drawImage(img, x - size * 0.5, y - size * 0.5, size, size);
   } else {
     ctx.fillStyle = '#ff8820';
-    ctx.beginPath(); ctx.arc(Math.round(x), Math.round(y), size * 0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, size * 0.4, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
 }
 
-// ==================== 9. FULL-COLOR 16-BIT HERO SELECT PORTRAITS ====================
+// ==================== 9. FULL-COLOR HD HERO SELECT PORTRAITS ====================
 export function renderHeroPortrait(canvas, hero) {
   const ctx = canvas.getContext('2d');
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   const W = canvas.width, H = canvas.height;
   const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#34465c');
-  g.addColorStop(1, '#121824');
+  g.addColorStop(0, '#384e68');
+  g.addColorStop(1, '#101622');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = 'rgba(255,224,108,0.08)';
-  for (let i = -H; i < W; i += 14) ctx.fillRect(i, 0, 5, H);
+  for (let i = -H; i < W; i += 22) ctx.fillRect(i, 0, 8, H);
   ctx.fillStyle = hero.accent || '#ffe052';
-  ctx.fillRect(0, 0, W, 3);
+  ctx.fillRect(0, 0, W, 6);
 
   const img = SPRITES[hero.spriteKey];
   if (img) {
     const ratio = img.naturalWidth / Math.max(1, img.naturalHeight);
-    const dh = H - 8;
+    const dh = H - 14;
     const dw = dh * ratio;
-    ctx.drawImage(img, (W - dw) * 0.5, H - dh - 2, dw, dh);
+    ctx.drawImage(img, (W - dw) * 0.5, H - dh - 4, dw, dh);
   }
 }

@@ -3,20 +3,19 @@
 // SV-001 Metal Slug Tank (Board/Drive/Cannon/Self-Destruct Slug Attack), P.O.W.s & 3 Multi-Part Bosses!
 
 import {
-  HERO_ROSTER, WEAPON_META,
+  HERO_ROSTER, WEAPON_META, preloadMissionAssets,
   drawMissionBackground, drawBossArena, drawCampfire, drawBridgeScorch, drawSecretGlint, drawCollapsedChute, drawChicken, drawRouteFork, drawGroundTrack, drawMotionTrail, drawPursuer, drawPlatform, drawHero, drawMetalSlug, drawPOW, drawHyakutaro, drawRumi, drawEnemy, drawCorpse, drawDebris, drawProp, drawPickup, drawBoss, drawExplosionSprite,
-} from './sprites.js?v=opt7';
-import { WORLD_W, WORLD_H, GROUND_Y, MISSIONS, POW_CALLSIGNS } from './levels.js?v=opt7';
+} from './sprites.js?v=hd8';
+import { WORLD_W, WORLD_H, GROUND_Y, MISSIONS, POW_CALLSIGNS } from './levels.js?v=hd8';
 
 const GRAVITY = 720;
 
 export class MetalSlugGame {
   constructor(canvas, audio, hooks = {}) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d');
-    this.dprScale = 2; // 960x540 HD pixel backing store over 480x270 logical world!
-    this.canvas.width = WORLD_W * this.dprScale;
-    this.canvas.height = WORLD_H * this.dprScale;
+    this.ctx = canvas.getContext('2d', { alpha: false }) || canvas.getContext('2d');
+    this.dprScale = 3; // Dynamic Full-HD backing store (1280x720 .. 1920x1080) over 480x270 world!
+    this.resizeCanvas();
     this.audio = audio;
     this.hooks = hooks; // { onHudUpdate, onMissionClear, onGameOver, onAllClear }
 
@@ -46,6 +45,7 @@ export class MetalSlugGame {
     this.camX = 0;
     this.camLockX = null;
     this.camLockCount = 0;
+    this.camLockTargets = [];
     this.camLockIdleTimer = 0;
     this.missionZones = [];
     this.coyoteTimer = 0;
@@ -108,6 +108,19 @@ export class MetalSlugGame {
     this._hudAccum = 0;
   }
 
+  resizeCanvas() {
+    const rect = this.canvas?.getBoundingClientRect?.();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const desiredW = rect && rect.width > 100 ? Math.round(rect.width * dpr) : 1440;
+    const targetW = Math.max(1280, Math.min(1920, desiredW));
+    const targetH = Math.round(targetW * (WORLD_H / WORLD_W));
+    if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
+      this.canvas.width = targetW;
+      this.canvas.height = targetH;
+    }
+    this.dprScale = this.canvas.width / WORLD_W;
+  }
+
   _loadHiScore() {
     try { return Number(localStorage.getItem('metalslug_hiscore_v1') || 50000); } catch { return 50000; }
   }
@@ -159,12 +172,14 @@ export class MetalSlugGame {
   loadMission(idx) {
     this.missionIdx = idx;
     this.mission = MISSIONS[idx] || MISSIONS[0];
+    preloadMissionAssets(this.mission);
     this.state = 'playing';
     this.missionTimer = 99;
     this.missionPows = 0;
     this.camX = 0;
     this.camLockX = null;
     this.camLockCount = 0;
+    this.camLockTargets = [];
     this.camLockIdleTimer = 0;
     this.coyoteTimer = 0;
     this.jumpBufferTimer = 0;
@@ -1519,14 +1534,20 @@ export class MetalSlugGame {
       for (const e of remaining) {
         if (e.relaxing) e.relaxing = false;
         if (!e.parachuting) {
-          if (e.x < this.camLockX + 16) e.x = Math.min(this.camLockX + 24, e.x + 85 * dt);
-          else if (e.x > this.camLockX + WORLD_W - 18) e.x = Math.max(this.camLockX + WORLD_W - 24, e.x - 85 * dt);
+          const minX = this.camLockX + (e.kind === 'rshobu' ? 38 : 18);
+          const maxX = this.camLockX + WORLD_W - (e.kind === 'rshobu' ? 38 : 20);
+          if (e.x < minX) e.x = Math.min(minX + 6, e.x + 130 * dt);
+          else if (e.x > maxX) e.x = Math.max(maxX - 6, e.x - 130 * dt);
+          if (e.kind === 'rshobu') {
+            e.y = Math.max(82, Math.min(142, e.y));
+          }
         }
         if (e.x >= this.camLockX - 10 && e.x <= this.camLockX + WORLD_W + 30) {
           visibleHostiles++;
         }
       }
       this.camLockCount = remaining.length;
+      this.camLockTargets = remaining;
 
       if (visibleHostiles === 0) this.camLockIdleTimer += dt;
       else this.camLockIdleTimer = 0;
@@ -1534,12 +1555,14 @@ export class MetalSlugGame {
       if (remaining.length === 0 || this.camLockIdleTimer > 2.6) {
         this.camLockX = null;
         this.camLockCount = 0;
+        this.camLockTargets = [];
         this.camLockIdleTimer = 0;
         this.goArrowTimer = 3.2;
         this.audio.sfx('pickup');
       }
     } else {
       this.camLockCount = 0;
+      this.camLockTargets = [];
       this.camLockIdleTimer = 0;
     }
 
@@ -1684,7 +1707,7 @@ export class MetalSlugGame {
       guntruck: { hp: 30, w: 68, h: 38, score: 1000 },
       sarubia:  { hp: 36, w: 56, h: 42, score: 1500 },
       dicokka:  { hp: 48, w: 66, h: 42, score: 2000 },
-      rshobu:   { hp: 34, w: 56, h: 32, score: 2000 },
+      rshobu:   { hp: 30, w: 64, h: 42, score: 2000 },
     }[spec.kind] || { hp: 4, w: 18, h: 36, score: 100 };
 
     const isPara = !!spec.parachuting && !isVeh && !this.mission?.spaceMode;
@@ -1757,8 +1780,8 @@ export class MetalSlugGame {
       // Iconic Rebel Paratrooper gentle swaying descent & landing detach (or plummeting when chute shot!)
       if (e.parachuting) {
         e.facing = dx >= 0 ? 1 : -1;
-        e.x += Math.sin(this.time * 4.2 + e.seed) * 24 * dt;
-        e.y += 38 * dt;
+        e.x += Math.sin(this.time * 4.2 + e.seed) * 22 * dt;
+        e.y += 52 * dt;
         if (e.y >= GROUND_Y) {
           e.y = GROUND_Y;
           e.vy = 0;
@@ -1829,10 +1852,18 @@ export class MetalSlugGame {
       if (e.kind !== 'rshobu' && e.flipTimer <= 0) e.facing = dx >= 0 ? 1 : -1;
 
       if (e.kind === 'rshobu') {
-        const targetX = Math.max(this.camX + 60, Math.min(this.camX + WORLD_W - 60, px + Math.sin(this.time * 1.4 + e.seed) * 110));
+        const hoverX = this.mission.spaceMode
+          ? (this.camX + WORLD_W * 0.72 + Math.sin(this.time * 1.5 + e.seed) * 75)
+          : (px + (Math.sin(this.time * 1.35 + e.seed) >= 0 ? 96 : -96) + Math.sin(this.time * 2.1 + e.seed) * 32);
+        const minHx = this.mission.spaceMode ? this.camX + 210 : this.camX + 46;
+        const targetX = Math.max(minHx, Math.min(this.camX + WORLD_W - 44, hoverX));
+        const targetY = this.mission.spaceMode
+          ? (115 + Math.sin(this.time * 1.9 + e.seed) * 58)
+          : (116 + Math.sin(this.time * 2.0 + e.seed) * 18);
         const prevEx = e.x;
-        e.vx = (targetX - e.x) * 1.4;
+        e.vx = (targetX - e.x) * 1.6;
         e.x += e.vx * dt;
+        e.y += (targetY - e.y) * Math.min(1, dt * 2.4);
         if (Math.abs(e.vx) > 18 && Math.random() < dt * 16) {
           this._addMotionTrail({ kind: 'ribbon', x1: prevEx, y1: e.y - 24, x2: e.x, y2: e.y - 24, color: 'rgba(220,238,255,0.45)', width: 3, life: 0.24 });
         }
@@ -1950,6 +1981,9 @@ export class MetalSlugGame {
 
         if (e.kind === 'mars' && this.mission.spaceMode) {
           e.y = (e.baseY || 120) + Math.sin(this.time * 2.2 + e.seed) * 28;
+          // Keep space-stage Martian saucers in the forward firing lane ahead of Astro Slug!
+          const minSpaceX = this.camX + 220;
+          if (e.x < minSpaceX) e.x = Math.min(minSpaceX + 20, e.x + 140 * dt);
         }
 
         if (e.crouchTimer > 0) {
@@ -2260,8 +2294,8 @@ export class MetalSlugGame {
     const isAerial = ['morden_hido', 'riberts', 'ufo_rugname', 'root_mars', 'avatar_evil'].includes(b.kind);
     const prevBx = b.x, prevBy = b.y;
     if (isAerial) {
-      b.x = (this.mission.length - 145) + Math.sin(b.phaseTimer * (b.kind === 'riberts' ? 1.05 : 0.9)) * 84;
-      b.y = (this.mission.spaceMode ? 132 : 120) + Math.cos(b.phaseTimer * 1.45) * 24;
+      b.x = (this.mission.length - 145) + Math.sin(b.phaseTimer * (b.kind === 'riberts' ? 1.05 : 0.9)) * 78;
+      b.y = (this.mission.spaceMode ? 136 : 146) + Math.cos(b.phaseTimer * 1.45) * 20;
       if (Math.random() < dt * 14) {
         this._addMotionTrail({ kind: 'ribbon', x1: prevBx, y1: prevBy - 36, x2: b.x, y2: b.y - 36, color: 'rgba(130, 232, 255, 0.36)', width: 5, life: 0.28 });
       }
@@ -2797,8 +2831,10 @@ export class MetalSlugGame {
       // Hit Mission Boss!
       if (this.boss && this.boss.alive) {
         const bo = this.boss;
-        const hitH = ['morden_hido', 'riberts', 'ufo_rugname', 'root_mars', 'avatar_evil'].includes(bo.kind) ? 112 : 138;
-        if (Math.abs(b.x - bo.x) < 78 && b.y > bo.y - hitH && b.y < bo.y + 18) {
+        const isAerialBoss = ['morden_hido', 'riberts', 'ufo_rugname', 'root_mars', 'avatar_evil'].includes(bo.kind);
+        const hitH = isAerialBoss ? 118 : 138;
+        const hitBot = isAerialBoss ? 34 : 18;
+        if (Math.abs(b.x - bo.x) < 82 && b.y > bo.y - hitH && b.y < bo.y + hitBot) {
           if (b.kind === 'R' || b.kind === 'C' || b.kind === 'I' || b.kind === 'G') { this._detonateRocket(b); b.life = 0; }
           else if (!b.hitIds.has('boss')) {
             b.hitIds.add('boss');
@@ -3756,11 +3792,13 @@ export class MetalSlugGame {
     });
   }
 
-  // ==================== 16-BIT HD PIXEL RENDERER (960x540 -> 480x270 World) ====================
+  // ==================== FULL-HD ARCADE RENDERER (1280x720 ~ 1920x1080 -> 480x270 World) ====================
   render() {
     const ctx = this.ctx;
-    ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.fillStyle = '#0a0c12';
+    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.save();
     ctx.scale(this.dprScale, this.dprScale);
 
@@ -3871,6 +3909,27 @@ export class MetalSlugGame {
     for (const e of this.enemies) {
       if (e.alive && e.x >= viewL && e.x <= viewR) drawEnemy(ctx, e, this.time);
     }
+    // Crisp pulsing HD target chevrons over remaining locked-ambush enemies so players NEVER feel mysteriously stuck!
+    if (this.camLockX !== null && this.camLockTargets.length > 0 && !this.boss && !this.miniboss?.alive) {
+      const bob = Math.sin(this.time * 12) * 2.5;
+      for (const te of this.camLockTargets) {
+        if (!te.alive || te.x < viewL || te.x > viewR) continue;
+        const tx = Math.round(te.x);
+        const ty = Math.round(te.y - te.h - 14 + bob);
+        ctx.save();
+        ctx.fillStyle = '#180608';
+        ctx.beginPath();
+        ctx.moveTo(tx - 6, ty - 6); ctx.lineTo(tx + 6, ty - 6); ctx.lineTo(tx, ty + 2);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ff4430';
+        ctx.beginPath();
+        ctx.moveTo(tx - 4.5, ty - 5); ctx.lineTo(tx + 4.5, ty - 5); ctx.lineTo(tx, ty + 0.5);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffe868';
+        ctx.fillRect(tx - 1, ty - 4.2, 2, 2);
+        ctx.restore();
+      }
+    }
     for (const d of this.debris) {
       if (d.x >= viewL && d.x <= viewR) drawDebris(ctx, d);
     }
@@ -3886,7 +3945,7 @@ export class MetalSlugGame {
           ctx.fillStyle = '#141218';
           ctx.fillRect(this.tank.x - 28, this.tank.y - 58, 56, 12);
           ctx.fillStyle = '#ffe862';
-          ctx.font = '900 8px monospace';
+          ctx.font = '900 8px "Black Ops One", Impact, sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText('IN! SV-001', this.tank.x, this.tank.y - 49);
         }
@@ -4018,7 +4077,7 @@ export class MetalSlugGame {
       }
     }
 
-    // 10. High-Detail NeoGeo Billowing Fireball Blasts, Sparks & Floating Score Popups
+    // 10. HD Billowing Fireball Blasts, Soft Glowing Particles & Crisp Outlined Arcade Popups
     for (const bl of this.blasts) {
       const p = 1 - bl.life / bl.maxLife;
       const curSize = bl.size * (0.55 + p * 0.72);
@@ -4027,22 +4086,25 @@ export class MetalSlugGame {
     }
     for (const pt of this.particles) {
       if (pt.x < viewL || pt.x > viewR) continue;
-      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      const ratio = Math.max(0, pt.life / pt.maxLife);
+      ctx.globalAlpha = ratio;
       ctx.fillStyle = pt.color;
-      const sz = Math.max(2, Math.round(pt.size * (pt.life / pt.maxLife + 0.3)));
-      const half = Math.floor(sz * 0.5);
-      ctx.fillRect(Math.round(pt.x) - half, Math.round(pt.y) - half, sz, sz);
+      const r = Math.max(1.1, pt.size * (ratio + 0.25) * 0.48);
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.globalAlpha = 1;
 
-    ctx.font = '900 9px monospace';
+    ctx.font = '900 9.5px "Black Ops One", Impact, sans-serif';
     ctx.textAlign = 'center';
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = '#120b14';
     for (const pop of this.popups) {
       if (pop.x < viewL || pop.x > viewR) continue;
-      ctx.fillStyle = '#141016';
-      ctx.fillText(pop.text, Math.round(pop.x) + 1, Math.round(pop.y) + 1);
+      ctx.strokeText(pop.text, pop.x, pop.y);
       ctx.fillStyle = pop.color;
-      ctx.fillText(pop.text, Math.round(pop.x), Math.round(pop.y));
+      ctx.fillText(pop.text, pop.x, pop.y);
     }
 
     ctx.restore(); // end world space
@@ -4075,8 +4137,11 @@ export class MetalSlugGame {
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = '#ffe848';
-      ctx.font = '900 15px monospace';
+      ctx.font = '900 15px "Black Ops One", Impact, sans-serif';
       ctx.textAlign = 'center';
+      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = '#180804';
+      ctx.strokeText('GO!', 16, 5);
       ctx.fillText('GO!', 16, 5);
       ctx.restore();
     }
@@ -4097,7 +4162,7 @@ export class MetalSlugGame {
       const alpha = Math.min(1, this.banner.timer * 3);
       ctx.globalAlpha = alpha;
       const by = Math.round(WORLD_H * 0.22);
-      ctx.fillStyle = 'rgba(12, 10, 16, 0.72)';
+      ctx.fillStyle = 'rgba(10, 12, 18, 0.78)';
       ctx.fillRect(0, by, WORLD_W, 44);
       ctx.fillStyle = '#ffe052';
       ctx.fillRect(0, by, WORLD_W, 2);
@@ -4105,15 +4170,15 @@ export class MetalSlugGame {
       ctx.translate(WORLD_W / 2, by + 22);
       ctx.scale(slamScale, slamScale);
       ctx.textAlign = 'center';
-      ctx.font = '900 20px monospace';
-      ctx.lineWidth = 3.5;
+      ctx.font = '900 20px "Black Ops One", Impact, sans-serif';
+      ctx.lineWidth = 3.8;
       ctx.strokeStyle = '#140808';
       ctx.strokeText(this.banner.title, 0, 0);
       ctx.fillStyle = this.banner.color;
       ctx.fillText(this.banner.title, 0, 0);
       if (this.banner.sub) {
-        ctx.font = '700 9.5px sans-serif';
-        ctx.lineWidth = 2.5;
+        ctx.font = '700 9.5px "Noto Sans TC", sans-serif';
+        ctx.lineWidth = 2.6;
         ctx.strokeStyle = '#140808';
         ctx.strokeText(this.banner.sub, 0, 14);
         ctx.fillStyle = '#fff6dc';

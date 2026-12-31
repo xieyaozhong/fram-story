@@ -147,19 +147,17 @@ button, a { touch-action: manipulation; }
   width: 100%;
   height: 100%;
   display: block;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
 }
 .crt-scanlines {
   position: absolute;
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(ellipse at center, transparent 62%, rgba(0, 0, 0, 0.32) 100%),
+    radial-gradient(ellipse at center, transparent 68%, rgba(0, 0, 0, 0.24) 100%),
     repeating-linear-gradient(
       0deg,
-      rgba(0, 0, 0, 0.14) 0px,
-      rgba(0, 0, 0, 0.14) 1px,
+      rgba(0, 0, 0, 0.08) 0px,
+      rgba(0, 0, 0, 0.08) 1px,
       transparent 1px,
       transparent 3px
     );
@@ -438,7 +436,6 @@ button, a { touch-action: manipulation; }
   height: 64px;
   border-radius: 6px;
   border: 1.5px solid #8a98a8;
-  image-rendering: pixelated;
   display: block;
 }
 .hero-card.selected .hero-portrait-canvas { border-color: var(--gold); }

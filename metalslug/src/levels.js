@@ -1069,7 +1069,8 @@ for (const m of MISSIONS) {
   m.length = newLen;
   m.bossX = newLen - 110;
   if (flow.tankEarlyX && flow.tankEarlyX < 90000) m.tankSpawnX = flow.tankEarlyX;
-  if (m.minibossX) m.minibossX = 2050; // Allen O'Neil guards entry to Zone 2 in M6!
+  else if (m.spaceMode) m.tankSpawnX = 92;
+  if (m.minibossX) m.minibossX = 1780; // Allen O'Neil guards entry to Zone 2 in M6 (zero conflict with 2160 lock wave!)
 
   // Expand bridges into Zone 2 for bridge-themed missions (M1, M2, M6)
   if (m.id === 1) m.bridges.push([2580, 2940], [3440, 3780]);
