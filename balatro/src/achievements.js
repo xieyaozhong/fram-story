@@ -88,6 +88,7 @@ export const MAIN = [
 ];
 
 // ---------------------------------------------------------------- 莊家牌
+export const DEALER_CARDS = 95; // how many there are (reverse/kit.js; the tests compare)
 export const REVERSE = [
   { cat: '坐莊', list: [
     { id: 'r_first', tier: 1, art: 'ev_voucher_desk', name: '開門大吉', desc: '第一次把挑戰者趕下樓。', on: 'r_fight', test: (e) => e.out.won },
@@ -113,14 +114,35 @@ export const REVERSE = [
   ] },
   { cat: '流派與莊家牌', list: [
     { id: 'r_school4', tier: 1, art: 'dk_sleeve', name: '換個手法', desc: '用 4 種不同的流派趕走過挑戰者。', goal: 4, at: (b) => b.size('r_schools') },
-    { id: 'r_school11', tier: 3, art: 'dk_ledger', name: '十一門功夫', desc: '11 種流派都趕走過挑戰者。', goal: 11, at: (b) => b.size('r_schools') },
-    { id: 'r_open7', tier: 2, art: 'dk_score', name: '偷師', desc: '學會 7 種原本不會的流派。', goal: 7, at: (b) => b.size('r_opened') },
+    { id: 'r_school11', tier: 3, art: 'dk_ledger', name: '十二門功夫', desc: '12 種流派都趕走過挑戰者。', goal: 12, at: (b) => b.size('r_schools') },
+    { id: 'r_open7', tier: 2, art: 'dk_score', name: '偷師', desc: '學會 8 種原本不會的流派。', goal: 8, at: (b) => b.size('r_opened') },
     { id: 'r_secret', tier: 1, art: 'dk_chain', name: '奧義', desc: '把流派練到 Lv.4，學會奧義。', on: 'r_card', test: (e) => e.game.level() >= 4 },
     { id: 'r_master', tier: 3, art: 'dk_gong', name: '一派宗師', desc: '流派 Lv.5 的時候，趕走今晚第 7 位以後的挑戰者。', on: 'r_fight', test: (e) => e.out.won && e.out.level >= 5 && e.game.sent >= 7 },
     { id: 'r_star3', tier: 1, art: 'dk_encore', name: '三顆星', desc: '把一張莊家牌升到 3 星。', on: 'r_card', test: (e) => e.game.kit.some((c) => c.lv >= 3) },
     { id: 'r_full5', tier: 2, art: 'dk_recall', name: '滿桌', desc: '手上 5 張莊家牌都有 2 星以上。', on: 'r_card', test: (e) => e.game.kit.length === 5 && e.game.kit.every((c) => c.lv >= 2) },
     { id: 'r_kit20', tier: 1, art: 'dk_tips', name: '收牌成冊', desc: '拿過 20 種不同的莊家牌。', goal: 20, at: (b) => b.size('r_kit') },
-    { id: 'r_kitall', tier: 3, art: 'dk_roll', name: '整副莊家牌', desc: '42 種莊家牌都拿過。', goal: 42, at: (b) => b.size('r_kit') },
+    { id: 'r_kitall', tier: 3, art: 'dk_roll', name: '整副莊家牌', desc: `${DEALER_CARDS} 種莊家牌都拿過。`, goal: DEALER_CARDS, at: (b) => b.size('r_kit') },
+    { id: 'r_legend', tier: 3, art: 'dk_swan', name: '只在傳說裡', desc: '拿到一張傳說莊家牌。', on: 'r_card', test: (e) => e.game.kit.some((c) => ['nonstop', 'chief', 'swan', 'faceless', 'gilded'].includes(c.id)) },
+  ] },
+  { cat: '天亮與貴客', list: [
+    { id: 'r_dawn1', tier: 2, art: 'sun', name: '天亮了', desc: '一晚撐過 12 位挑戰者。', goal: 1, at: (b) => Math.min(1, b.n('r_dawns')) },
+    { id: 'r_dawn5', tier: 3, art: 'dk_nonstop', name: '全年無休', desc: '撐到天亮 5 次。', goal: 5, at: (b) => b.n('r_dawns') },
+    { id: 'r_dawnset', tier: 3, art: 'dk_faceless', name: '六種天亮的方法', desc: '用 6 種不同的流派撐到天亮。', goal: 6, at: (b) => b.size('r_dawnset') },
+    { id: 'r_stake4', tier: 2, art: 'ev_high_roller', name: '換張桌子', desc: '在黑桌（或更難的桌檔）撐到天亮。', goal: 4, at: (b) => b.n('r_stake') },
+    { id: 'r_stake8', tier: 3, art: 'dk_brick', name: '金桌的主人', desc: '在金桌撐到天亮。', goal: 8, at: (b) => b.n('r_stake') },
+    { id: 'r_full3', tier: 3, art: 'dk_family', name: '一位都沒少', desc: '三名首領都站著，撐到天亮。', on: 'r_fight', test: (e) => !!e.out.dawn && e.game.standing().length === 3 },
+    { id: 'r_vip1', tier: 1, art: 'ev_purist', name: '貴客慢走', desc: '趕走第一位貴客。', goal: 1, at: (b) => Math.min(1, b.n('r_vips')) },
+    { id: 'r_vip25', tier: 2, art: 'dk_ticket', name: '貴客名冊', desc: '累計趕走 25 位貴客。', goal: 25, at: (b) => b.n('r_vips') },
+    { id: 'r_titles', tier: 3, art: 'dk_wall', name: '什麼本事都見過', desc: '趕走過全部 25 種貴客。', goal: 25, at: (b) => b.size('r_titles') },
+  ] },
+  { cat: '後場與牌靴', list: [
+    { id: 'r_packs20', tier: 1, art: 'jumbo_std', name: '拆包裝的聲音', desc: '在後場拆 20 個補充包。', goal: 20, at: (b) => b.n('r_packs') },
+    { id: 'r_tickets12', tier: 2, art: 'gift_threshold', name: '牆上貼滿了', desc: '兌換過 12 種優惠券。', goal: 12, at: (b) => b.size('r_tickets') },
+    { id: 'r_edition', tier: 1, art: 'neon_sign', name: '會發光的那張', desc: '拿到一張閃卡、全息、多彩或負片的莊家牌。', on: 'r_card', test: (e) => e.game.kit.some((c) => c.ed) },
+    { id: 'r_level6', tier: 2, art: 'jupiter', name: '莊家的拿手牌', desc: '把一種牌型升到 Lv.6。', on: 'r_state', test: (e) => Object.values(e.game.levels).some((n) => n >= 6) },
+    { id: 'r_marks15', tier: 2, art: 'workshop', name: '沒有一張是乾淨的', desc: '牌靴裡有 15 張動過手腳的牌。', on: 'r_state', test: (e) => e.game.shoe.filter((c) => c.enh || c.seal).length >= 15 },
+    { id: 'r_thin40', tier: 2, art: 'dk_thin', name: '輕裝上陣', desc: '牌靴只剩 40 張以下。', on: 'r_state', test: (e) => e.game.shoe.length <= 40 },
+    { id: 'r_affairs', tier: 2, art: 'ev_night_kitchen', name: '夜裡什麼都有', desc: '遇過 18 種夜裡的事。', goal: 18, at: (b) => b.size('r_affairs') },
   ] },
   { cat: '牌桌', list: [
     { id: 'r_flush', tier: 1, art: 'ev_high_roller', name: '莊家也會打牌', desc: '親手打出同花以上的牌型。', on: 'r_play', test: (e) => e.play.x.ord >= 5 },
@@ -145,6 +167,7 @@ export const REVERSE = [
     { id: 'rh_face', tier: 2, art: 'char|red', secret: true, name: '這張臉現在是我的', desc: '用莊家趕走無名小丑。', on: 'r_fight', test: (e) => e.out.won && e.out.leader.id === 'house' && e.out.who === 'red' },
     { id: 'rh_saw', tier: 2, art: 'ev_saw_box', secret: true, name: '變不回來', desc: '大鋸箱讓他失去一張稀有或傳說小丑牌。', on: 'r_trap', test: (e) => e.game.trapResult?.id === 'saw_box' && ['rare', 'legendary'].includes(JOKER_MAP[e.lost]?.rarity) },
     { id: 'rh_lost', tier: 1, art: 'ev_lost_found', secret: true, name: '他坐上了你的椅子', desc: '三名首領都倒下。', on: 'r_end', test: () => true },
+    { id: 'rh_broke', tier: 1, art: 'ev_debt_collector', secret: true, name: '口袋是空的', desc: '身上一枚黑籌碼都沒有，還是趕走了貴客。', on: 'r_fight', test: (e) => e.out.won && e.out.vip && e.game.chips === e.out.chips },
     { id: 'rh_switch', tier: 1, art: 'dk_drown', secret: true, name: '叛出師門', desc: '同一晚改投別的流派。', on: 'r_switch', test: () => true },
   ] },
 ];
@@ -152,7 +175,7 @@ export const SETS = { main: MAIN, rev: REVERSE };
 export const listOf = (which) => SETS[which].flatMap((g) => g.list);
 const RANKS = {
   main: [[0, '忘了名字的小丑'], [5, '熟面孔'], [12, '牌桌常客'], [22, '塔裡的老手'], [34, '千燈城的傳說'], [46, '把笑聲贏回來的人']],
-  rev: [[0, '代班荷官'], [4, '領班'], [9, '樓層經理'], [15, '塔主'], [22, '真正的莊家'], [29, '千燈城的夜']],
+  rev: [[0, '代班荷官'], [4, '領班'], [9, '樓層經理'], [15, '塔主'], [22, '真正的莊家'], [29, '千燈城的夜'], [45, '不夜城的主人']],
 };
 
 export class Book {

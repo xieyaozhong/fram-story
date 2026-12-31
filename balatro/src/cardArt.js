@@ -29,8 +29,10 @@ const sheets = {
   "events-2": "ev_glassblower ev_clover ev_wax_stall ev_recycler ev_tattoo ev_stray_cat ev_loan_office ev_safe_deposit ev_piano_tip ev_black_market ev_slot_machine ev_lucky_cat ev_busker ev_toll_guard ev_cursed_chip ev_tax_window ev_flash_sale ev_vending ev_voucher_desk ev_tarot_reader",
   "events-3": "ev_locker ev_meteor_shower ev_professor ev_weatherman ev_photo_booth ev_saw_box ev_joker_union ev_barter ev_auction ev_costume_trunk ev_high_roller ev_purist ev_debt_collector ev_night_kitchen ev_mirror_hall ev_time_clock ev_shrine ev_investor ev_fortune_machine ev_twin_dealers",
   "events-4": "ev_ghost_gambler ev_elevator_stuck ev_quarry ev_jade_gamble ev_sculptor ev_fossil_hunter ev_stone_lions ev_touchstone ev_rockslide ev_stone_soup",
-  // 莊家牌 (reverse/schools.js): "dk_" + the card's id. The other cards there borrow an encounter icon.
-  "dealer": "dk_sleeve dk_notes dk_interest dk_ante dk_roster dk_recall dk_encore dk_chain dk_icebox dk_seal dk_ledger dk_fee dk_roll dk_scale dk_tips dk_again dk_score dk_shred dk_spring dk_drown dk_gong dk_heir dk_grudge dk_tumbler"
+  // 莊家牌 (reverse/kit.js): "dk_" + the card's id. The other cards there borrow an encounter icon.
+  "dealer": "dk_sleeve dk_notes dk_interest dk_ante dk_roster dk_recall dk_encore dk_chain dk_icebox dk_seal dk_ledger dk_fee dk_roll dk_scale dk_tips dk_again dk_score dk_shred dk_spring dk_drown dk_gong dk_heir dk_grudge dk_tumbler",
+  "dealer-2": "dk_bag dk_parrot dk_loaded dk_both dk_piggy dk_thrift dk_pennies dk_mentor dk_family dk_twin dk_bow dk_few dk_kings dk_loyal dk_extend dk_hypno dk_bump dk_clock dk_straw dk_meter dk_ticket dk_trio dk_stars dk_zero",
+  "dealer-3": "dk_burner dk_dragon dk_snow dk_wall dk_volley dk_candle dk_stencil dk_phoenix dk_rose dk_spade dk_brick dk_clover dk_mono dk_goat dk_thin dk_shards dk_printer dk_nonstop dk_chief dk_swan dk_faceless dk_gilded"
 };
 const tiles = new Map();
 for (const [name, keys] of Object.entries(sheets)) {

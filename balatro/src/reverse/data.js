@@ -1,4 +1,4 @@
-// 莊家牌: everything you can put in a challenger's way. (Your own school and cards are in schools.js.)
+// 莊家牌: everything you can put in a challenger's way. (Your school: schools.js, your cards: kit.js, the backroom: backroom.js.)
 // Pure data. The page and the headless tests both read it from here.
 import { BOSS_BLINDS, BOSS_FORMS, makeBossVariant } from '../data.js';
 import { RULES } from './leaders.js';
@@ -26,18 +26,18 @@ export function usualOf(n) {
 export const PULL = 0.65;
 // Some climbs go absurdly well or badly. Only guests within these bounds of the usual reach your door.
 export const LEVELS = [0.5, 2.2];
-// …and the share of that your side is given before your school and your cards add to it. It gets smaller the later the
-// night, about as fast as those grow: played well a night ends around the eleventh guest, played at random around the seventh.
-export const askOf = (wave) => 0.57 * 0.865 ** (wave - 1);
+// …and the share of that your side is given before your school, your cards and your shoe add to it. It gets smaller the later
+// the night, about as fast as those grow. tier: 桌檔 (guests.js, STAKES) — two of them make the late guests stronger still.
+export const ASK = [0.64, 0.86];
+export const askOf = (wave, tier = 1) => ASK[0] * ASK[1] ** (wave - 1) * (tier >= 3 ? 0.99 ** (wave - 1) : 1) * (tier >= 6 ? 0.988 ** (wave - 1) : 1) * (tier >= 5 ? 1.06 : 1); // 1.06: for the discard that is missing
 export const RAW = 820;            // what four plain hands usually add up to (table.js, played by itself)
 
-export const START_CHIPS = 8, INCOME = 5, FALL_PAY = 3, ROUT_PAY = 2, ROUT = 2; // black chips; a rout: twice his score or more
+export const ROUT = 2;             // a rout: twice his score or more
 export const HAND_CAP = 8, TRICK_CAP = 5, START_TRICKS = 2;
 export const TIRED = 0.08, TIRED_CAP = 5;          // each fight in a row takes this off a leader's multiplier
 export const LAST_STAND = 0.15;    // the last one standing no longer tires, and gets this on top
 export const PROMOTE = 0.12;       // what a promotion adds
 export const promoteCost = (lv) => 3 + 2 * lv;
-export const FULL_ROUND = 11;      // all eleven partners sent home once: the tower holds
 
 // ===== The tower's 31 regular Bosses, by department =====
 // icon: the name of an emblem in emblems.js (also for the lures further down)
