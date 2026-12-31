@@ -28,7 +28,9 @@ const sheets = {
   "events-1": "ev_pawn_window ev_drunk_bet ev_stargazer ev_smuggler ev_fountain ev_cardsharp ev_blackout ev_informant ev_lost_found ev_mender ev_coupon ev_old_friend ev_tailor ev_dye_vat ev_medusa_mirror ev_photocopier ev_barber ev_lift_boy ev_laundry ev_goldsmith",
   "events-2": "ev_glassblower ev_clover ev_wax_stall ev_recycler ev_tattoo ev_stray_cat ev_loan_office ev_safe_deposit ev_piano_tip ev_black_market ev_slot_machine ev_lucky_cat ev_busker ev_toll_guard ev_cursed_chip ev_tax_window ev_flash_sale ev_vending ev_voucher_desk ev_tarot_reader",
   "events-3": "ev_locker ev_meteor_shower ev_professor ev_weatherman ev_photo_booth ev_saw_box ev_joker_union ev_barter ev_auction ev_costume_trunk ev_high_roller ev_purist ev_debt_collector ev_night_kitchen ev_mirror_hall ev_time_clock ev_shrine ev_investor ev_fortune_machine ev_twin_dealers",
-  "events-4": "ev_ghost_gambler ev_elevator_stuck ev_quarry ev_jade_gamble ev_sculptor ev_fossil_hunter ev_stone_lions ev_touchstone ev_rockslide ev_stone_soup"
+  "events-4": "ev_ghost_gambler ev_elevator_stuck ev_quarry ev_jade_gamble ev_sculptor ev_fossil_hunter ev_stone_lions ev_touchstone ev_rockslide ev_stone_soup",
+  // 莊家牌 (reverse/schools.js): "dk_" + the card's id. The other cards there borrow an encounter icon.
+  "dealer": "dk_sleeve dk_notes dk_interest dk_ante dk_roster dk_recall dk_encore dk_chain dk_icebox dk_seal dk_ledger dk_fee dk_roll dk_scale dk_tips dk_again dk_score dk_shred dk_spring dk_drown dk_gong dk_heir dk_grudge dk_tumbler"
 };
 const tiles = new Map();
 for (const [name, keys] of Object.entries(sheets)) {

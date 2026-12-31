@@ -71,7 +71,7 @@ function next() {
 }
 
 // ===== The page =====
-const TABS = { main: '小丑牌', rev: '反向小丑牌' };
+const TABS = { main: '小丑牌', rev: '莊家牌' };
 // books: { main, rev }; first: the tab to open with. Fills `root`.
 export function renderAchievements(root, books, first = 'main') {
   root.classList.add('ach-page');

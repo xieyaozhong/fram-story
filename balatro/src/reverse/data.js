@@ -1,9 +1,9 @@
-// 反向小丑牌 (Reverse Jester): everything you can put in a challenger's way.
+// 莊家牌: everything you can put in a challenger's way. (Your own school and cards are in schools.js.)
 // Pure data. The page and the headless tests both read it from here.
 import { BOSS_BLINDS, BOSS_FORMS, makeBossVariant } from '../data.js';
 import { RULES } from './leaders.js';
 
-export const SAVE_KEY = 'jester_reverse_save_v2';
+export const SAVE_KEY = 'jester_reverse_save_v2';   // (the game was called 反向小丑牌 then; the keys stay so nothing is lost)
 export const OLD_SAVE_KEY = 'jester_reverse_save_v1';   // the first edition: another game, cannot be continued
 export const META_KEY = 'jester_reverse_meta_v1';
 
@@ -26,13 +26,13 @@ export function usualOf(n) {
 export const PULL = 0.65;
 // Some climbs go absurdly well or badly. Only guests within these bounds of the usual reach your door.
 export const LEVELS = [0.5, 2.2];
-// …and the share of that your side is given, which slowly gets smaller the later the night.
-export const askOf = (wave) => 0.74 * 0.9 ** (wave - 1);
+// …and the share of that your side is given before your school and your cards add to it. It gets smaller the later the
+// night, about as fast as those grow: played well a night ends around the eleventh guest, played at random around the seventh.
+export const askOf = (wave) => 0.57 * 0.865 ** (wave - 1);
 export const RAW = 820;            // what four plain hands usually add up to (table.js, played by itself)
 
 export const START_CHIPS = 8, INCOME = 5, FALL_PAY = 3, ROUT_PAY = 2, ROUT = 2; // black chips; a rout: twice his score or more
 export const HAND_CAP = 8, TRICK_CAP = 5, START_TRICKS = 2;
-export const RULE_EVERY = 2;       // a house rule after every second challenger sent home
 export const TIRED = 0.08, TIRED_CAP = 5;          // each fight in a row takes this off a leader's multiplier
 export const LAST_STAND = 0.15;    // the last one standing no longer tires, and gets this on top
 export const PROMOTE = 0.12;       // what a promotion adds
@@ -229,29 +229,6 @@ export const TRICKS = [
   { id: 'siphon', icon: 'fountain', name: '分流', desc: '他下一手的得分，有四成也算進你的分數。', now: '水管轉了個彎，流到你這邊來。' },
 ];
 export const TRICK_MAP = Object.fromEntries(TRICKS.map((t) => [t.id, t]));
-
-// ===== House rules: pick one of three after every second challenger sent home =====
-export const HOUSE_RULES = [
-  { id: 'rent', icon: 'pawn_window', name: '加租', desc: '每位挑戰者上樓前，多拿 2 枚黑籌碼。', max: 2 },
-  { id: 'stairs', icon: 'rockslide', name: '加高門檻', desc: '三位首領的倍率 +12%。', max: 3 },
-  { id: 'door', icon: 'safe_deposit', name: '開門紅', desc: '你每一場的第一手倍率 +35%。', max: 2 },
-  { id: 'night', icon: 'stray_cat', name: '夜班', desc: '你每一場第 3 手起，倍率 +18%。', max: 2 },
-  { id: 'throne', icon: 'goldsmith', name: '壓軸', desc: '你每一場的最後一手倍率 +40%。', max: 2 },
-  { id: 'pact', icon: 'joker_union', name: '同鄉會', desc: '同部門的默契提高：2 位 +35%、3 位 +80%。', max: 1, need: 'pact' },
-  { id: 'home', icon: 'shrine', name: '主場', desc: '首領在自己部門的場地上，倍率加成從 +20% 變成 +50%。', max: 1, need: 'staff' },
-  { id: 'hire', icon: 'costume_trunk', name: '擴編', desc: '每位挑戰者上樓前，多抽 1 張牌。', max: 2 },
-  { id: 'glove', icon: 'wax_stall', name: '第三隻手', desc: '每位挑戰者上樓前，多拿 1 張暗手。', max: 2 },
-  { id: 'sweet', icon: 'busker', name: '甜言蜜語', desc: '奇遇的上鉤率 +20%。', max: 1 },
-  { id: 'dealer', icon: 'old_friend', name: '老荷官', desc: '你的手牌上限 +1。', max: 1 },
-  { id: 'luck', icon: 'clover', name: '換手氣', desc: '你每一場多 1 次棄牌。', max: 2 },
-  { id: 'regular', icon: 'coupon', name: '熟客價', desc: '場地和奇遇都便宜 1 枚。', max: 1 },
-  { id: 'streak', icon: 'professor', name: '趁勝追擊', desc: '每連續趕走 1 位，倍率 +5%（最多 +40%）；有首領倒下就重算。', max: 1 },
-  { id: 'crowd', icon: 'photo_booth', name: '圍觀', desc: '大勝（分數是他的 2 倍以上）時，再多拿 2 枚黑籌碼。', max: 1 },
-  { id: 'cold', icon: 'laundry', name: '穿堂風', desc: '他的手牌上限 −1。', max: 1 },
-  { id: 'scout', icon: 'stargazer', name: '眼線', desc: '水晶球每位多 1 次，立刻拿 2 張暗手。', max: 1 },
-  { id: 'medic', icon: 'mender', name: '醫務室', desc: '立刻扶起一位倒下的首領。', max: 2, need: 'fallen' },
-];
-export const RULE_MAP = Object.fromEntries(HOUSE_RULES.map((r) => [r.id, r]));
 
 // ===== Who comes up the stairs: the eleven partners, each with the deck they lend you in the main game =====
 // They come by themselves, in no particular order. traits 0–3; style = the builds they shop for.

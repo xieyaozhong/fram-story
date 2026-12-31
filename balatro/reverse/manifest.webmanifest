@@ -1,8 +1,8 @@
 {
   "id": "/fram-story/balatro/reverse/",
-  "name": "反向小丑牌：換你坐莊",
-  "short_name": "反向小丑牌",
-  "description": "換你坐莊：指定三名首領，親手出牌，你累積的分數就是挑戰者的目標。",
+  "name": "莊家牌：換你坐莊",
+  "short_name": "莊家牌",
+  "description": "換你坐莊：選一種流派、收集莊家牌、指定三名首領。你親手打出的分數，就是挑戰者的目標。",
   "lang": "zh-Hant",
   "start_url": "./",
   "scope": "../",

@@ -1,4 +1,4 @@
-// 成就: what can be earned in 小丑牌 and in 反向小丑牌, and the book that keeps track of it.
+// 成就: what can be earned in 小丑牌 and in 莊家牌, and the book that keeps track of it.
 // No DOM in here. Each entry either listens for something happening (on + test) or counts towards
 // a goal (goal + at), and `at` may read the main game's profile, so old records are honoured.
 import { BOSS_BLINDS, DECKS, HANDS, HAND_ORDER, JOKERS, JOKER_MAP, BUILDS, EVENTS } from './data.js';
@@ -87,7 +87,7 @@ export const MAIN = [
   ] },
 ];
 
-// ---------------------------------------------------------------- 反向小丑牌
+// ---------------------------------------------------------------- 莊家牌
 export const REVERSE = [
   { cat: '坐莊', list: [
     { id: 'r_first', tier: 1, art: 'ev_voucher_desk', name: '開門大吉', desc: '第一次把挑戰者趕下樓。', on: 'r_fight', test: (e) => e.out.won },
@@ -109,7 +109,18 @@ export const REVERSE = [
     { id: 'r_counter', tier: 2, art: 'ev_clover', name: '對症下藥', desc: '用標著「剋」的首領趕走挑戰者 10 次。', goal: 10, at: (b) => b.n('r_counter') },
     { id: 'r_solo', tier: 3, art: 'boss|crown', name: '背水一戰', desc: '只剩一名首領之後，又趕走 3 位挑戰者。', on: 'r_fight', test: (e) => e.out.won && e.game.stats.solo >= 3 },
     { id: 'r_learn', tier: 1, art: 'ev_wax_stall', name: '練出新招', desc: '讓一位首領練出新的招式。', on: 'r_fight', test: (e) => !!e.out.learnt },
-    { id: 'r_medic', tier: 2, art: 'ev_mender', name: '起來，還沒完', desc: '扶起一位倒下的首領。', on: 'r_rule', test: (e) => e.id === 'medic' },
+    { id: 'r_medic', tier: 2, art: 'ev_mender', name: '起來，還沒完', desc: '扶起一位倒下的首領。', on: 'r_card', test: (e) => e.id === 'medic' },
+  ] },
+  { cat: '流派與莊家牌', list: [
+    { id: 'r_school4', tier: 1, art: 'dk_sleeve', name: '換個手法', desc: '用 4 種不同的流派趕走過挑戰者。', goal: 4, at: (b) => b.size('r_schools') },
+    { id: 'r_school11', tier: 3, art: 'dk_ledger', name: '十一門功夫', desc: '11 種流派都趕走過挑戰者。', goal: 11, at: (b) => b.size('r_schools') },
+    { id: 'r_open7', tier: 2, art: 'dk_score', name: '偷師', desc: '學會 7 種原本不會的流派。', goal: 7, at: (b) => b.size('r_opened') },
+    { id: 'r_secret', tier: 1, art: 'dk_chain', name: '奧義', desc: '把流派練到 Lv.4，學會奧義。', on: 'r_card', test: (e) => e.game.level() >= 4 },
+    { id: 'r_master', tier: 3, art: 'dk_gong', name: '一派宗師', desc: '流派 Lv.5 的時候，趕走今晚第 7 位以後的挑戰者。', on: 'r_fight', test: (e) => e.out.won && e.out.level >= 5 && e.game.sent >= 7 },
+    { id: 'r_star3', tier: 1, art: 'dk_encore', name: '三顆星', desc: '把一張莊家牌升到 3 星。', on: 'r_card', test: (e) => e.game.kit.some((c) => c.lv >= 3) },
+    { id: 'r_full5', tier: 2, art: 'dk_recall', name: '滿桌', desc: '手上 5 張莊家牌都有 2 星以上。', on: 'r_card', test: (e) => e.game.kit.length === 5 && e.game.kit.every((c) => c.lv >= 2) },
+    { id: 'r_kit20', tier: 1, art: 'dk_tips', name: '收牌成冊', desc: '拿過 20 種不同的莊家牌。', goal: 20, at: (b) => b.size('r_kit') },
+    { id: 'r_kitall', tier: 3, art: 'dk_roll', name: '整副莊家牌', desc: '42 種莊家牌都拿過。', goal: 42, at: (b) => b.size('r_kit') },
   ] },
   { cat: '牌桌', list: [
     { id: 'r_flush', tier: 1, art: 'ev_high_roller', name: '莊家也會打牌', desc: '親手打出同花以上的牌型。', on: 'r_play', test: (e) => e.play.x.ord >= 5 },
@@ -134,6 +145,7 @@ export const REVERSE = [
     { id: 'rh_face', tier: 2, art: 'char|red', secret: true, name: '這張臉現在是我的', desc: '用莊家趕走無名小丑。', on: 'r_fight', test: (e) => e.out.won && e.out.leader.id === 'house' && e.out.who === 'red' },
     { id: 'rh_saw', tier: 2, art: 'ev_saw_box', secret: true, name: '變不回來', desc: '大鋸箱讓他失去一張稀有或傳說小丑牌。', on: 'r_trap', test: (e) => e.game.trapResult?.id === 'saw_box' && ['rare', 'legendary'].includes(JOKER_MAP[e.lost]?.rarity) },
     { id: 'rh_lost', tier: 1, art: 'ev_lost_found', secret: true, name: '他坐上了你的椅子', desc: '三名首領都倒下。', on: 'r_end', test: () => true },
+    { id: 'rh_switch', tier: 1, art: 'dk_drown', secret: true, name: '叛出師門', desc: '同一晚改投別的流派。', on: 'r_switch', test: () => true },
   ] },
 ];
 export const SETS = { main: MAIN, rev: REVERSE };

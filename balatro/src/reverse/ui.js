@@ -1,4 +1,4 @@
-// 反向小丑牌 — the page: naming three leaders, getting ready for each guest, the duel, and the sheets in between.
+// 莊家牌 — the page: naming a school and three leaders, getting ready for each guest, the duel, and the sheets in between.
 import { SwirlBG } from '../bg.js';
 import { AudioEngine } from '../audio.js';
 import { CHARACTERS, BOSS_LORE, chapterFor } from '../story.js';
@@ -6,17 +6,18 @@ import { paintPlayingCard, paintJokerCard, paintCardBack } from '../art.js';
 import { paintCharacter } from '../characters.js';
 import '../partners.js';
 import { paintBoss } from '../bosses.js';
-import { paintEventIcon } from '../cardArt.js';
+import { paintEventIcon, paintTile } from '../cardArt.js';
 import { em } from './emblems.js';
 import {
   JOKER_MAP, HANDS, SUITS, SUIT_INFO, RANK_LABEL, RANK_CHIPS, DECKS, RARITY_INFO, EDITIONS, SEALS, PLANET_MAP, TAROT_MAP, VOUCHER_MAP, BOSS_MAP, BOSS_FORMS,
 } from '../data.js';
 import {
-  FACTIONS, FACTION_OF, MASTERS, MASTER_MAP, LEADERS, leaderColor, leadBoss, leadOf, leadKey, formsOf, ruleText, VENUE_MAP, TRAP_MAP, TRICK_MAP, RULE_MAP, LURES,
+  FACTIONS, FACTION_OF, MASTERS, MASTER_MAP, LEADERS, leaderColor, leadBoss, leadOf, leadKey, formsOf, ruleText, VENUE_MAP, TRAP_MAP, TRICK_MAP, LURES,
   CHALLENGERS, CHALLENGER_MAP, TRICK_CAP, HOME_BONUS, PACT, PROMOTE, FULL_ROUND, FORM_WINS, SHE,
 } from './data.js';
+import { SCHOOLS, SCHOOL_MAP, KIT_MAP, kitOf, maxStars, pc, SLOTS, SECRET_AT, SKIP_PAY, SWAP_PAY, AGAIN_COST, SWITCH_COST } from './schools.js';
 import { DICE } from './leaders.js';
-import { House, loadMeta, saveMeta, credit, leaderOpen, leaderNeeds, formOpen } from './game.js';
+import { House, loadMeta, saveMeta, credit, leaderOpen, leaderNeeds, formOpen, schoolOpen } from './game.js';
 import { loadMeta as loadMainMeta } from '../engine.js';
 import { Book } from '../achievements.js';
 import { announce, renderAchievements } from '../achievementsView.js';
@@ -26,15 +27,17 @@ const main = $('rv-main'), sheet = $('rv-sheet'), sheetCard = $('rv-sheet-card')
 const bg = new SwirlBG($('bg-canvas'));
 const audio = new AudioEngine();
 const OPT_KEY = 'jester_reverse_opts_v1';
+const ANY = 'any'; // a school drawn by lot, every night anew
 
 let game = null;
-const ui = { team: [{ id: 'house' }, { id: 'wall' }, { id: 'hook' }], sel: null, speed: 1, sort: 'rank', auto: false, trick: null, token: 0, busy: false, sheetAct: null, picked: [], tab: 'top', said: '' };
+const ui = { team: [{ id: 'house' }, { id: 'wall' }, { id: 'hook' }], school: 'sleight', sel: null, speed: 1, sort: 'rank', auto: false, trick: null, token: 0, busy: false, sheetAct: null, picked: [], tab: 'top', said: '' };
 try {
   const o = JSON.parse(localStorage.getItem(OPT_KEY) || '{}');
   if (Array.isArray(o.team) && o.team.length === 3 && o.team.every((l) => LEADERS.includes(l?.id))) ui.team = o.team.map((l) => ({ id: l.id, form: l.form || 'a' }));
+  if (SCHOOL_MAP[o.school] || o.school === ANY) ui.school = o.school;
   for (const k of ['speed', 'sort', 'auto']) if (o[k]) ui[k] = o[k];
 } catch {}
-const saveOpts = () => { try { localStorage.setItem(OPT_KEY, JSON.stringify({ team: ui.team, speed: ui.speed, sort: ui.sort, auto: ui.auto })); } catch {} };
+const saveOpts = () => { try { localStorage.setItem(OPT_KEY, JSON.stringify({ team: ui.team, school: ui.school, speed: ui.speed, sort: ui.sort, auto: ui.auto })); } catch {} };
 
 // ===== Achievements =====
 const feats = new Book('rev', { onUnlock: (list, quiet) => announce(list, quiet, { play: () => audio.play('legend'), open: featsSheet }) });
@@ -48,12 +51,14 @@ function featOpen(before) {
     feats.fire('r_trap', { game, lost: before.find((j) => !left.has(j.uid))?.id });
   } else feats.scan();
 }
+function featKit(id) { feats.put('r_kit', id); }
 function featSettle(out) {
   const id = out.leader.id, f = FACTION_OF[id];
+  for (const s of out.opened) feats.put('r_opened', s);
   let pact = 0;
   if (out.won) {
     feats.add('r_falls'); feats.best('r_night', game.sent); feats.put('r_beaten', out.who);
-    feats.put(f ? 'r_staff' : 'r_masters', id);
+    feats.put(f ? 'r_staff' : 'r_masters', id); feats.put('r_schools', out.school);
     if (f) pact = game.standing().filter((l) => FACTION_OF[l.id] === f).length;
     if (f && out.venue && VENUE_MAP[out.venue].home === f) feats.add('r_home');
     if (out.hot) feats.add('r_counter');
@@ -108,6 +113,7 @@ function paintArt(root) {
     if (kind === 'boss') paintBoss(cv, id, false, a === 'avatar' ? 'avatar' : 'full', a === 'card' ? 0.65 : 1, b === 'duel', c || '');
     else if (kind === 'char') paintCharacter(cv, id, b === 'locked', a || 'avatar', b === 'duel');
     else if (kind === 'ev') paintEventIcon(cv, id, 200);
+    else if (kind === 'tile') paintTile(cv, id, 200);
     else if (kind === 'joker') paintJokerCard(cv, JOKER_MAP[id]);
     cv.removeAttribute('data-art');
   }
@@ -115,6 +121,27 @@ function paintArt(root) {
 // iOS has a tight budget for canvas memory and is slow to hand it back, so old pictures are emptied first.
 function drop(root) { for (const cv of root.querySelectorAll('canvas')) cv.width = 0; }
 function put(root, html) { drop(root); root.innerHTML = voice(html); paintArt(root); }
+
+// ===== Your school and your cards, in small pieces =====
+const starsOf = (n, max = 3) => (max > 1 ? '★'.repeat(n) + '☆'.repeat(max - n) : '');
+const schoolTag = (id) => `<span class="rv-of" style="--c:${SCHOOL_MAP[id].color}">${em(SCHOOL_MAP[id].icon)}${SCHOOL_MAP[id].name}</span>`;
+const kitDesc = (id, lv) => aside(KIT_MAP[id].desc(KIT_MAP[id].v[lv - 1])); // about whoever comes up, not about this one
+const kitArt = (id) => art(`tile|${KIT_MAP[id].art}`);
+function kitNow(id) { // cards that keep count: what it has come to by now
+  const v = KIT_MAP[id].grows ? game.grown(id) : 0;
+  return v ? `目前${KIT_MAP[id].unit || ' +'}${pc(v)}` : '';
+}
+// One slim line: the school with its level, then the five places
+function kitRow() {
+  const g = game, s = SCHOOL_MAP[g.school], lv = g.level();
+  return `<div class="rv-kit" id="rv-kit" style="--c:${s.color}"><button class="sc" data-act="school" data-k="@${s.id}" aria-label="你的流派：${s.name}，等級 ${lv}">${em(s.icon)}<span>${s.name}<small>Lv.${lv}</small></span></button>${
+    Array.from({ length: SLOTS }, (_, i) => {
+      const c = g.kit[i]; if (!c) return '<span class="void"></span>';
+      const d = KIT_MAP[c.id];
+      return `<button class="cell ${d.of.includes(g.school) ? 'own' : ''}" data-act="kitcard" data-k="${c.id}" aria-label="${d.name}，${c.lv} 星">${kitArt(c.id)}${d.v.length > 1 ? `<i>${'★'.repeat(c.lv)}</i>` : ''}<b>${d.name}</b></button>`;
+    }).join('')}</div>`;
+}
+const kitEl = (id) => $('rv-kit')?.querySelector(`[data-k="${id}"]`);
 
 function pop(el, text, cls = 'pop-chip') {
   const layer = $('fx-layer');
@@ -176,11 +203,11 @@ function helpSheet() {
     ${li('joker_union', '你是莊家。先<b>指定三名首領</b>，挑戰者會隨機排隊，一個接一個自動上樓。')}
     ${li('cardsharp', '每位挑戰者和你對決一場：你出一手，他出一手。<b>你累積的分數就是他的目標</b>，手都打完還沒追上，他就下樓。')}
     ${li('high_roller', '莊家沒有小丑牌，只有<b>自身倍率</b>：得分 = 籌碼 × 牌型倍率 × 自身倍率。坐鎮的首領不同，加成的方法也不同。')}
-    ${li('meteor_shower', '再來就靠<b>干擾</b>：首領自己的能力、開場前用黑籌碼放的場地和奇遇，還有每一輪可以使 1 張的<b>暗手</b>。他出牌時點一下牌桌可以快轉。')}
+    ${li('meteor_shower', '再來就靠<b>干擾</b>：首領的能力、開場前用黑籌碼放的場地和奇遇，還有每一輪可以使 1 張的<b>暗手</b>。他出牌時點一下牌桌可以快轉。')}
     ${li('rockslide', '他追上了，坐鎮的首領就<b>倒下</b>，他會接著挑戰下一位。<b>三名首領都倒下</b>，這一晚就結束。')}
     ${li('twin_dealers', '<b>同部門</b>的首領一起站著有默契加成。<b>塔頂</b>的首領沒有部門，但只要還站著就一直有「在場」效果。')}
-    ${li('stray_cat', '連續上場會<b>累</b>，每多一場倍率 −8%，休息一場就恢復。黑籌碼也能<b>提拔</b>首領，倍率永久 +12%。')}
-    ${li('professor', '每趕走 2 位，就能立一條<b>家規</b>。越晚上樓的越強，看你一晚能趕走幾位。')}
+    ${li('costume_trunk', `每晚選一種<b>流派</b>。每趕走 1 位，就從三張<b>莊家牌</b>裡挑一張，最多放 ${SLOTS} 張。同流派的牌越多，流派等級越高，Lv.${SECRET_AT} 會學會<b>奧義</b>；拿到重複的牌會升星。`)}
+    ${li('stray_cat', '連續上場會<b>累</b>，每多一場倍率 −8%，休息一場就恢復。黑籌碼也能<b>提拔</b>首領，倍率永久 +12%。越晚上樓的越強，看你一晚能趕走幾位。')}
   </ul>${btn('知道了', 'close')}`, null, true);
 }
 
@@ -210,21 +237,29 @@ function tidyTeam(m) { // whoever is not here yet gives way to someone who is
     used.add(keep.id); return keep;
   });
 }
+function schoolRow() {
+  const any = ui.school === ANY, s = SCHOOL_MAP[ui.school];
+  return `<button class="rv-lead rv-way" style="--c:${any ? '#8a6018' : s.color}" data-act="schools" aria-label="流派：${any ? '隨機' : s.name}，點一下換流派"><span class="pic">${em(any ? 'casino' : s.icon)}</span>
+    <span class="tx"><b>${any ? '隨機' : s.name}<small>${any ? '每晚抽一種' : s.saying}</small></b><span class="r">${any ? '從你已經學會的流派裡，隨便挑一種。' : s.desc(s.v[0])}</span></span><span class="sw">換流派</span></button>`;
+}
 function renderTitle() {
   ui.token++; ui.move = null;
   game = null;
   const m = loadMeta(), saved = House.load();
   feats.scan();
   tidyTeam(m);
+  if (ui.school !== ANY && !schoolOpen(ui.school, m)) ui.school = 'sleight';
   const open = LEADERS.filter((id) => leaderOpen(id, m)).length;
   scene('title');
   const top = main.querySelector('.rv-scroll')?.scrollTop || 0;
   put(main, `
     <div class="rv-scroll rv-title">
       <header class="rv-head">
-        <h1 class="rv-logo"><b>反向</b><span>小丑牌</span><img src="./icons/icon-192.png" width="64" height="64" alt="" /></h1>
+        <h1 class="rv-logo" aria-label="莊家牌"><span class="s">莊</span><span class="d">家</span><span class="c">牌</span><img src="./icons/icon-192.png" width="64" height="64" alt="" /></h1>
         <div class="rv-tag">這一次，你坐在牌桌的另一邊。</div>
       </header>
+      <div class="rv-h">今晚的流派 <small>${SCHOOLS.filter((x) => schoolOpen(x.id, m)).length} / ${SCHOOLS.length} 種</small></div>
+      ${schoolRow()}
       <div class="rv-h">指定三名首領 <span><small>${open} / ${LEADERS.length} 位</small><button class="b-btn b-dark b-xs" data-act="shuffle">隨機</button></span></div>
       <div class="rv-team">${ui.team.map(leadRow).join('')}</div>
       <div class="rv-pact">${teamNote(ui.team)}</div>
@@ -273,6 +308,48 @@ function chooseSheet(i, keepTab = false) {
           ${forms.length > 1 && !formOpen(id, 'b', m) ? `<em>再趕走 ${FORM_WINS - wins} 位，練出 ${forms.length - 1} 種新招</em>` : ''}</span></span></div>`;
     }).join('')}</div>${btn('回去', 'close', 'b-dark b-md')}`, act, true);
 }
+// ===== Schools: the list to choose from, on the title page or in the middle of a night =====
+const lvRow = (s, lv = 0) => `<div class="rv-lvs">${s.v.map((v, i) => `<span class="${i + 1 === lv ? 'on' : i + 1 < lv ? 'past' : ''}"><small>Lv.${i + 1}</small>${pc(v)}</span>`).join('')}</div>`;
+function schoolText(s, lv = 0) { // what a school does; lv: where you stand, 0 when only looking
+  return `<p>${aside(s.desc(s.v[Math.max(1, lv) - 1]))}</p>${lvRow(s, lv)}
+    <p class="${lv >= SECRET_AT ? 'gold' : ''}"><i class="tg m">奧義</i>Lv.${SECRET_AT} 起：${aside(s.secret)}</p>`;
+}
+const kitLine = (id, lv, extra = '') => `<div>${kitArt(id)}<span><b>${KIT_MAP[id].name}</b>${extra}<br>${kitDesc(id, lv)}</span></div>`;
+const midNight = () => !!game && game.phase === 'plan';
+function schoolsAct(k, v) { // one function for every look at the list, so that the sheet stays where it is
+  if (k === 'see') { schoolsSheet(v); return; }
+  if (k !== 'join') return;
+  if (!midNight()) { ui.school = ui.see; saveOpts(); audio.play('card'); closeSheet(); renderTitle(); return; }
+  if (!game.switchSchool(ui.see)) { audio.play('debuff'); return; }
+  audio.play('legend'); feats.fire('r_switch'); closeSheet(); renderPlan(); hit(kitEl(`@${ui.see}`));
+}
+function schoolsSheet(see) {
+  ui.see = see;
+  const m = loadMeta(), mid = midNight(), cur = mid ? game.school : ui.school, any = see === ANY, s = SCHOOL_MAP[see], open = any || schoolOpen(see, m);
+  const list = [...SCHOOLS.map((x) => [x.id, x.name, x.icon, x.color, schoolOpen(x.id, m)]), ...(mid ? [] : [[ANY, '隨機', 'casino', '#8a6018', true]])];
+  const body = any ? '<p class="c">每次開門，都從你已經學會的流派裡抽一種。</p>'
+    : `<h3>${s.name}<small>${s.saying}</small></h3>${open ? '' : `<p class="q gold">${em('lock')}${s.need.text}${s.need.goal > 1 ? `（${m.deeds[s.need.key] || 0} / ${s.need.goal}）` : ''}，就會學會這個流派。</p>`}${schoolText(s, mid && see === cur ? game.level() : 0)}
+      <p class="sm">${aside(s.tip)}</p><h3>同流派的莊家牌<small>每拿 1 張，流派 +1 級</small></h3><div class="rv-list">${kitOf(see).map((c) => kitLine(c.id, 1)).join('')}</div>${m.schools[see] ? `<p class="c sm">用這個流派，最多一晚趕走過 ${m.schools[see]} 位。</p>` : ''}`;
+  openSheet(`<h2><small>${mid ? `改投別派要付 ${SWITCH_COST} 枚黑籌碼` : '一晚用一種，整晚有效'}</small>${mid ? '改投哪一派？' : '選一種流派'}</h2>
+    <div class="rv-schools">${list.map(([id, name, icon, c, ok]) => `<button class="${id === see ? 'on' : ''} ${ok ? '' : 'off'}" style="--c:${c}" data-do="see" data-v="${id}" aria-pressed="${id === see}" aria-label="${name}${ok ? '' : '，還沒學會'}">${em(icon)}<span>${name}</span>${id === cur ? '<i>使用中</i>' : ok ? '' : em('lock')}</button>`).join('')}</div>
+    <div class="rv-way-info" style="--c:${any ? '#8a6018' : s.color}">${body}</div>
+    <div class="rv-stick">${see === cur ? btn(mid ? '不換了' : '就用這個', 'close', 'b-gold b-md') : `<button class="b-btn b-gold b-md" data-do="join" ${open && (!mid || game.canSwitch(see)) ? '' : 'disabled'}>${!open ? '還沒學會' : mid ? (game.canSwitch(see) ? `改投${s.name}（${SWITCH_COST} 枚）` : '黑籌碼不夠') : any ? '每晚隨機' : `用${s.name}`}</button>`}${btn('回去', 'close', 'b-dark b-md')}</div>`, schoolsAct, true);
+}
+// Tonight's school, from the badge in the row
+function schoolSheet() {
+  const g = game, s = SCHOOL_MAP[g.school], lv = g.level();
+  openSheet(`<h2><small>${s.saying}</small>${s.name} Lv.${lv}</h2><div class="rv-emblem" style="--c:${s.color}">${em(s.icon)}</div>${schoolText(s, lv)}<p class="sm">${aside(s.tip)}</p>
+    <h3>同流派的莊家牌<small>每拿 1 張，流派 +1 級</small></h3><div class="rv-list">${kitOf(s.id).map((c) => { const h = g.item(c.id); return kitLine(c.id, h?.lv || 1, h ? `<em>持有${starsOf(h.lv, c.v.length)}</em>` : ''); }).join('')}</div>
+    ${g.phase === 'plan' ? btn(`改投別派（${SWITCH_COST} 枚）`, 'other', 'b-dark b-md') : ''}${btn('知道了', 'close', 'b-gold b-md')}`, (k) => { if (k === 'other') schoolsSheet(g.school); }, true);
+}
+// One of your cards
+function kitSheet(id) {
+  const g = game, c = g.item(id); if (!c) return;
+  const d = KIT_MAP[id], max = maxStars(id), now = kitNow(id), pay = SWAP_PAY * c.lv;
+  openSheet(`<h2>${max > 1 ? `<small class="stars">${starsOf(c.lv, max)}</small>` : ''}${d.name}</h2><div class="rv-pic">${kitArt(id)}</div><p class="c">${kitDesc(id, c.lv)}</p>${now ? `<p class="q gold">${now}</p>` : ''}
+    <div class="rv-ofs">${d.of.map(schoolTag).join('')}</div>${c.lv < max ? `<p class="c sm">再拿到一張，升到 ${c.lv + 1} 星：${kitDesc(id, c.lv + 1)}</p>` : ''}
+    ${g.phase === 'plan' ? btn(`丟掉這張（拿回 ${pay} 枚黑籌碼）`, 'sell', 'b-dark b-md') : ''}${btn('知道了', 'close', 'b-gold b-md')}`, (k) => { if (k === 'sell' && g.sellCard(id)) { audio.play('coin'); closeSheet(); renderPlan(); } }, true);
+}
 function guestSheet(id) {
   const c = CHALLENGER_MAP[id], ch = CHARACTERS[id], n = loadMeta().sent[id] || 0;
   const say = (s) => (SHE.includes(id) ? s.replace(/他/g, '她') : s);
@@ -288,18 +365,24 @@ function begin() {
   }
   ui.sure = false;
   House.clear();
-  game = new House(ui.team);
+  const m = loadMeta();
+  game = new House(ui.team, ui.school === ANY ? pickLine(SCHOOLS.filter((s) => schoolOpen(s.id, m))).id : ui.school);
+  featKit(game.kit[0].id);
   arrive();
 }
-async function loading(text) {
-  openSheet(`<h2>${text}</h2><div class="rv-think busy"><i></i></div>`);
+// The stairwell: whoever is next takes the last steps, the others wait below
+function stairs(line) {
+  return `<div class="rv-stairs" aria-hidden="true">${[2, 1, 0].map((k) => `<span class="st s${2 - k}">${line[k] ? art(`char|${line[k]}|avatar`) : ''}</span>`).join('')}<span class="st now"><span>${em('lock')}</span></span></div>`;
+}
+async function loading(text, line) {
+  openSheet(`<h2>${text}</h2>${stairs(line)}<div class="rv-think busy"><i></i></div>`);
   await frame(); await frame();
 }
 // The next one is on the stairs. He plays his whole climb before he knocks, so give the page a moment.
 async function arrive() {
-  const who = game.queue[0], again = game.stats.sent.includes(who);
+  const line = game.queue.slice(0, 3), again = game.stats.sent.includes(line[0]);
   audio.play('story');
-  await loading(game.wave ? (again ? '這個腳步聲，你認得…' : '又有人推開一樓的門…') : '有人推開了一樓的門…');
+  await loading(game.wave ? (again ? '這個腳步聲，你認得…' : '又有人推開一樓的門…') : '有人推開了一樓的門…', line);
   const token = ui.token, g = game; let t = performance.now();
   await g.callSoftly(async () => { if (performance.now() - t > 22) { await frame(); t = performance.now(); } });
   if (token !== ui.token || game !== g) return;
@@ -319,7 +402,7 @@ function goOn() {
   else if (p === 'trap') { renderPlan(); trapSheet(); }
   else if (p === 'ready' || p === 'duel') duel();
   else if (p === 'settled') { game.advance(); goOn(); }
-  else if (p === 'rule') { renderPlan(true); ruleSheet(); }
+  else if (p === 'pick') { renderPlan(true); pickSheet(); }
   else renderTitle();
 }
 
@@ -334,15 +417,13 @@ function jokerRow() {
   const run = game.run, max = run.getMaxJokers();
   return run.jokers.map(jokerMini).join('') + Array.from({ length: Math.max(0, max - run.jokers.length) }, () => '<div class="g-card rv-mini void"></div>').join('');
 }
-const levelOf = () => ([[0.7, '偏弱'], [1.35, '普通'], [1.9, '有點強']].find(([k]) => game.level < k) || [0, '很強'])[1];
+const levelOf = () => ([[0.7, '偏弱'], [1.35, '普通'], [1.9, '有點強']].find(([k]) => game.might < k) || [0, '很強'])[1];
 function foePanel() {
   const d = game.def(), i = game.intel(), run = game.run;
   const suits = SUITS.map((s) => `${SUIT_INFO[s].symbol}${i.suits[s]}`).join(' ');
-  const wait = game.queue.slice(0, 3).reverse();
-  return `<div class="rv-stairs" aria-label="樓梯間，後面還有 ${wait.map(foeName).join('、')}">${wait.map((id, k) => `<span class="st s${k}">${art(`char|${id}|avatar`)}</span>`).join('')}<span class="st now" style="--c:${deckColor(d.id)}"><span><b>${foeName(d.id)}</b>${game.again ? '又上樓了' : '上樓了'}</span></span></div>
-    <button class="rv-card rv-foe" data-act="intel" aria-label="查看${foeName(d.id)}的情報">
+  return `<button class="rv-card rv-foe" data-act="intel" aria-label="查看${foeName(d.id)}的情報">
     <div class="rv-face" style="--c:${deckColor(d.id)}">${art(`char|${d.id}|avatar`)}</div>
-    <div><div class="l1">一場約 ${fmt(game.weight)} 分<small>${levelOf()}</small><span class="money rv-num">$${run.money}</span></div>
+    <div><div class="l1"><b>${foeName(d.id)}</b><span>約 ${fmt(game.weight)} 分</span><small>${levelOf()}</small><span class="money rv-num">$${run.money}</span></div>
       <div class="rv-jokers">${jokerRow()}</div></div>
     <div class="l2"><span>${i.hands[0] ? `最常打${i.hands[0].name} Lv.${i.hands[0].lv}` : '還沒出過牌'}</span><span>${suits}</span><span class="more">情報 ›</span></div></button>`;
 }
@@ -367,7 +448,7 @@ function infoHtml() {
     let html;
     if (c.type === 'venue') {
       const v = VENUE_MAP[c.id], f = FACTIONS[v.home];
-      html = `<h4>${v.name}<small>場地・${mark(f)}${f.name}主場</small><span class="mv">${move}</span></h4><p>${v.desc}</p><p class="w">${f.name}的首領在這裡，倍率 ${pct(g.has('home') ? 0.5 : HOME_BONUS)}。</p>`;
+      html = `<h4>${v.name}<small>場地・${mark(f)}${f.name}主場</small><span class="mv">${move}</span></h4><p>${v.desc}</p><p class="w">${f.name}的首領在這裡，倍率 ${pct(g.val('home') || HOME_BONUS)}。</p>`;
     } else {
       const t = TRAP_MAP[c.id];
       html = `<h4>${t.name}<small>奇遇・${t.forced ? '躲不掉' : `${mark(LURES[t.lure])}${LURES[t.lure].name}・上鉤率 ${Math.round(g.baitOdds(c.id) * 100)}%`}</small><span class="mv">${move}</span></h4><p>${t.desc}</p>`;
@@ -382,10 +463,18 @@ function infoHtml() {
     ${auraOf(l.id) ? `<p><i class="tg a">在場</i>${auraOf(l.id)}</p>` : ''}
     ${hot ? `<p class="h">剋：${hot}</p>` : dud ? `<p class="n">干擾沒用：${dud}。</p>` : ''}${g.news?.length ? `<p class="h">${g.news.join('；')}</p>` : ''}`;
 }
+// Of everything that adds up, what is different from leader to leader, in one line (two if he is tired).
+const PERSONAL = [[/默契 ×/, '默契'], [/主場$/, '主場'], [/^提拔/, '提拔'], [/^同門流$/, '同門'], [/^輪值表$/, '輪值'], [/^背水一戰$/, '背水一戰']];
+function ownBonus(i) {
+  const list = game.bonuses(i).list, up = [], tired = list.find((x) => x.label === '連續上場');
+  for (const [re, short] of PERSONAL) for (const x of list) if (re.test(x.label)) up.push({ label: x.label, short, v: x.v });
+  const out = up.length > 1 ? [{ label: up.map((x) => x.short).join('・'), v: up.reduce((t, x) => t + x.v, 0) }] : up;
+  return tired ? [...out, { label: '連續上場', v: tired.v }] : out;
+}
 function leadCard(i) {
   const g = game, l = g.leaders[i], on = i === g.duty, hot = !l.down && g.counter({ type: 'lead', ...l }), dud = !l.down && !hot && g.dud({ type: 'lead', ...l });
   const f = deptOf(l.id), nm = leadName(l).split('・');
-  const bon = l.down ? [] : g.bonuses(i).list.filter((x) => !['加高門檻', '趁勝追擊'].includes(x.label));
+  const bon = l.down ? [] : ownBonus(i);
   return `<div class="rv-slot ${on ? 'on' : ''}"><button class="rc lead ${on ? 'duty' : ''} ${l.down ? 'down' : ''}" style="--c:${leaderColor(l.id)}" data-act="lead" data-i="${i}" ${l.down ? 'disabled' : ''} aria-label="${esc(leadName(l))}${l.down ? '，倒下了' : on ? '，正在坐鎮' : '，點一下換上場'}">
       ${bossArt(l, 'card', on ? 'duel' : '')}<span class="dep">${em(f ? f.icon : 'pride')}</span>${hot ? '<span class="hot">剋</span>' : dud ? '<span class="dud">沒用</span>' : ''}${l.lv ? `<span class="lv">${'★'.repeat(Math.min(5, l.lv))}</span>` : ''}
       <span class="nm">${nm[0]}${nm[1] ? `<small>${nm[1]}</small>` : ''}</span>${l.down ? '<span class="ko">倒下</span>' : on ? '<span class="du">坐鎮</span>' : ''}</button>
@@ -402,7 +491,7 @@ function renderPlan(quiet = false) {
   };
   const scroll = main.querySelector('.rv-hand')?.scrollLeft || 0, sTop = main.querySelector('.rv-scroll')?.scrollTop || 0;
   put(main, `${topBar()}
-    <div class="rv-scroll">${foePanel()}
+    <div class="rv-scroll">${foePanel()}${kitRow()}
       <div class="rv-slots">${[0, 1, 2].map(leadCard).join('')}</div>
       <div class="rv-card rv-info" aria-live="polite">${infoHtml()}</div></div>
     <div class="rv-venue">${spot('venue')}${spot('trap')}</div>
@@ -423,7 +512,7 @@ function intelSheet() {
     <div class="rv-stats"><span>人頭牌 ${i.faces}</span><span>增強牌 ${i.enh}</span><span>石頭牌 ${i.stones}</span></div>
     ${i.hands.length ? `<h3>常打的牌型</h3><ul class="rv-lines">${i.hands.map((h) => `<li><span>${h.name}　Lv.${h.lv}</span><b>${Math.round(h.pct * 100)}%</b></li>`).join('')}</ul>` : ''}
     ${run.vouchers.length ? `<h3>優惠券</h3><p>${run.vouchers.map((v) => VOUCHER_MAP[v].name).join('、')}</p>` : ''}
-    ${g.rules.length ? `<h3>你的家規</h3><p>${[...new Set(g.rules)].map((r) => `${RULE_MAP[r].name}${g.has(r) > 1 ? ` ×${g.has(r)}` : ''}`).join('、')}</p>` : ''}
+    <h3>後面還有</h3><div class="rv-guests end">${g.queue.slice(0, 3).map((id) => `<span style="--c:${deckColor(id)}">${art(`char|${id}|avatar`)}</span>`).join('')}</div>
     ${btn('關上', 'close', 'b-dark b-md')}`, null, true);
 }
 function menuSheet() {
@@ -502,6 +591,7 @@ function drawDuel() {
     <div class="rv-say" id="rv-say" aria-live="polite"></div>
     <div class="rv-think" aria-hidden="true"><i id="rv-think"></i></div>
     <div class="rv-tlist" id="rv-tricks"></div>
+    ${kitRow()}
     <button class="rv-us" id="side-l" data-act="guard" style="--c:${leaderColor(l.id)}" aria-label="看${leadName(l)}的能力"></button>
     <div class="rv-mine" id="rv-mine"></div>
     <div class="rv-act"><button class="b-btn b-blue b-md" data-act="toss" id="rv-toss"></button><button class="b-btn b-dark b-md" data-act="sort" id="rv-sort"></button><button class="b-btn b-dark b-md" data-act="hint" id="rv-hint">建議</button><button class="b-btn b-red b-md" data-act="play" id="rv-play"></button></div>`);
@@ -573,8 +663,8 @@ function ruleNow() { // the part of the rule that changes from hand to hand, in 
 function updMe() {
   const g = game, t = g.table, l = g.lead();
   if (!$('side-l')) return;
-  const now = ruleNow(), boost = t.boosts.map((b) => `${b.label} ${times(b.k)}`).join('・');
-  put($('side-l'), `<span class="rv-face">${bossArt(l, 'avatar', 'duel')}</span><span class="tx"><b>${leadName(l)}</b><span>${ruleText(l.id)}</span>${now || boost ? `<em>${[now, boost].filter(Boolean).join('・')}</em>` : ''}</span><span class="pw rv-num"><small>自身倍率</small>${times(t.power)}</span>`);
+  const now = ruleNow(), boost = t.boosts.map((b) => `${b.label} ${times(b.k)}`).join('・'), k = t.base * Math.max(0.2, 1 + t.add + t.fixed());
+  put($('side-l'), `<span class="rv-face">${bossArt(l, 'avatar', 'duel')}</span><span class="tx"><b>${leadName(l)}${now || boost ? `<em>${[now, boost].filter(Boolean).join('・')}</em>` : ''}</b><span>${ruleText(l.id)}</span></span><span class="pw rv-num"><small>自身倍率</small>${times(k)}</span>`);
   drawMine();
 }
 function drawMine() {
@@ -597,15 +687,24 @@ function showPick() {
   const mine = g.turn === 'me' && !ui.acting, p = mine && ui.picked.length ? t.preview(ui.picked) : null;
   for (const el of $('rv-mine').children) { const on = ui.picked.includes(el.dataset.uid); el.classList.toggle('go', on); el.setAttribute('aria-pressed', on); }
   if (mine) {
-    if (p) mathOf(HANDS[p.x.type].name, p.chips, p.mult, t.power * p.parts.reduce((k, x) => k * x.k, 1), p.total, true);
+    if (p) mathOf(HANDS[p.x.type].name, p.chips, p.mult, multOf(p), p.total, true);
     else math.innerHTML = '';
-    $('rv-parts').innerHTML = p ? partsOf(p.parts) : '';
+    $('rv-parts').innerHTML = p ? partsOf(p.adds, p.parts) : '';
     $('rv-table').classList.toggle('peek', !!p);
   }
+  for (const el of $('rv-kit').children) el.classList.toggle('lit', !!p && p.adds.some((x) => x.id === el.dataset.k));
   updAct();
 }
 const mathOf = (name, c, m, k, total, soft = false, cut = false) => { $('rv-math').innerHTML = `<span class="hn">${name}</span><span class="row"><span class="c" id="rv-c">${fmt(c)}</span>×<span class="m" id="rv-m">${+m.toFixed(m < 100 ? 1 : 0)}</span>${k !== null ? `×<span class="k ${cut ? 'cut' : ''}" id="rv-k">${times(k).slice(1)}</span>` : ''}<span class="t ${soft ? 'soft' : ''}" id="rv-t">${total === null ? '' : `= ${fmt(total)}`}</span></span>`; };
-const partsOf = (parts) => parts.map((x) => `<span class="${x.k < 1 ? 'neg' : ''}">${x.label === 'rule' ? leadName(game.lead()).split('・')[0] : x.label} ${times(x.k)}</span>`).join('');
+// Your own multiplier for a hand, with only the first few of what adds to it (n) and what it is taken times (m)
+const multOf = (p, n = 99, m = 99) => p.base * Math.max(0.2, 1 + p.add + p.adds.slice(0, n).reduce((t, x) => t + x.v, 0)) * p.parts.slice(0, m).reduce((k, x) => k * x.k, 1);
+const addName = (id) => (id[0] === '@' ? SCHOOL_MAP[id.slice(1)] : KIT_MAP[id]).name;
+const partsOf = (adds, parts) => (adds.length > 2 ? [`加成 +${pc(adds.reduce((t, x) => t + x.v, 0))}`] : adds.map((x) => `${addName(x.id)} +${pc(x.v)}`)).map((x) => `<span>${x}</span>`).join('')
+  + parts.map((x) => `<span class="${x.k < 1 ? 'neg' : ''}">${x.label === 'rule' ? leadName({ id: x.id }).split('・')[0] : x.label} ${times(x.k)}</span>`).join('');
+// What the engine has just done by itself (a seal, a stunned challenger…) is told once
+async function omens(token) {
+  for (const text of game.omens.splice(0)) { say(text, true); audio.play('debuff'); updFoe(); await sleep(900); if (token !== ui.token) return; }
+}
 function updAct() {
   const g = game, t = g.table; if (!$('rv-play')) return;
   const mine = g.turn === 'me' && !ui.acting && !!ui.move, n = ui.picked.length;
@@ -695,6 +794,7 @@ async function myTurn(token) {
     for (const el of box.children) if (mv.uids.includes(el.dataset.uid)) el.classList.add('toss');
     audio.play('card'); await sleep(200); if (token !== ui.token) return;
     g.toss(mv.uids); ui.picked = []; updMe(); updTricks();
+    await omens(token);
     return;
   }
   await showMine(mv.uids, token);
@@ -712,7 +812,7 @@ async function showMine(uids, token) {
   pa.replaceChildren(...p.cards.map((c) => { const el = pcEl(c, { mine: true }); if (!p.scoring.includes(c.uid)) el.classList.add('non-scoring'); return el; }));
   $('rv-table').classList.remove('peek');
   updMe(); updTricks();
-  let c = p.base; mathOf(HANDS[p.x.type].name, c, p.mult, null, null); $('rv-parts').innerHTML = '';
+  let c = p.start; mathOf(HANDS[p.x.type].name, c, p.mult, null, null); $('rv-parts').innerHTML = '';
   await sleep(240); if (token !== ui.token) return;
   for (const u of p.scoring) {
     const card = p.cards.find((x) => x.uid === u), el = pa.querySelector(`[data-uid="${u}"]`);
@@ -720,16 +820,19 @@ async function showMine(uids, token) {
     hit(el); audio.play('chip'); pop(el, `+${RANK_CHIPS[card.rank]}`, 'pop-chip');
     await sleep(120); if (token !== ui.token) return;
   }
-  let k = t.power; mathOf(HANDS[p.x.type].name, c, p.mult, k, null); audio.play('mult'); await sleep(240); if (token !== ui.token) return;
-  for (const [i, x] of p.parts.entries()) {
-    k *= x.k; mathOf(HANDS[p.x.type].name, c, p.mult, k, null); $('rv-parts').innerHTML = partsOf(p.parts.slice(0, i + 1)); audio.play('xmult'); hit($('side-l')); await sleep(260); if (token !== ui.token) return;
+  const step = (n, m) => { mathOf(HANDS[p.x.type].name, c, p.mult, multOf(p, n, m), null); $('rv-parts').innerHTML = partsOf(p.adds.slice(0, n), p.parts.slice(0, m)); };
+  step(0, 0); audio.play('mult'); await sleep(220); if (token !== ui.token) return;
+  for (const [i, x] of p.adds.entries()) { // your school and your cards speak up, one after the other
+    const el = kitEl(x.id); step(i + 1, 0); hit(el); pop(el, `+${pc(x.v)}`, 'pop-gold'); audio.play('mult'); await sleep(190); if (token !== ui.token) return;
   }
-  mathOf(HANDS[p.x.type].name, c, p.mult, k, p.total); audio.play('score_total');
+  for (let i = 0; i < p.parts.length; i++) { step(99, i + 1); audio.play('xmult'); hit($('side-l')); await sleep(260); if (token !== ui.token) return; }
+  mathOf(HANDS[p.x.type].name, c, p.mult, multOf(p), p.total); audio.play('score_total');
   if (p.paid) { say(`利齒咬走 ${p.paid} 枚黑籌碼`, true); } $('rv-chips').textContent = g.chips;
   updRace(before + p.total, foe);
   if (p.total >= g.hoped * 0.4) hit($('side-r'));
   await sleep(520); if (token !== ui.token) return;
   ui.showing = false;
+  await omens(token); if (token !== ui.token) return;
   if (g.turn === 'me') { say('他先按著不動，等你出完。'); await sleep(500); }
 }
 function hit(el) { if (!el) return; el.classList.remove('scoring-hit', 'hit'); void el.offsetWidth; el.classList.add(el.classList.contains('g-card') ? 'scoring-hit' : 'hit'); setTimeout(() => el.classList.remove('scoring-hit', 'hit'), 420); }
@@ -809,6 +912,7 @@ async function showPlay(a, token) {
   const res = g.finishHand(plan);
   updFoe(); updMe(); updRace();
   const got = (res.got || []).map((x) => `${x.label}：你多拿 ${fmt(x.n)} 分`);
+  if (got.length) hit(kitEl('@rake') || kitEl('fee') || kitEl('roll') || kitEl('scale'));
   if (res.notes?.length || got.length) { say([...got, ...(res.notes || []).map(foeSays)].join('；')); if (res.notes?.length) audio.play('debuff'); await sleep(Math.min(1300, 500 + 20 * [...got, ...(res.notes || [])].join('').length)); }
 }
 function castTrick() {
@@ -818,7 +922,8 @@ function castTrick() {
   feats.add('r_tricks'); feats.put('r_trickset', id); feats.scan();
   audio.play('spectral');
   updFoe(); updMe(); updRace(); updTricks();
-  say(`${TRICK_MAP[id].name}：${r.msg}${r.back ? '（倒影：這張回到你手上）' : ''}`, true);
+  for (const k of ['@sleight', 'sleeve', 'notes', r.back === '把風的' && 'watch']) hit(k && kitEl(k));
+  say(`${TRICK_MAP[id].name}：${r.msg}${r.back ? `（${r.back}：這張回到你手上）` : ''}`, true);
   $('rv-chips').textContent = game.chips;
 }
 
@@ -836,19 +941,38 @@ function settledSheet(o) {
       ${round ? '<p class="c">天還沒亮。樓下又排起了隊，這次他們認得路了。</p>' : ''}
       ${o.learnt ? `<p class="q gold">${leadName({ id: o.leader.id })}練出了新招，下一晚可以指定。</p>` : ''}
       ${(o.report || []).map((id) => `<p class="q gold">${leadName({ id })}來報到了，下一晚可以指定。</p>`).join('')}`
+    : o.saved ? `<h2><small>他追上了</small>${o.name}沒有倒下</h2><div class="rv-pic">${o.saved === KIT_MAP.tumbler.name ? kitArt('tumbler') : bossArt(o.leader, 'full', 'duel')}</div>
+      <p class="q">${pickLine(d.win)}</p><p class="c sm">${o.saved === KIT_MAP.tumbler.name ? '不倒翁替他站住了，自己碎了一地。' : `${o.saved}：最後一位首領，自己站了起來。`}</p>
+      <ul class="rv-lines">${scoreLines(o)}${rows}${o.card ? `<li><span>多抽 1 張牌</span><b>${o.card}</b></li>` : ''}</ul><p class="c">他逛了一趟商店，又往上走了一層。</p>`
     : `<h2><small>他追上了</small>${o.name}倒下了</h2><div class="rv-pic sad">${bossArt(o.leader, 'full', 'duel')}</div>
       <p class="q">${pickLine(d.win)}</p><p class="c sm">${o.name}：${aside(BOSS_LORE[o.leader.id].defeat)}</p>
       <ul class="rv-lines">${scoreLines(o)}${rows}${o.card ? `<li><span>多抽 1 張牌</span><b>${o.card}</b></li>` : ''}</ul><p class="c">他逛了一趟商店，又往上走了一層。你還有 ${g.standing().length} 位首領。</p>`;
-  openSheet(`${html}${btn(o.won ? (g.next === 'rule' ? '立一條家規' : '下一位') : '換人坐鎮', 'next')}`, (k) => { if (k === 'next') { closeSheet(); g.advance(); goOn(); } });
+  const learnt = o.opened.map((id) => `<p class="q gold">${em(SCHOOL_MAP[id].icon)}學會了新的流派：${SCHOOL_MAP[id].name}！</p>`).join('');
+  openSheet(`${html}${learnt}${btn(o.won ? '挑一張莊家牌' : o.saved ? '再來一場' : '換人坐鎮', 'next')}`, (k) => { if (k === 'next') { closeSheet(); g.advance(); goOn(); } });
 }
-function ruleSheet() {
-  audio.play('story');
-  const who = (v) => openSheet(`<h2>扶起哪一位？</h2><div class="rv-rules">${game.leaders.map((l, i) => (l.down ? `<button class="rv-rule" data-do="who" data-v="${i}">${bossArt(l)}<span><b>${leadName(l)}</b><span>${ruleText(l.id)}</span></span></button>` : '')).join('')}</div>`, (k, i) => { if (k === 'who') take(v, +i); });
-  const take = (v, i = null) => { audio.play('buy'); game.takeRule(v, i); feats.fire('r_rule', { game, id: v }); closeSheet(); goOn(); };
-  openSheet(`<h2><small>趕走 ${game.sent} 位了</small>立一條家規</h2><p class="c">挑一條，從下一位開始一直有效。</p><div class="rv-rules">${game.offer.map((id) => {
-    const r = RULE_MAP[id];
-    return `<button class="rv-rule" data-do="rule" data-v="${id}">${art(`ev|${r.icon}`)}<span><b>${r.name}${id !== 'medic' && game.has(id) ? `（第 ${game.has(id) + 1} 條）` : ''}</b><span>${r.desc}</span></span></button>`;
-  }).join('')}</div>`, (k, v) => { if (k === 'rule') { if (v === 'medic' && game.leaders.filter((l) => l.down).length > 1) who(v); else take(v); } });
+// One of three cards. A full row means something has to go; the infirmary asks who gets up.
+function pickSheet() {
+  const g = game, s = SCHOOL_MAP[g.school];
+  const done = (id, at = null) => { if (!g.takeCard(id, at)) return; audio.play('buy'); featKit(id); feats.fire('r_card', { game: g, id }); closeSheet(); goOn(); };
+  const who = () => openSheet(`<h2>扶起哪一位？</h2><div class="rv-rules">${g.leaders.map((l, i) => (l.down ? `<button class="rv-rule" data-do="who" data-v="${i}">${bossArt(l)}<span><b>${leadName(l)}</b><span>${ruleText(l.id)}</span></span></button>` : '')).join('')}</div>${btn('回去', 'back', 'b-dark b-md')}`, (k, i) => { if (k === 'who') done('medic', +i); else pickSheet(); });
+  const room = (id) => openSheet(`<h2><small>位子滿了</small>讓哪一張走？</h2><div class="rv-rules">${g.kit.map((c, i) => `<button class="rv-rule" data-do="out" data-v="${i}">${kitArt(c.id)}<span><b>${KIT_MAP[c.id].name}<small class="stars">${starsOf(c.lv, maxStars(c.id))}</small></b><span>${kitDesc(c.id, c.lv)}${kitNow(c.id) ? `<em>${kitNow(c.id)}</em>` : ''}</span></span></button>`).join('')}</div><p class="c sm">換掉的牌每顆星拿回 ${SWAP_PAY} 枚黑籌碼。</p>${btn('回去', 'back', 'b-dark b-md')}`, (k, i) => { if (k === 'out') done(id, +i); else pickSheet(); });
+  const act = (k, id) => {
+    if (k === 'again') { if (g.askAgain()) { audio.play('reroll'); pickSheet(); } else audio.play('debuff'); }
+    else if (k === 'skip') { g.skipCard(); audio.play('coin'); closeSheet(); goOn(); }
+    else if (k === 'kitcard') kitPeek(id);
+    else if (k === 'take') { if (id === 'medic' && g.fallen() > 1) who(); else if (g.needsRoom(id)) room(id); else done(id); }
+  };
+  const kitPeek = (id) => openSheet(`<h2><small class="stars">${starsOf(g.item(id).lv, maxStars(id))}</small>${KIT_MAP[id].name}</h2><div class="rv-pic">${kitArt(id)}</div><p class="c">${kitDesc(id, g.item(id).lv)}</p>${btn('回去', 'back', 'b-gold b-md')}`, () => pickSheet());
+  const lv = g.level();
+  audio.play('card');
+  openSheet(`<h2><small>趕走 ${g.sent} 位了</small>挑一張莊家牌</h2>
+    <div class="rv-have" style="--c:${s.color}"><b>${em(s.icon)}${s.name} Lv.${lv}</b>${Array.from({ length: SLOTS }, (_, i) => (g.kit[i] ? `<button class="${KIT_MAP[g.kit[i].id].of.includes(s.id) ? 'own' : ''}" data-do="kitcard" data-v="${g.kit[i].id}" aria-label="${KIT_MAP[g.kit[i].id].name}">${kitArt(g.kit[i].id)}</button>` : '<span></span>')).join('')}</div>
+    <div class="rv-rules">${g.offer.map((id) => {
+    const d = KIT_MAP[id], have = g.item(id), to = (have?.lv || 0) + 1, own = d.of.includes(s.id), up = own && !have && lv < s.v.length;
+    return `<button class="rv-rule ${own ? 'own' : ''}" style="${own ? `--c:${s.color}` : ''}" data-do="take" data-v="${id}">${kitArt(id)}<span><b>${d.name}${d.v.length > 1 ? `<small class="stars">${starsOf(to, d.v.length)}</small>` : ''}${have ? '<small class="up">升星</small>' : ''}</b><span>${kitDesc(id, to)}</span>
+      <span class="rv-ofs">${d.of.map(schoolTag).join('')}${up ? `<i>${s.name} → Lv.${lv + 1}${lv + 1 === SECRET_AT ? '，學會奧義' : ''}</i>` : ''}</span></span></button>`;
+  }).join('')}</div>
+    <div class="rv-two"><button class="b-btn b-blue b-md" data-do="again" ${g.canAsk() ? '' : 'disabled'}>換一批<small>付 ${AGAIN_COST + g.asked} 枚・你有 ${g.chips} 枚</small></button><button class="b-btn b-dark b-md" data-do="skip">都不要<small>拿 ${SKIP_PAY} 枚黑籌碼</small></button></div>`, act);
 }
 function endSheet(o = null) {
   const g = game, best = [...g.leaders].sort((a, b) => b.wins - a.wins)[0], n = {};
@@ -858,6 +982,8 @@ function endSheet(o = null) {
   openSheet(`<h2><small>${o ? '三名首領都倒下了' : '提早打烊'}</small>今晚趕走 ${g.sent} 位</h2>
     <div class="rv-rank" aria-label="評價 ${g.rank}">${g.rank}</div>${g.record ? '<p class="q gold">新紀錄！</p>' : ''}
     ${o ? `<p class="q">${pickLine(CHALLENGER_MAP[o.who].win)}</p><p class="c">${foeName(o.who)}坐上了你的椅子。你 ${fmt(o.me)} 分，他 ${fmt(o.foe)} 分。</p>` : ''}
+    ${(o?.opened || []).map((id) => `<p class="q gold">${em(SCHOOL_MAP[id].icon)}學會了新的流派：${SCHOOL_MAP[id].name}！</p>`).join('')}
+    <div class="rv-have" style="--c:${SCHOOL_MAP[g.school].color}"><b>${em(SCHOOL_MAP[g.school].icon)}${SCHOOL_MAP[g.school].name} Lv.${g.level()}</b>${Array.from({ length: SLOTS }, (_, i) => `<span>${g.kit[i] ? kitArt(g.kit[i].id) : ''}</span>`).join('')}</div>
     ${g.stats.sent.length ? `<div class="rv-guests end">${Object.entries(n).map(([id, k]) => `<span style="--c:${deckColor(id)}">${art(`char|${id}|avatar`)}${k > 1 ? `<i>${k}</i>` : ''}</span>`).join('')}</div>` : ''}
     <ul class="rv-lines">${best.wins ? `<li><span>最佳首領</span><b>${leadName(best)}（${best.wins} 位）</b></li>` : ''}<li><span>你的最高一手</span><b>${fmt(g.stats.best)}</b></li><li><span>大勝</span><b>${g.stats.routs} 場</b></li><li><span>上鉤的奇遇</span><b>${g.stats.baited}</b></li><li><span>用掉的暗手</span><b>${g.stats.tricks}</b></li></ul>
     ${btn('再來一晚', 'again')}${btn('回到門口', 'title', 'b-dark b-md')}`, (k) => {
@@ -876,6 +1002,9 @@ function act(b) {
       ui.team = pool.map((id) => ({ id, form: 'a' })); saveOpts(); audio.play('reroll'); renderTitle(); break;
     }
     case 'guest': audio.play('btn'); guestSheet(b.dataset.id); break;
+    case 'schools': audio.play('btn'); schoolsSheet(ui.school); break;
+    case 'school': audio.play('btn'); schoolSheet(); break;
+    case 'kitcard': audio.play('btn'); kitSheet(b.dataset.k); break;
     case 'start': audio.play('btn'); saveOpts(); begin(); break;
     case 'resume': audio.play('btn'); resume(); break;
     case 'help': audio.play('btn'); helpSheet(); break;
@@ -908,7 +1037,7 @@ function act(b) {
       audio.play(on ? 'deselect' : 'select'); showPick(); break;
     }
     case 'sort': ui.sort = ui.sort === 'rank' ? 'suit' : 'rank'; game.table.arrange(ui.sort); saveOpts(); audio.play('btn'); drawMine(); break;
-    case 'hint': { if (!ui.move) break; const h = game.hint(); ui.picked = h.cards.map((c) => c.uid); audio.play('planet'); say(h.type === 'discard' ? `建議：丟掉這 ${h.cards.length} 張，再等等。` : `建議：就打這一手。`, true); showPick(); break; }
+    case 'hint': { if (!ui.move) break; const h = game.hint(); ui.picked = h.cards.map((c) => c.uid); audio.play('planet'); say(h.type === 'discard' ? `建議：丟掉這 ${h.cards.length} 張，再等等。` : h.hold ? '建議：先打這一手，把好牌留到最後。' : '建議：就打這一手。', true); showPick(); break; }
     case 'play': case 'toss': if (ui.move && ui.picked.length) { audio.play('btn'); ui.move({ type: a, uids: [...ui.picked] }); } break;
     case 'trick': ui.trick = ui.trick === i ? null : i; audio.play('select'); updTricks(); break;
     case 'usetrick': castTrick(); break;
@@ -931,11 +1060,12 @@ function place() {
 }
 // During the duel: what the one at the table does, and what else is in force
 function guardSheet() {
-  const g = game, l = g.lead(), b = leadBoss(l), v = g.plan.venue && VENUE_MAP[g.plan.venue.id], bon = g.bonuses();
+  const g = game, l = g.lead(), b = leadBoss(l), v = g.plan.venue && VENUE_MAP[g.plan.venue.id], t = g.table, now = t.adds({ type: '-' });
   openSheet(`<h2><small>${dept(l.id)}</small>${b.name}</h2><div class="rv-pic">${bossArt(l, 'full')}</div>
     <p><i class="tg m">倍率</i>${ruleText(l.id)}</p><p><i class="tg x">干擾</i>${abilityOf(l)}</p>${b.weak ? `<p class="sm">破綻：${aside(b.weak)}${g.run.bossBroken ? '（已經被他打中，能力失效了）' : ''}</p>` : ''}
     ${auraOf(l.id) ? `<p><i class="tg a">在場</i>${auraOf(l.id)}</p>` : ''}
-    <h3>自身倍率 ${times(g.table.power)}</h3><ul class="rv-lines"><li><span>檯面（對手越強越高）</span><b>${times(g.stake)}</b></li><li><span>${b.name}</span><b>${times(leadOf(l).m)}</b></li>${bon.list.map((x) => `<li><span>${x.label}</span><b>${pct(x.v)}</b></li>`).join('')}</ul>
+    ${t.second ? `<p><i class="tg a">同氣連枝</i>${ruleText(t.second)}</p>` : ''}
+    <h3>自身倍率 ${times(t.base * Math.max(0.2, 1 + t.add + t.fixed()))}</h3><ul class="rv-lines"><li><span>檯面（對手越強越高）</span><b>${times(g.stake)}</b></li><li><span>${b.name}</span><b>${times(leadOf(l).m)}</b></li>${g.fixed.map((x) => `<li><span>${x.label}</span><b class="${x.v < 0 ? 'bad' : ''}">${x.v < 0 ? '−' : '+'}${pc(Math.abs(x.v))}</b></li>`).join('')}${now.map((x) => `<li><span>${addName(x.id)}<small>現在</small></span><b>+${pc(x.v)}</b></li>`).join('')}</ul>
     ${v ? `<h3>場地・${v.name}</h3><p>${v.desc}</p>` : ''}${btn('回到牌桌', 'close', 'b-dark b-md')}`, null, true);
 }
 
