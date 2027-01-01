@@ -55,6 +55,7 @@ export class House {
     this.kit = [];                 // your cards: { id, lv: 1…3, n: what it has kept count of, ed, off: put out of action by a guest }
     this.used = {};                // how often a one-off card has turned up tonight
     this.shoe = newShoe();         // the cards you deal yourself from
+    for (const c of shuffled(this.shoe).slice(0, SCHOOL_MAP[this.school].start || 0)) c.enh = pickOf(ENHS); // 改牌流 does not begin with an honest one
     this.levels = {};              // 牌型特訓: { hand type: level }
     this.tickets = [];             // 優惠券
     this.perm = { size: 0, tosses: 0 };

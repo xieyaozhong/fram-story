@@ -28,8 +28,8 @@ export const PULL = 0.65;
 export const LEVELS = [0.5, 2.2];
 // …and the share of that your side is given before your school, your cards and your shoe add to it. It gets smaller the later
 // the night, about as fast as those grow. tier: 桌檔 (guests.js, STAKES) — two of them make the late guests stronger still.
-export const ASK = [0.64, 0.86];
-export const askOf = (wave, tier = 1) => ASK[0] * ASK[1] ** (wave - 1) * (tier >= 3 ? 0.99 ** (wave - 1) : 1) * (tier >= 6 ? 0.988 ** (wave - 1) : 1) * (tier >= 5 ? 1.06 : 1); // 1.06: for the discard that is missing
+export const ASK = [0.625, 0.842, 0.856], DUSK = 5; // the first guest; what is left of it from one guest to the next, up to the fifth; and after him
+export const askOf = (wave, tier = 1) => ASK[0] * ASK[1] ** (Math.min(wave, DUSK) - 1) * ASK[2] ** Math.max(0, wave - DUSK) * (tier >= 3 ? 0.99 ** (wave - 1) : 1) * (tier >= 6 ? 0.988 ** (wave - 1) : 1) * (tier >= 5 ? 1.06 : 1); // 1.06: for the discard that is missing
 export const RAW = 820;            // what four plain hands usually add up to (table.js, played by itself)
 
 export const ROUT = 2;             // a rout: twice his score or more

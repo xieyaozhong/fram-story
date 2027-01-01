@@ -55,7 +55,7 @@ export const SCHOOLS = [
     need: { key: 'alone', goal: 1, text: '只剩一名首領時，趕走 1 位挑戰者' } },
   { id: 'cut', name: '改牌流', icon: 'cut', color: '#5a9216', saying: '偷天換日',
     v: [0.075, 0.1, 0.13, 0.175, 0.22], desc: (v) => `每張動過手腳（有增強或蠟封）的牌計分時，倍率 +${pc(v)}`,
-    secret: '每次進後場，隨機 1 張牌免費加上增強', tip: '在後場買秘術包和標準包，把牌靴改成自己的樣子。',
+    secret: '每次進後場，隨機 1 張牌免費加上增強', tip: '開門時牌靴裡就有 6 張增強牌。在後場買秘術包和標準包，把牌靴改成自己的樣子。', start: 6,
     need: { key: 'mark', goal: 12, text: '替牌靴裡的牌動過 12 次手腳' } },
 ];
 export const SCHOOL_MAP = Object.fromEntries(SCHOOLS.map((s) => [s.id, s]));
