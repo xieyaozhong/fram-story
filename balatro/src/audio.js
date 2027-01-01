@@ -1,7 +1,7 @@
 // Original multi-track Web Audio retro 7/4 synth-jazz lounge soundtrack & juicy poker SFX.
 // Features lookahead scheduling, warm Rhodes electric piano, walking synth bass,
 // brushed jazz percussion, celesta bells and a tape-echo delay bus. The game's soundtrack is the
-// 12 story themes (4-, 5-, 6- and 7-beat bars); the 6 earlier 7/4 lounge themes remain as classics.
+// 15 story themes (4-, 5-, 6- and 7-beat bars); the 6 earlier 7/4 lounge themes remain as classics.
 
 const AUDIO_PREF_KEY = 'jester_deck_audio_v1';
 
@@ -11,7 +11,7 @@ for (let o = 1; o <= 7; o++) {
   NAMES.forEach((n, i) => { FREQ[n + o] = 440 * Math.pow(2, ((o + 1) * 12 + i - 69) / 12); });
 }
 
-// The soundtrack the game plays by scene (12 story themes), followed by the 6 earlier lounge
+// The soundtrack the game plays by scene (15 story themes), followed by the 6 earlier lounge
 // themes, which stay selectable in the music box as classics but are no longer auto-played.
 export const MUSIC_TRACKS = [
   { id: 'title',    name: '序幕・千燈城', sub: '標題畫面・緩慢鐘琴序曲' },
@@ -19,6 +19,9 @@ export const MUSIC_TRACKS = [
   { id: 'velvet',   name: '絲絨賭桌', sub: '第 3–4 關・六拍搖擺小調' },
   { id: 'highroll', name: '豪賭之夜', sub: '第 5–8 關・快板放克' },
   { id: 'vault',    name: '地底金庫', sub: '第二幕與無盡・七拍利底亞微光' },
+  { id: 'skyline',  name: '雲上賭城', sub: '第三幕・晴空慢搖' },
+  { id: 'starsea',  name: '星海盡頭', sub: '第四幕・七拍失重夜曲' },
+  { id: 'duel',     name: '狹路相逢', sub: '雙 Boss・六拍對峙' },
   { id: 'gaze',     name: '盲注官的凝視', sub: 'Boss 盲注・七拍 C 小調' },
   { id: 'undertow', name: '暗流', sub: 'Boss 盲注・F 小調低鳴' },
   { id: 'finisher', name: '聖物・緋色終局', sub: '終局與最終 Boss・五拍急板' },
@@ -342,6 +345,57 @@ const STORY_TRACKS = {
     ],
     form: [0,1,2,1], bass: ['r',_,'r',_,'5','r',_], arp: _,
     drums: { kick: [0,2,5], brush: [], hat: [1,3,4,6] },
+  },
+  duel: {
+    beat: 262, bar: 6, lead: 'sawtooth', cutoff: 1350,
+    chords: [
+      ['E2','G3','B3','D4','F#4'],
+      ['C3','E3','G3','B3','D4'],
+      ['A2','G3','C4','E4','B4'],
+      ['B2','A3','D#4','F#4','A4'],
+    ],
+    mel: [
+      ['E5',_,'D5','B4',_,'E4','G4',_,'A4','B4',_,_],
+      ['C5',_,'B4','G4',_,'C4','E4',_,'F#4','G4',_,'B4'],
+      ['A4',_,'C5','E5',_,'D5','C5',_,'B4','A4',_,'E4'],
+      ['F#5',_,'D#5','B4',_,'A4','D#5',_,'F#5','A5',_,'B4'],
+    ],
+    form: [0,1,2,3], bass: ['r',_,'r','5',_,'o'], arp: _,
+    drums: { kick: [0,3], brush: [], hat: [1,2,4,5] },
+  },
+  skyline: {
+    beat: 330, bar: 8, lead: 'sine', cutoff: 2600,
+    chords: [
+      ['D2','F#3','A3','C#4','E4'],
+      ['E2','G#3','B3','D4','F#4'],
+      ['B2','F#3','A3','D4','E4'],
+      ['G2','F#3','A3','B3','D4'],
+    ],
+    mel: [
+      ['F#5',_,_,'E5','C#5',_,'A4',_,'B4',_,'C#5',_,'E5',_,_,_],
+      ['G#5',_,_,'F#5','E5',_,'B4',_,'D5',_,'E5',_,'F#5',_,_,_],
+      ['A5',_,'F#5',_,'E5',_,'D5',_,'B4',_,'D5',_,'F#5',_,'E5',_],
+      ['B5',_,'A5',_,'F#5',_,'D5',_,'E5',_,_,_,'A4',_,_,_],
+    ],
+    form: [0,1,2,3], bass: ['r',_,_,'5',_,_,'o',_], arp: [1,2,3,4,3,2,4,3],
+    drums: { kick: [0], brush: [4], hat: [2,6] },
+  },
+  starsea: {
+    beat: 360, bar: 7, lead: 'triangle', cutoff: 1800,
+    chords: [
+      ['F#2','E3','A3','C#4','G#4'],
+      ['D2','F#3','A3','C#4','E4'],
+      ['B2','D3','F#3','A3','C#4'],
+      ['C#2','G#3','B3','E4','F#4'],
+    ],
+    mel: [
+      ['C#5',_,_,'G#4',_,'A4',_,'B4',_,'C#5',_,'E5',_,_],
+      ['F#5',_,'E5',_,'C#5',_,'A4',_,_,'B4',_,'C#5',_,_],
+      ['D5',_,_,'C#5',_,'B4',_,'F#4',_,'A4',_,'B4',_,_],
+      ['G#4',_,'B4',_,'E5',_,'D#5',_,'B4',_,'G#4',_,_,_],
+    ],
+    form: [0,1,2,3], bass: ['r',_,_,_,'5',_,_], arp: [1,3,2,4,3,2,4],
+    drums: { kick: [0], brush: [], hat: [3,5] },
   },
   finisher: {
     beat: 245, bar: 5, lead: 'square', cutoff: 1700,
@@ -1017,6 +1071,12 @@ export class AudioEngine {
       case 'spectral':
         [784, 622, 523, 415, 311].forEach((f, i) => this._tone(f, 'sine', now + i * 0.07, 0.36, 0.2, d, 3000, f * 0.985));
         this._noise(now, 0.4, 0.05, 4000);
+        break;
+      case 'tile': // a mahjong tile put down on the table
+        this._noise(now, 0.03, 0.34, 2600);
+        this._tone(1240, 'triangle', now, 0.045, 0.24, d, 5200, 900);
+        this._noise(now + 0.07, 0.025, 0.2, 3000);
+        this._tone(1480, 'triangle', now + 0.07, 0.04, 0.16, d, 5200, 1100);
         break;
       case 'legend':
         [392, 523, 659, 784, 1046, 1319, 1568].forEach((f, i) => this._tone(f, 'triangle', now + i * 0.06, 0.5, 0.24, d, 4600));

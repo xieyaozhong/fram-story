@@ -19,7 +19,27 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=20270101a" />
+  <link rel="stylesheet" href="./style.css?v=20270102a" />
+  <!-- These modules change together: giving each the same version keeps a browser from mixing old ones with new ones -->
+  <script type="importmap">
+    { "imports": {
+      "./src/achievements.js": "./src/achievements.js?v=20270102a",
+      "./src/achievementsView.js": "./src/achievementsView.js?v=20270102a",
+      "./src/art.js": "./src/art.js?v=20270102a",
+      "./src/audio.js": "./src/audio.js?v=20270102a",
+      "./src/bg.js": "./src/bg.js?v=20270102a",
+      "./src/bosses.js": "./src/bosses.js?v=20270102a",
+      "./src/cardArt.js": "./src/cardArt.js?v=20270102a",
+      "./src/characters.js": "./src/characters.js?v=20270102a",
+      "./src/data.js": "./src/data.js?v=20270102a",
+      "./src/engine.js": "./src/engine.js?v=20270102a",
+      "./src/illustrations.js": "./src/illustrations.js?v=20270102a",
+      "./src/partners.js": "./src/partners.js?v=20270102a",
+      "./src/poker.js": "./src/poker.js?v=20270102a",
+      "./src/portraits.js": "./src/portraits.js?v=20270102a",
+      "./src/story.js": "./src/story.js?v=20270102a"
+    } }
+  </script>
   <!-- Critical test-shop layout, inline so a stale cached style.css can never
        reintroduce the portrait overlap (shop rows painting over the picker). -->
   <style>
@@ -92,6 +112,7 @@
           <div id="blind-name" class="blind-name">小盲注</div>
           <div class="blind-body">
             <div id="blind-chip-icon" class="blind-chip-icon">SB</div>
+            <div id="blind-chip-icon2" class="blind-chip-icon hidden"></div>
             <div class="blind-req-col">
               <div class="blind-req-lbl">至少獲得</div>
               <div id="blind-target" class="blind-target">300</div>
@@ -100,6 +121,7 @@
           </div>
           <div id="blind-boss-desc" class="blind-boss-desc hidden"></div>
           <div id="blind-boss-weak" class="blind-boss-weak hidden"></div>
+          <div id="blind-duo" class="blind-duo hidden"></div>
           <div id="blind-stage" class="blind-stage hidden"></div>
         </div>
 
@@ -151,7 +173,7 @@
             <div class="stat-row">
               <div class="stat-cell">
                 <div class="stat-lbl">底注</div>
-                <div class="stat-val c-orange"><span id="stat-ante">1</span><small>/8</small></div>
+                <div class="stat-val c-orange"><span id="stat-ante">1</span><small id="stat-ante-of">/8</small></div>
               </div>
               <div class="stat-cell">
                 <div class="stat-lbl">回合</div>
@@ -309,6 +331,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20270101a"></script>
+  <script type="module" src="./src/main.js?v=20270102a"></script>
 </body>
 </html>

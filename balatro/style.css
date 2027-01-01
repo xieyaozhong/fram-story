@@ -363,6 +363,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #10161c; f
 .seal-blue { background: radial-gradient(circle at 35% 35%, #80d8ff, #1565c0); }
 .seal-gold { background: radial-gradient(circle at 35% 35%, #fff59d, #d97706); color: #3b1d00; }
 .seal-purple { background: radial-gradient(circle at 35% 35%, #ea80fc, #6a1b9a); }
+.seal-black { background: radial-gradient(circle at 35% 35%, #6b7280, #0b0f19); }
+.seal-green { background: radial-gradient(circle at 35% 35%, #86efac, #15803d); font-family: 'Noto Serif TC', serif; }
 
 /* Small floating action drawer on selected Joker / Consumable */
 .card-act-bar {
@@ -668,6 +670,11 @@ button.coll-item:is(:hover, :focus-visible) { outline: 2px solid var(--gold); }
 .boss-item .blind-chip-icon { margin-bottom: 2px; }
 
 /* ===== Expansion 2: Stone cards, Negative edition ===== */
+.enh-bomb .card-face { background: linear-gradient(135deg, #fff1e6 0%, #fdba74 55%, #f97316 100%); box-shadow: inset 0 0 0 3px #9a3412; }
+.enh-battery .card-face { background: linear-gradient(135deg, #ecfeff 0%, #a5f3fc 50%, #5eead4 100%); box-shadow: inset 0 0 0 3px #0e7490; }
+.enh-twin .card-face { background: linear-gradient(90deg, #fdf4ff 0%, #f0abfc 49%, #ffffff 51%, #e9d5ff 100%); box-shadow: inset 0 0 0 3px #a21caf; }
+.enh-spirit .card-face { background: linear-gradient(160deg, #eef2ff 0%, #c7d2fe 45%, #a5b4fc 100%); box-shadow: inset 0 0 0 3px #4338ca; }
+.enh-junk .card-face { background: #d8dee6; box-shadow: inset 0 0 0 3px #64748b; }
 .enh-stone .card-face { background: linear-gradient(145deg, #e7e5e4 0%, #a8a29e 55%, #d6d3d1 100%); box-shadow: inset 0 0 0 3px #57534e; }
 .ed-neg .card-canvas { filter: invert(1) hue-rotate(180deg) contrast(1.05); }
 .ed-neg { box-shadow: 0 0 16px rgba(226, 232, 240, 0.85), 0 6px 0 rgba(0,0,0,0.4); border-color: #e2e8f0; }
@@ -1419,3 +1426,83 @@ button.coll-item:is(:hover, :focus-visible) { outline: 2px solid var(--gold); }
 .title-reverse img { width: 54px; height: 54px; border-radius: 10px; flex: none; }
 .title-reverse b { display: block; font-size: 18px; font-weight: 900; }
 .title-reverse span { font-size: 13px; line-height: 1.4; color: #dcc6de; }
+
+/* ===== Two Bosses at one table, mahjong tiles, gifts (second season) ===== */
+.blind-box.duo .blind-name { font-size: 16px; letter-spacing: 1px; }
+.blind-box.duo .blind-body { gap: 5px; }
+.blind-box.duo .blind-chip-icon { width: 42px; height: 42px; }
+.blind-chip-icon.gone { filter: grayscale(1) brightness(0.6); opacity: 0.7; }
+.blind-duo { display: flex; flex-direction: column; border-top: 1.5px solid rgba(254, 95, 85, 0.5); }
+.duo-row {
+  --dc: #fe5f55; padding: 4px 7px 5px 9px; border-left: 4px solid var(--dc); background: rgba(0, 0, 0, 0.24);
+  color: #ffe1de; font-size: 11px; font-weight: 700; line-height: 1.42; text-align: left; cursor: pointer;
+}
+.duo-row + .duo-row { border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.duo-row > b { color: #ffd5d2; color: color-mix(in srgb, var(--dc) 52%, #fff); margin-right: 6px; font-weight: 900; }
+.duo-row.out { opacity: 0.55; font-size: 10px; padding-block: 2px; }
+.duo-row.out > b { text-decoration: line-through; }
+.duo-row.alone { background: rgba(244, 63, 94, 0.2); }
+.dr-weak { color: #fff3c4; margin-top: 2px; }
+.dr-weak .weak-tag, .sd-weak .weak-tag { margin-right: 5px; }
+.dr-weak.lit { color: #ffd3ea; }
+.blind-duo-art { position: relative; display: flex; justify-content: center; gap: 6px; cursor: pointer; flex-shrink: 0; }
+.blind-duo-art canvas { width: 84px; height: 84px; border-radius: 15px; border: 4px solid #fff; box-shadow: 0 5px 0 rgba(0, 0, 0, 0.45); display: block; }
+.blind-duo-art canvas:first-child { transform: rotate(-3deg); }
+.blind-duo-art canvas:last-child { transform: rotate(3deg) translateY(4px); }
+.blind-col.upcoming:has(.blind-duo-art) { opacity: 1; filter: none; }
+.blind-col.upcoming:has(.blind-duo-art) > :not(.blind-duo-art) { opacity: 0.68; }
+.blind-col-desc .duo-row { border-radius: 7px; margin-bottom: 5px; border-top: 0; cursor: default; }
+.duo-tag { background: linear-gradient(90deg, #be123c, #7c3aed); color: #fff; }
+.story-duo-art { position: relative; display: flex; justify-content: center; align-items: flex-end; margin: 0 auto 8px; flex: none; }
+.story-duo-art .story-portrait { width: min(38vw, 210px); height: auto; border: 4px solid #fff; border-radius: 16px; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.6); }
+.story-duo-art .duo-a { transform: rotate(-3.5deg) translateX(7px); }
+.story-duo-art .duo-b { transform: rotate(3.5deg) translate(-7px, 9px); }
+.duo-amp {
+  position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  background: #0f172a; border: 3px solid #f5c23b; color: #ffe49a; font-size: 20px; font-weight: 900; z-index: 2;
+}
+.story-duo-row { --dc: #fe5f55; text-align: left; border-left: 4px solid var(--dc); background: rgba(0, 0, 0, 0.28); border-radius: 0 9px 9px 0; padding: 6px 10px; margin-top: 7px; font-size: 13px; line-height: 1.5; color: #e7eef6; }
+.story-duo-row > b { color: #ffd5d2; color: color-mix(in srgb, var(--dc) 52%, #fff); font-size: 15px; margin-right: 8px; }
+.sd-say { color: #ffe9b8; font-weight: 700; }
+.sd-weak { margin-top: 3px; color: #fff3c4; }
+.duo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.duo-item { display: flex; align-items: center; gap: 12px; padding: 8px 10px; background: #1b232c; border: 2px solid #303c49; border-radius: 11px; }
+.duo-item.won { border-color: #f5c23b; }
+.duo-item.locked { opacity: 0.62; }
+.duo-item .blind-duo-art canvas { width: 50px; height: 50px; border-width: 2.5px; border-radius: 10px; }
+.duo-text { display: flex; flex-direction: column; gap: 1px; font-size: 12px; color: #b9c7d6; min-width: 0; }
+.duo-text b { font-size: 15px; color: #fff; }
+.duo-text small { color: #f5c23b; font-weight: 700; }
+.tile-pill { background: #0f5f4c; color: #d9fff0; border: 1.5px solid #34d399; }
+.tile-pill.hot { background: #b45309; border-color: #fde047; color: #fffbe6; }
+.tile-new { position: absolute; top: -6px; right: -6px; z-index: 7; padding: 0 5px; height: 17px; border-radius: 9px; background: #16a34a; border: 1.5px solid #fff; color: #fff; font-size: 10px; line-height: 14px; font-weight: 900; }
+.mj-set { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 3px 0; font-size: 12px; }
+.mj-set > b { min-width: 46px; color: #a7f3d0; }
+.mj-set.done > b { color: #fde047; }
+.mj-tiles { display: inline-flex; gap: 3px; }
+.mj-tiles i { width: 20px; height: 26px; display: grid; place-items: center; border-radius: 4px; background: #273341; color: #64748b; font: 900 14px 'Noto Serif TC', 'Noto Sans TC', serif; border: 1.5px solid #3b4a5a; }
+.mj-tiles i.on { background: #fbf7ea; color: #b91c1c; border-color: #0f766e; box-shadow: 0 2px 0 #0f766e; }
+.mj-pay { color: #cbd5e1; flex: 1 1 120px; }
+.mj-tip { margin-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.15); padding-top: 4px; }
+.mj-codex { max-width: 460px; margin: 6px auto 0; text-align: left; }
+.story-tiles { display: flex; justify-content: center; gap: 8px; margin: 2px 0 10px; }
+.story-tiles .g-card { position: static; margin: 0; }
+.end-gifts { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 4px; }
+.end-gifts > p { margin: 0 0 2px; color: #ffe9b8; font-weight: 700; font-size: 14px; }
+.end-gift { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 12px; border: 2.5px solid #f5c23b; background: linear-gradient(180deg, #3b2d0c, #221a08); color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.end-gift b { font-size: 16px; color: #ffe082; }
+.end-gift span { font-size: 13px; color: #e7dcc0; }
+.end-gift:hover, .end-gift:focus-visible { background: linear-gradient(180deg, #5a4412, #33270c); outline: none; }
+.end-gift-note { font-size: 12px; color: #9fb0c2; text-align: center; }
+@media (max-width: 820px) {
+  .blind-box.duo .blind-name { font-size: 13px; }
+  .blind-box.duo .blind-chip-icon { width: 30px; height: 30px; }
+  .duo-row { font-size: 10px; padding: 3px 6px 4px 7px; line-height: 1.36; }
+  .blind-duo-art canvas { width: 58px; height: 58px; border-width: 3px; border-radius: 12px; }
+  .story-duo-row { font-size: 12.5px; }
+  .tile-new { height: 15px; font-size: 9px; line-height: 12px; }
+}
+/* On a short phone two Bosses would push the hand off the screen: their text scrolls inside the card instead. */
+@media (max-width: 700px) and (orientation: portrait) and (max-height: 760px) {
+  .blind-duo { max-height: 112px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+}

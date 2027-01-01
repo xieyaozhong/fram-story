@@ -21,6 +21,11 @@ const FOCUS = {
   heart: [224, 236, 448], leaf: [224, 234, 448], vessel: [224, 246, 448],
   acorn: [224, 252, 448], bell: [224, 227, 448],
   crown: [224, 224, 448], looking_glass: [224, 224, 448],
+  scales: [224, 206, 420], gears: [224, 172, 310], parrot: [212, 176, 290],
+  printer: [224, 258, 400], clipper: [224, 190, 340], coinbox: [224, 196, 360],
+  turnstile: [224, 212, 390], abyss: [224, 256, 380], gatekeeper: [224, 206, 400],
+  sun_orb: [224, 212, 400], moon_orb: [224, 212, 400], fate: [222, 232, 390],
+  chance: [226, 214, 380],
 };
 
 const DUEL_FOCUS = {
@@ -40,6 +45,11 @@ const DUEL_FOCUS = {
   craps: [259, 159, 295], tide: [169, 178, 316], puppet: [285, 157, 302],
   domino: [253, 137, 270], metronome: [234, 150, 284], spider: [278, 159, 298],
   crown: [224, 224, 448], looking_glass: [224, 224, 448],
+  scales: [224, 206, 420], gears: [224, 172, 310], parrot: [212, 176, 290],
+  printer: [224, 258, 400], clipper: [224, 190, 340], coinbox: [224, 196, 360],
+  turnstile: [224, 212, 390], abyss: [224, 256, 380], gatekeeper: [224, 206, 400],
+  sun_orb: [224, 212, 400], moon_orb: [224, 212, 400], fate: [222, 232, 390],
+  chance: [226, 214, 380],
 };
 
 // Keys match the Boss ID and ability form stored in the current blind.
@@ -72,6 +82,14 @@ const FORM_FOCUS = {
   'frost-c': [162, 193, 324], 'tide-c': [186, 191, 362],
   'puppet-c': [252, 140, 280], 'metronome-c': [204, 136, 272],
   'spider-c': [242, 153, 306],
+  'scales-b': [224, 206, 420], 'gears-b': [224, 172, 310], 'parrot-b': [212, 176, 290],
+  'printer-b': [224, 258, 400], 'clipper-b': [224, 190, 340], 'coinbox-b': [224, 196, 360],
+  'turnstile-b': [224, 212, 390], 'abyss-b': [224, 256, 380],
+  'gatekeeper-b': [224, 206, 400],
+  'scales-c': [224, 206, 420], 'gears-c': [224, 172, 310], 'parrot-c': [212, 176, 290],
+  'printer-c': [224, 258, 400], 'clipper-c': [224, 190, 340], 'coinbox-c': [224, 196, 360],
+  'turnstile-c': [224, 212, 390], 'abyss-c': [224, 256, 380],
+  'gatekeeper-c': [224, 206, 400],
 };
 
 export function paintPortrait(canvas, id, mode, scale, fallback, fallbackCrop, duel = false, form = '') {

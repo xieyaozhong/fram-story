@@ -1243,7 +1243,15 @@ function hexMix(hex, to, t) {
 }
 function seeded(str) { let h = 2166136261; for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return () => ((h = (Math.imul(h, 1664525) + 1013904223) >>> 0) / 4294967296); }
 function canvasOf() { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; return cv; }
-function figureOf(id) { const cv = canvasOf(); (ART[id] || ART.hook)(cv.getContext('2d')); return cv; }
+function figureOf(id) {
+  const cv = canvasOf(), ctx = cv.getContext('2d');
+  if (ART[id]) ART[id](ctx);
+  else { // the newcomers from above the clouds have paintings only: their emblem stands in, as large as life
+    const ic = document.createElement('canvas'); paintBossIcon(ic, { id });
+    ctx.imageSmoothingQuality = 'high'; ctx.drawImage(ic, 10, 20, 380, 380);
+  }
+  return cv;
+}
 
 // Things that sit behind a Boss and are not part of its silhouette.
 function behind(ctx, id) {

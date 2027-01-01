@@ -29,10 +29,12 @@ export class Challenger extends BalatroRun {
     return run;
   }
   save() {}
+  get classic() { return true; } // what the main game's second season added is not for them
   stageRuleId() { return null; }
   _rollEvent() { this.pendingEvent = null; }
   _rollAnteBlinds() {
-    const t = getAnteBase(this.ante);
+    let t = getAnteBase(Math.min(12, this.ante)); // past the twelfth floor he still climbs the steep stairs of the old tower
+    for (let a = 13; a <= this.ante; a++) t *= 7 + 1.1 * (a - 13);
     this.anteBlinds = [0, 1, 2].map((s) => ({ idx: s, slot: s, kind: s ? 'big' : 'small', name: '一路上', short: 'SB', target: Math.round(t * [0.6, 0.9, 1.2][s]), reward: 3 + s, status: 'upcoming' }));
     this.blindIdx = 0;
   }
@@ -45,7 +47,7 @@ export class Challenger extends BalatroRun {
     if (!rarity && style && Math.random() < 0.35) {
       const owned = new Set(this.jokers.map((j) => j.id));
       const pool = style.flatMap((b) => [...BUILD_MAP[b].core, ...BUILD_MAP[b].support]).map((id) => JOKER_MAP[id])
-        .filter((j) => j && !owned.has(j.id) && !BANNED_JOKERS.includes(j.id) && j.rarity !== 'legendary' && !j.hiddenUntil);
+        .filter((j) => j && !owned.has(j.id) && !BANNED_JOKERS.includes(j.id) && j.rarity !== 'legendary' && !j.hiddenUntil && !j.s2);
       const r = Math.random(), want = r < 0.62 ? 'common' : r < 0.92 ? 'uncommon' : 'rare';
       const fit = pool.filter((j) => j.rarity === want);
       if (fit.length) return pick(fit);

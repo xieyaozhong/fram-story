@@ -133,11 +133,62 @@ export function paintPlayingCard(canvas, card, highContrast = false) {
   }
 }
 
+// A badge in the bottom left corner for the enhancements with a life of their own: how full the battery is,
+// that a bomb is a bomb… (the top right stays free for Boss marks, the bottom right for the seal).
+function paintEnhBadge(ctx, card) {
+  const x = 31, y = H - 33;
+  ctx.save();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const plate = (w, fill, edge) => { ctx.fillStyle = fill; ctx.strokeStyle = edge; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(x - 20, y - 20, w, 40, 11); ctx.fill(); ctx.stroke(); };
+  if (card.enh === 'bomb') {
+    plate(40, '#3b0d06', '#fb923c');
+    ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.arc(x - 1, y + 4, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = '#d6b48a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + 5, y - 6); ctx.quadraticCurveTo(x + 8, y - 15, x + 13, y - 11); ctx.stroke();
+    ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(x + 14, y - 11, 4.5, 0, Math.PI * 2); ctx.fill();
+  } else if (card.enh === 'battery') {
+    const n = card.charge || 0;
+    plate(n > 0 ? 56 : 40, n > 0 ? '#083344' : '#1f2937', n > 0 ? '#22d3ee' : '#64748b');
+    ctx.fillStyle = n > 0 ? '#fde047' : '#64748b';
+    ctx.beginPath(); ctx.moveTo(x + 3, y - 15); ctx.lineTo(x - 9, y + 3); ctx.lineTo(x - 1, y + 3); ctx.lineTo(x - 4, y + 15); ctx.lineTo(x + 9, y - 3); ctx.lineTo(x + 1, y - 3); ctx.closePath(); ctx.fill();
+    if (n > 0) label(ctx, String(n), x + 23, y + 1, n > 9 ? 18 : 24, '#a5f3fc');
+  } else if (card.enh === 'twin') {
+    plate(40, '#3b0764', '#e879f9');
+    for (const [dx, dy, f] of [[3, -4, '#a855f7'], [-4, 3, '#fdf4ff']]) { ctx.fillStyle = f; ctx.strokeStyle = '#1e1b4b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(x - 9 + dx, y - 12 + dy, 17, 22, 3); ctx.fill(); ctx.stroke(); }
+    label(ctx, '2', x - 4, y + 4, 16, '#7e22ce');
+  } else if (card.enh === 'spirit') {
+    plate(40, '#1e1b4b', '#a5b4fc');
+    ctx.fillStyle = '#e0e7ff';
+    ctx.beginPath(); ctx.moveTo(x - 11, y + 13); ctx.lineTo(x - 11, y - 2); ctx.arc(x, y - 2, 11, Math.PI, 0); ctx.lineTo(x + 11, y + 13);
+    ctx.lineTo(x + 5.5, y + 8); ctx.lineTo(x, y + 13); ctx.lineTo(x - 5.5, y + 8); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#312e81'; ctx.beginPath(); ctx.arc(x - 4, y - 2, 2.4, 0, Math.PI * 2); ctx.arc(x + 4, y - 2, 2.4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+// Waste paper from the Copier: a smudged print nobody can read.
+function paintJunkFace(ctx, card) {
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, '#f1f5f9'); g.addColorStop(0.55, '#d8dee6'); g.addColorStop(1, '#b6bfca');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const n = parseInt(String(card.uid || '').slice(1), 10) || 7;
+  ctx.strokeStyle = 'rgba(71,85,105,0.35)'; ctx.lineWidth = 2;
+  for (let i = 0; i < 4; i++) { const y = 30 + ((n * 37 + i * 61) % 180); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y + ((i * 53 + n) % 60) - 30); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(71,85,105,0.55)';
+  for (let i = 0; i < 9; i++) { if (i === 4) continue; const w = 50 + ((n * 13 + i * 29) % 70); ctx.fillRect(26, 42 + i * 19, w, 7); }
+  ctx.fillStyle = 'rgba(15,23,42,0.1)'; ctx.fillRect(0, (n * 23) % 150, W, 26);
+  ctx.save(); ctx.translate(W / 2, H / 2 + 4); ctx.rotate(-0.2);
+  ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 5; ctx.strokeRect(-58, -25, 116, 50);
+  label(ctx, '廢 紙', 0, 2, 34, '#dc2626', 'Noto Sans TC');
+  ctx.restore();
+}
+
 function drawPlayingCard(canvas, card, highContrast, blit) {
   canvas.width = W * 1.5; canvas.height = H * 1.5;
   const ctx = canvas.getContext('2d');
   ctx.scale(1.5, 1.5);
   ctx.imageSmoothingQuality = 'high';
+  if (card.enh === 'junk') return paintJunkFace(ctx, card);
   if (card.enh === 'stone') {
     if (!blit) return paintStoneFace(ctx);
     ctx.fillStyle = '#102332'; ctx.fillRect(0, 0, W, H);
@@ -253,15 +304,16 @@ function drawPlayingCard(canvas, card, highContrast, blit) {
   }
 
   // Enhancement micro-tag at top-right if enhanced
-  if (card.enh) {
-    const badge = { bonus:'+C', mult:'+M', wild:'★', glass:'×2', steel:'×1.5', gold:'$', lucky:'♣' }[card.enh] || '';
-    const bcol = { bonus:'#009dff', mult:'#fe5f55', wild:'#9b5de5', glass:'#0284c7', steel:'#475569', gold:'#ca8a04', lucky:'#16a34a' }[card.enh];
+  const badge = { bonus:'+C', mult:'+M', wild:'★', glass:'×2', steel:'×1.5', gold:'$', lucky:'♣', bomb:'×3', battery: card.charge ? `×${1 + 0.5 * card.charge}` : '' }[card.enh];
+  if (badge) {
+    const bcol = { bonus:'#009dff', mult:'#fe5f55', wild:'#9b5de5', glass:'#0284c7', steel:'#475569', gold:'#ca8a04', lucky:'#16a34a', bomb:'#c2410c', battery:'#0e7490' }[card.enh];
     ctx.fillStyle = bcol; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.roundRect(W - 46, 12, 34, 22, 6); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.font = '900 16px "Fredoka", sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(badge, W - 29, 23, 30);
   }
+  if (card.enh) paintEnhBadge(ctx, card);
 }
 
 export function paintJokerCard(canvas, def) {
@@ -1413,6 +1465,20 @@ const BOSS_GLYPH = {
   vessel(c) { c.beginPath(); c.moveTo(22, 14); c.lineTo(74, 14); c.quadraticCurveTo(72, 52, 48, 54); c.quadraticCurveTo(24, 52, 22, 14); c.closePath(); c.fill(); c.stroke(); line(c, [[48, 54], [48, 76]]); line(c, [[30, 82], [66, 82]]); },
   acorn(c) { c.beginPath(); c.moveTo(24, 44); c.quadraticCurveTo(26, 84, 48, 88); c.quadraticCurveTo(70, 84, 72, 44); c.closePath(); c.fill(); c.stroke(); c.beginPath(); c.moveTo(18, 44); c.quadraticCurveTo(18, 20, 48, 20); c.quadraticCurveTo(78, 20, 78, 44); c.closePath(); c.stroke(); line(c, [[48, 20], [52, 8]]); },
   bell(c) { c.beginPath(); c.moveTo(18, 70); c.quadraticCurveTo(30, 62, 30, 40); c.quadraticCurveTo(30, 18, 48, 18); c.quadraticCurveTo(66, 18, 66, 40); c.quadraticCurveTo(66, 62, 78, 70); c.closePath(); c.fill(); c.stroke(); disc(c, 48, 80, 6, '#fff'); line(c, [[48, 18], [48, 10]]); },
+  // --- second season ---
+  scales(c) { line(c, [[48, 14], [48, 80]]); line(c, [[32, 82], [64, 82]]); line(c, [[16, 32], [80, 22]]); for (const [x, y] of [[16, 32], [80, 22]]) { line(c, [[x - 12, y + 26], [x, y], [x + 12, y + 26]]); c.beginPath(); c.arc(x, y + 26, 13, 0, Math.PI); c.fill(); c.stroke(); } },
+  gears(c) { for (let i = 0; i < 8; i++) { const t = (i / 8) * Math.PI * 2; line(c, [[48 + Math.cos(t) * 25, 48 + Math.sin(t) * 25], [48 + Math.cos(t) * 37, 48 + Math.sin(t) * 37]]); } disc(c, 48, 48, 25, null); c.beginPath(); c.arc(48, 48, 9, 0, Math.PI * 2); c.fill(); c.stroke(); },
+  parrot(c) { c.beginPath(); c.moveTo(24, 82); c.quadraticCurveTo(18, 40, 40, 20); c.quadraticCurveTo(58, 8, 68, 28); c.quadraticCurveTo(90, 34, 74, 58); c.quadraticCurveTo(70, 46, 60, 46); c.quadraticCurveTo(64, 66, 56, 82); c.closePath(); c.fill(); c.stroke(); disc(c, 54, 30, 3.6, '#fff', false); },
+  printer(c) { box(c, 14, 38, 68, 30, 7, 'rgba(255,255,255,0.28)'); line(c, [[28, 38], [28, 14], [68, 14], [68, 38]]); line(c, [[28, 58], [24, 84], [72, 84], [68, 58]]); line(c, [[36, 72], [60, 72]]); },
+  clipper(c) { c.beginPath(); c.moveTo(12, 30); c.lineTo(84, 30); c.lineTo(84, 42); c.arc(84, 48, 6, -Math.PI / 2, Math.PI / 2, true); c.lineTo(84, 66); c.lineTo(12, 66); c.lineTo(12, 54); c.arc(12, 48, 6, Math.PI / 2, -Math.PI / 2, true); c.closePath(); c.fill(); c.stroke(); line(c, [[58, 18], [44, 80]]); },
+  coinbox(c) { box(c, 22, 34, 52, 50, 8, 'rgba(255,255,255,0.28)'); line(c, [[36, 48], [60, 48]]); disc(c, 48, 18, 12, null); line(c, [[48, 13], [48, 23]]); line(c, [[40, 66], [56, 66]]); },
+  turnstile(c) { line(c, [[30, 14], [30, 84]]); line(c, [[18, 84], [42, 84]]); disc(c, 30, 40, 8, '#fff'); for (const [x, y] of [[80, 40], [62, 74], [62, 12]]) line(c, [[36, 40], [x, y]]); },
+  abyss(c) { for (const [rx, ry, y] of [[38, 18, 40], [26, 12, 48], [13, 6, 55]]) { c.beginPath(); c.ellipse(48, y, rx, ry, 0, 0, Math.PI * 2); c.stroke(); } line(c, [[48, 66], [48, 84]]); line(c, [[40, 76], [48, 86], [56, 76]]); },
+  gatekeeper(c) { c.beginPath(); c.moveTo(18, 84); c.lineTo(18, 46); c.arc(48, 46, 30, Math.PI, 0); c.lineTo(78, 84); c.closePath(); c.fill(); c.stroke(); line(c, [[48, 18], [48, 84]]); disc(c, 38, 58, 3, '#fff', false); disc(c, 58, 58, 3, '#fff', false); },
+  sun_orb(c) { disc(c, 48, 48, 18, '#fff'); for (let i = 0; i < 8; i++) { const t = (i / 8) * Math.PI * 2; line(c, [[48 + Math.cos(t) * 27, 48 + Math.sin(t) * 27], [48 + Math.cos(t) * 38, 48 + Math.sin(t) * 38]]); } },
+  moon_orb(c) { c.beginPath(); c.arc(46, 48, 33, 0.75, Math.PI * 2 - 0.75); c.quadraticCurveTo(44, 48, 70.1, 70.5); c.closePath(); c.fill(); c.stroke(); disc(c, 72, 48, 4, '#fff', false); },
+  fate(c) { c.beginPath(); c.moveTo(78, 12); c.quadraticCurveTo(34, 20, 30, 62); c.quadraticCurveTo(68, 62, 78, 12); c.closePath(); c.fill(); c.stroke(); line(c, [[62, 32], [20, 82]]); line(c, [[40, 84], [78, 84]]); },
+  chance(c) { c.save(); c.translate(48, 48); c.rotate(0.3); c.translate(-48, -48); box(c, 20, 20, 56, 56, 11, 'rgba(255,255,255,0.28)'); for (const [x, y] of [[35, 35], [61, 35], [48, 48], [35, 61], [61, 61]]) disc(c, x, y, 4.6, '#fff', false); c.restore(); },
 };
 function suitBan(c, suit) {
   drawSuit(c, suit, 48, 48, 30, '#fff');
@@ -1453,6 +1519,24 @@ function paintStoneFace(ctx) {
   ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 3; line(ctx, [[44, 62], [72, 40], [108, 40]]);
   ctx.fillStyle = 'rgba(28,25,23,0.82)'; ctx.beginPath(); ctx.roundRect(W / 2 - 34, H / 2 - 2, 68, 32, 9); ctx.fill();
   label(ctx, '+50', W / 2, H / 2 + 15, 22, '#7dd3fc');
+}
+
+// A mahjong tile as a card. Without its picture: an ivory tile on green felt with the face written on it.
+export function paintTileCard(canvas, def) {
+  if (paintIllustratedCard(canvas, 'tile', def, () => asVector(() => paintTileCard(canvas, def)))) return;
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  const g = ctx.createRadialGradient(W / 2, 96, 10, W / 2, 110, 170);
+  g.addColorStop(0, '#1f7a5c'); g.addColorStop(1, '#06281f');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#0c4a3a'; ctx.beginPath(); ctx.roundRect(44, 34, 96, 132, 12); ctx.fill();
+  ctx.fillStyle = '#fbf7ea'; ctx.strokeStyle = '#1b2028'; ctx.lineWidth = 3.5;
+  ctx.beginPath(); ctx.roundRect(38, 26, 96, 132, 12); ctx.fill(); ctx.stroke();
+  const col = { winds: '#1e3a8a', dragons: def.id === 'mj_fa' ? '#15803d' : '#b91c1c', seasons: '#b45309', suits: '#1d4ed8' }[def.set];
+  if (def.face) label(ctx, def.face[0], 86, 94, 70, col, 'Noto Serif TC'); else { ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 5; ctx.strokeRect(54, 44, 64, 96); }
+  ctx.strokeStyle = '#8ff0c0'; ctx.lineWidth = 5; ctx.strokeRect(10, 10, W - 20, H - 20);
+  ctx.fillStyle = '#d1fae5'; ctx.beginPath(); ctx.roundRect(14, H - 56, W - 28, 40, 8); ctx.fill();
+  label(ctx, def.name, W / 2, H - 35, 22, '#064e3b', 'Noto Sans TC');
 }
 
 export function paintSpectralCard(canvas, def) {

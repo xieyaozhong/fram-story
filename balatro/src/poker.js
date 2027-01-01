@@ -1,10 +1,12 @@
-// Pure poker hand evaluator supporting Wild cards, Four Fingers, wheel straights,
-// and secret hands (Five of a Kind, Flush House, Flush Five).
+// Pure poker hand evaluator supporting Wild cards, Four Fingers, wheel straights, Twin cards
+// (one card that counts as two) and secret hands (Five of a Kind, Flush House, Flush Five).
 
 import { SUITS, HANDS } from './data.js';
 
-// Stone cards have no rank and no suit; they always score when played.
-export function isStone(card) { return !!card && card.enh === 'stone'; }
+// Waste paper stuffed into the hand by the Copier (a Boss): no rank, no suit, and it never scores.
+export function isJunk(card) { return !!card && card.enh === 'junk'; }
+// A card without rank or suit. Stone cards always score when played; waste paper (see isJunk) never does.
+export function isStone(card) { return !!card && (card.enh === 'stone' || card.enh === 'junk'); }
 
 export function cardHasSuit(card, suit) {
   if (!card || isStone(card)) return false;
@@ -16,12 +18,14 @@ export function isFaceCard(card) {
   return !!card && !isStone(card) && (card.rank === 11 || card.rank === 12 || card.rank === 13);
 }
 
-function findFlush(cards, needed, allSuits = false) {
-  if (allSuits) return cards.length >= needed ? [...cards] : null; // Prism: every card is every suit
+// worth(c): how many cards c counts as (2 for a Twin).
+function findFlush(cards, needed, allSuits, worth) {
+  const count = (list) => list.reduce((n, c) => n + worth(c), 0);
+  if (allSuits) return count(cards) >= needed ? [...cards] : null; // Prism: every card is every suit
   let best = null;
   for (const s of SUITS) {
     const matching = cards.filter((c) => cardHasSuit(c, s));
-    if (matching.length >= needed && (!best || matching.length > best.length)) {
+    if (count(matching) >= needed && (!best || matching.length > best.length)) {
       best = matching;
     }
   }
@@ -65,9 +69,11 @@ function findStraight(cards, needed) {
   return chosen;
 }
 
-export function evaluateHand(allCards, opts = {}) {
-  const { fourFingers = false, stoneRank = false, allSuits = false } = opts;
-  if (!allCards || allCards.length === 0) return null;
+// opts.clones: every card counts as that many cards more (分身術).
+export function evaluateHand(dealt, opts = {}) {
+  const { fourFingers = false, stoneRank = false, allSuits = false, clones = 0 } = opts;
+  if (!dealt || dealt.length === 0) return null;
+  const allCards = dealt.some(isJunk) ? dealt.filter((c) => !isJunk(c)) : dealt;
   const needed = fourFingers ? 4 : 5;
   // Stone cards never help form a hand, but every played Stone card scores.
   const cards = allCards.filter((c) => !isStone(c));
@@ -79,6 +85,8 @@ export function evaluateHand(allCards, opts = {}) {
     };
   }
 
+  const worth = (c) => (isStone(c) ? 1 : (c.enh === 'twin' ? 2 : 1) + clones);
+  const size = (g) => g.reduce((n, c) => n + worth(c), 0);
   // Stonehenge (stoneRank): Stone cards match each other like one more rank, below the 2.
   // They still have no suit and no place in a straight.
   const rankOf = (c) => (isStone(c) ? 0 : c.rank);
@@ -87,10 +95,10 @@ export function evaluateHand(allCards, opts = {}) {
     if (!groups.has(rankOf(c))) groups.set(rankOf(c), []);
     groups.get(rankOf(c)).push(c);
   }
-  const sortedGroups = [...groups.values()].sort((a, b) => b.length - a.length || rankOf(b[0]) - rankOf(a[0]));
-  const counts = sortedGroups.map((g) => g.length);
+  const sortedGroups = [...groups.values()].sort((a, b) => size(b) - size(a) || rankOf(b[0]) - rankOf(a[0]));
+  const counts = sortedGroups.map(size);
 
-  const flushCards = findFlush(cards, needed, allSuits);
+  const flushCards = findFlush(cards, needed, allSuits, worth);
   const straightCards = findStraight(cards, needed);
   const isFlush = !!flushCards;
   const isStraight = !!straightCards;
@@ -108,25 +116,28 @@ export function evaluateHand(allCards, opts = {}) {
   let handId = 'high_card';
   let scoring = [];
 
-  if (counts[0] === 5 && isFlush) {
+  // With Twins a few cards can already make the set, so the flush has to be found among those cards
+  // (without them the set is always the whole hand, and this changes nothing).
+  const top = sortedGroups[0], house = counts[0] >= 3 && counts[1] >= 2 ? [...top, ...sortedGroups[1]] : null;
+  if (counts[0] >= 5 && isFlush && findFlush(top, needed, allSuits, worth)) {
     handId = 'flush_five';
-    scoring = [...cards];
-  } else if (counts[0] === 3 && counts[1] === 2 && isFlush) {
+    scoring = cards.filter((c) => top.includes(c));
+  } else if (house && isFlush && findFlush(house, needed, allSuits, worth)) {
     handId = 'flush_house';
-    scoring = [...cards];
-  } else if (counts[0] === 5) {
+    scoring = cards.filter((c) => house.includes(c));
+  } else if (counts[0] >= 5) {
     handId = 'five_of_a_kind';
     scoring = [...sortedGroups[0]];
   } else if (isFlush && isStraight) {
     handId = 'straight_flush';
     const set = new Set([...flushCards, ...straightCards]);
     scoring = cards.filter((c) => set.has(c));
-  } else if (counts[0] === 4) {
+  } else if (counts[0] >= 4) {
     handId = 'four_of_a_kind';
     scoring = [...sortedGroups[0]];
-  } else if (counts[0] === 3 && counts[1] === 2) {
+  } else if (house) {
     handId = 'full_house';
-    scoring = [...sortedGroups[0], ...sortedGroups[1]];
+    scoring = house;
   } else if (isFlush) {
     handId = 'flush';
     const set = new Set(flushCards);
@@ -135,14 +146,14 @@ export function evaluateHand(allCards, opts = {}) {
     handId = 'straight';
     const set = new Set(straightCards);
     scoring = cards.filter((c) => set.has(c));
-  } else if (counts[0] === 3) {
+  } else if (counts[0] >= 3) {
     handId = 'three_of_a_kind';
     scoring = [...sortedGroups[0]];
-  } else if (counts[0] === 2 && counts[1] === 2) {
+  } else if (counts[0] >= 2 && counts[1] >= 2) {
     handId = 'two_pair';
     const set = new Set([...sortedGroups[0], ...sortedGroups[1]]);
     scoring = allCards.filter((c) => set.has(c));
-  } else if (counts[0] === 2) {
+  } else if (counts[0] >= 2) {
     handId = 'pair';
     scoring = [...sortedGroups[0]];
   } else {
