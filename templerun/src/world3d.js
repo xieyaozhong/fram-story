@@ -3,8 +3,9 @@
 // Additive Photorealistic Fire Plumes, Embossed 3D Mayan Coins, Sculpted Humanoid Guy Dangerous & Green-Eyed Skullmonkeys!
 
 import * as THREE from '../lib/three.module.min.js';
-import { ZONES, getRunnerById } from './data.js?v=tr4';
-import { TRACK_W, SEG_LEN, TURN_SIZE, DIRS, segToWorld } from './track.js?v=tr4';
+import { ZONES, getRunnerById } from './data.js?v=tr6';
+import { TRACK_W, SEG_LEN, TURN_SIZE, DIRS, segToWorld } from './track.js?v=tr6';
+import { TempleCharacterSystem } from './characters3d.js?v=tr6';
 
 export class TempleWorld3D {
   constructor(canvas) {
@@ -42,9 +43,17 @@ export class TempleWorld3D {
 
     this._initTexturesAndMaterials();
     this._initLightingAndBackdrop();
+    this.activeRunnerId = 'guy';
+    this.glbRunner = null;
+    this.glbMonkeys = null;
+    this.charSys = new TempleCharacterSystem(this.greenGlowTex);
     this._initRunner('guy');
     this._initDemonMonkeys();
     this._initParticles();
+    this.charSys.preloadAll().then(() => {
+      this._mountGlbRunner(this.activeRunnerId);
+      this._mountGlbMonkeys();
+    });
     this.resize();
   }
 
@@ -563,12 +572,44 @@ export class TempleWorld3D {
     this.worldGroup.add(root);
   }
 
+  _mountGlbRunner(runnerId) {
+    if (!this.charSys?.ready || !this.runnerRoot) return;
+    if (this.glbRunner) {
+      this.runnerRoot.remove(this.glbRunner.container);
+      this.glbRunner = null;
+    }
+    const built = this.charSys.buildRunnerModel(runnerId);
+    if (built) {
+      this.glbRunner = built;
+      this.runnerRoot.add(built.container);
+      // Hide procedural fallback rig once real SkinnedMesh GLB character is mounted!
+      if (this.runnerParts?.rig) this.runnerParts.rig.visible = false;
+    }
+  }
+
+  _mountGlbMonkeys() {
+    if (!this.charSys?.ready || !this.monkeysGroup) return;
+    if (this.glbMonkeys) {
+      this.monkeysGroup.remove(this.glbMonkeys.group);
+      this.glbMonkeys = null;
+    }
+    const built = this.charSys.buildDemonMonkeySquad();
+    if (built) {
+      this.glbMonkeys = built;
+      this.monkeysGroup.add(built.group);
+      // Hide procedural fallback monkeys once real SkinnedMesh Demon Skullmonkeys are mounted!
+      for (const mk of this.monkeys) mk.group.visible = false;
+    }
+  }
+
   setRunnerSkin(runnerId) {
+    this.activeRunnerId = runnerId;
     const pos = this.runnerRoot ? this.runnerRoot.position.clone() : new THREE.Vector3();
     const rotY = this.runnerRoot ? this.runnerRoot.rotation.y : 0;
     this._initRunner(runnerId);
     this.runnerRoot.position.copy(pos);
     this.runnerRoot.rotation.y = rotY;
+    if (this.charSys?.ready) this._mountGlbRunner(runnerId);
   }
 
   _initDemonMonkeys() {
@@ -1132,7 +1173,9 @@ export class TempleWorld3D {
       shadowDisc.visible = state.y >= -0.05;
     }
 
-    if (state.phase === 'title') {
+    if (this.glbRunner) {
+      this.charSys.animateRunner(this.glbRunner, this.time, state);
+    } else if (state.phase === 'title') {
       rig.position.set(0, 0, 0);
       rig.rotation.set(0, 0, 0);
       leftArm.rotation.x = Math.sin(this.time * 2) * 0.08;
@@ -1196,15 +1239,19 @@ export class TempleWorld3D {
         state.wz - d.fz * backDist
       );
       this.monkeysGroup.rotation.y = state.visualYaw;
-      for (const mk of this.monkeys) {
-        const lp = this.time * 15 + mk.phase;
-        const hop = Math.abs(Math.sin(lp)) * 0.42;
-        mk.group.position.set(mk.lat, hop, mk.back);
-        mk.armL.rotation.x = Math.sin(lp) * 1.05;
-        mk.armR.rotation.x = Math.sin(lp + 0.4) * 1.05;
-        mk.legL.rotation.x = -Math.sin(lp) * 0.95;
-        mk.legR.rotation.x = -Math.sin(lp + 0.4) * 0.95;
-        mk.tail.rotation.z = Math.sin(lp * 0.8) * 0.48;
+      if (this.glbMonkeys) {
+        this.charSys.animateMonkeys(this.glbMonkeys, this.time);
+      } else {
+        for (const mk of this.monkeys) {
+          const lp = this.time * 15 + mk.phase;
+          const hop = Math.abs(Math.sin(lp)) * 0.42;
+          mk.group.position.set(mk.lat, hop, mk.back);
+          mk.armL.rotation.x = Math.sin(lp) * 1.05;
+          mk.armR.rotation.x = Math.sin(lp + 0.4) * 1.05;
+          mk.legL.rotation.x = -Math.sin(lp) * 0.95;
+          mk.legR.rotation.x = -Math.sin(lp + 0.4) * 0.95;
+          mk.tail.rotation.z = Math.sin(lp * 0.8) * 0.48;
+        }
       }
     }
 
@@ -1243,9 +1290,9 @@ export class TempleWorld3D {
     } else {
       const fx = -Math.sin(state.camYaw);
       const fz = -Math.cos(state.camYaw);
-      const camBack = state.monkeyDist < 4.5 ? 7.6 : 6.4;
-      const camHeight = state.slideTimer > 0 ? 3.45 : 4.25;
-      const lookY = state.slideTimer > 0 ? 1.1 : 1.72;
+      const camBack = state.monkeyDist < 4.8 ? 8.8 : 6.6;
+      const camHeight = state.slideTimer > 0 ? 3.55 : 4.45;
+      const lookY = state.slideTimer > 0 ? 1.05 : 1.55;
       this.camera.position.set(
         state.wx - fx * camBack + shakeX,
         Math.max(1.2, state.y * 0.55 + camHeight) + shakeY,

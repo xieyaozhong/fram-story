@@ -1,6 +1,6 @@
 // TEMPLE RUN (神廟逃亡) — Infinite 3D Winding Track Generator, Turn Math & Collision Geometry
 
-import { ZONES } from './data.js?v=tr4';
+import { ZONES } from './data.js?v=tr6';
 
 export const TRACK_W = 5.6;
 export const SEG_LEN = 12.0;

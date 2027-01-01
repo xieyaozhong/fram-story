@@ -3,13 +3,13 @@
 import {
   ZONES, RUNNERS, UPGRADES, MISSIONS,
   loadSave, persistSave, getMultiplier, getRunnerById,
-} from './data.js?v=tr4';
-import { TempleAudio } from './audio.js?v=tr4';
+} from './data.js?v=tr6';
+import { TempleAudio } from './audio.js?v=tr6';
 import {
   TempleTrack, DIRS, LANE_X, TURN_SIZE,
   turnDir, segToWorld, worldToSeg,
-} from './track.js?v=tr4';
-import { TempleWorld3D } from './world3d.js?v=tr4';
+} from './track.js?v=tr6';
+import { TempleWorld3D } from './world3d.js?v=tr6';
 
 const $ = (id) => document.getElementById(id);
 
@@ -116,7 +116,7 @@ function startRun() {
 
   state = makeFreshState();
   state.phase = 'playing';
-  state.monkeyDist = 3.55; // Iconic opening monkey chase framing right behind the explorer!
+  state.monkeyDist = 2.65; // Iconic opening chase: all 3 Demon Skullmonkeys full-body in frame right behind Guy!
   state.stumbleDanger = 3.2;
   lastZoneId = 'temple';
 
@@ -255,7 +255,7 @@ function triggerStumble(reasonIfCaught) {
     return;
   }
   state.stumbleDanger = 6.2;
-  state.monkeyDist = 3.35;
+  state.monkeyDist = 2.55;
   state.speed = Math.max(BASE_SPEED, state.speed * 0.88);
   audio.sfx('stumble');
   showToast('⚠️ 絆了一下！惡魔猴群就在身後！', 'is-danger');
@@ -383,7 +383,7 @@ function stepGameplay(dt) {
   // Demon Monkey recovery distance
   if (state.stumbleDanger > 0) {
     state.stumbleDanger = Math.max(0, state.stumbleDanger - dt);
-    state.monkeyDist += (3.45 - state.monkeyDist) * Math.min(1, dt * 4);
+    state.monkeyDist += (2.65 - state.monkeyDist) * Math.min(1, dt * 4);
   } else {
     state.monkeyDist += (13.2 - state.monkeyDist) * Math.min(1, dt * 1.1);
   }
