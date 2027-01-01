@@ -465,16 +465,24 @@ html, body {
   width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid #b8cde0;
   background: #f0f6fc; font-size: 14px; font-weight: 900; cursor: pointer; color: #40566c;
 }
-.codex-badges { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.codex-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
 .codex-item {
-  display: flex; align-items: center; gap: 8px; padding: 8px 10px;
-  border-radius: 11px; border: 2px solid #c6daec; background: #f2f7fc; opacity: 0.7;
+  display: flex; align-items: center; gap: 7px; padding: 7px 9px;
+  border-radius: 11px; border: 2px solid #c6daec; background: #f2f7fc; opacity: 0.78;
 }
-.codex-item.unlocked { opacity: 1; background: #fff7d8; border-color: #ebb228; }
-.cx-icon { font-size: 22px; }
+.codex-item.unlocked { opacity: 1; background: #fff7d8; border-color: #d89618; }
+.cx-icon { font-size: 20px; flex-shrink: 0; }
+.cx-text { flex: 1; min-width: 0; }
 .codex-item strong { display: block; font-size: 12px; color: #22384c; }
-.codex-item small { font-size: 11px; color: #647a90; font-weight: 700; }
+.codex-item small { font-size: 10.5px; color: #647a90; font-weight: 700; }
 .codex-item.unlocked small { color: #b46404; }
+.cx-play-btn, .watch-btn {
+  border: 1.5px solid #c88614; border-radius: 7px; padding: 3px 8px;
+  font-size: 10.5px; font-weight: 900; font-family: inherit; cursor: pointer;
+  background: linear-gradient(180deg, #ffe880, #f2b426); color: #462404;
+  white-space: nowrap; flex-shrink: 0;
+}
+.cx-play-btn:hover, .watch-btn:hover { filter: brightness(1.08); }
 
 .clues-box {
   padding: 10px 12px; border-radius: 11px; background: #f4faff; border: 1.5px solid #c4ddf2;
@@ -487,8 +495,9 @@ html, body {
   padding: 10px 12px; border-radius: 11px; background: #fffaf0; border: 1.5px dashed #e6b84c;
   display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.5;
 }
-.recipe-row strong { display: block; color: #8c4806; }
-.recipe-row span { color: #384654; font-weight: 700; }
+.recipe-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.recipe-row strong { color: #8c4806; }
+.recipe-row span { color: #384654; font-weight: 700; flex: 1; min-width: 170px; }
 
 /* ==================== RESPONSIVE MOBILE LAYOUT ==================== */
 @media (max-width: 960px) {
@@ -511,5 +520,5 @@ html, body {
   .panel-icon-wrap { width: 34px; height: 34px; }
   .panel-zh { font-size: 12px; }
   .res-grid { grid-template-columns: repeat(3, 1fr); }
-  .codex-badges { grid-template-columns: 1fr; }
+  .codex-grid { grid-template-columns: 1fr; }
 }
