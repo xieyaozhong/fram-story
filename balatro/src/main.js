@@ -788,7 +788,7 @@ function renderTitle() {
   $('btn-title-feats').textContent = `🏅 成就 ${feats.done()} / ${feats.total()}`;
 
   const meta = loadMeta();
-  $('title-best').textContent = `通關：${meta.wins || 0} ｜ 真結局：${meta.trueWins || 0}${meta.skyWins ? ` ｜ 第三幕：${meta.skyWins}` : ''}${meta.starWins ? ` ｜ 第四幕：${meta.starWins}` : ''} ｜ 最遠：${chapterLabel(meta.bestAnte || 1)}「${chapterFor(meta.bestAnte || 1).name}」｜ 最高單手：${fmtNum(meta.bestHand || 0)}`;
+  $('title-best').textContent = `通關：${meta.wins || 0} ｜ 第二幕：${meta.trueWins || 0}${meta.skyWins ? ` ｜ 第三幕：${meta.skyWins}` : ''}${meta.starWins ? ` ｜ 第四幕：${meta.starWins}` : ''} ｜ 最遠：${chapterLabel(meta.bestAnte || 1)}「${chapterFor(meta.bestAnte || 1).name}」｜ 最高單手：${fmtNum(meta.bestHand || 0)}`;
   syncMusicBar();
 }
 
