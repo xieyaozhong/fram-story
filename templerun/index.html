@@ -4,22 +4,40 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>TEMPLE RUN · 神廟逃亡（3D 古神廟無盡跑酷復刻版）</title>
+  <meta name="description" content="3D 古神廟無盡跑酷：跳躍、滑行、急轉彎，甩開緊追在後的惡魔猴群。手機滑動或鍵盤都能玩。" />
+  <meta name="theme-color" content="#1a130d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="神廟逃亡" />
+  <link rel="manifest" href="./manifest.webmanifest?v=tr7" />
+  <link rel="icon" type="image/png" href="./assets/icon-192.png?v=tr7" />
+  <link rel="apple-touch-icon" href="./assets/icon-180.png?v=tr7" />
+  <link rel="preload" as="image" href="./assets/title_bg.webp?v=tr7" />
+  <link rel="stylesheet" href="./style.css?v=tr7" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=tr6" />
+  <!-- fonts arrive when they arrive: the page never waits for them -->
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <link rel="modulepreload" href="./lib/three.module.min.js" />
+  <link rel="modulepreload" href="./src/main.js?v=tr7" />
+  <link rel="modulepreload" href="./src/world3d.js?v=tr7" />
+  <link rel="modulepreload" href="./src/scenery.js?v=tr7" />
+  <link rel="modulepreload" href="./src/kit.js?v=tr7" />
+  <link rel="modulepreload" href="./src/game.js?v=tr7" />
+  <link rel="modulepreload" href="./src/characters3d.js?v=tr7" />
+  <link rel="modulepreload" href="./lib/GLTFLoader.js" />
 </head>
 <body>
   <div id="app">
-    <!-- Top Mayan Stone Header + Cross-Game Portal -->
     <header class="top-bar">
       <div class="brand-group">
         <span class="brand-en">TEMPLE RUN</span>
         <span class="brand-zh">神廟逃亡 3D</span>
       </div>
       <div class="bar-right">
-        <button type="button" id="btn-pause" class="bar-btn" title="暫停 (P)">⏸ 暫停</button>
-        <button type="button" id="btn-mute" class="bar-btn" title="音效開關 (M)">🔊 音效</button>
+        <button type="button" id="btn-mute" class="bar-btn" title="聲音開關 (M)">🔊<span class="bar-word"> 聲音</span></button>
+        <button type="button" id="btn-settings" class="bar-btn" title="設定">⚙<span class="bar-word"> 設定</span></button>
         <nav class="portal-nav" aria-label="遊戲傳送門">
           <a class="p-pill p-farm" href="../" target="_blank" rel="noopener noreferrer">🌱 牧場</a>
           <a class="p-pill p-aqua" href="../insaniquarium/" target="_blank" rel="noopener noreferrer">🐠 水族</a>
@@ -33,114 +51,132 @@
       </div>
     </header>
 
-    <!-- Full-Viewport 3D WebGL Stage -->
-    <main class="stage-wrap">
+    <main class="stage-wrap" id="stage">
       <canvas id="tr-canvas"></canvas>
+      <div class="vignette" id="vignette"></div>
 
-      <!-- Live In-Run Temple Run HUD -->
+      <!-- In-run display -->
       <div class="hud-layer hidden" id="hud-layer">
-        <!-- Left Vertical Coin Fill Meter (Activates Resurrection Shield when Full!) -->
-        <button type="button" class="coin-meter-btn" id="coin-meter-btn" title="金幣能量槽集滿時按 E 或點擊開啟無敵護盾">
-          <div class="cm-track"><div class="cm-fill" id="coin-meter-fill"></div></div>
-          <span class="cm-label">⚡</span>
+        <div class="hud-top">
+          <div class="hud-left">
+            <button type="button" id="btn-pause" class="hud-round" title="暫停 (P)" aria-label="暫停"><i class="ico-pause"></i></button>
+            <div class="power-bar" id="power-bar">
+              <span class="pwr-pill pwr-boost" data-p="boost"><b>衝刺</b><i></i></span>
+              <span class="pwr-pill pwr-magnet" data-p="magnet"><b>磁鐵</b><i></i></span>
+              <span class="pwr-pill pwr-shield" data-p="shield"><b>護盾</b><i></i></span>
+              <span class="pwr-pill pwr-danger" data-p="danger"><b>猴群緊追</b><i></i></span>
+            </div>
+          </div>
+          <div class="hud-right">
+            <div class="score-box">
+              <span class="mult-badge" id="hud-mult">×1</span>
+              <strong class="score-val" id="hud-score">0</strong>
+            </div>
+            <div class="sub-stats">
+              <span class="stat-chip"><strong id="hud-dist">0 m</strong></span>
+              <span class="stat-chip coin-chip"><img class="hud-coin-img" src="./assets/coin_gold.webp?v=tr7" alt="金幣" width="18" height="18" /><strong id="hud-coins">0</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="zone-toast" id="zone-toast" role="status"></div>
+        <div class="turn-prompt" id="turn-prompt" aria-hidden="true"><i class="tp-l"></i><i class="tp-l"></i><span>轉彎</span><i class="tp-r"></i><i class="tp-r"></i></div>
+        <div class="coach" id="coach" aria-hidden="true"><i class="coach-arrow"></i><strong></strong><span></span></div>
+        <div class="countdown" id="countdown"></div>
+
+        <!-- Coins fill this; when full it becomes the shield button -->
+        <button type="button" class="coin-meter-btn" id="coin-meter-btn" title="金幣集滿後按 E 或點這裡開啟護盾" aria-label="護盾能量">
+          <span class="cm-track"><span class="cm-fill" id="coin-meter-fill"></span></span>
+          <span class="cm-label">🛡️</span>
         </button>
 
-        <!-- Top-Right Classic Temple Run Score, Multiplier & Coins -->
-        <div class="hud-top-right">
-          <div class="score-box">
-            <span class="mult-badge" id="hud-mult">×1</span>
-            <strong class="score-val" id="hud-score">0</strong>
-          </div>
-          <div class="sub-stats">
-            <span class="stat-chip">📏 <strong id="hud-dist">0 m</strong></span>
-            <span class="stat-chip coin-chip"><img class="hud-coin-img" src="./assets/coin_gold.png?v=tr3" alt="" /><strong id="hud-coins">0</strong></span>
-          </div>
-        </div>
-
-        <!-- Active Power-Up Timers -->
-        <div class="power-bar" id="power-bar"></div>
-
-        <!-- Upcoming 90° Corner Turn Indicator -->
-        <div class="turn-prompt hidden" id="turn-prompt">◀ 準備左轉 (A / ←)</div>
-
-        <!-- Zone / Mission / Stumble Toast -->
-        <div class="zone-toast" id="zone-toast"></div>
-
-        <!-- Touch / Quick-Click Control Strip -->
-        <div class="mobile-controls" aria-label="快捷操作按鍵">
-          <button type="button" class="mc-btn" id="m-left">◀ 左移 / 左轉</button>
-          <button type="button" class="mc-btn mc-jump" id="m-jump">▲ 跳躍</button>
-          <button type="button" class="mc-btn mc-slide" id="m-slide">▼ 滑行</button>
-          <button type="button" class="mc-btn" id="m-right">右移 / 右轉 ▶</button>
+        <div class="mobile-controls" id="pads" aria-label="快捷操作按鍵">
+          <button type="button" class="mc-btn" data-act="left"><i>◀</i>左</button>
+          <button type="button" class="mc-btn mc-jump" data-act="jump"><i>▲</i>跳躍</button>
+          <button type="button" class="mc-btn mc-slide" data-act="slide"><i>▼</i>滑行</button>
+          <button type="button" class="mc-btn" data-act="right"><i>▶</i>右</button>
         </div>
       </div>
 
-      <!-- Classic Temple Run Title Screen Overlay with Atmospheric Jungle Temple Hero Backdrop -->
+      <!-- Title -->
       <div class="overlay title-hero-overlay" id="title-overlay">
         <div class="title-card">
-          <img class="idol-crest" src="./assets/idol_icon.png?v=tr3" alt="黃金詛咒神像" />
-          <h1 class="hero-title">TEMPLE RUN</h1>
-          <div class="hero-sub">神廟逃亡 · 3D 古神廟無盡跑酷</div>
-          <div class="title-best" id="title-best">🏆 最高分 0</div>
-
-          <div class="title-actions">
-            <button type="button" id="btn-play" class="btn-gold-main">🏃 奪像逃亡 PLAY</button>
+          <div class="title-head">
+            <img class="idol-crest" src="./assets/idol_icon.webp?v=tr7" alt="" width="96" height="96" />
+            <h1 class="hero-title">TEMPLE RUN</h1>
+            <div class="hero-sub">神廟逃亡 · 3D 古神廟無盡跑酷</div>
+            <dl class="title-stats">
+              <div><dt>最高分</dt><dd id="ts-best">0</dd></div>
+              <div><dt>最遠</dt><dd id="ts-dist">0 m</dd></div>
+              <div><dt>金幣</dt><dd id="ts-coins">0</dd></div>
+              <div><dt>倍率</dt><dd id="ts-mult">×1</dd></div>
+            </dl>
           </div>
-          <div class="title-sub-actions">
-            <button type="button" id="btn-store-title" class="btn-stone">🛒 道具升級</button>
-            <button type="button" id="btn-runners-title" class="btn-stone">🧢 探險家角色</button>
-            <button type="button" id="btn-missions-title" class="btn-stone">📜 成就任務</button>
-          </div>
-
-          <div class="controls-guide">
-            <span><b>A / D</b> 或 <b>← / →</b>：切換跑道 &amp; 90° 轉彎</span>
-            <span><b>W / ↑ / 空白鍵</b>：跳躍</span>
-            <span><b>S / ↓</b>：低頭滑行（空中可急墜）</span>
-            <span><b>E</b>：滿能啟動護盾（手機可直接滑動畫面）</span>
+          <div class="title-body">
+            <button type="button" id="btn-play" class="btn-gold-main" disabled><span id="play-label">載入中…</span><i id="play-fill"></i></button>
+            <div class="title-sub-actions">
+              <button type="button" id="btn-store-title" class="btn-stone">🛒 道具升級</button>
+              <button type="button" id="btn-runners-title" class="btn-stone">🧢 <span id="ts-runner">探險家角色</span></button>
+              <button type="button" id="btn-missions-title" class="btn-stone">📜 成就任務</button>
+            </div>
+            <div class="controls-guide only-touch">
+              <span><b>左右滑</b>換跑道、轉彎</span>
+              <span><b>上滑</b>跳躍</span>
+              <span><b>下滑</b>滑行</span>
+              <span><b>點兩下</b>開護盾</span>
+            </div>
+            <div class="controls-guide only-keys">
+              <span><b>← →</b>換跑道、轉彎</span>
+              <span><b>↑ 空白鍵</b>跳躍</span>
+              <span><b>↓</b>滑行，空中可急墜</span>
+              <span><b>E</b>開護盾</span>
+              <span><b>P</b>暫停</span>
+            </div>
+            <nav class="portal-row" aria-label="更多遊戲" id="portal-row"></nav>
           </div>
         </div>
       </div>
 
-      <!-- Pause Overlay -->
+      <!-- Pause -->
       <div class="overlay hidden" id="pause-overlay">
         <div class="modal-card">
-          <h2 class="modal-title">⏸ 逃亡暫停</h2>
-          <p class="modal-sub">惡魔猴群正在暗處虎視眈眈…</p>
+          <h2 class="modal-title">逃亡暫停</h2>
+          <p class="modal-sub" id="pause-note">惡魔猴群正在暗處虎視眈眈…</p>
           <div class="modal-btn-col">
-            <button type="button" id="btn-resume" class="btn-gold-main">▶ 繼續奔跑</button>
-            <button type="button" id="btn-pause-restart" class="btn-stone">🔄 重新開始</button>
-            <button type="button" id="btn-pause-home" class="btn-stone">🏛️ 返回神廟大廳</button>
+            <button type="button" id="btn-resume" class="btn-gold-main">繼續奔跑</button>
+            <button type="button" id="btn-pause-restart" class="btn-stone">重新開始</button>
+            <button type="button" id="btn-pause-settings" class="btn-stone">設定</button>
+            <button type="button" id="btn-pause-home" class="btn-stone">返回神廟大廳</button>
           </div>
         </div>
       </div>
 
-      <!-- Game Over Summary Overlay -->
+      <!-- Run summary -->
       <div class="overlay hidden" id="gameover-overlay">
         <div class="modal-card go-card">
-          <div class="go-tag">💀 RUN ENDED</div>
           <h2 class="modal-title" id="go-reason">墜入神廟深谷！</h2>
+          <div class="go-score"><span id="go-score">0</span><em id="go-best"></em></div>
           <div class="go-stats">
-            <div class="gs-box"><span>最終分數</span><strong id="go-score">0</strong></div>
             <div class="gs-box"><span>逃亡距離</span><strong id="go-dist">0 m</strong></div>
             <div class="gs-box"><span>獲得金幣</span><strong id="go-coins">+0</strong></div>
+            <div class="gs-box"><span>持有金幣</span><strong id="go-bank">0</strong></div>
           </div>
-          <div class="go-best" id="go-best">最高紀錄 0</div>
           <div class="go-missions" id="go-missions"></div>
+          <button type="button" id="btn-go-retry" class="btn-gold-main">再逃一次</button>
           <div class="modal-btn-row">
-            <button type="button" id="btn-go-retry" class="btn-gold-main">🏃 再逃一次 (R)</button>
-            <button type="button" id="btn-go-store" class="btn-stone">🛒 神廟商店</button>
+            <button type="button" id="btn-go-store" class="btn-stone">🛒 神廟商店<b class="dot hidden" id="go-store-dot"></b></button>
             <button type="button" id="btn-go-home" class="btn-stone">🏛️ 回主畫面</button>
           </div>
         </div>
       </div>
 
-      <!-- Store / Explorer Runners / Missions Modal -->
+      <!-- Store / runners / missions -->
       <div class="overlay hidden" id="store-overlay">
         <div class="modal-card store-card-modal">
           <div class="store-head">
-            <h2>🏛️ 神廟寶庫與成就</h2>
-            <span class="store-coins" id="store-coins">🪙 0</span>
-            <button type="button" id="btn-store-close" class="btn-close">✕</button>
+            <h2>神廟寶庫</h2>
+            <span class="store-coins"><img class="hud-coin-img" src="./assets/coin_gold.webp?v=tr7" alt="金幣" width="18" height="18" /><b id="store-coins">0</b></span>
+            <button type="button" id="btn-store-close" class="btn-close" aria-label="關閉">✕</button>
           </div>
           <div class="store-tabs">
             <button type="button" class="store-tab active" data-tab="upgrades">⚡ 道具升級</button>
@@ -150,9 +186,24 @@
           <div class="store-body" id="store-body"></div>
         </div>
       </div>
+
+      <!-- Settings -->
+      <div class="overlay hidden" id="settings-overlay">
+        <div class="modal-card settings-card">
+          <div class="store-head">
+            <h2>設定</h2>
+            <button type="button" id="btn-settings-close" class="btn-close" aria-label="關閉">✕</button>
+          </div>
+          <div class="set-row"><span>音樂</span><div class="seg" data-set="music"><button type="button" data-v="true">開</button><button type="button" data-v="false">關</button></div></div>
+          <div class="set-row"><span>音效</span><div class="seg" data-set="sfx"><button type="button" data-v="true">開</button><button type="button" data-v="false">關</button></div></div>
+          <div class="set-row"><span>畫質<small>自動會依手機速度調整</small></span><div class="seg" data-set="quality"><button type="button" data-v="auto">自動</button><button type="button" data-v="high">高</button><button type="button" data-v="low">省電</button></div></div>
+          <div class="set-row only-touch"><span>畫面按鍵<small>自動：習慣滑動後會淡出</small></span><div class="seg" data-set="pads"><button type="button" data-v="auto">自動</button><button type="button" data-v="show">顯示</button><button type="button" data-v="hide">隱藏</button></div></div>
+          <div class="set-row only-touch" id="set-haptics"><span>震動</span><div class="seg" data-set="haptics"><button type="button" data-v="true">開</button><button type="button" data-v="false">關</button></div></div>
+        </div>
+      </div>
     </main>
   </div>
 
-  <script type="module" src="./src/main.js?v=tr6"></script>
+  <script type="module" src="./src/main.js?v=tr7"></script>
 </body>
 </html>

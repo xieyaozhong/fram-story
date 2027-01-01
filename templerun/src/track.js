@@ -1,14 +1,22 @@
-// TEMPLE RUN (神廟逃亡) — Infinite 3D Winding Track Generator, Turn Math & Collision Geometry
+// TEMPLE RUN (神廟逃亡) — endless track planner.
+//
+// The track is planned one straight run at a time (turn to turn). Obstacles inside a run are spaced by TIME, not by
+// metres: every pair of neighbours gets at least the time a person needs to finish one move and start the next one at
+// the speed the runner will have there. That is what keeps the late game fast without dealing impossible hands.
 
-import { ZONES } from './data.js?v=tr6';
+import { ZONES } from './data.js?v=tr7';
 
 export const TRACK_W = 5.6;
 export const SEG_LEN = 12.0;
 export const TURN_SIZE = 5.6;
 export const LANE_X = [-1.68, 0, 1.68];
+export const ZONE_LEN = 260;
 
-// Cardinal heading lookup matching Three.js rotation.y convention:
-// local -Z is forward, local +X is right.
+export const BASE_SPEED = 16.2;
+export const MAX_SPEED = 33.5;
+export const JUMP_H = 2.6;
+
+// Cardinal headings, matching Three.js rotation.y: local -Z is forward, local +X is right.
 export const DIRS = [
   { id: 0, fx: 0,  fz: -1, rx: 1,  rz: 0,  yaw: 0 },             // North (-Z)
   { id: 1, fx: 1,  fz: 0,  rx: 0,  rz: 1,  yaw: -Math.PI / 2 },  // East  (+X)
@@ -17,8 +25,19 @@ export const DIRS = [
 ];
 
 export function turnDir(dir, side) {
-  // side: -1 = Left, +1 = Right
-  return (dir + (side < 0 ? 3 : 1)) % 4;
+  return (dir + (side < 0 ? 3 : 1)) % 4; // side: -1 = left, +1 = right
+}
+
+// Natural running speed after `dist` metres: climbs quickly at first, then eases towards the top speed.
+export function speedAt(dist) {
+  return BASE_SPEED + (MAX_SPEED - BASE_SPEED) * (1 - Math.exp(-Math.max(0, dist) / 1500));
+}
+
+// Jumps keep their height but get snappier as the run speeds up, so a leap never carries you over two obstacles.
+export function jumpProfile(speed) {
+  const T = 0.756 * Math.pow(BASE_SPEED / Math.max(BASE_SPEED, speed), 0.3);
+  const g = (8 * JUMP_H) / (T * T);
+  return { T, g, vy: (g * T) / 2 };
 }
 
 export function segToWorld(seg, along, lat = 0) {
@@ -39,300 +58,351 @@ export function worldToSeg(seg, wx, wz) {
   };
 }
 
+const OBSTACLE = {
+  root:         { mode: 'jump',   halfLen: 0.72 },
+  fire_low:     { mode: 'jump',   halfLen: 0.78 },
+  arch:         { mode: 'slide',  halfLen: 0.60 },
+  fire_high:    { mode: 'slide',  halfLen: 0.60 },
+  gap:          { mode: 'gap',    halfLen: 2.15, fixed: true },
+  narrow_left:  { mode: 'narrow', halfLen: 4.10, fixed: true, safeSide: 1 },   // left half gone, keep right
+  narrow_right: { mode: 'narrow', halfLen: 4.10, fixed: true, safeSide: -1 },  // right half gone, keep left
+  pillar_left:   { mode: 'pillar', halfLen: 0.85, laneIdx: 0 },
+  pillar_center: { mode: 'pillar', halfLen: 0.85, laneIdx: 1 },
+  pillar_right:  { mode: 'pillar', halfLen: 0.85, laneIdx: 2 },
+};
+
+const ZONE_POOL = {
+  temple:  ['root', 'arch', 'gap', 'pillar_center', 'pillar_left', 'pillar_right', 'fire_low', 'fire_high'],
+  bridge:  ['gap', 'gap', 'narrow_left', 'narrow_right', 'root', 'arch', 'pillar_center'],
+  cliff:   ['narrow_left', 'narrow_right', 'gap', 'pillar_left', 'pillar_right', 'root', 'arch'],
+  inferno: ['fire_low', 'fire_high', 'fire_low', 'gap', 'arch', 'pillar_center', 'narrow_left', 'narrow_right'],
+};
+
+const isLeap = (m) => m === 'jump' || m === 'gap';
+
+// Seconds that must pass between reaching obstacle `a` and reaching obstacle `b`.
+function pairTime(a, b, v) {
+  const through = (a.halfLen * 2) / v;
+  if (isLeap(a.mode) && isLeap(b.mode)) return jumpProfile(v).T + 0.12; // land, then leap again
+  if (isLeap(a.mode)) return through + (b.mode === 'slide' ? 0.42 : 0.36);
+  if (a.mode === 'slide') return through + (isLeap(b.mode) ? 0.42 : 0.38);
+  return through + 0.42;
+}
+
+// Extra breathing room that fades out over the first couple of kilometres.
+const slackAt = (dist) => 1 + 0.5 * Math.exp(-dist / 900);
+
 let nextSegId = 1;
 let nextEntityId = 1;
 
 export class TempleTrack {
-  constructor() {
+  constructor(rng = Math.random) {
+    this.rng = rng;
     this.reset();
   }
 
-  reset(coinValLv = 0) {
+  reset(coinValLv = 0, novice = false) {
     nextSegId = 1;
     nextEntityId = 1;
+    this.version = (this.version || 0) + 1; // bumped whenever the set of live segments changes
     this.coinValLv = coinValLv;
     this.segments = [];
-    this.totalGeneratedDist = 0;
-    this.straightsSinceTurn = 0;
-    this.turnsGenerated = 0;
-    this.pendingT = null; // T-junction awaiting Left/Right choice
-
-    // 1. Iconic Starting Temple Altar + Safe 48m Opening Runway!
-    this._appendStraight(0, 0, 0, 'start', 'temple', null, false);
-    this._appendStraight(0, 0, -SEG_LEN, 'straight', 'temple', null, true);
-    this._appendStraight(0, 0, -SEG_LEN * 2, 'straight', 'temple', 'root', true);
-    this._appendStraight(0, 0, -SEG_LEN * 3, 'straight', 'temple', 'arch', true);
-    this.straightsSinceTurn = 4;
-
-    this.ensureAhead(0, 14);
+    this.pendingT = null; // T-junction awaiting a left/right choice
+    this.lastPowerDist = 20;
+    this.lastZone = 'temple';
+    this._openingRun(novice);
+    this.ensureAhead(0, 12);
+    this.ensureAhead(0, 12);
   }
 
   getZoneForDist(dist) {
-    // Seamless zone progression cycling every ~280m just like Temple Run's iconic biome transitions!
-    const cycle = Math.floor(dist / 260) % ZONES.length;
-    return ZONES[cycle].id;
+    return ZONES[Math.floor(Math.max(0, dist) / ZONE_LEN) % ZONES.length].id;
   }
 
-  _appendStraight(dir, sx, sz, kind, zone, forceObstacle = undefined, spawnCoins = true) {
-    const d = DIRS[dir];
-    const ex = sx + d.fx * SEG_LEN;
-    const ez = sz + d.fz * SEG_LEN;
-    const seg = {
-      id: nextSegId++,
-      kind, // 'start' | 'straight'
-      dir,
-      zone,
-      len: SEG_LEN,
-      sx, sz, ex, ez,
-      distStart: this.totalGeneratedDist,
-      obstacle: null,
-      coins: [],
-      powerup: null,
-      mesh: null,
-      removed: false,
-    };
+  // ---------------------------------------------------------------- planning
 
-    const obsType = forceObstacle !== undefined
-      ? forceObstacle
-      : this._pickObstacle(zone, this.totalGeneratedDist);
-    if (obsType) {
-      seg.obstacle = this._buildObstacle(obsType, zone);
-    }
-
-    if (spawnCoins) {
-      this._populateCoinsAndPowerups(seg);
-    }
-
-    this.segments.push(seg);
-    this.totalGeneratedDist += SEG_LEN;
-    return seg;
+  // The first stretch. New players meet jump, slide, dodge and turn one at a time.
+  _openingRun(novice) {
+    const script = novice
+      ? ['', '', '', '', 'root', '', 'arch', '', 'pillar_center', '']
+      : ['', '', '', null, null, null, ''];
+    const run = this._planRun({ dir: 0, x: 0, z: 0 }, 0, script.length, script);
+    run[0].kind = 'start';
+    run[0].coins = [];
+    this.segments.push(...run);
   }
 
-  _pickObstacle(zone, dist) {
-    // Guaranteed clean approach runway right before turns or at very start
-    if (this.straightsSinceTurn === 0) return null; // breath room right after a 90° turn!
-    const difficulty = Math.min(1, dist / 1800);
-    const emptyChance = Math.max(0.14, 0.30 - difficulty * 0.14);
-    if (Math.random() < emptyChance) return null;
+  // Lay out one straight run of `count` segments. `script` may pin obstacles ('' = keep clear, null = choose).
+  _planRun(cur, dist0, count, script = null) {
+    const d = DIRS[cur.dir];
+    const run = [];
+    const runEnd = dist0 + count * SEG_LEN;
+    let last = null; // { spec, entry }
+    let sameMode = 0;
 
-    let pool;
-    if (zone === 'bridge') {
-      pool = ['gap', 'gap', 'narrow_left', 'narrow_right', 'root', 'arch', 'pillar_center'];
-    } else if (zone === 'cliff') {
-      pool = ['narrow_left', 'narrow_right', 'gap', 'pillar_left', 'pillar_right', 'root', 'arch'];
-    } else if (zone === 'inferno') {
-      pool = ['fire_low', 'fire_high', 'fire_low', 'gap', 'arch', 'pillar_center', 'narrow_left', 'narrow_right'];
-    } else {
-      pool = ['root', 'arch', 'gap', 'pillar_center', 'pillar_left', 'pillar_right', 'fire_low', 'fire_high'];
+    for (let i = 0; i < count; i++) {
+      const dist = dist0 + i * SEG_LEN;
+      const zone = this.getZoneForDist(dist);
+      const sx = cur.x + d.fx * SEG_LEN * i;
+      const sz = cur.z + d.fz * SEG_LEN * i;
+      const seg = {
+        id: nextSegId++,
+        kind: 'straight',
+        dir: cur.dir,
+        zone,
+        first: i === 0 && dist0 > 0,     // straight after a corner: kept clear of tall things, the camera swings through here
+        gate: false,
+        len: SEG_LEN,
+        sx, sz,
+        ex: sx + d.fx * SEG_LEN,
+        ez: sz + d.fz * SEG_LEN,
+        distStart: dist,
+        obstacle: null,
+        coins: [],
+        powerup: null,
+        removed: false,
+      };
+      if (!seg.first) {
+        seg.gate = zone !== this.lastZone;
+        this.lastZone = zone;
+      }
+
+      const pin = script ? script[i] : null;
+      if (pin) {
+        seg.obstacle = this._makeObstacle(pin, 6.2);
+      } else if (pin === null || pin === undefined) {
+        seg.obstacle = this._chooseObstacle(zone, dist, i, run, last, sameMode, runEnd);
+      }
+      if (seg.obstacle) {
+        const entry = dist + seg.obstacle.along - seg.obstacle.halfLen;
+        sameMode = last && last.spec.mode === seg.obstacle.mode ? sameMode + 1 : 0;
+        last = { spec: seg.obstacle, entry };
+      }
+      run.push(seg);
     }
-    return pool[Math.floor(Math.random() * pool.length)];
+    this._layCoins(run);
+    this._layPowerups(run);
+    return run;
   }
 
-  _buildObstacle(type, zone) {
-    // Obstacle sits centered around along = 6.2m inside the 12m straight segment
-    const zPos = 6.2;
-    switch (type) {
-      case 'root':
-        return { type, along: zPos, halfLen: 0.72, topY: 1.05, mode: 'jump', lane: 'all' };
-      case 'fire_low':
-        return { type, along: zPos, halfLen: 0.78, topY: 1.10, mode: 'jump', lane: 'all' };
-      case 'arch':
-        return { type, along: zPos, halfLen: 0.85, bottomY: 1.18, mode: 'slide', lane: 'all' };
-      case 'fire_high':
-        return { type, along: zPos, halfLen: 0.82, bottomY: 1.18, mode: 'slide', lane: 'all' };
-      case 'gap':
-        return { type, along: zPos, halfLen: 2.15, mode: 'gap', lane: 'all', zone };
-      case 'narrow_left':
-        // Left side collapsed -> safe side is RIGHT (lat >= -0.25)
-        return { type, along: zPos, halfLen: 4.1, safeSide: 1, mode: 'narrow' };
-      case 'narrow_right':
-        // Right side collapsed -> safe side is LEFT (lat <= +0.25)
-        return { type, along: zPos, halfLen: 4.1, safeSide: -1, mode: 'narrow' };
-      case 'pillar_left':
-        return { type, along: zPos, halfLen: 0.85, laneIdx: 0, lat: LANE_X[0], halfW: 0.82, mode: 'pillar' };
-      case 'pillar_center':
-        return { type, along: zPos, halfLen: 0.85, laneIdx: 1, lat: LANE_X[1], halfW: 0.82, mode: 'pillar' };
-      case 'pillar_right':
-        return { type, along: zPos, halfLen: 0.85, laneIdx: 2, lat: LANE_X[2], halfW: 0.82, mode: 'pillar' };
-      default:
-        return null;
+  _chooseObstacle(zone, dist, i, run, last, sameMode, runEnd) {
+    const v = speedAt(dist);
+    const slack = slackAt(dist);
+    if (i === 0) return null;                                       // breathing room after a turn
+    if (this.rng() > 0.74 + Math.min(0.18, dist / 9000)) return null; // leave some open road
+
+    const pool = ZONE_POOL[zone];
+    const options = [];
+    for (const type of pool) {
+      const spec = OBSTACLE[type];
+      const along = spec.fixed ? 6.2 : 4.7 + this.rng() * 3;
+      const entry = dist + along - spec.halfLen;
+      const exit = dist + along + spec.halfLen;
+      if (entry - run[0].distStart < v * 0.62 * slack) continue;    // time to settle after the corner
+      if (runEnd + TURN_SIZE * 0.5 - exit < v * 0.72 * slack) continue; // time to see and take the next corner
+      if (last && entry - last.entry < v * pairTime(last.spec, spec, v) * slack) continue;
+      if (last && last.spec.mode === spec.mode && sameMode >= 1) continue; // never three of a kind
+      options.push([type, along]);
     }
+    if (!options.length) return null;
+    const [type, along] = options[Math.floor(this.rng() * options.length)];
+    return this._makeObstacle(type, along);
+  }
+
+  _makeObstacle(type, along) {
+    const spec = OBSTACLE[type];
+    const obs = { type, along, halfLen: spec.halfLen, mode: spec.mode, hit: false, passed: false };
+    if (spec.safeSide) obs.safeSide = spec.safeSide;
+    if (spec.laneIdx !== undefined) {
+      obs.laneIdx = spec.laneIdx;
+      obs.lat = LANE_X[spec.laneIdx];
+      obs.halfW = 0.82;
+    }
+    return obs;
   }
 
   _coinTierForDist(dist) {
     const redAt = Math.max(150, 750 - this.coinValLv * 120);
     const blueAt = redAt + 650;
-    const r = Math.random();
-    if (dist >= blueAt && r < 0.35) return 3; // Blue sapphire coin (3x)
-    if (dist >= redAt && r < 0.50) return 2;  // Red ruby coin (2x)
-    return 1;                                 // Classic Gold coin (1x)
+    const r = this.rng();
+    if (dist >= blueAt && r < 0.35) return 3; // sapphire (3x)
+    if (dist >= redAt && r < 0.50) return 2;  // ruby (2x)
+    return 1;                                 // gold (1x)
   }
 
-  _populateCoinsAndPowerups(seg) {
-    const obs = seg.obstacle;
-    const tier = this._coinTierForDist(seg.distStart);
-
-    // Choose safe lane for coins
-    let laneIdx = Math.floor(Math.random() * 3);
-    if (obs) {
-      if (obs.mode === 'narrow') laneIdx = obs.safeSide > 0 ? 2 : 0;
-      else if (obs.mode === 'pillar') {
-        const free = [0, 1, 2].filter((i) => i !== obs.laneIdx);
-        laneIdx = free[Math.floor(Math.random() * free.length)];
+  // Coins form trails that run on for a few segments, lead into the safe lane and follow the real jump curve.
+  _layCoins(run) {
+    let lane = Math.floor(this.rng() * 3);
+    let left = 0;   // segments left in the current trail
+    let tier = 1;
+    let prevLane = -1;
+    for (const seg of run) {
+      if (left <= 0) {
+        if (this.rng() < 0.42) { prevLane = -1; continue; }
+        left = 1 + Math.floor(this.rng() * 3);
+        tier = this._coinTierForDist(seg.distStart);
+        lane = Math.max(0, Math.min(2, lane + Math.floor(this.rng() * 3) - 1));
       }
-    }
-    const lat = LANE_X[laneIdx];
-
-    if (Math.random() < 0.78) {
-      const count = 5;
-      for (let i = 0; i < count; i++) {
-        const along = 2.0 + i * 1.95;
+      left--;
+      const obs = seg.obstacle;
+      let open = [0, 1, 2];
+      if (obs && obs.mode === 'pillar') open = open.filter((l) => l !== obs.laneIdx);
+      if (obs && obs.mode === 'narrow') open = obs.safeSide > 0 ? [1, 2] : [0, 1];
+      if (!open.includes(lane)) {
+        open.sort((a, b) => Math.abs(a - lane) - Math.abs(b - lane));
+        lane = open[0];
+      }
+      const v = speedAt(seg.distStart);
+      const { T } = jumpProfile(v);
+      const skip = prevLane >= 0 && prevLane !== lane ? 2 : 0; // leave room to change lanes
+      for (let i = skip; i < 6; i++) {
+        const along = 1.0 + i * 2.0;
         let y = 1.05;
-        if (obs && (obs.mode === 'jump' || obs.mode === 'gap')) {
-          // Iconic Temple Run parabolic coin arc guiding the player's jump!
-          const norm = (along - obs.along) / 3.4;
-          const arc = Math.max(0, 1 - norm * norm);
-          y = 1.05 + arc * 1.75;
-        } else if (obs && obs.mode === 'slide') {
+        if (obs && isLeap(obs.mode)) {
+          const t = (along - obs.along - v * 0.05) / v;
+          y = 1.05 + Math.max(0, JUMP_H * 0.92 * (1 - (2 * t / T) ** 2));
+        } else if (obs && obs.mode === 'slide' && Math.abs(along - obs.along) < 3.2) {
           y = 0.62;
         }
-        seg.coins.push({
-          id: nextEntityId++,
-          along,
-          lat,
-          y,
-          tier,
-          collected: false,
-          mesh: null,
-        });
+        seg.coins.push(this._coin(seg, along, LANE_X[lane], y, tier));
       }
-    }
-
-    // Spawn classic floating Power-Ups (~11% chance per clear/pillar segment after 120m)
-    if (seg.distStart >= 96 && (!obs || obs.mode === 'pillar') && Math.random() < 0.13) {
-      const types = ['magnet', 'shield', 'boost', 'megacoin'];
-      const pType = types[Math.floor(Math.random() * types.length)];
-      const pLane = obs && obs.mode === 'pillar'
-        ? [0, 1, 2].find((i) => i !== obs.laneIdx)
-        : Math.floor(Math.random() * 3);
-      seg.powerup = {
-        id: nextEntityId++,
-        type: pType,
-        along: 6.2,
-        lat: LANE_X[pLane],
-        y: 1.45,
-        collected: false,
-        mesh: null,
-      };
+      prevLane = lane;
     }
   }
 
-  _appendTurn(dir, sx, sz, kind, zone) {
-    const d = DIRS[dir];
-    const cx = sx + d.fx * (TURN_SIZE * 0.5);
-    const cz = sz + d.fz * (TURN_SIZE * 0.5);
-    const ex = sx + d.fx * TURN_SIZE;
-    const ez = sz + d.fz * TURN_SIZE;
+  _coin(seg, along, lat, y, tier) {
+    const w = segToWorld(seg, along, lat);
+    return { id: nextEntityId++, along, lat, y, tier, wx: w.x, wz: w.z, pull: -1, collected: false };
+  }
 
-    const allowed = kind === 'turn_left' ? [-1] : (kind === 'turn_right' ? [1] : [-1, 1]);
-    const seg = {
+  _layPowerups(run) {
+    for (let i = 1; i < run.length; i++) {
+      const seg = run[i];
+      if (seg.obstacle && seg.obstacle.mode !== 'pillar') continue;
+      if (seg.distStart < 96 || seg.distStart - this.lastPowerDist < 96) continue;
+      if (this.rng() > 0.24) continue;
+      const types = ['magnet', 'shield', 'boost', 'megacoin'];
+      const type = types[Math.floor(this.rng() * types.length)];
+      const obs = seg.obstacle;
+      const lanes = [0, 1, 2].filter((l) => !obs || l !== obs.laneIdx);
+      const lat = LANE_X[lanes[Math.floor(this.rng() * lanes.length)]];
+      const w = segToWorld(seg, 6.2, lat);
+      seg.powerup = { id: nextEntityId++, type, along: 6.2, lat, y: 1.45, wx: w.x, wz: w.z, collected: false };
+      seg.coins = seg.coins.filter((c) => c.lat !== lat || Math.abs(c.along - 6.2) > 1.4);
+      this.lastPowerDist = seg.distStart;
+    }
+  }
+
+  _runLength(dir, dist) {
+    const min = Math.max(3, Math.ceil((1.9 * speedAt(dist)) / SEG_LEN));
+    return min + Math.floor(this.rng() * (dir === 0 ? 4 : 3));
+  }
+
+  // ---------------------------------------------------------------- turns
+
+  // A corner and the straight behind it. A T-junction gets both arms at once, each running on past its next corner,
+  // so there is real track to see on either side before the player has chosen.
+  _leg(last) {
+    const dist = last.distStart + last.len;
+    // Headings stay within west / north / east, so the track can never cross itself.
+    let kind;
+    if (last.dir === 0) {
+      const r = this.rng();
+      kind = r < 0.34 ? 'turn_left' : (r < 0.68 ? 'turn_right' : 'turn_t');
+    } else {
+      kind = last.dir === 3 ? 'turn_right' : 'turn_left';
+    }
+    const d = DIRS[last.dir];
+    const sx = last.ex;
+    const sz = last.ez;
+    const turn = {
       id: nextSegId++,
       kind, // 'turn_left' | 'turn_right' | 'turn_t'
-      dir,
-      zone,
+      dir: last.dir,
+      zone: this.getZoneForDist(dist),
       len: TURN_SIZE,
-      sx, sz, cx, cz, ex, ez,
-      distStart: this.totalGeneratedDist,
-      allowedTurns: allowed,
-      chosenSide: null, // set when player turns on a turn_t or auto-resolved for single turns
+      sx, sz,
+      cx: sx + d.fx * TURN_SIZE * 0.5,
+      cz: sz + d.fz * TURN_SIZE * 0.5,
+      ex: sx + d.fx * TURN_SIZE,
+      ez: sz + d.fz * TURN_SIZE,
+      distStart: dist,
+      allowedTurns: kind === 'turn_left' ? [-1] : (kind === 'turn_right' ? [1] : [-1, 1]),
+      chosenSide: null,
       resolved: kind !== 'turn_t',
+      branches: null, // both arms of an open junction
+      ghost: null,    // the arm not taken, kept in view until the junction is behind us
       obstacle: null,
       coins: [],
       powerup: null,
-      mesh: null,
       removed: false,
     };
-    this.segments.push(seg);
-    this.totalGeneratedDist += TURN_SIZE;
-    this.turnsGenerated++;
-    this.straightsSinceTurn = 0;
-
-    if (kind === 'turn_t') {
-      this.pendingT = seg;
-    } else {
-      const side = allowed[0];
-      seg.chosenSide = side;
-      const newDir = turnDir(dir, side);
-      const nd = DIRS[newDir];
-      const nsx = cx + nd.fx * (TURN_SIZE * 0.5);
-      const nsz = cz + nd.fz * (TURN_SIZE * 0.5);
-      // Add safe landing straight immediately after turn!
-      this._appendStraight(newDir, nsx, nsz, 'straight', zone, null, true);
-      this.straightsSinceTurn = 1;
+    if (kind !== 'turn_t') {
+      turn.chosenSide = turn.allowedTurns[0];
+      return [turn, ...this._runAfterTurn(turn, turn.chosenSide)];
     }
-    return seg;
+    const before = [this.lastZone, this.lastPowerDist];
+    const arm = (side) => {
+      [this.lastZone, this.lastPowerDist] = before;
+      const run = this._runAfterTurn(turn, side);
+      const segs = [...run, ...this._leg(run[run.length - 1])]; // an arm heads west or east: a plain corner comes next
+      return { segs, runLength: run.length, state: [this.lastZone, this.lastPowerDist] };
+    };
+    turn.branches = { '-1': arm(-1), 1: arm(1) };
+    return [turn];
+  }
+
+  _runAfterTurn(turn, side) {
+    const dir = turnDir(turn.dir, side);
+    const nd = DIRS[dir];
+    const cur = { dir, x: turn.cx + nd.fx * TURN_SIZE * 0.5, z: turn.cz + nd.fz * TURN_SIZE * 0.5 };
+    const dist = turn.distStart + TURN_SIZE;
+    return this._planRun(cur, dist, this._runLength(dir, dist));
   }
 
   commitTJunction(tSeg, side) {
     if (!tSeg || tSeg.kind !== 'turn_t' || tSeg.resolved) return null;
+    const taken = tSeg.branches[side];
+    const other = tSeg.branches[-side];
     tSeg.resolved = true;
     tSeg.chosenSide = side;
+    tSeg.branches = null;
+    tSeg.ghost = other.segs.slice(0, other.runLength);
+    for (const s of other.segs) s.removed = true;
+    [this.lastZone, this.lastPowerDist] = taken.state;
     if (this.pendingT === tSeg) this.pendingT = null;
-
-    const newDir = turnDir(tSeg.dir, side);
-    const nd = DIRS[newDir];
-    const nsx = tSeg.cx + nd.fx * (TURN_SIZE * 0.5);
-    const nsz = tSeg.cz + nd.fz * (TURN_SIZE * 0.5);
-    const first = this._appendStraight(newDir, nsx, nsz, 'straight', tSeg.zone, null, true);
-    this.straightsSinceTurn = 1;
-    const idx = this.segments.indexOf(first);
-    this.ensureAhead(idx, 14);
-    return first;
+    this.segments.push(...taken.segs);
+    this.version++;
+    return taken.segs[0];
   }
 
-  ensureAhead(currentIdx, targetAhead = 14) {
-    // Never generate past an unresolved T-junction (both visual branches are rendered by World3D)
-    while (!this.pendingT && (this.segments.length - 1 - currentIdx) < targetAhead) {
-      const last = this.segments[this.segments.length - 1];
-      const zone = this.getZoneForDist(this.totalGeneratedDist);
-      const minStraights = last.dir === 0 ? 4 : 3;
-      const maxStraights = last.dir === 0 ? 7 : 5;
-      const wantTurn = this.straightsSinceTurn >= maxStraights
-        || (this.straightsSinceTurn >= minStraights && Math.random() < 0.36);
-
-      if (wantTurn) {
-        // Keep world heading within {West(3), North(0), East(1)} so the track NEVER self-intersects!
-        let kind;
-        if (last.dir === 0) {
-          const r = Math.random();
-          kind = r < 0.34 ? 'turn_left' : (r < 0.68 ? 'turn_right' : 'turn_t');
-        } else if (last.dir === 3) {
-          kind = 'turn_right'; // West -> back to North
-        } else {
-          kind = 'turn_left';  // East -> back to North
-        }
-        this._appendTurn(last.dir, last.ex, last.ez, kind, zone);
-      } else {
-        // If next segment might be a turn, still safe — obstacles are centered at 6.2m with 5.8m exit clearance!
-        this._appendStraight(last.dir, last.ex, last.ez, 'straight', zone, undefined, true);
-        this.straightsSinceTurn++;
-      }
-    }
+  // Plans at most one turn + run per call, so new track never costs a visible hitch.
+  ensureAhead(currentIdx, targetAhead = 12) {
+    if (this.pendingT || this.segments.length - 1 - currentIdx >= targetAhead) return false;
+    const leg = this._leg(this.segments[this.segments.length - 1]);
+    this.segments.push(...leg);
+    if (leg[0].kind === 'turn_t') this.pendingT = leg[0];
+    this.version++;
+    return true;
   }
 
   pruneBehind(currentIdx, keepBehind = 3) {
     const cut = currentIdx - keepBehind;
-    if (cut <= 0) return { removed: [], shift: 0 };
-    const removed = this.segments.splice(0, cut);
-    for (const s of removed) s.removed = true;
-    return { removed, shift: cut };
+    if (cut <= 0) return 0;
+    for (const s of this.segments.splice(0, cut)) s.removed = true;
+    this.version++;
+    return cut;
   }
 
-  shiftOrigin(dx, dz) {
+  // Every segment that may be on screen, including both arms of a T-junction.
+  forEachLive(fn) {
     for (const s of this.segments) {
-      s.sx -= dx; s.sz -= dz;
-      s.ex -= dx; s.ez -= dz;
-      if (s.cx !== undefined) { s.cx -= dx; s.cz -= dz; }
+      fn(s);
+      if (s.branches) {
+        for (const b of s.branches[-1].segs) fn(b);
+        for (const b of s.branches[1].segs) fn(b);
+      }
+      if (s.ghost) for (const b of s.ghost) fn(b);
     }
   }
 }

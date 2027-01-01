@@ -1,837 +1,714 @@
-// TEMPLE RUN (神廟逃亡) — Core 60fps Runner Physics, Controls, Store, Missions & HUD Controller
+// TEMPLE RUN (神廟逃亡) — wires the rules (game.js) to the stage (world3d.js), the sound and the screen.
 
 import {
-  ZONES, RUNNERS, UPGRADES, MISSIONS,
+  RUNNERS, UPGRADES, MISSIONS, ZONES,
   loadSave, persistSave, getMultiplier, getRunnerById,
-} from './data.js?v=tr6';
-import { TempleAudio } from './audio.js?v=tr6';
-import {
-  TempleTrack, DIRS, LANE_X, TURN_SIZE,
-  turnDir, segToWorld, worldToSeg,
-} from './track.js?v=tr6';
-import { TempleWorld3D } from './world3d.js?v=tr6';
+} from './data.js?v=tr7';
+import { RunnerGame } from './game.js?v=tr7';
+import { TempleWorld3D } from './world3d.js?v=tr7';
+import { TempleAudio } from './audio.js?v=tr7';
 
 const $ = (id) => document.getElementById(id);
+const el = Object.fromEntries([
+  'app', 'stage', 'tr-canvas', 'hud-layer', 'vignette', 'hud-score', 'hud-mult', 'hud-dist', 'hud-coins',
+  'coin-meter-btn', 'coin-meter-fill', 'turn-prompt', 'zone-toast', 'coach', 'countdown', 'pads', 'power-bar',
+  'title-overlay', 'pause-overlay', 'gameover-overlay', 'store-overlay', 'settings-overlay', 'store-body', 'btn-play', 'play-label', 'play-fill',
+].map((id) => [id.replace(/-(\w)/g, (_, c) => c.toUpperCase()), $(id)]));
 
-const canvas = $('tr-canvas');
-const hudLayer = $('hud-layer');
-const titleOverlay = $('title-overlay');
-const pauseOverlay = $('pause-overlay');
-const gameoverOverlay = $('gameover-overlay');
-const storeOverlay = $('store-overlay');
-const turnPrompt = $('turn-prompt');
-const zoneToast = $('zone-toast');
-const powerBar = $('power-bar');
+const save = loadSave();
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const touchFirst = () => !matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-const audio = new TempleAudio();
-const track = new TempleTrack();
-const world = new TempleWorld3D(canvas);
-let save = loadSave();
+const audio = new TempleAudio(save.settings);
+const game = new RunnerGame({ save, emit: (type, data) => on[type]?.(data) });
 
-const GRAVITY = -36.5;
-const JUMP_VY = 13.8;
-const BASE_SPEED = 16.2;
-const MAX_SPEED = 33.5;
+let world = null;
+let ready = false;
+let counting = 0;     // seconds left of the 3-2-1 after a pause
+let overShown = 0;    // when the summary appeared
+let runToken = 0;
 
-let state = makeFreshState();
-let lastZoneId = 'temple';
-let toastTimer = 0;
+// ---------------------------------------------------------------- start-up
 
-function makeFreshState() {
-  return {
-    phase: 'title', // 'title' | 'playing' | 'paused' | 'dead'
-    segIndex: 0,
-    along: 2.0,
-    lat: 0,
-    targetLane: 0, // -1, 0, +1
-    lean: 0,
-    dir: 0,
-    wx: 0,
-    wz: -2.0,
-    y: 0,
-    vy: 0,
-    grounded: true,
-    slideTimer: 0,
-    jumpBuffer: 0,
-    turnBuffer: null, // { side: -1|1, timer }
-    speed: BASE_SPEED,
-    distance: 0,
-    score: 0,
-    runCoins: 0,
-    turns: 0,
-    powerupsPicked: 0,
-    coinMeter: 0, // 0..100 -> fills up to grant Resurrection Shield charge!
-    wingsReady: false,
-    monkeyDist: 3.4, // < 4.5 = monkeys snapping at your heels!
-    stumbleDanger: 0,
-    magnetTimer: 0,
-    shieldTimer: 0,
-    boostTimer: 0,
-    visualYaw: 0,
-    camYaw: 0,
-    shake: 0,
-    stepAccum: 0,
-    deathReason: '',
-    deathTimer: 0,
-    completedThisRun: [],
-  };
+try {
+  world = new TempleWorld3D(el.trCanvas, { calm, skin: save.selectedRunner, onProgress: (k) => { el.playFill.style.transform = `scaleX(${k})`; if (!ready) el.playLabel.textContent = `載入中 ${Math.round(k * 100)}%`; } });
+  applyQuality();
+  world.ready.then(() => {
+    game.prepare(); // draw the opening once behind the title, so the first real frame has nothing left to set up
+    world.begin(game);
+    world.update(1 / 60, game);
+    world.render();
+    ready = true;
+    el.btnPlay.disabled = false;
+    el.playLabel.textContent = '🏃 奪像逃亡 PLAY';
+  });
+} catch (err) {
+  console.error(err);
+  el.playLabel.textContent = '這個瀏覽器無法顯示 3D 畫面';
 }
 
-function shortestAngleLerp(cur, target, alpha) {
-  let diff = ((target - cur + Math.PI) % (Math.PI * 2)) - Math.PI;
-  if (diff < -Math.PI) diff += Math.PI * 2;
-  return cur + diff * alpha;
+// The same links as the top bar, for screens where the bar has no room for them.
+$('portal-row').append(...[...document.querySelectorAll('.portal-nav .p-pill')].map((a) => a.cloneNode(true)));
+
+// ---------------------------------------------------------------- small helpers
+
+const shown = new Map();
+function text(node, value) { // touch the page only when something really changed
+  if (shown.get(node) === value) return;
+  shown.set(node, value);
+  node.textContent = value;
+}
+const toggle = (node, cls, on_) => { if (node.classList.contains(cls) !== on_) node.classList.toggle(cls, on_); };
+const open = (node) => node.classList.remove('hidden');
+const close = (node) => node.classList.add('hidden');
+const isOpen = (node) => !node.classList.contains('hidden');
+const num = (v) => Math.floor(v).toLocaleString('en-US');
+
+let toastLeft = 0;
+function toast(message, cls = '', seconds = 2.2) {
+  el.zoneToast.textContent = message;
+  el.zoneToast.className = `zone-toast show ${cls}`;
+  toastLeft = seconds;
 }
 
-function showToast(text, cls = '') {
-  zoneToast.textContent = text;
-  zoneToast.className = 'zone-toast show' + (cls ? ` ${cls}` : '');
-  toastTimer = 2.6;
+function buzz(pattern) {
+  if (save.settings.haptics && navigator.vibrate) { try { navigator.vibrate(pattern); } catch { /* not allowed yet */ } }
 }
 
-function initTitleScene() {
-  save = loadSave();
-  world.setRunnerSkin(save.selectedRunner);
-  track.reset(save.upgrades.coinval || 0);
-  world.clearTrackMeshes();
-  world.syncTrackMeshes(track);
-  state = makeFreshState();
-  lastZoneId = 'temple';
-  syncTitleStats();
-  titleOverlay.classList.remove('hidden');
-  hudLayer.classList.add('hidden');
-  pauseOverlay.classList.add('hidden');
-  gameoverOverlay.classList.add('hidden');
-  turnPrompt.classList.add('hidden');
-  audio.stopBgm();
-}
+const at = (x, y, z, o) => world.fx.burst(x - world.scenery.ox, y, z - world.scenery.oz, o);
+const here = (y, o) => at(game.state.wx, y, game.state.wz, o);
 
-function startRun() {
+// ---------------------------------------------------------------- what the game tells us
+
+const SKILL_OF = { jump: 'jump', gap: 'jump', slide: 'slide', pillar: 'dodge', narrow: 'dodge', turn: 'turn' };
+const COIN_COLOR = { 1: 0xffd24a, 2: 0xff5a5a, 3: 0x5ad0ff };
+
+const on = {
+  jump() { audio.sfx('jump'); here(0.1, { color: 0xcdb58c, count: 6, speed: 2.4, up: 1.2, size: 0.34, grow: 1.4, life: 0.5, gravity: 1, glow: 0, alpha: 0.4 }); },
+  land() { audio.sfx('land'); here(0.1, { color: 0xcdb58c, count: 8, speed: 3.2, up: 1, size: 0.38, grow: 1.5, life: 0.5, gravity: 1, glow: 0, alpha: 0.42 }); },
+  slide() { audio.sfx('slide'); },
+  lane() { audio.sfx('lane'); },
+  step(surface) { audio.sfx('step', surface); },
+  turn() {
+    audio.sfx('turn');
+    here(0.1, { color: 0xcdb58c, count: 9, speed: 3.6, up: 1.1, size: 0.4, grow: 1.4, life: 0.5, gravity: 1, glow: 0, alpha: 0.42 });
+    buzz(12);
+  },
+  coin(c) {
+    audio.sfx('coin', c.tier);
+    at(c.wx, c.y, c.wz, { color: COIN_COLOR[c.tier], count: 6, speed: 2.6, up: 2.2, size: 0.17, life: 0.4, gravity: 5 });
+    const chip = el.hudCoins.parentElement;
+    chip.classList.remove('bump');
+    void chip.offsetWidth;
+    chip.classList.add('bump');
+  },
+  shieldReady() { audio.sfx('ready'); toast(touchFirst() ? '護盾已充滿：點兩下畫面就能開啟' : '護盾已充滿：按 E 開啟', 'is-power', 3); },
+  shieldUse() { audio.sfx('powerup'); here(1.2, { color: 0x52ecff, count: 22, speed: 5, up: 3, size: 0.26, life: 0.6, gravity: 2 }); toast('無敵護盾啟動', 'is-power'); },
+  shieldTurn() { toast('護盾幫你轉了彎', 'is-power'); },
+  shieldHop() { here(0.3, { color: 0x52ecff, count: 14, speed: 4, up: 2, size: 0.24 }); },
+  smash(o) {
+    audio.sfx('smash');
+    here(1, { color: 0xffc456, count: 16, speed: 7, up: 4, size: 0.24, life: 0.5 });
+    here(1, { color: o.type === 'root' ? 0x6b5236 : 0x8d8470, count: 14, speed: 6, up: 5, size: 0.3, life: 0.8, gravity: 14, glow: 0, alpha: 0.95 });
+  },
+  powerup({ type, amount }) {
+    audio.sfx(type === 'boost' ? 'boost' : (type === 'megacoin' ? 'buy' : 'powerup'));
+    here(1.3, { color: { magnet: 0xff6a5a, shield: 0x52ecff, boost: 0xffd23c, megacoin: 0xffd24a }[type], count: 24, speed: 5.5, up: 3.5, size: 0.27, life: 0.65, gravity: 4 });
+    toast({
+      magnet: '磁鐵啟動：附近的金幣都會飛過來',
+      shield: '護盾啟動：陷阱傷不了你',
+      boost: '極速衝刺：自動轉彎，撞碎一切',
+      megacoin: `巨型金幣：+${amount} 枚`,
+    }[type], type === 'shield' ? 'is-power' : 'is-gold');
+    buzz(20);
+  },
+  stumble() { audio.sfx('stumble'); buzz([40, 40, 40]); toast('絆到了！再失誤一次就會被抓住', 'is-danger'); here(0.6, { color: 0x7a5f40, count: 14, speed: 4, up: 3, size: 0.28, life: 0.6, glow: 0, alpha: 0.85 }); },
+  zone(z) { audio.zone = z.id; world.setZone(z); toast(`進入 ${z.name}`); },
+  mission(m) { audio.sfx('buy'); persistSave(save); toast(`任務達成「${m.title}」：倍率 +1、金幣 +${m.reward}`, 'is-gold', 3); },
+  die(r) { persistSave(save); endRun(r); },
+};
+
+// ---------------------------------------------------------------- run control
+
+function startRun(event) {
+  if (!ready) return;
+  const again = game.state.phase !== 'title';
+  breakOff();
+  runToken++;
   audio.unlock();
-  save = loadSave();
-  world.setRunnerSkin(save.selectedRunner);
-  track.reset(save.upgrades.coinval || 0);
-  world.clearTrackMeshes();
-  world.syncTrackMeshes(track);
-
-  state = makeFreshState();
-  state.phase = 'playing';
-  state.monkeyDist = 2.65; // Iconic opening chase: all 3 Demon Skullmonkeys full-body in frame right behind Guy!
-  state.stumbleDanger = 3.2;
-  lastZoneId = 'temple';
-
-  titleOverlay.classList.add('hidden');
-  pauseOverlay.classList.add('hidden');
-  gameoverOverlay.classList.add('hidden');
-  storeOverlay.classList.add('hidden');
-  hudLayer.classList.remove('hidden');
-
-  // Snatch the Golden Idol burst!
-  world.spawnBurst(0, 1.85, -3.8, 0xffd842, 22, 7.5);
+  event?.currentTarget?.blur?.();
+  document.activeElement?.blur?.();
+  for (const o of [el.titleOverlay, el.pauseOverlay, el.gameoverOverlay, el.storeOverlay, el.settingsOverlay]) close(o);
+  open(el.hudLayer);
+  el.app.classList.add('in-run');
+  applyQuality();
+  world.resize();
+  game.start();
+  world.begin(game, again);
+  counting = 0;
+  el.countdown.classList.remove('on');
+  audio.zone = 'temple';
+  audio.stopBgm(0.01);
   audio.sfx('idol');
-  audio.setTempoFromSpeed(state.speed);
+  audio.setSpeed(game.state.speed);
   audio.startBgm();
-  showToast('🗿 奪取詛咒金像！快逃出古神廟！', 'is-gold');
-  syncHud();
+  toast('奪取詛咒金像！快逃出古神廟！', 'is-gold');
+  swipes = 0;
+  refreshPads();
+  paintHud(true);
 }
 
-function togglePause() {
-  if (state.phase === 'playing') {
-    state.phase = 'paused';
-    audio.stopBgm();
-    pauseOverlay.classList.remove('hidden');
-  } else if (state.phase === 'paused') {
-    state.phase = 'playing';
-    pauseOverlay.classList.add('hidden');
-    audio.startBgm();
-  }
-}
-
-function findUpcomingTurn() {
-  let dist = 0;
-  for (let i = state.segIndex; i < Math.min(track.segments.length, state.segIndex + 4); i++) {
-    const s = track.segments[i];
-    if (s.kind.startsWith('turn_')) {
-      const distToStart = i === state.segIndex ? -state.along : dist;
-      return { seg: s, idx: i, distToStart };
-    }
-    dist += (i === state.segIndex ? (s.len - state.along) : s.len);
-  }
-  return null;
-}
-
-function triggerLeftOrRight(side) {
-  if (state.phase !== 'playing') return;
-  const up = findUpcomingTurn();
-  // If approaching or inside a 90° corner turn platform within 11m: queue/execute 90° turn!
-  if (up && up.distToStart <= 11.2) {
-    if (up.seg.allowedTurns.includes(side)) {
-      state.turnBuffer = { side, timer: 0.58 };
-      return;
-    }
-  }
-  // Otherwise smoothly strafe 1 lane Left or Right!
-  const nextLane = Math.max(-1, Math.min(1, state.targetLane + side));
-  if (nextLane !== state.targetLane) {
-    state.targetLane = nextLane;
-    state.lean = side * 1.1;
-  }
-}
-
-function triggerJump() {
-  if (state.phase === 'title') { startRun(); return; }
-  if (state.phase !== 'playing') return;
-  if (state.grounded) {
-    state.vy = JUMP_VY;
-    state.grounded = false;
-    state.slideTimer = 0;
-    state.jumpBuffer = 0;
-    audio.sfx('jump');
-    world.spawnBurst(state.wx, 0.25, state.wz, 0xd8c298, 6, 3.2);
-  } else {
-    state.jumpBuffer = 0.24;
-  }
-}
-
-function triggerSlide() {
-  if (state.phase !== 'playing') return;
-  if (!state.grounded) {
-    // Classic Temple Run mid-air fast-fall directly into dirt slide!
-    state.vy = Math.min(state.vy, -24);
-  }
-  state.slideTimer = 0.72;
-  audio.sfx('slide');
-  world.spawnBurst(state.wx, 0.2, state.wz, 0xc4a878, 7, 3.8);
-}
-
-function activateWingsShield() {
-  if (state.phase !== 'playing' || !state.wingsReady) return;
-  state.wingsReady = false;
-  state.coinMeter = 0;
-  const dur = 7.5 + (save.upgrades.shield || 0) * 2.5;
-  state.shieldTimer = Math.max(state.shieldTimer, dur);
-  audio.sfx('powerup');
-  world.spawnBurst(state.wx, state.y + 1.2, state.wz, 0x52ecff, 18, 6.5);
-  showToast('🛡️ 神廟能量滿格！啟動無敵守護護盾！', 'is-power');
-}
-
-function executeCornerTurn(turnSeg, side) {
-  if (turnSeg.kind === 'turn_t' && !turnSeg.resolved) {
-    track.commitTJunction(turnSeg, side);
-    world.syncTrackMeshes(track);
-  }
-  const tIdx = track.segments.indexOf(turnSeg);
-  const nextSeg = track.segments[tIdx + 1];
-  if (!nextSeg) return false;
-
-  const proj = worldToSeg(nextSeg, state.wx, state.wz);
-  state.segIndex = tIdx + 1;
-  state.dir = nextSeg.dir;
-  state.along = Math.max(-TURN_SIZE * 0.9, Math.min(0.6, proj.along));
-  state.lat = Math.max(-1.85, Math.min(1.85, proj.lat));
-  // Snap targetLane to nearest lane so you emerge cleanly centered!
-  let bestLane = 0, bestD = 99;
-  for (let li = -1; li <= 1; li++) {
-    const dd = Math.abs(state.lat - LANE_X[li + 1]);
-    if (dd < bestD) { bestD = dd; bestLane = li; }
-  }
-  state.targetLane = bestLane;
-  state.turnBuffer = null;
-  state.turns++;
-  state.lean = side * 1.35;
-  audio.sfx('turn');
-  world.spawnBurst(state.wx, 0.35, state.wz, 0xffe070, 10, 4.5);
-  return true;
-}
-
-function triggerStumble(reasonIfCaught) {
-  if (state.shieldTimer > 0 || state.boostTimer > 0) {
-    world.spawnBurst(state.wx, state.y + 1.0, state.wz, 0x52ecff, 14, 5.5);
-    return;
-  }
-  state.shake = 0.42;
-  if (state.stumbleDanger > 0.2) {
-    die(reasonIfCaught || '失足絆倒，被惡魔猴群追上撲倒！');
-    return;
-  }
-  state.stumbleDanger = 6.2;
-  state.monkeyDist = 2.55;
-  state.speed = Math.max(BASE_SPEED, state.speed * 0.88);
-  audio.sfx('stumble');
-  showToast('⚠️ 絆了一下！惡魔猴群就在身後！', 'is-danger');
-}
-
-function die(reason) {
-  if (state.phase === 'dead') return;
-  state.phase = 'dead';
-  state.deathReason = reason;
-  state.deathTimer = 0;
-  state.shake = 0.65;
-  state.monkeyDist = 1.65;
-  audio.stopBgm();
-  audio.sfx('crash');
-  world.spawnBurst(state.wx, state.y + 0.9, state.wz, 0xff5a28, 22, 7);
-
-  // Persist Coins, Records & Completed Missions!
-  save.coins += state.runCoins;
-  save.totalRuns = (save.totalRuns || 0) + 1;
-  const finalScore = Math.floor(state.score);
-  const finalDist = Math.floor(state.distance);
-  const isNewBest = finalScore > (save.bestScore || 0);
-  if (isNewBest) save.bestScore = finalScore;
-  if (finalDist > (save.bestDist || 0)) save.bestDist = finalDist;
+// Leaving a paused run keeps what was collected in it.
+function breakOff() {
+  if (game.state.phase !== 'paused') return;
+  game.settle();
   persistSave(save);
+}
 
+function goHome() {
+  breakOff();
+  runToken++;
+  game.state.phase = 'title';
+  audio.stopBgm();
+  for (const o of [el.pauseOverlay, el.gameoverOverlay, el.storeOverlay, el.settingsOverlay, el.hudLayer]) close(o);
+  el.vignette.classList.remove('on');
+  el.app.classList.remove('in-run');
+  open(el.titleOverlay);
+  paintTitle();
+}
+
+function pause(note) {
+  if (game.state.phase !== 'playing') return;
+  game.state.phase = 'paused';
+  counting = 0;
+  el.countdown.classList.remove('on');
+  audio.stopBgm(0.03);
+  $('pause-note').textContent = note || '惡魔猴群正在暗處虎視眈眈…';
+  open(el.pauseOverlay);
+}
+
+// Back into the run with a short count, so nobody is thrown straight at a wall.
+function resume() {
+  if (game.state.phase !== 'paused') return;
+  audio.unlock();
+  document.activeElement?.blur?.();
+  close(el.pauseOverlay);
+  close(el.settingsOverlay);
+  counting = 2.1;
+  game.state.phase = 'playing';
+  paintHud(true);
+}
+
+function endRun(r) {
+  const token = runToken;
+  counting = 0;
+  audio.stopBgm(0.08);
+  audio.sfx(r.kind === 'fall' ? 'fall' : 'crash');
+  if (r.kind !== 'fall') setTimeout(() => audio.sfx('pack'), 420);
+  buzz([70, 50, 120]);
+  here(0.9, { color: 0xffa04a, count: 18, speed: 6, up: 4, size: 0.26, life: 0.6 });
+  here(0.3, { color: 0xbfa67c, count: 14, speed: 4, up: 2, size: 0.55, grow: 1.6, life: 0.8, gravity: 1, glow: 0, alpha: 0.45 });
+  el.vignette.classList.remove('on');
   setTimeout(() => {
-    if (state.phase !== 'dead') return;
-    $('go-reason').textContent = state.deathReason;
-    $('go-score').textContent = finalScore.toLocaleString();
-    $('go-dist').textContent = `${finalDist.toLocaleString()} m`;
-    $('go-coins').textContent = `+${state.runCoins}`;
-    $('go-best').textContent = isNewBest ? '🏆 刷新最高紀錄！' : `最高紀錄 ${save.bestScore.toLocaleString()}`;
-    $('go-missions').textContent = state.completedThisRun.length
-      ? `🎉 本場達成任務：${state.completedThisRun.join('、')}`
-      : `目前分數倍率 ×${getMultiplier(save)}（總持有金幣 ${save.coins}）`;
-    gameoverOverlay.classList.remove('hidden');
-  }, 650);
+    if (token !== runToken || game.state.phase !== 'dead') return;
+    paintSummary(r);
+    close(el.hudLayer);
+    open(el.gameoverOverlay);
+    overShown = performance.now();
+  }, r.kind === 'fall' ? 1250 : 1150);
 }
 
-function checkMissionsLive() {
-  const runStats = {
-    distance: state.distance,
-    coins: state.runCoins,
-    turns: state.turns,
-    score: state.score,
-    powerups: state.powerupsPicked,
-  };
-  let changed = false;
-  for (const m of MISSIONS) {
-    if (save.completedMissions.includes(m.id)) continue;
-    if (m.check(runStats)) {
-      save.completedMissions.push(m.id);
-      save.coins += m.reward;
-      state.completedThisRun.push(`${m.title}(+${m.reward}金幣)`);
-      changed = true;
-      audio.sfx('buy');
-      showToast(`🏆 任務達成【${m.title}】倍率 +1 / +${m.reward} 金幣！`, 'is-gold');
-    }
-  }
-  if (changed) persistSave(save);
+// ---------------------------------------------------------------- in-run display
+
+const pills = Object.fromEntries([...el.powerBar.children].map((n) => [n.dataset.p, { node: n, bar: n.querySelector('i'), max: 1 }]));
+let hudClock = 0;
+
+function pill(name, left) {
+  const p = pills[name];
+  const show = left > 0.05;
+  toggle(p.node, 'on', show);
+  if (!show) { p.max = 0; return; }
+  p.max = Math.max(p.max, left);
+  p.bar.style.transform = `scaleX(${(left / p.max).toFixed(3)})`;
 }
 
-function applyPowerUp(type) {
-  state.powerupsPicked++;
-  if (type === 'magnet') {
-    state.magnetTimer = 8 + (save.upgrades.magnet || 0) * 2.5;
-    audio.sfx('powerup');
-    showToast('🧲 磁鐵吸金啟動！狂吸四周所有寶幣！', 'is-power');
-  } else if (type === 'shield') {
-    state.shieldTimer = 7 + (save.upgrades.shield || 0) * 2.5;
-    audio.sfx('powerup');
-    showToast('🛡️ 幽靈護盾啟動！穿越陷阱無敵！', 'is-power');
-  } else if (type === 'boost') {
-    const boostDist = 200 + (save.upgrades.boost || 0) * 90;
-    state.boostTimer = boostDist / 48; // ~4.2s..13.5s blazing sonic dash!
-    state.shieldTimer = Math.max(state.shieldTimer, state.boostTimer + 1.5);
-    audio.sfx('boost');
-    showToast('⚡ 極速衝刺！！自動過彎粉碎障礙！', 'is-gold');
-  } else if (type === 'megacoin') {
-    const bonus = 40 + (save.upgrades.megacoin || 0) * 25;
-    state.runCoins += bonus;
-    state.score += bonus * 25 * getMultiplier(save);
-    audio.sfx('buy');
-    showToast(`🪙 巨型金幣！瞬間獲得 +${bonus} 枚金幣！`, 'is-gold');
-  }
-  world.spawnBurst(state.wx, state.y + 1.3, state.wz, 0xffe44d, 18, 6.8);
+function paintHud(force = false, dt = 0) {
+  const s = game.state;
+  hudClock += dt;
+  if (toastLeft > 0) { toastLeft -= dt; if (toastLeft <= 0) el.zoneToast.classList.remove('show'); }
+  if (!force && hudClock < 1 / 20) return; // twenty times a second is plenty for numbers
+  hudClock = 0;
+  text(el.hudScore, num(s.score));
+  text(el.hudMult, `×${getMultiplier(save)}`);
+  text(el.hudDist, `${num(s.distance)} m`);
+  text(el.hudCoins, num(s.runCoins));
+  const fill = `scaleY(${(s.coinMeter / 100).toFixed(2)})`;
+  if (shown.get(el.coinMeterFill) !== fill) { shown.set(el.coinMeterFill, fill); el.coinMeterFill.style.transform = fill; }
+  toggle(el.coinMeterBtn, 'is-ready', s.shieldReady);
+  pill('boost', s.boostTimer);
+  pill('magnet', s.magnetTimer);
+  pill('shield', s.boostTimer > 0 ? 0 : s.shieldTimer);
+  pill('danger', s.danger);
+  toggle(el.vignette, 'on', s.danger > 0 && s.phase === 'playing');
+  paintCues(s);
 }
 
-function stepGameplay(dt) {
-  if (toastTimer > 0) {
-    toastTimer -= dt;
-    if (toastTimer <= 0) zoneToast.classList.remove('show');
+// What to do next: a big coach mark the first couple of times, then only the corner sign.
+function paintCues(s) {
+  const e = s.phase === 'playing' && s.boostTimer <= 0 && !counting ? game.nextEvent() : null;
+  let cue = '';
+  if (e && e.time > 0.02 && e.time < 1.15) {
+    const skill = SKILL_OF[e.mode];
+    if (save.learn[skill] < 2) cue = coachFor(e, s);
   }
-  if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 1.9);
-
-  if (state.phase === 'dead') {
-    state.deathTimer += dt;
-    if (!state.grounded || state.deathReason.includes('深谷') || state.deathReason.includes('懸崖')) {
-      state.vy += GRAVITY * dt;
-      state.y = Math.max(-18, state.y + state.vy * dt);
-    }
-    return;
+  const touch = touchFirst();
+  if (cue) {
+    const c = COACH[cue];
+    el.coach.style.setProperty('--a', `${c.angle}deg`);
+    text(el.coach.children[1], touch ? c.touch : c.keys);
+    text(el.coach.children[2], c.why);
   }
-  if (state.phase !== 'playing') return;
+  toggle(el.coach, 'show', !!cue);
 
-  // 1. Speed Ramp & Power-Up Timers
-  const naturalTargetSpeed = Math.min(MAX_SPEED, BASE_SPEED + state.distance * 0.0082);
-  if (state.boostTimer > 0) {
-    state.boostTimer = Math.max(0, state.boostTimer - dt);
-    state.speed += (48.0 - state.speed) * Math.min(1, dt * 8);
-  } else {
-    state.speed += (naturalTargetSpeed - state.speed) * Math.min(1, dt * 2.2);
+  const up = s.phase === 'playing' ? game.nextTurn() : null;
+  const near = up && up.dist < Math.max(24, s.speed * 1.1);
+  if (near) {
+    const a = up.seg.allowedTurns;
+    const side = a.length > 1 ? (s.turnBuffer ? (s.turnBuffer < 0 ? 'left' : 'right') : 'both') : (a[0] < 0 ? 'left' : 'right');
+    toggle(el.turnPrompt, 'left', side === 'left');
+    toggle(el.turnPrompt, 'right', side === 'right');
+    toggle(el.turnPrompt, 'both', side === 'both');
+    text(el.turnPrompt.children[2], side === 'both' ? '左右皆可' : (side === 'left' ? '左轉' : '右轉'));
   }
-  if (state.magnetTimer > 0) state.magnetTimer = Math.max(0, state.magnetTimer - dt);
-  if (state.shieldTimer > 0) state.shieldTimer = Math.max(0, state.shieldTimer - dt);
-  if (state.slideTimer > 0) state.slideTimer = Math.max(0, state.slideTimer - dt);
-  if (state.jumpBuffer > 0) state.jumpBuffer = Math.max(0, state.jumpBuffer - dt);
-  if (state.turnBuffer) {
-    state.turnBuffer.timer -= dt;
-    if (state.turnBuffer.timer <= 0) state.turnBuffer = null;
-  }
-  audio.setTempoFromSpeed(state.speed);
-
-  // Demon Monkey recovery distance
-  if (state.stumbleDanger > 0) {
-    state.stumbleDanger = Math.max(0, state.stumbleDanger - dt);
-    state.monkeyDist += (2.65 - state.monkeyDist) * Math.min(1, dt * 4);
-  } else {
-    state.monkeyDist += (13.2 - state.monkeyDist) * Math.min(1, dt * 1.1);
-  }
-
-  // 2. Advance Runner Along Active Segment
-  const moveDist = state.speed * dt;
-  state.along += moveDist;
-  state.distance += moveDist;
-  state.score += moveDist * 10 * getMultiplier(save);
-
-  // Lateral Smooth Strafe + Lean
-  const desiredLat = LANE_X[state.targetLane + 1];
-  const latDiff = desiredLat - state.lat;
-  state.lat += latDiff * Math.min(1, dt * 14);
-  state.lean += (Math.max(-1, Math.min(1, latDiff * 1.2)) - state.lean) * Math.min(1, dt * 10);
-
-  // Vertical Jump Physics
-  if (!state.grounded) {
-    state.vy += GRAVITY * dt;
-    state.y += state.vy * dt;
-    if (state.y <= 0) {
-      state.y = 0;
-      state.vy = 0;
-      state.grounded = true;
-      if (state.jumpBuffer > 0) triggerJump();
-    }
-  }
-
-  // Rhythmic Footsteps
-  let seg = track.segments[state.segIndex];
-  if (state.grounded && state.slideTimer <= 0 && seg) {
-    state.stepAccum += moveDist;
-    if (state.stepAccum >= 2.55) {
-      state.stepAccum = 0;
-      audio.sfx(seg.zone === 'bridge' ? 'step_wood' : 'step_stone');
-    }
-  }
-
-  // 3. Segment Transition & 90° Corner Turn Execution!
-  if (seg && seg.kind.startsWith('turn_')) {
-    const wp = segToWorld(seg, state.along, state.lat);
-    state.wx = wp.x; state.wz = wp.z;
-
-    // Auto-turn during Mega Boost!
-    if (state.boostTimer > 0 && state.along >= TURN_SIZE * 0.42) {
-      const side = seg.allowedTurns[Math.floor(Math.random() * seg.allowedTurns.length)];
-      executeCornerTurn(seg, side);
-      seg = track.segments[state.segIndex];
-    } else if (state.turnBuffer && seg.allowedTurns.includes(state.turnBuffer.side) && state.along >= 0.35) {
-      executeCornerTurn(seg, state.turnBuffer.side);
-      seg = track.segments[state.segIndex];
-    } else if (state.along >= TURN_SIZE - 0.32) {
-      if (state.shieldTimer > 0) {
-        // Heroic Shield Auto-Save Turn!
-        state.shieldTimer = Math.max(0, state.shieldTimer - 3.5);
-        const side = seg.allowedTurns[0];
-        executeCornerTurn(seg, side);
-        showToast('🛡️ 護盾發動！緊急輔助轉彎！', 'is-power');
-        seg = track.segments[state.segIndex];
-      } else {
-        die('轉彎太慢，一頭撞上神廟轉角石牆！');
-        return;
-      }
-    }
-  } else {
-    while (seg && !seg.kind.startsWith('turn_') && state.along >= seg.len) {
-      state.along -= seg.len;
-      state.segIndex++;
-      seg = track.segments[state.segIndex];
-    }
-  }
-
-  if (!seg) return;
-
-  // World position & smooth camera yaw banking
-  const wp = segToWorld(seg, state.along, state.lat);
-  state.wx = wp.x;
-  state.wz = wp.z;
-  const targetYaw = DIRS[state.dir].yaw;
-  state.visualYaw = shortestAngleLerp(state.visualYaw, targetYaw, Math.min(1, dt * 15));
-  state.camYaw = shortestAngleLerp(state.camYaw, targetYaw, Math.min(1, dt * 9.5));
-
-  // Ensure infinite segments ahead & prune behind!
-  track.ensureAhead(state.segIndex, 14);
-  const { removed, shift } = track.pruneBehind(state.segIndex, 3);
-  if (shift > 0) {
-    state.segIndex -= shift;
-    for (const rs of removed) world.removeSegmentMesh(rs);
-  }
-  world.syncTrackMeshes(track);
-
-  // Periodic origin recentering (> 260m from origin) so WebGL floats stay razor sharp forever!
-  if (Math.hypot(state.wx, state.wz) > 260) {
-    const ox = state.wx, oz = state.wz;
-    track.shiftOrigin(ox, oz);
-    world.shiftWorldMeshes(ox, oz);
-    state.wx -= ox;
-    state.wz -= oz;
-  }
-
-  // Zone Transition Notification!
-  if (seg.zone !== lastZoneId) {
-    lastZoneId = seg.zone;
-    const zInfo = ZONES.find((z) => z.id === seg.zone);
-    if (zInfo) showToast(`🏛️ 進入新區域：${zInfo.name}`, '');
-  }
-
-  // 4. Collect Coins & Power-Ups!
-  const magnetR = state.magnetTimer > 0 ? 7.8 : 1.15;
-  for (let i = Math.max(0, state.segIndex - 1); i <= Math.min(track.segments.length - 1, state.segIndex + 1); i++) {
-    const cs = track.segments[i];
-    for (const c of cs.coins) {
-      if (c.collected) continue;
-      const cw = segToWorld(cs, c.along, c.lat);
-      const dHoriz = Math.hypot(cw.x - state.wx, cw.z - state.wz);
-      const dVert = Math.abs(c.y - (state.y + 0.95));
-      if (dHoriz < magnetR && (state.magnetTimer > 0 || dVert < 1.35)) {
-        c.collected = true;
-        const val = c.tier;
-        state.runCoins += val;
-        state.score += val * 30 * getMultiplier(save);
-        if (!state.wingsReady) {
-          state.coinMeter = Math.min(100, state.coinMeter + val * 2.2);
-          if (state.coinMeter >= 100) {
-            state.wingsReady = true;
-            audio.sfx('powerup');
-            showToast('✨ 金幣能量槽已滿！按 E 或點左側發光條啟動無敵護盾！', 'is-gold');
-          }
-        }
-        audio.sfx('coin');
-        const col = val === 3 ? 0x38d0ff : (val === 2 ? 0xff4848 : 0xffd842);
-        world.spawnBurst(cw.x, c.y, cw.z, col, 5, 3.2);
-      }
-    }
-    if (cs.powerup && !cs.powerup.collected) {
-      const p = cs.powerup;
-      const pw = segToWorld(cs, p.along, p.lat);
-      if (Math.hypot(pw.x - state.wx, pw.z - state.wz) < 1.65 && Math.abs(p.y - (state.y + 1.0)) < 1.65) {
-        p.collected = true;
-        applyPowerUp(p.type);
-      }
-    }
-  }
-
-  // 5. Obstacle Collision Check!
-  const obs = seg.obstacle;
-  if (obs && !obs.hit && Math.abs(state.along - obs.along) < obs.halfLen) {
-    if (obs.mode === 'jump') {
-      if (state.y < 0.72) {
-        obs.hit = true;
-        if (state.boostTimer > 0 || state.shieldTimer > 0) {
-          world.spawnBurst(state.wx, 0.8, state.wz, 0xffd848, 12, 5.5);
-        } else if (obs.type === 'root') {
-          triggerStumble('被古樹根絆倒，遭惡魔猴群撲倒！');
-        } else {
-          triggerStumble('踩進炙熱噴火地磚被火焰吞噬！');
-        }
-      }
-    } else if (obs.mode === 'slide') {
-      if (state.slideTimer <= 0) {
-        obs.hit = true;
-        if (state.boostTimer > 0 || state.shieldTimer > 0) {
-          world.spawnBurst(state.wx, 1.5, state.wz, 0x52ecff, 12, 5.5);
-        } else {
-          die(obs.type === 'arch' ? '忘記滑行，額頭狠狠撞上神廟石拱門！' : '未低頭滑行，被聖殿懸空火龍燒傷！');
-          return;
-        }
-      }
-    } else if (obs.mode === 'gap') {
-      if (Math.abs(state.along - obs.along) < obs.halfLen - 0.35 && state.y <= 0.16 && state.boostTimer <= 0) {
-        if (state.shieldTimer > 0) {
-          state.vy = JUMP_VY;
-          state.grounded = false;
-          state.shieldTimer = Math.max(0, state.shieldTimer - 2.0);
-          world.spawnBurst(state.wx, 0.3, state.wz, 0x52ecff, 12, 5);
-        } else {
-          state.grounded = false;
-          state.vy = -4.0;
-          die('未及時起跳，墜入深不見底的神廟峽谷！');
-          return;
-        }
-      }
-    } else if (obs.mode === 'narrow') {
-      if (Math.abs(state.along - obs.along) < obs.halfLen - 0.45 && state.y <= 0.25 && state.boostTimer <= 0) {
-        const fellOff = obs.safeSide > 0 ? state.lat < -0.45 : state.lat > 0.45;
-        if (fellOff) {
-          if (state.shieldTimer > 0) {
-            state.targetLane = obs.safeSide > 0 ? 1 : -1;
-            state.lat = LANE_X[state.targetLane + 1];
-            state.shieldTimer = Math.max(0, state.shieldTimer - 2.0);
-          } else {
-            state.grounded = false;
-            state.vy = -4.0;
-            die('踩空崩塌的斷崖缺口，跌落萬丈深淵！');
-            return;
-          }
-        }
-      }
-    } else if (obs.mode === 'pillar') {
-      const distLat = Math.abs(state.lat - obs.lat);
-      if (distLat < obs.halfW + 0.22 && state.y < 3.0) {
-        obs.hit = true;
-        if (state.boostTimer > 0 || state.shieldTimer > 0) {
-          world.spawnBurst(state.wx, 1.4, state.wz, 0xffd848, 14, 6);
-        } else if (distLat > obs.halfW - 0.22) {
-          triggerStumble('擦撞神廟石柱踉蹌，被惡魔猴群撲倒！');
-        } else {
-          die('迎面撞上神廟火焰石柱！');
-          return;
-        }
-      }
-    }
-  }
-
-  checkMissionsLive();
+  toggle(el.turnPrompt, 'called', !!s.turnBuffer);
+  toggle(el.turnPrompt, 'show', !!near && !cue);
 }
 
-function syncHud() {
-  if (state.phase === 'title') return;
-  $('hud-score').textContent = Math.floor(state.score).toLocaleString();
-  $('hud-mult').textContent = `×${getMultiplier(save)}`;
-  $('hud-dist').textContent = `${Math.floor(state.distance).toLocaleString()} m`;
-  $('hud-coins').textContent = state.runCoins.toLocaleString();
+const COACH = {
+  jump:  { angle: -45, touch: '往上滑', keys: '按 ↑ 或空白鍵', why: '跳過去' },
+  slide: { angle: 135, touch: '往下滑', keys: '按 ↓', why: '從底下滑過去' },
+  left:  { angle: -135, touch: '往左滑', keys: '按 ←', why: '換到左邊的跑道' },
+  right: { angle: 45, touch: '往右滑', keys: '按 →', why: '換到右邊的跑道' },
+  turnL: { angle: -135, touch: '往左滑', keys: '按 ←', why: '在轉角左轉' },
+  turnR: { angle: 45, touch: '往右滑', keys: '按 →', why: '在轉角右轉' },
+};
 
-  const meterFill = $('coin-meter-fill');
-  meterFill.style.height = `${Math.round(state.coinMeter)}%`;
-  $('coin-meter-btn').classList.toggle('is-ready', state.wingsReady);
+function coachFor(e, s) {
+  const o = e.obstacle;
+  if (e.mode === 'turn') return s.turnBuffer || e.time > 0.75 ? '' : (e.seg.allowedTurns[0] < 0 ? 'turnL' : 'turnR');
+  if (e.mode === 'slide') return s.slideTimer > 0 ? '' : 'slide';
+  if (e.mode === 'pillar') return s.targetLane + 1 !== o.laneIdx ? '' : (o.laneIdx === 2 ? 'left' : 'right');
+  if (e.mode === 'narrow') return s.targetLane * o.safeSide >= 0 ? '' : (o.safeSide > 0 ? 'right' : 'left');
+  return s.grounded ? 'jump' : '';
+}
 
-  // Upcoming 90° Turn Prompt!
-  const up = findUpcomingTurn();
-  if (state.phase === 'playing' && up && up.distToStart <= 24 && up.distToStart >= -TURN_SIZE) {
-    turnPrompt.classList.remove('hidden');
-    if (up.seg.kind === 'turn_left') turnPrompt.textContent = '◀ 準備左轉 (A / ←)';
-    else if (up.seg.kind === 'turn_right') turnPrompt.textContent = '準備右轉 (D / →) ▶';
-    else turnPrompt.textContent = '◀ T 字路口 · 左右皆可轉 ▶';
-  } else {
-    turnPrompt.classList.add('hidden');
+// ---------------------------------------------------------------- title, summary
+
+function paintTitle() {
+  $('ts-best').textContent = num(save.bestScore);
+  $('ts-dist').textContent = `${num(save.bestDist)} m`;
+  $('ts-coins').textContent = num(save.coins);
+  $('ts-mult').textContent = `×${getMultiplier(save)}`;
+  $('ts-runner').textContent = getRunnerById(save.selectedRunner).name;
+}
+
+const PROGRESS = { dist: 'distance', coins: 'coins', turns: 'turns', score: 'score', power: 'powerups' };
+const UNIT = { dist: ' m', coins: ' 枚', turns: ' 次', score: ' 分', power: ' 個' };
+
+function missionGoal(m) {
+  const [kind, raw] = m.id.split('_');
+  const goal = parseFloat(raw) * (raw.endsWith('k') ? 1000 : 1);
+  return { kind, goal };
+}
+
+function paintSummary(r) {
+  $('go-reason').textContent = r.reason;
+  $('go-score').textContent = num(r.score);
+  const gap = r.prevBest - r.score;
+  $('go-best').textContent = r.isNewBest ? (r.prevBest ? `新紀錄！比之前多 ${num(-gap)} 分` : '留下你的第一筆紀錄') : `離最高分還差 ${num(gap)} 分`;
+  $('go-score').parentElement.classList.toggle('is-best', r.isNewBest);
+  $('go-dist').textContent = `${num(r.dist)} m`;
+  $('go-coins').textContent = `+${num(r.coins)}`;
+  $('go-bank').textContent = num(save.coins);
+
+  const box = $('go-missions');
+  const done = game.state.completedThisRun;
+  let html = done.length ? `<p class="done">本場達成：${done.join('、')}</p>` : '';
+  // the unfinished mission this run came closest to
+  const stats = game.runStats();
+  const best = MISSIONS.filter((m) => !save.completedMissions.includes(m.id))
+    .map((m) => { const g = missionGoal(m); const v = stats[PROGRESS[g.kind]] || 0; return { m, g, v, k: Math.min(1, v / g.goal) }; })
+    .sort((a, b) => b.k - a.k)[0];
+  if (best) {
+    html += `<div class="goal"><span>下一個任務「${best.m.title}」${num(best.v)} / ${num(best.g.goal)}${UNIT[best.g.kind]}</span><div class="goal-bar"><i style="width:${(best.k * 100).toFixed(1)}%"></i></div></div>`;
   }
-
-  // Active Power-Up Countdown Pills!
-  const pills = [];
-  if (state.boostTimer > 0) pills.push(`<span class="pwr-pill pwr-boost">⚡ 極速衝刺 ${state.boostTimer.toFixed(1)}s</span>`);
-  if (state.magnetTimer > 0) pills.push(`<span class="pwr-pill pwr-magnet">🧲 磁鐵 ${state.magnetTimer.toFixed(1)}s</span>`);
-  if (state.shieldTimer > 0) pills.push(`<span class="pwr-pill pwr-shield">🛡️ 無敵護盾 ${state.shieldTimer.toFixed(1)}s</span>`);
-  if (state.stumbleDanger > 0.2 && state.boostTimer <= 0) pills.push(`<span class="pwr-pill pwr-danger">👹 惡魔猴緊追！</span>`);
-  powerBar.innerHTML = pills.join('');
+  box.innerHTML = html;
+  const affordable = UPGRADES.some((u) => { const lv = save.upgrades[u.id] || 0; return lv < u.maxLv && save.coins >= u.costs[lv]; });
+  $('go-store-dot').classList.toggle('hidden', !affordable);
 }
 
-function syncTitleStats() {
-  const runner = getRunnerById(save.selectedRunner);
-  $('title-best').textContent = `🏆 最高分 ${save.bestScore.toLocaleString()} ｜ 最遠 ${save.bestDist.toLocaleString()} m ｜ 🪙 ${save.coins.toLocaleString()} 金幣 ｜ 倍率 ×${getMultiplier(save)} ｜ 角色：${runner.name}`;
-}
+// ---------------------------------------------------------------- store
 
-// ==================== STORE / RUNNERS / MISSIONS MODAL ====================
 let storeTab = 'upgrades';
+const COIN = '<img class="hud-coin-img" src="./assets/coin_gold.webp?v=tr7" alt="" />';
 
 function openStore(tab = 'upgrades') {
   storeTab = tab;
-  renderStore();
-  storeOverlay.classList.remove('hidden');
+  paintStore();
+  el.storeBody.scrollTop = 0;
+  open(el.storeOverlay);
 }
 
-function renderStore() {
-  $('store-coins').textContent = `🪙 ${save.coins.toLocaleString()}`;
-  document.querySelectorAll('.store-tab').forEach((b) => {
-    b.classList.toggle('active', b.dataset.tab === storeTab);
-  });
-  const body = $('store-body');
+const card = ({ cls = '', icon, iconStyle = '', title, small, desc, extra = '', side }) => `
+  <div class="store-card ${cls}">
+    <div class="sc-icon" style="${iconStyle}">${icon}</div>
+    <div class="sc-info"><div class="sc-title">${title}<small>${small}</small></div><div class="sc-desc">${desc}</div>${extra}</div>
+    ${side}
+  </div>`;
+
+function paintStore() {
+  $('store-coins').textContent = num(save.coins);
+  for (const b of document.querySelectorAll('.store-tab')) b.classList.toggle('active', b.dataset.tab === storeTab);
   if (storeTab === 'upgrades') {
-    body.innerHTML = UPGRADES.map((u) => {
+    el.storeBody.innerHTML = UPGRADES.map((u) => {
       const lv = save.upgrades[u.id] || 0;
-      const isMax = lv >= u.maxLv;
-      const cost = isMax ? 0 : u.costs[lv];
-      const pips = Array.from({ length: u.maxLv }, (_, i) => `<span class="u-pip${i < lv ? ' on' : ''}"></span>`).join('');
-      return `
-        <div class="store-card">
-          <div class="sc-icon">${u.icon}</div>
-          <div class="sc-info">
-            <div class="sc-title">${u.name} <small>Lv.${lv}/${u.maxLv} · ${u.statLabel(lv)}</small></div>
-            <div class="sc-desc">${u.desc}</div>
-            <div class="u-pips">${pips}</div>
-          </div>
-          <button type="button" class="sc-btn" data-buy-up="${u.id}" ${isMax || save.coins < cost ? 'disabled' : ''}>
-            ${isMax ? '★ MAX' : `🪙 ${cost}`}
-          </button>
-        </div>`;
+      const max = lv >= u.maxLv;
+      const next = max ? '' : ` → ${u.statLabel(lv + 1)}`;
+      return card({
+        icon: u.icon, title: u.name, small: `${u.statLabel(lv)}${next}`, desc: u.desc,
+        extra: `<div class="u-pips" role="img" aria-label="等級 ${lv} / ${u.maxLv}">${Array.from({ length: u.maxLv }, (_, i) => `<span class="u-pip${i < lv ? ' on' : ''}"></span>`).join('')}</div>`,
+        side: `<button type="button" class="sc-btn" data-up="${u.id}" ${max || save.coins < u.costs[lv] ? 'disabled' : ''}>${max ? '已滿級' : `${COIN}${u.costs[lv]}`}</button>`,
+      });
     }).join('');
-    body.querySelectorAll('[data-buy-up]').forEach((btn) => {
-      btn.onclick = () => {
-        const u = UPGRADES.find((x) => x.id === btn.dataset.buyUp);
-        const lv = save.upgrades[u.id] || 0;
-        if (!u || lv >= u.maxLv) return;
-        const cost = u.costs[lv];
-        if (save.coins < cost) return;
-        save.coins -= cost;
-        save.upgrades[u.id] = lv + 1;
-        persistSave(save);
-        audio.sfx('buy');
-        syncTitleStats();
-        renderStore();
-      };
-    });
   } else if (storeTab === 'runners') {
-    body.innerHTML = RUNNERS.map((r) => {
+    el.storeBody.innerHTML = RUNNERS.map((r) => {
       const owned = save.unlockedRunners.includes(r.id);
-      const selected = save.selectedRunner === r.id;
-      const sw = `#${r.shirt.toString(16).padStart(6, '0')}`;
-      return `
-        <div class="store-card${selected ? ' is-selected' : ''}">
-          <div class="sc-icon sc-swatch" style="background:${sw}">🏃</div>
-          <div class="sc-info">
-            <div class="sc-title">${r.name} <small>${r.en}</small></div>
-            <div class="sc-desc">${r.desc}</div>
-          </div>
-          <button type="button" class="sc-btn" data-runner="${r.id}" ${!owned && save.coins < r.cost ? 'disabled' : ''}>
-            ${selected ? '✅ 使用中' : (owned ? '切換角色' : `🪙 ${r.cost}`)}
-          </button>
-        </div>`;
+      const sel = save.selectedRunner === r.id;
+      return card({
+        cls: sel ? 'is-selected' : '', icon: '🏃', iconStyle: `background:#${r.shirt.toString(16).padStart(6, '0')}`, title: r.name, small: r.en, desc: r.desc,
+        side: `<button type="button" class="sc-btn" data-runner="${r.id}" ${sel || (!owned && save.coins < r.cost) ? 'disabled' : ''}>${sel ? '使用中' : (owned ? '換上' : `${COIN}${r.cost}`)}</button>`,
+      });
     }).join('');
-    body.querySelectorAll('[data-runner]').forEach((btn) => {
-      btn.onclick = () => {
-        const r = getRunnerById(btn.dataset.runner);
-        const owned = save.unlockedRunners.includes(r.id);
-        if (!owned) {
-          if (save.coins < r.cost) return;
-          save.coins -= r.cost;
-          save.unlockedRunners.push(r.id);
-          audio.sfx('buy');
-        }
-        save.selectedRunner = r.id;
-        persistSave(save);
-        world.setRunnerSkin(r.id);
-        syncTitleStats();
-        renderStore();
-      };
-    });
   } else {
-    body.innerHTML = MISSIONS.map((m) => {
+    el.storeBody.innerHTML = MISSIONS.map((m) => {
       const done = save.completedMissions.includes(m.id);
-      return `
-        <div class="store-card${done ? ' is-selected' : ''}">
-          <div class="sc-icon">${done ? '🏆' : '📜'}</div>
-          <div class="sc-info">
-            <div class="sc-title">${m.title} <small>獎勵 +${m.reward} 金幣 &amp; 倍率 +1</small></div>
-            <div class="sc-desc">${m.desc}</div>
-          </div>
-          <span class="mission-tag${done ? ' done' : ''}">${done ? '✅ 已完成' : '進行中'}</span>
-        </div>`;
+      return card({
+        cls: done ? 'is-selected' : '', icon: done ? '🏆' : '📜', title: m.title, small: `倍率 +1、金幣 +${m.reward}`, desc: m.desc,
+        side: `<span class="mission-tag${done ? ' done' : ''}">${done ? '已完成' : '進行中'}</span>`,
+      });
     }).join('');
   }
 }
 
-// ==================== INPUT BINDINGS (KEYBOARD + MOBILE SWIPE) ====================
-window.addEventListener('keydown', (e) => {
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
-    e.preventDefault();
+el.storeBody.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || b.disabled) return;
+  if (b.dataset.up) {
+    const u = UPGRADES.find((x) => x.id === b.dataset.up);
+    const lv = save.upgrades[u.id] || 0;
+    if (lv >= u.maxLv || save.coins < u.costs[lv]) return;
+    save.coins -= u.costs[lv];
+    save.upgrades[u.id] = lv + 1;
+    audio.unlock();
+    audio.sfx('buy');
+  } else if (b.dataset.runner) {
+    const r = getRunnerById(b.dataset.runner);
+    if (!save.unlockedRunners.includes(r.id)) {
+      if (save.coins < r.cost) return;
+      save.coins -= r.cost;
+      save.unlockedRunners.push(r.id);
+      audio.unlock();
+      audio.sfx('buy');
+    }
+    save.selectedRunner = r.id;
+    world?.setRunnerSkin(r.id).then(() => { world.dirty = true; });
   }
-  if (e.code === 'ArrowLeft' || e.code === 'KeyA') triggerLeftOrRight(-1);
-  else if (e.code === 'ArrowRight' || e.code === 'KeyD') triggerLeftOrRight(1);
-  else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') triggerJump();
-  else if (e.code === 'ArrowDown' || e.code === 'KeyS') triggerSlide();
-  else if (e.code === 'KeyE' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') activateWingsShield();
-  else if (e.code === 'KeyP' || e.code === 'Escape') {
-    if (!storeOverlay.classList.contains('hidden')) storeOverlay.classList.add('hidden');
-    else togglePause();
-  } else if (e.code === 'KeyR' && state.phase !== 'title') startRun();
-  else if (e.code === 'KeyM') $('btn-mute').click();
+  persistSave(save);
+  paintStore();
+  paintTitle();
+  if (isOpen(el.gameoverOverlay)) $('go-bank').textContent = num(save.coins);
 });
 
-// Touch Swipe Gestures on 3D Canvas (authentic mobile Temple Run feel!)
-let touchStart = null;
-canvas.addEventListener('touchstart', (e) => {
-  if (e.touches.length === 1) {
-    touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+// ---------------------------------------------------------------- settings
+
+function paintSettings() {
+  for (const seg of document.querySelectorAll('.seg')) {
+    const v = String(save.settings[seg.dataset.set]);
+    for (const b of seg.children) { b.classList.toggle('on', b.dataset.v === v); b.setAttribute('aria-pressed', b.dataset.v === v); }
   }
-}, { passive: true });
-canvas.addEventListener('touchend', (e) => {
-  if (!touchStart || !e.changedTouches.length) return;
-  const dx = e.changedTouches[0].clientX - touchStart.x;
-  const dy = e.changedTouches[0].clientY - touchStart.y;
-  touchStart = null;
-  if (Math.hypot(dx, dy) < 26) return;
-  if (Math.abs(dx) > Math.abs(dy)) triggerLeftOrRight(dx > 0 ? 1 : -1);
-  else if (dy < 0) triggerJump();
-  else triggerSlide();
+  $('btn-mute').innerHTML = save.settings.music || save.settings.sfx ? '🔊<span class="bar-word"> 聲音</span>' : '🔇<span class="bar-word"> 靜音</span>';
+}
+
+function applySettings() {
+  audio.setMusic(save.settings.music);
+  audio.setSound(save.settings.sfx);
+  refreshPads();
+  persistSave(save);
+  paintSettings();
+}
+
+function applyQuality() {
+  if (!world) return;
+  const q = save.settings.quality;
+  world.setLevel(q === 'high' ? 0 : (q === 'low' ? 3 : save.autoLevel || 0));
+}
+
+el.settingsOverlay.addEventListener('click', (e) => {
+  const b = e.target.closest('.seg button');
+  if (!b) return;
+  const key = b.parentElement.dataset.set;
+  save.settings[key] = b.dataset.v === 'true' ? true : (b.dataset.v === 'false' ? false : b.dataset.v);
+  if (key === 'quality') { if (b.dataset.v === 'auto') save.autoLevel = 0; applyQuality(); world.render(); }
+  audio.unlock();
+  applySettings();
+  audio.sfx('call');
+});
+if (!navigator.vibrate) $('set-haptics').remove();
+
+const openSettings = () => { paintSettings(); open(el.settingsOverlay); };
+
+function toggleMute() {
+  const on_ = !(save.settings.music || save.settings.sfx);
+  save.settings.music = save.settings.sfx = on_;
+  audio.unlock();
+  applySettings();
+}
+
+// ---------------------------------------------------------------- input
+
+let swipes = 0;       // swipes this run
+let padTaps = 0;
+let lastTap = 0;
+
+const ACT = {
+  left: () => steer(-1),
+  right: () => steer(1),
+  jump: () => game.jump(),
+  slide: () => game.slide(),
+};
+
+function steer(side) {
+  const what = game.steer(side);
+  if (what === 'turn') { audio.sfx('call'); buzz(8); }
+}
+
+function act(name) {
+  if (counting > 0) return;
+  ACT[name]();
+}
+
+// Players who swipe do not need the pads: in "auto" they fade away after a few swipes.
+function refreshPads() {
+  const mode = save.settings.pads;
+  const faded = touchFirst() && (mode === 'hide' || (mode === 'auto' && (save.swiper || 0) >= 6));
+  el.pads.classList.toggle('faded', faded);
+}
+
+const fingers = new Map();
+const SWIPE = 22; // px of travel that count as a swipe; acted on at once, without waiting for the finger to lift
+
+el.stage.addEventListener('pointerdown', (e) => {
+  if (game.state.phase !== 'playing' || e.button > 0) return;
+  const pad = e.target.closest?.('.mc-btn');
+  if (!pad && e.target.closest?.('button, .overlay')) return;
+  const f = { x: e.clientX, y: e.clientY, t: performance.now(), last: '', pad: null };
+  fingers.set(e.pointerId, f);
+  if (!pad) return;
+  // A thumb resting on the pads may be starting a swipe: habitual swipers get the swipe, everyone else an instant press.
+  if (swipes > 2 && padTaps === 0) { f.pad = pad; return; }
+  press(pad);
+  f.last = 'pad';
+});
+
+function press(pad) {
+  padTaps++;
+  pad.classList.add('down');
+  setTimeout(() => pad.classList.remove('down'), 110);
+  act(pad.dataset.act);
+}
+
+el.stage.addEventListener('pointermove', (e) => {
+  const f = fingers.get(e.pointerId);
+  if (!f || f.last === 'pad') return;
+  const dx = e.clientX - f.x, dy = e.clientY - f.y;
+  const ax = Math.abs(dx), ay = Math.abs(dy);
+  if (Math.max(ax, ay) < SWIPE) return;
+  const dir = ax > ay ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'slide' : 'jump');
+  f.x = e.clientX;
+  f.y = e.clientY;
+  if (dir === f.last) return;                                   // one long stroke is one move
+  if (f.last && Math.max(ax, ay) < Math.min(ax, ay) * 1.6) return; // a curved stroke is not a second move
+  f.last = dir;
+  f.pad = null;
+  swipes++;
+  if (swipes <= 6 && (save.swiper || 0) < 6) { save.swiper = (save.swiper || 0) + 1; refreshPads(); }
+  act(dir);
 }, { passive: true });
 
-// UI Buttons
-$('btn-play').onclick = startRun;
+function lift(e) {
+  const f = fingers.get(e.pointerId);
+  if (!f) return;
+  fingers.delete(e.pointerId);
+  if (e.type === 'pointercancel' || f.last) return;
+  const now = performance.now();
+  if (now - f.t > 320) return;
+  if (f.pad) { press(f.pad); return; }
+  if (now - lastTap < 340) { game.useShield(); lastTap = 0; } else lastTap = now; // double tap: shield
+}
+el.stage.addEventListener('pointerup', lift);
+el.stage.addEventListener('pointercancel', lift);
+// Keeps the browser from treating a swipe at the screen edge as "go back" while running.
+el.stage.addEventListener('touchstart', (e) => {
+  if (game.state.phase === 'playing' && !e.target.closest('button')) e.preventDefault();
+}, { passive: false });
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener('contextmenu', (e) => { if (game.state.phase === 'playing') e.preventDefault(); });
+
+const KEYS = {
+  ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+  ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', ArrowDown: 'slide', KeyS: 'slide',
+};
+
+window.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const phase = game.state.phase;
+  const inRun = phase === 'playing';
+  const move = KEYS[e.code];
+  if (move && inRun) {
+    e.preventDefault();
+    if (!e.repeat) act(move);
+    return;
+  }
+  if (e.repeat) return;
+  const sheet = [el.settingsOverlay, el.storeOverlay].find(isOpen);
+  if (e.code === 'Escape' && sheet) { close(sheet); return; }
+  if (e.code === 'KeyM') { toggleMute(); return; }
+  if (sheet) return;
+  if (e.code === 'KeyE' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') game.useShield();
+  else if (e.code === 'KeyP' || e.code === 'Escape') { if (inRun) pause(); else resume(); }
+  else if (e.code === 'KeyR' && phase !== 'title' && !(phase === 'dead' && !isOpen(el.gameoverOverlay))) startRun();
+  else if ((e.code === 'Enter' || e.code === 'Space') && document.activeElement === document.body) {
+    e.preventDefault();
+    if (phase === 'title') startRun();
+    else if (phase === 'paused') resume();
+    else if (phase === 'dead' && isOpen(el.gameoverOverlay) && performance.now() - overShown > 450) startRun();
+  }
+});
+
+el.btnPlay.onclick = startRun;
 $('btn-store-title').onclick = () => openStore('upgrades');
 $('btn-runners-title').onclick = () => openStore('runners');
 $('btn-missions-title').onclick = () => openStore('missions');
-$('btn-store-close').onclick = () => storeOverlay.classList.add('hidden');
-document.querySelectorAll('.store-tab').forEach((b) => {
-  b.onclick = () => { storeTab = b.dataset.tab; renderStore(); };
-});
-$('btn-pause').onclick = togglePause;
-$('btn-resume').onclick = togglePause;
+$('btn-store-close').onclick = () => close(el.storeOverlay);
+for (const b of document.querySelectorAll('.store-tab')) b.onclick = () => { storeTab = b.dataset.tab; paintStore(); el.storeBody.scrollTop = 0; };
+$('btn-pause').onclick = () => pause();
+$('btn-resume').onclick = resume;
 $('btn-pause-restart').onclick = startRun;
-$('btn-pause-home').onclick = initTitleScene;
+$('btn-pause-settings').onclick = openSettings;
+$('btn-pause-home').onclick = goHome;
 $('btn-go-retry').onclick = startRun;
 $('btn-go-store').onclick = () => openStore('upgrades');
-$('btn-go-home').onclick = initTitleScene;
-$('coin-meter-btn').onclick = activateWingsShield;
-$('btn-mute').onclick = () => {
-  audio.unlock();
-  const muted = audio.toggleMute();
-  $('btn-mute').textContent = muted ? '🔇 靜音' : '🔊 音效';
-  if (!muted && state.phase === 'playing') audio.startBgm();
-};
+$('btn-go-home').onclick = goHome;
+$('btn-mute').onclick = toggleMute;
+$('btn-settings').onclick = () => { if (game.state.phase === 'playing') pause(); openSettings(); };
+$('btn-settings-close').onclick = () => close(el.settingsOverlay);
+el.coinMeterBtn.onclick = () => game.useShield();
+for (const o of [el.storeOverlay, el.settingsOverlay]) o.addEventListener('click', (e) => { if (e.target === o) close(o); });
 
-// Mobile Quick Controls
-$('m-left').onclick = () => triggerLeftOrRight(-1);
-$('m-right').onclick = () => triggerLeftOrRight(1);
-$('m-jump').onclick = triggerJump;
-$('m-slide').onclick = triggerSlide;
+// Leaving the page pauses the run and silences it; coming back never drops you into a moving game.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { pause('已自動暫停，準備好再繼續'); audio.suspend(); } else if (audio.ctx) audio.unlock();
+});
+window.addEventListener('blur', () => pause('已自動暫停，準備好再繼續'));
+window.addEventListener('pagehide', () => { pause(); audio.suspend(); });
+if (world) new ResizeObserver(() => { world.resize(); world.render(); }).observe(el.stage);
 
-window.addEventListener('resize', () => world.resize());
+// ---------------------------------------------------------------- keeping the picture smooth
 
-// Read-only state inspector for QA diagnostics
-window.__TR_DEBUG = {
-  getState: () => ({
-    phase: state.phase,
-    distance: Math.round(state.distance),
-    score: Math.round(state.score),
-    runCoins: state.runCoins,
-    totalCoins: save.coins,
-    dir: state.dir,
-    lane: state.targetLane,
-    grounded: state.grounded,
-    slideTimer: Number(state.slideTimer.toFixed(2)),
-    turns: state.turns,
-    nextTurn: findUpcomingTurn()?.seg?.kind || null,
-    distToTurn: findUpcomingTurn() ? Number(findUpcomingTurn().distToStart.toFixed(1)) : null,
-    zone: lastZoneId,
-  }),
-};
-
-// Boot & 60fps Main Loop
-initTitleScene();
-let lastTs = performance.now();
-function loop(now) {
-  const dt = Math.min(0.04, Math.max(0, (now - lastTs) / 1000));
-  lastTs = now;
-  stepGameplay(dt);
-  world.updateVisuals(dt, state, track);
-  world.render();
-  syncHud();
-  requestAnimationFrame(loop);
+const pace = { sum: 0, n: 0, slow: 0, before: 0, capped: false };
+function watchPace(dt) {
+  if (save.settings.quality !== 'auto' || pace.capped || dt > 0.25) return;
+  pace.sum += dt;
+  if (++pace.n < 75) return;
+  const avg = pace.sum / pace.n;
+  pace.sum = pace.n = 0;
+  if (pace.before) { // the stretch right after drawing less: did it help?
+    if (avg > pace.before * 0.94) { // no: the phone itself holds the rate down (battery saver), so give the quality back
+      pace.capped = true;
+      setAutoLevel(world.level - 1);
+    }
+    pace.before = 0;
+    return;
+  }
+  pace.slow = avg > 1 / 50 ? pace.slow + 1 : 0;
+  if (pace.slow < 2 || world.lowestLevel) return; // two slow stretches in a row: draw a little less
+  pace.slow = 0;
+  pace.before = avg;
+  setAutoLevel(world.level + 1);
 }
-requestAnimationFrame(loop);
+
+function setAutoLevel(level) {
+  save.autoLevel = level;
+  world.setLevel(level, { shadows: false });
+  persistSave(save);
+}
+
+// ---------------------------------------------------------------- main loop
+
+let last = performance.now();
+let dustClock = 0;
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const raw = Math.max(0, (now - last) / 1000);
+  last = now;
+  if (!world || document.hidden) return;
+  const s = game.state;
+  const dt = Math.min(0.1, raw);
+
+  if (s.phase === 'playing' && counting > 0) {
+    const before = Math.ceil(counting / 0.7);
+    counting -= dt;
+    const left = Math.ceil(counting / 0.7);
+    if (left !== before || !el.countdown.classList.contains('on')) audio.sfx('tick', left <= 0);
+    text(el.countdown, String(Math.max(1, left)));
+    toggle(el.countdown, 'on', counting > 0);
+    if (counting <= 0) { counting = 0; audio.startBgm(false); }
+  } else if (s.phase === 'playing' || (s.phase === 'dead' && s.deathTimer < 4)) {
+    // the moment of the fall plays in slow motion
+    const scale = s.phase === 'dead' && !calm && s.deathTimer < 0.45 ? 0.45 : 1;
+    game.step(dt * scale);
+    if (s.phase === 'playing' && s.slideTimer > 0 && s.grounded) {
+      dustClock += dt;
+      if (dustClock > 0.045) { dustClock = 0; here(0.12, { color: 0xc9b084, count: 2, speed: 1.6, up: 1.3, size: 0.42, grow: 1.6, life: 0.5, gravity: 0.5, glow: 0, alpha: 0.36 }); }
+    }
+    if (s.boostTimer > 0 && s.phase === 'playing') here(0.9, { color: 0xffb23c, count: 2, speed: 1.2, up: 0.8, size: 0.34, life: 0.35, gravity: 0, spread: 0.7 });
+    world.update(dt * scale, game);
+    if (s.phase === 'playing') {
+      audio.setSpeed(s.speed);
+      audio.danger = s.danger > 0 || s.chase > 0;
+      audio.boost = s.boostTimer > 0;
+      watchPace(raw);
+    }
+    paintHud(false, dt);
+  }
+  world.render();
+}
+
+paintTitle();
+applySettings();
+requestAnimationFrame(frame);
+
+// Read-only window for diagnostics
+window.__TR_DEBUG = {
+  getState: () => {
+    const s = game.state;
+    const up = game.nextTurn();
+    return {
+      phase: s.phase, distance: Math.round(s.distance), score: Math.round(s.score), runCoins: s.runCoins, totalCoins: save.coins,
+      dir: s.dir, lane: s.targetLane, grounded: s.grounded, slideTimer: +s.slideTimer.toFixed(2), turns: s.turns,
+      nextTurn: up?.seg.kind || null, distToTurn: up ? +up.dist.toFixed(1) : null, zone: game.zoneId, zones: ZONES.length,
+      quality: world?.level, draws: world?.renderer.info.render.calls, geometries: world?.renderer.info.memory.geometries,
+    };
+  },
+};
