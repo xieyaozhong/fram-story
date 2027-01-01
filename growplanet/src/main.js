@@ -3,9 +3,9 @@
 import {
   PANELS, PANEL_MAP, TOTAL_MAX_LV,
   createInitialState, applyPanelTurn, getTotalLevel, buildOutcomeSummary,
-} from './data.js?v=gp2';
-import { GrowAudio } from './audio.js?v=gp2';
-import { GrowPlanetRenderer } from './renderer.js?v=gp2';
+} from './data.js?v=gp4';
+import { GrowAudio } from './audio.js?v=gp4';
+import { GrowPlanetRenderer } from './renderer.js?v=gp4';
 
 const $ = (id) => document.getElementById(id);
 
@@ -84,7 +84,7 @@ function buildPanelTrays() {
     btn.title = `${p.zh} (${p.en}) — ${p.desc}`;
     const pipsHtml = Array.from({ length: p.maxLv }, () => '<span class="pip"></span>').join('');
     btn.innerHTML = `
-      <div class="panel-icon-wrap"><img src="${p.icon}?v=gp2" alt="${p.zh}" /></div>
+      <div class="panel-icon-wrap"><img src="${p.icon}?v=gp3" alt="${p.zh}" /></div>
       <div class="panel-info">
         <div class="panel-name-row">
           <span class="panel-zh">${p.zh}</span>
@@ -150,7 +150,7 @@ function syncUI() {
   } else {
     seqStrip.innerHTML = state.order.map((id, idx) => {
       const p = PANEL_MAP[id];
-      return `<span class="seq-chip">${idx + 1}.<img src="${p.icon}?v=gp2" alt="" />${p.zh}</span>`;
+      return `<span class="seq-chip">${idx + 1}.<img src="${p.icon}?v=gp3" alt="" />${p.zh}</span>`;
     }).join('');
     seqStrip.scrollLeft = seqStrip.scrollWidth;
   }
@@ -168,7 +168,7 @@ function showOutcomeModal() {
   $('res-grid').innerHTML = PANELS.map((p) => {
     const lv = state.levels[p.id];
     const isMax = lv >= p.maxLv;
-    return `<div class="res-cell${isMax ? ' is-max' : ''}"><img src="${p.icon}?v=gp2" alt="" /><span>${p.zh} ${isMax ? 'MAX' : `Lv.${lv}`}</span></div>`;
+    return `<div class="res-cell${isMax ? ' is-max' : ''}"><img src="${p.icon}?v=gp3" alt="" /><span>${p.zh} ${isMax ? 'MAX' : `Lv.${lv}`}</span></div>`;
   }).join('');
   resultOverlay.classList.remove('hidden');
 }

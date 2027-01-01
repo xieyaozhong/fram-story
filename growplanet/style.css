@@ -146,10 +146,10 @@ html, body {
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
-  border-radius: 13px;
-  border: 2.5px solid #bdd2e6;
-  background: linear-gradient(180deg, #ffffff, #f0f7fd);
-  box-shadow: 0 4px 10px rgba(42, 74, 108, 0.1), inset 0 1px 0 #ffffff;
+  border-radius: 14px;
+  border: 2.5px solid #6e5842;
+  background: linear-gradient(180deg, #fffdf7, #f4ece0);
+  box-shadow: 0 4px 0 rgba(78, 58, 38, 0.22), inset 0 2px 0 #ffffff;
   cursor: pointer;
   text-align: left;
   transition: transform 0.14s cubic-bezier(.22,1.2,.36,1), border-color 0.14s ease, box-shadow 0.14s ease, opacity 0.2s ease;
@@ -157,27 +157,27 @@ html, body {
 }
 .grow-panel:hover:not(:disabled) {
   transform: translateY(-2px) scale(1.025);
-  border-color: var(--accent);
-  box-shadow: 0 8px 18px rgba(52, 138, 220, 0.24);
+  border-color: #3688d6;
+  box-shadow: 0 6px 14px rgba(52, 138, 220, 0.28), inset 0 2px 0 #ffffff;
 }
 .grow-panel:active:not(:disabled) { transform: scale(0.97); }
 .grow-panel.is-used {
-  background: linear-gradient(180deg, #f3f7fb, #e5eef6);
-  border-color: #aac2d8;
+  background: linear-gradient(180deg, #f5f2ec, #e8e2d6);
+  border-color: #9e8c78;
   cursor: default;
 }
 .grow-panel.is-max {
-  background: var(--max-bg);
-  border-color: #f0b224;
-  box-shadow: 0 4px 14px rgba(240, 178, 36, 0.34);
+  background: linear-gradient(180deg, #fff9d2, #ffe384);
+  border-color: #c87e14;
+  box-shadow: 0 4px 12px rgba(224, 152, 24, 0.36), inset 0 2px 0 #fffef2;
 }
 .grow-panel.is-volcano {
   background: linear-gradient(180deg, #fff0e6, #ffd2b8);
-  border-color: #eb6834;
+  border-color: #c84c1c;
 }
 .grow-panel.is-mishap {
   background: linear-gradient(180deg, #fff2f0, #ffd8d4);
-  border-color: #e66860;
+  border-color: #c83e36;
 }
 .grow-panel.is-locked:not(.is-used) { opacity: 0.72; cursor: wait; }
 
@@ -186,12 +186,12 @@ html, body {
   height: 48px;
   flex-shrink: 0;
   border-radius: 10px;
-  background: radial-gradient(circle at 35% 30%, #ffffff, #e6f2fc);
-  border: 1.5px solid #cde0f0;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #efe8dc);
+  border: 2px solid #b8a48c;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 4px;
+  padding: 3px;
 }
 .grow-panel.is-used .panel-icon-wrap { opacity: 0.85; }
 .panel-icon-wrap img {
