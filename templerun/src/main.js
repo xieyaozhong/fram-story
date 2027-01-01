@@ -3,13 +3,13 @@
 import {
   ZONES, RUNNERS, UPGRADES, MISSIONS,
   loadSave, persistSave, getMultiplier, getRunnerById,
-} from './data.js?v=tr2';
-import { TempleAudio } from './audio.js?v=tr2';
+} from './data.js?v=tr4';
+import { TempleAudio } from './audio.js?v=tr4';
 import {
   TempleTrack, DIRS, LANE_X, TURN_SIZE,
   turnDir, segToWorld, worldToSeg,
-} from './track.js?v=tr2';
-import { TempleWorld3D } from './world3d.js?v=tr2';
+} from './track.js?v=tr4';
+import { TempleWorld3D } from './world3d.js?v=tr4';
 
 const $ = (id) => document.getElementById(id);
 
