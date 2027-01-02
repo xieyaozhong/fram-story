@@ -38,7 +38,39 @@ export const DECKS = [
   { id: 'ghost', name: '幽靈牌組', color: '#64748b', icon: '✦', unlock: { boss: 'heart', ante: 8 }, desc: '開局持有 1 張 <span class="kw-p">幻靈牌</span>，且商店貨架有機會直接出現幻靈牌。' },
   { id: 'magic', name: '魔術牌組', color: '#c026d3', icon: '✧', unlock: { stage: 9 }, desc: '開局 <span class="kw-p">消耗牌欄位 +1</span>，並持有 2 張隨機 <span class="kw-p">塔羅牌</span>，第一關就能動手改牌。' },
   { id: 'black', name: '漆黑牌組', color: '#475569', icon: '☾', unlock: { stage: 10 }, desc: '小丑牌欄位 <span class="kw-o">+1</span>，開局就帶著 1 張隨機的 <span class="kw-o">普通小丑牌</span>，但每回合 <span class="kw-m">−1 次出牌</span>。' },
+  // One for each of the younger schools. `skill`: something the partner does when asked, once a round or as often as it lasts
+  { id: 'twin', name: '成雙牌組', color: '#ec4899', icon: '⚭', unlock: { boss: 'puppet', ante: 2 }, skill: 'mirror', desc: '每回合一次「<span class="kw-p">對鏡</span>」：選 1 張手牌，雙雙照出一張 <span class="kw-o">一模一樣的分身</span>，這回合當真的牌用，過關後消失。' },
+  { id: 'powder', name: '火藥牌組', color: '#dc2626', icon: '✹', unlock: { boss: 'flint', ante: 3 }, skill: 'fuse', desc: '每關給你 <span class="kw-o">2 根火柴</span>，每回合最多「<span class="kw-p">點火</span>」一次：點著 1 張手牌，阿轟就開始數。馬上打 <span class="kw-x">×3</span>，等一手 <span class="kw-x">×4</span>，等兩手 <span class="kw-x">×5</span>，再不打就 <span class="kw-m">在手上炸掉</span>。打出去也會炸掉，離開牌組。' },
+  { id: 'moon', name: '月相牌組', color: '#a5b4fc', icon: '☽', unlock: { boss: 'tide', ante: 4 }, skill: 'drive', desc: '每個回合換一種月亮，照順序輪：新月 <span class="kw-m">棄牌 +2</span>、上弦月 <span class="kw-c">手牌上限 +2</span>、滿月 <span class="kw-x">下一手 ×2.5</span>、下弦月 <span class="kw-g">目標 −10%</span>。「<span class="kw-p">趕車</span>」：付 <span class="kw-g">$3</span>，月亮立刻走到下一面，馬上拿到那一面的好處；同一關每多趕一次貴 $3。' },
+  { id: 'volt', name: '電池牌組', color: '#06b6d4', icon: 'ϟ', unlock: { boss: 'magnet', ante: 5 }, skill: 'surge', desc: '過關時，沒用完的出牌和棄牌各存 <span class="kw-c">1 格電</span>（最多 8 格）。「<span class="kw-p">放電</span>」把存的電全部放進下一手，每格 <span class="kw-x">+×0.2 倍率</span>，存滿就是 ×2.6。' },
+  { id: 'rock', name: '岩石牌組', color: '#b8a98f', icon: '◆', unlock: { boss: 'pillar', ante: 6 }, skill: 'hurl', desc: '開局牌組多 <span class="kw-o">4 張石頭牌</span>；手上最多 <span class="kw-o">3 張石頭牌</span> 由磐爺扛著，不佔手牌上限。每回合一次「<span class="kw-p">投石</span>」：把扛著的石頭跟你的牌一起丟出去，<span class="kw-c">不佔 5 張的名額</span>。' },
+  { id: 'nine', name: '九命牌組', color: '#84cc16', icon: '✚', unlock: { boss: 'abyss', ante: 9 }, skill: 'fetch', desc: '小九有 <span class="kw-o">9 條命</span>。每回合一次「<span class="kw-p">叼牌</span>」：花 1 條命，從 <span class="kw-o">棄牌堆</span> 叼回 1 張你指定的牌。出牌用完還沒過關時，只要還有 <span class="kw-m">3 條命</span> 以上就全部押上：用手上剩的牌 <span class="kw-c">再出 1 手</span>，每條命 <span class="kw-x">+×0.2</span>。打倒 Boss 補回 1 條。' },
 ];
+export const DECK_MAP = Object.fromEntries(DECKS.map((d) => [d.id, d]));
+// The numbers behind them
+export const ROCK_STONES = 4, ROCK_CARRY = 3;                 // 磐爺: stones he puts into the deck; how many in hand he carries for you
+export const MATCHES = 2, FUSE = [3, 4, 5];                   // 阿轟: matches for one floor, one a round at most; what a lit card is worth after 0, 1, 2 hands of waiting (after the next one it goes off in your hand)
+export const FARE = 3;                                        // 望舒: what driving the moon on by one costs; every further ride on the same floor costs that much more
+export const VOLT_MAX = 8, VOLT_STEP = 0.2;                   // 阿伏: the most he can hold; what each bar adds to the hand he lights up
+// 小九: lives to spend; how many come back with every Boss beaten. Out of hands and with RESCUE or more of them left,
+// the cat stakes them all on one last hand: each makes it worth LIFE_X more.
+export const LIVES = 9, LIVES_BACK = 1, RESCUE = 3, LIFE_X = 0.2;
+// 望舒: a round is a night, and every night has its moon. What a moon brings it brings the moment it rises.
+export const MOONS = [
+  { id: 'new', name: '新月', icon: '🌑', discards: 2, desc: '棄牌 +2' },
+  { id: 'waxing', name: '上弦月', icon: '🌓', size: 2, desc: '手牌上限 +2' },
+  { id: 'full', name: '滿月', icon: '🌕', x: 2.5, desc: '下一手 ×2.5 倍率' },
+  { id: 'waning', name: '下弦月', icon: '🌗', target: 0.9, desc: '目標 −10%' },
+];
+// What a partner does when you tap them. card: the one selected card it is for; pile: a card of the discard pile
+export const SKILLS = {
+  mirror: { name: '對鏡', need: 'card' },
+  fuse: { name: '點火', need: 'card' },
+  drive: { name: '趕車' },
+  surge: { name: '放電', on: '待放電' },
+  hurl: { name: '投石', on: '待投石' },
+  fetch: { name: '叼牌', need: 'pile' },
+};
 
 export const HAND_ORDER = [
   'flush_five', 'flush_house', 'five_of_a_kind',
@@ -1533,7 +1565,7 @@ export const BUILDS = [
   { id: 'held', name: '手牌流', color: '#8b5cf6', how: '好牌不打出去，留在手裡發動：K、Q 和鋼鐵牌握得越多越痛。', legend: 'octo_dealer',
     core: ['shoot_moon', 'mime', 'blackboard', 'troubadour', 'turtle_bean', 'lantern', 'curtain_call', 'compass'], support: ['baron', 'raised_fist', 'steel_joker', 'juggler', 'boomerang', 'cuckoo'], tip: '用戰車把牌變成鋼鐵牌，再靠默劇演員讓每張留手牌多發動一次。' },
   { id: 'economy', name: '經濟流', color: '#f5c23b', how: '先把錢滾大，再讓存款本身變成倍率與籌碼。', legend: 'alchemist',
-    core: ['bootstraps', 'to_moon', 'rocket', 'golden_ticket', 'cloud9', 'delayed', 'bounty', 'pinata', 'chain_letter', 'loan_shark', 'nesting_doll'], support: ['golden', 'bull', 'egg', 'midas', 'piggy', 'vending', 'lottery'], tip: '黃色牌組開局就多 $10；第 5 關「貴賓禮遇」利息上限再 +$5。' },
+    core: ['bootstraps', 'to_moon', 'rocket', 'golden_ticket', 'cloud9', 'delayed', 'bounty', 'pinata', 'chain_letter', 'loan_shark', 'nesting_doll'], support: ['golden', 'bull', 'egg', 'midas', 'piggy', 'vending', 'lottery'], tip: '黃色牌組算利息時，永遠多算金滿的 $10 本金；第 5 關「貴賓禮遇」利息上限再 +$5。' },
   { id: 'sculpt', name: '改牌流', color: '#14b8a6', how: '把牌組當黏土：刪牌、加牌、打碎玻璃牌，每一次改動都會留下永久加成。', legend: 'kaleidoscope',
     core: ['erosion', 'glass_joker', 'hologram', 'dna', 'certificate', 'drivers', 'sculptor', 'cuckoo', 'butterfly', 'vampire'], support: ['marble', 'stone_joker', 'hiker', 'trading'], tip: '倒吊人、獻祭與「當鋪的小窗」奇遇負責刪牌；採石工和補充包負責加牌。' },
   { id: 'suits', name: '花色流', color: '#ef4444', how: '不湊牌型，湊花色：指定花色的每張牌都是乘法。', legend: 'prism',
@@ -1559,15 +1591,15 @@ export const BUILDS = [
   { id: 'hands', name: '牌型流', color: '#64748b', how: '認定一種牌型打到底：同一種牌型的籌碼、倍率和乘法小丑可以一路疊上去。', legend: 'one_sword',
     core: ['wily', 'clever', 'devious', 'todo', 'topple', 'magnet', 'staircase', 'symphony', 'ladder'], support: ['jolly', 'zany', 'mad', 'crazy', 'droll', 'sly', 'crafty', 'duo', 'trio', 'family', 'order', 'tribe', 'supernova', 'prophet'], tip: '用星球牌把那一種牌型升級，再配備用長褲或超新星，同一手牌越打越重。' },
   { id: 'stone', name: '石頭流', color: '#78716c', how: '把牌一張張變成石頭：沒有點數、沒有花色，但打出去一定計分——再讓石頭自己長出倍率。', legend: 'spirit_stone',
-    core: ['marble', 'stone_joker', 'fossil', 'pet_rock', 'golem', 'moai', 'stonehenge', 'geode', 'skipping_stone', 'sisyphus'], support: ['hiker', 'mime', 'dice', 'dna', 'juggler'], tip: '高塔塔羅牌能把任何一張牌變成石頭牌。打出去的走石魔像和打水漂，留在手上的走摩艾和默劇演員；有了巨石陣，五張石頭就是五條。' },
+    core: ['marble', 'stone_joker', 'fossil', 'pet_rock', 'golem', 'moai', 'stonehenge', 'geode', 'skipping_stone', 'sisyphus'], support: ['hiker', 'mime', 'dice', 'dna', 'juggler'], tip: '岩石牌組開局就有 4 張石頭牌，高塔塔羅牌也能把任何一張牌變成石頭牌。打出去的走石魔像和打水漂，留在手上的走摩艾和默劇演員；有了巨石陣，五張石頭就是五條。' },
   { id: 'blast', name: '爆破流', color: '#ea580c', how: '讓牌炸掉：炸藥牌一次給你 ×3，然後化成灰——每一張灰都讓下一次爆炸更大。', legend: 'big_bang',
-    core: ['powder_keg', 'defuser', 'chain_blast', 'pyrotechnist', 'scavenger', 'slow_match'], support: ['erosion', 'glass_joker', 'trading', 'dusk', 'selzer', 'sixth_sense'], tip: '白羊座能把牌變成炸藥牌；蓋上黑蠟封再炸，還會掉出幻靈牌。牌組會越炸越薄，記得留幾張能湊牌型的。牌組裡有炸藥牌之後，拆彈專家、連環爆、慢燃引線才會上架。' },
+    core: ['powder_keg', 'defuser', 'chain_blast', 'pyrotechnist', 'scavenger', 'slow_match'], support: ['erosion', 'glass_joker', 'trading', 'dusk', 'selzer', 'sixth_sense'], tip: '白羊座能把牌變成炸藥牌；蓋上黑蠟封再炸，還會掉出幻靈牌。牌組會越炸越薄，記得留幾張能湊牌型的。牌組裡有炸藥牌之後，拆彈專家、連環爆、慢燃引線才會上架；選火藥牌組的話，一開始就會。' },
   { id: 'charge', name: '蓄電流', color: '#06b6d4', how: '忍耐的流派：電池牌留在手上越久越亮，等 Boss 來了再一次放光。', legend: 'perpetual',
-    core: ['charger', 'dynamo', 'solar_panel', 'tesla_coil', 'power_strip', 'electric_eel'], support: ['mime', 'juggler', 'troubadour', 'turtle_bean', 'boomerang', 'drunkard'], tip: '電量會跨回合保留，每回合開始還會自己多 1 格：小盲注慢慢充，Boss 那一手再打。水瓶座做出來的電池先附 2 格電。牌組裡有了第一張電池牌（水瓶座、電鰻、奇遇都能給），這一派其他的小丑牌才會上架。' },
+    core: ['charger', 'dynamo', 'solar_panel', 'tesla_coil', 'power_strip', 'electric_eel'], support: ['mime', 'juggler', 'troubadour', 'turtle_bean', 'boomerang', 'drunkard'], tip: '電量會跨回合保留，每回合開始還會自己多 1 格：小盲注慢慢充，Boss 那一手再打。水瓶座做出來的電池先附 2 格電。電池牌組的「放電」可以和電池牌用在同一手。牌組裡有了第一張電池牌（水瓶座、電鰻、奇遇都能給），這一派其他的小丑牌才會上架。' },
   { id: 'twins', name: '雙生流', color: '#d946ef', how: '用最少的牌打出最大的牌型：一張雙生牌就是對子，兩張就是四條。', legend: 'bunshin',
-    core: ['gemini', 'twin_studio', 'seesaw', 'minimalist', 'bulk_buy'], support: ['half', 'duo', 'trio', 'family', 'dna', 'card_sharp', 'photograph', 'chad'], tip: '照相館每回合第一手打 2 張，就多 1 張雙生牌；雙子座也能直接做一張；死神塔羅牌可以把雙生牌再複製一張。' },
+    core: ['gemini', 'twin_studio', 'seesaw', 'minimalist', 'bulk_buy'], support: ['half', 'duo', 'trio', 'family', 'dna', 'card_sharp', 'photograph', 'chad'], tip: '照相館每回合第一手打 2 張，就多 1 張雙生牌；雙子座也能直接做一張；死神塔羅牌可以把雙生牌再複製一張。用成雙牌組的「對鏡」照一張雙生牌，兩張就是四條。' },
   { id: 'grave', name: '墓園流', color: '#4f46e5', how: '棄牌堆也是你的地盤：送下去的亡魂不會安靜，每一張都在替你加倍。', legend: 'charon',
-    core: ['tombstone', 'soul_banner', 'raven', 'gravedigger', 'wisp', 'meng_po'], support: ['gravekeeper', 'merry_andy', 'drunkard', 'castle', 'hit_road', 'paper_crane'], tip: '天蠍座和招魂幡都能做出亡魂牌。先棄牌再出牌：亡魂牌要躺進棄牌堆才有用。沒有棄牌的 Boss 會很難受，先把亡魂牌打出去也算。' },
+    core: ['tombstone', 'soul_banner', 'raven', 'gravedigger', 'wisp', 'meng_po'], support: ['gravekeeper', 'merry_andy', 'drunkard', 'castle', 'hit_road', 'paper_crane'], tip: '天蠍座和招魂幡都能做出亡魂牌。先棄牌再出牌：亡魂牌要躺進棄牌堆才有用。沒有棄牌的 Boss 會很難受，先把亡魂牌打出去也算。九命牌組的小九能把好牌再叼回來用一次。' },
   { id: 'zodiac', name: '占星流', color: '#818cf8', how: '星星都排好了，就等你翻開：每用一張星座牌就點亮星盤上的一格，同一象的三個星座連成大三角，就拿一份永久獎勵。', legend: 'ophiuchus',
     core: ['zodiac_wheel', 'one_star', 'pocket_scope', 'orion_belt', 'southern_cross'], support: ['constellation', 'candle', 'hallucination', 'trio', 'family', 'gift_card', 'zany'], tip: '星座補充包、商店貨架、綠蠟封都會出現星座牌。火、土、風、水四象各有三個星座，各能連成一次大三角；雙魚座會變成你上一張用過的，留給想再用一次的那張。' },
 ];

@@ -1,4 +1,5 @@
-// Vector silhouettes and fallback art for the four partners unlocked by clearing stages.
+// Vector silhouettes and fallback art for the partners that came later: four who join when a floor is cleared, and the
+// six of the younger schools. Their portraits are in portraits/; these stand in while a partner is locked or offline.
 
 import { kit, registerCharacter } from './characters.js';
 import { figureKit } from './bosses.js';
@@ -137,4 +138,72 @@ registerCharacter('black', '#475569', (ctx) => {
       fist(c, 300, 474, S, 0.82, 0);
     },
   });
+});
+
+// ---------- the six of the younger schools ----------
+// shoulders in a coat, wide enough to leave the frame
+const coat = (ctx, c, y = 372) => { const p = P(`M34 520 C40 ${y + 66} 92 ${y + 12} 168 ${y} L232 ${y} C308 ${y + 12} 360 ${y + 66} 366 520 Z`); paint(ctx, p, c); shade(ctx, p, P(`M232 ${y} C308 ${y + 12} 380 ${y + 66} 380 520 L250 520 Z`), 'rgba(0,0,0,0.22)'); };
+
+// 雙雙 — one string once held them both.
+registerCharacter('twin', '#ec4899', (ctx) => {
+  for (const [x, hair, dress, bow, s] of [[112, '#1b1620', '#be185d', '#2a2030', 1], [288, '#efeaf2', '#241c2b', '#ec4899', -1]]) {
+    paint(ctx, P(`M${x - 74} 520 C${x - 78} 420 ${x - 62} 344 ${x} 336 C${x + 62} 344 ${x + 78} 420 ${x + 74} 520 Z`), dress);
+    for (let i = 0; i < 4; i++) paint(ctx, ell(x, 372 + i * 34, 6, 6), '#e6b64c', 2.5);
+    paint(ctx, rr(x - 13, 262, 26, 46, 8), '#f6d8cf', 4);
+    paint(ctx, P(`M${x - 62} 300 L${x + 62} 300 L${x + 74} 330 l-18 -8 l-14 14 l-18 -12 l-24 14 l-24 -14 l-18 12 l-14 -14 l-18 8 Z`), '#fff6f2', 4);
+    paint(ctx, P(`M${x - 84} 268 C${x - 104} 60 ${x + 104} 60 ${x + 84} 268 Z`), hair);
+    paint(ctx, P(`M${x - 62} 152 H${x + 62} C${x + 70} 236 ${x + 34} 276 ${x} 276 C${x - 34} 276 ${x - 70} 236 ${x - 62} 152 Z`), '#fff3ee', 4);
+    ctx.fillStyle = 'rgba(255,92,120,0.5)'; ctx.fill(ell(x - 38, 226, 13, 8)); ctx.fill(ell(x + 38, 226, 13, 8));
+    paint(ctx, ell(x - s * 26, 200, 13, 16), '#ec2878', 4); ctx.fillStyle = '#fff'; ctx.fill(ell(x - s * 26 - 4, 194, 5, 5));
+    stroke(ctx, `M${x + s * 26 - 15} 204 Q${x + s * 26} 188 ${x + s * 26 + 15} 204`, INK, 5); stroke(ctx, `M${x - 7} 246 Q${x} 253 ${x + 7} 246`, '#c4163e', 5);
+    at(ctx, x - s * 58, 112, s * -0.3, () => { paint(ctx, P('M0 0 L-32 -20 L-32 20 Z'), bow, 4); paint(ctx, P('M0 0 L32 -20 L32 20 Z'), bow, 4); paint(ctx, ell(0, 0, 8, 8), '#e6b64c', 3); });
+  }
+});
+
+// 阿轟 — his fuse was never cut short.
+registerCharacter('powder', '#dc2626', (ctx) => {
+  coat(ctx, '#3a241c'); paint(ctx, P('M110 330 C130 300 270 300 290 330 C296 360 260 378 200 376 C140 378 104 360 110 330 Z'), '#b3121d');
+  stroke(ctx, 'M216 92 C222 52 262 30 300 62', INK, 17); stroke(ctx, 'M216 92 C222 52 262 30 300 62', '#c9a874', 9); sparkle(ctx, 306, 60, 32, '#ff8a1e'); sparkle(ctx, 306, 60, 19, '#fff3b0');
+  paint(ctx, rr(184, 78, 60, 34, 6), '#5d5a5e'); const ball = ell(200, 204, 112, 110); paint(ctx, ball, '#1b1b21'); shade(ctx, ball, ell(154, 148, 40, 24, -0.6), 'rgba(255,255,255,0.22)');
+  stroke(ctx, 'M94 168 Q200 112 306 168', '#4a2a1a', 20); for (const x of [162, 238]) paint(ctx, ell(x, 142, 27, 24), '#b98328'), paint(ctx, ell(x, 142, 17, 15), '#ff9a2e', 3);
+  for (const s of [-1, 1]) { paint(ctx, P(`M${200 + s * 10} 198 L${200 + s * 66} 178 C${200 + s * 72} 224 ${200 + s * 24} 232 ${200 + s * 10} 198 Z`), '#ffc24a', 3); paint(ctx, ell(200 + s * 34, 204, 8, 11), INK, 0); }
+  paint(ctx, P('M140 236 Q200 254 260 236 C250 294 150 294 140 236 Z'), '#ffe39a', 4); stroke(ctx, 'M164 246 V278 M188 250 V286 M212 250 V286 M236 246 V278 M146 262 Q200 276 254 262', '#4a1a0a', 3);
+});
+
+// 望舒 — the night in a hood, the moon for a face.
+registerCharacter('moon', '#a5b4fc', (ctx) => {
+  coat(ctx, '#1b2259', 356); paint(ctx, P('M200 34 C96 48 62 160 84 262 C92 316 112 356 200 366 C288 356 308 316 316 262 C338 160 304 48 200 34 Z'), '#1f2766');
+  for (const [x, y, r] of [[92, 150, 6], [118, 86, 5], [306, 130, 6], [282, 78, 5], [90, 250, 5], [312, 250, 5]]) sparkle(ctx, x, y, r, '#dfe6ff');
+  const f = ell(204, 206, 98, 100); paint(ctx, f, '#f7f0dc'); inside(ctx, f, () => { ctx.fillStyle = 'rgba(160,150,140,0.28)'; for (const [x, y, r] of [[136, 150, 17], [272, 138, 14], [250, 290, 20], [142, 274, 15], [206, 120, 10]]) ctx.fill(ell(x, y, r, r)); });
+  paint(ctx, P('M200 98 C150 106 112 152 108 232 C104 300 118 344 96 392 C148 372 138 300 134 246 C132 178 156 132 200 98 Z'), '#d5d8f6', 4); paint(ctx, P('M204 98 C254 106 294 152 298 232 C302 300 288 344 310 392 C260 372 268 300 272 246 C274 178 250 132 204 98 Z'), '#d5d8f6', 4);
+  for (const s of [-1, 1]) { stroke(ctx, `M${204 + s * 16} 204 Q${204 + s * 36} 220 ${204 + s * 56} 204`, '#2c2a5c', 5); stroke(ctx, `M${204 + s * 24} 212 l${s * -2} 9 M${204 + s * 38} 215 l${s * 2} 9 M${204 + s * 50} 210 l${s * 6} 8`, '#2c2a5c', 3); ctx.fillStyle = 'rgba(255,126,140,0.45)'; ctx.fill(ell(204 + s * 46, 238, 14, 8)); }
+  stroke(ctx, 'M190 258 Q204 268 218 258', '#ce4262', 5); at(ctx, 200, 66, 0, () => { paint(ctx, P('M-26 -14 A27 27 0 1 0 26 -14 A22 22 0 1 1 -26 -14 Z'), '#dfe5f5', 4); });
+});
+
+// 阿伏 — what is left over goes into his stomach.
+registerCharacter('volt', '#06b6d4', (ctx) => {
+  coat(ctx, '#d99a1d'); paint(ctx, P('M130 520 L138 394 L164 394 L164 376 H236 L236 394 L262 394 L270 520 Z'), '#0e6d84');
+  paint(ctx, rr(150, 436, 100, 44, 7), '#20272e', 4); for (let i = 0; i < 5; i++) paint(ctx, rr(158 + i * 11, 443, 8, 30, 2), '#4cf0ff', 0);
+  for (let i = 0; i < 5; i++) paint(ctx, rr(154, 300 + i * 14, 92, 15, 7), '#c9963a', 4);
+  const g = P('M200 50 C132 50 92 98 92 156 C92 222 152 252 156 306 H244 C248 252 308 222 308 156 C308 98 268 50 200 50 Z'); paint(ctx, g, '#fbeec6'); shade(ctx, g, ell(140, 118, 16, 34, 0.5), 'rgba(255,255,255,0.8)');
+  stroke(ctx, 'M134 150 Q154 112 174 150 M226 150 Q246 112 266 150 M146 190 Q200 240 254 190', '#ff9d1e', 10); paint(ctx, P('M108 88 C112 40 214 26 222 66 C190 62 140 72 108 88 Z'), '#0f5d70');
+});
+
+// 磐爺 — a hundred years at the gate.
+registerCharacter('rock', '#b8a98f', (ctx) => {
+  coat(ctx, '#a89f92', 340); stroke(ctx, 'M128 372 L214 520 M276 366 L180 470', '#6e675d', 9);
+  paint(ctx, rr(262, 124, 126, 18, 5), '#8b8377'); const f = P('M118 170 C112 262 146 300 200 304 C254 300 288 262 282 170 Z'); paint(ctx, f, '#c3b9a9'); paint(ctx, ell(112, 222, 11, 32), '#b9afa0'); paint(ctx, ell(288, 222, 11, 32), '#b9afa0');
+  paint(ctx, rr(146, 72, 108, 66, 12), '#9c9385'); paint(ctx, rr(122, 116, 156, 48, 12), '#a89f92'); paint(ctx, rr(106, 156, 188, 18, 8), '#8b8377'); ctx.fillStyle = '#6f9132'; ctx.fill(rr(126, 114, 92, 8, 4)); ctx.fill(rr(150, 70, 50, 8, 4));
+  for (const s of [-1, 1]) { stroke(ctx, `M${200 + s * 18} 200 Q${200 + s * 48} 180 ${200 + s * 74} 222`, '#e5ddcf', 11); stroke(ctx, `M${200 + s * 22} 222 Q${200 + s * 40} 212 ${200 + s * 58} 222`, INK, 5); paint(ctx, ell(200 + s * 40, 224, 7, 4), '#ffb52e', 0); }
+  paint(ctx, P('M192 214 L184 250 Q200 262 216 250 L208 214 Z'), '#cfc5b5', 4); paint(ctx, P('M134 262 C160 250 240 250 266 262 C268 336 232 400 206 436 C176 396 134 330 134 262 Z'), '#d2c8b8'); stroke(ctx, 'M166 282 Q172 340 196 396 M200 276 V416 M234 282 Q228 340 212 396', '#8b8377', 4);
+  stroke(ctx, 'M300 380 L322 410 L312 440 L336 474 M110 430 L96 456 L112 486', '#ffb52e', 4);
+});
+
+// 小九 — this one can still be used.
+registerCharacter('nine', '#84cc16', (ctx) => {
+  coat(ctx, '#4b2a7a', 348); for (const s of [-1, 1]) paint(ctx, P(`M${200 + s * 36} 392 L${200 + s * 104} 300 L${200 + s * 118} 346 L${200 + s * 74} 410 Z`), '#5c8f22');
+  for (const s of [-1, 1]) { paint(ctx, P(`M${200 + s * 20} 128 L${200 + s * 74} 62 L${200 + s * 96} 170 Z`), '#1b1c26'); paint(ctx, P(`M${200 + s * 46} 126 L${200 + s * 70} 88 L${200 + s * 82} 146 Z`), '#3b3d52', 0); }
+  const h = P('M100 206 C96 128 148 108 200 110 C252 108 304 128 300 206 L322 246 L296 252 L304 282 L270 276 C246 308 154 308 130 276 L96 282 L104 252 L78 246 Z'); paint(ctx, h, '#1b1c26'); for (const s of [-1, 1]) { paint(ctx, ell(200 + s * 46, 200, 31, 29), '#a3e635'); paint(ctx, ell(200 + s * 46, 200, 6, 23), '#06080a', 0); ctx.fillStyle = '#fff'; ctx.fill(ell(200 + s * 46 - 9, 188, 6, 6)); for (const k of [-10, 2, 14]) stroke(ctx, `M${200 + s * 34} ${250 + k * 0.5} L${200 + s * 136} ${236 + k}`, '#f4f6ff', 2.5); }
+  paint(ctx, P('M188 232 H212 L200 246 Z'), '#d98a94', 3); paint(ctx, rr(164, 264, 72, 102, 7), '#faf7ee', 4); ctx.fillStyle = '#1b1f26'; for (const [x, y] of [[200, 302], [189, 319], [211, 319]]) ctx.fill(ell(x, y, 11, 11)); ctx.fill(P('M200 312 L192 340 H208 Z')); paint(ctx, ell(200, 400, 17, 17), '#e6b64c', 4);
+  for (let i = 0; i < 9; i++) { const a = -1.5 + i * 0.375, x = 200 + Math.sin(a) * 158, y = 210 - Math.cos(a) * 150; at(ctx, x, y, 0, () => { ctx.fillStyle = '#8dff4a'; ctx.fill(P('M0 -17 C10 -4 9 9 0 9 C-9 9 -10 -4 0 -17 Z')); ctx.fillStyle = '#f2ffd0'; ctx.fill(ell(0, 2, 4, 5)); }); }
 });

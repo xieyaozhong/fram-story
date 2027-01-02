@@ -2,7 +2,7 @@
 // drag-and-drop Joker ordering, tooltips, and modals for 小丑牌：霓虹賭局.
 
 import {
-  DECKS, SUITS, SUIT_INFO, RANKS, RANK_LABEL, RANK_CHIPS, HAND_ORDER, HANDS,
+  DECKS, SKILLS, FUSE, SUITS, SUIT_INFO, RANKS, RANK_LABEL, RANK_CHIPS, HAND_ORDER, HANDS,
   ENHANCEMENTS, EDITIONS, SEALS, SKIP_TAGS, RARITY_INFO, JOKERS, JOKER_MAP,
   PLANET_MAP, TAROT_MAP, VOUCHERS, VOUCHER_MAP, BOSS_BLINDS, BOSS_FORMS, makeBossVariant, SPECTRAL_MAP, BOSS_MAP,
   STAGE_RULES, stageRuleFor, EVENTS, EVENT_MAP, BUILDS, BUILD_MAP, JOKER_BUILDS, SHOP_LEGEND_RATE,
@@ -10,6 +10,7 @@ import {
 } from './data.js';
 import { SwirlBG } from './bg.js';
 import { AudioEngine, MUSIC_TRACKS, TAPES } from './audio.js';
+import { BOSS_TRACKS, themeOf, pairTheme } from './themes.js';
 import { PROLOGUE, CHAPTERS, ACT_NAMES, BOSS_LORE, ENDINGS, GIFT_LINES, CHARACTERS, chapterFor, chapterLabel } from './story.js';
 import {
   paintPlayingCard, paintJokerCard, paintPlanetCard, paintTarotCard,
@@ -18,7 +19,7 @@ import {
 import { paintCharacter } from './characters.js';
 import { preloadPortraits } from './portraits.js';
 import { paintBoss } from './bosses.js';
-import './partners.js'; // vector silhouettes for the four stage-unlocked partners
+import './partners.js'; // silhouettes and offline stand-ins of the ten partners who joined later
 import { BalatroRun, loadMeta, disableMetaWrites, isDeckUnlocked, deckUnlockedByBoss, decksUnlockedByStage } from './engine.js';
 import { preloadCards, preloadCardSheets, tidyCardSheets, paintEventIcon, hasEventIcon, SIGN_GLYPHS } from './cardArt.js';
 import { Book, buildsHeld } from './achievements.js';
@@ -77,12 +78,22 @@ function saveOpts() { try { localStorage.setItem(OPTS_KEY, JSON.stringify({ stor
 // Act I floors 1–2 / 3–4 / 5–8, the vault theme for Act II and the endless corridor, and a theme each for the sky and the stars
 const floorTrack = (a) => (a > LAST_FLOOR ? 'vault' : a >= 17 ? 'starsea' : a >= 13 ? 'skyline' : a >= 9 ? 'vault' : a >= 5 ? 'highroll' : a >= 3 ? 'velvet' : 'lounge');
 const shopTrack = (a) => (a >= 5 ? 'bazaar' : 'midnight');
-const bossTrack = (b, a) => (b.boss.finisher || b.boss.special ? 'finisher' : b.boss2 ? 'duel' : a % 2 === 0 ? 'undertow' : 'gaze');
+// Every Boss brings his own theme. A pair has one for the two of them; once one has left the table, the other one's takes over.
+function bossTrack(b) {
+  const gone = run.bossOut || [], left = run.bossesOf(b).filter((x) => !gone.includes(x.id));
+  if (left.length > 1) return pairTheme(b.duo);
+  const id = left[0]?.id || gone.at(-1);
+  return id === 'house' && run.bossPhase2 ? 'boss/house-2' : themeOf(id);
+}
+// All that may be heard at this blind
+const bossTracks = (b) => [...(b.boss2 ? [pairTheme(b.duo)] : []), ...[b.boss, b.boss2].filter(Boolean).map((x) => themeOf(x.id)), ...(b.boss.id === 'house' ? ['boss/house-2'] : [])];
+let entering = null; // the blind whose Boss is making his entrance: his theme starts there and goes on into the fight
 function sceneTrack() {
   if (!run) return 'title';
+  if (entering) return bossTracks(entering)[0];
   if (run.phase === 'victory' || run.phase === 'gameover') return run.phase;
   if (['shop', 'pack', 'cashout'].includes(run.phase)) return shopTrack(run.ante);
-  if (run.phase === 'play' && run.currentBlind?.kind === 'boss') return bossTrack(run.currentBlind, run.ante);
+  if (run.phase === 'play' && run.currentBlind?.kind === 'boss') return bossTrack(run.currentBlind);
   return floorTrack(run.ante);
 }
 
@@ -212,6 +223,7 @@ function showStory(opts, onDone) {
     });
     body.appendChild(list);
   } else body.appendChild(btn);
+  if (opts.song && audio.isBgmPlaying()) add('story-song', `♪ ${opts.song.song} — ${opts.song.by}`);
   if (opts.boss) card.style.setProperty('--story-accent', bossInk(opts.boss));
   else if (opts.accent) card.style.setProperty('--story-accent', opts.accent);
   else card.style.removeProperty('--story-accent');
@@ -343,6 +355,11 @@ function weakHtml(boss, wk = null) {
 function phaseHtml(boss) { return boss.weak && boss.phase2 ? `<span class="weak-tag p2">過半</span>${boss.phase2}` : ''; }
 function weakOf(b) { const w = run ? run.bossWeak(b) : null; return w ? weakHtml(b.boss, w) : ''; }
 // Would beating this Boss blind bring a new partner in (by Boss or by clearing the floor)?
+// Two partners may wait on the same floor: the Boss that has to fall first, or null when this one is next
+function guardBefore(deck, meta) {
+  const next = DECKS.find((d) => d.unlock?.boss && d.unlock.ante === deck.unlock.ante && !isDeckUnlocked(d.id, meta));
+  return next && next.id !== deck.id ? BOSS_MAP[next.unlock.boss] : null;
+}
 function unlockAhead(b) { return run.bossesOf(b).some((x) => !!deckUnlockedByBoss(x.id)) || decksUnlockedByStage(run.ante).length > 0; }
 function stripTags(html) { return String(html).replace(/<[^>]+>/g, ''); }
 
@@ -614,10 +631,13 @@ function buildPlayingCardEl(card, opts = {}) {
   if (card.enh) cls.push(`enh-${card.enh}`);
   if (card.ed) cls.push(`ed-${card.ed}`);
   if (run && run.isCardDebuffed(card)) cls.push('debuffed');
-  const mark = run && !opts.mini ? (run.bossMarkFor(card) || (card.egg ? '🥚' : null)) : null;
+  const lit = card.lit != null && card.enh === 'bomb' && !opts.mini; // 阿轟 is counting
+  if (lit) cls.push('lit', `lit-${card.fuse || 0}`);
+  const mark = run && !opts.mini ? (run.bossMarkFor(card) || (card.mirror ? '🪞' : card.egg ? '🥚' : null)) : null;
   if (mark) cls.push('boss-mark');
   const { el, face, cv } = makeCardShell(card.uid, cls.join(' '));
-  if (mark) { const m = document.createElement('div'); m.className = 'card-boss-mark'; m.textContent = mark; face.appendChild(m); }
+  if (mark) { const m = document.createElement('div'); m.className = 'card-boss-mark'; m.textContent = mark; el.appendChild(m); } // on the card, not in its clipped face
+  if (lit) { const m = document.createElement('div'); m.className = 'fuse-mark'; m.textContent = `×${FUSE[card.fuse || 0]}`; el.appendChild(m); }
   paintPlayingCard(cv, card, highContrast);
   if (card.seal) {
     const s = document.createElement('div');
@@ -640,7 +660,8 @@ function buildPlayingCardEl(card, opts = {}) {
   if (run && run.phase === 'play' && run.forcedUid === card.uid) lines.push('<span class="kw-c">蒼藍之鐘：此牌被強制選取</span>');
   if (mark === '🪝') lines.push('<span class="kw-m">收帳人盯上了這張：出牌後若還在手上就會被勾走</span>');
   if (mark === '🔑') lines.push('<span class="kw-o">鑰匙藏在這張牌裡：打出它，紅心鎖就開了</span>');
-  if (card.egg) lines.push('<span class="kw-p">布穀鳥的蛋：只存在這一回合，回合結束就不見了</span>');
+  if (card.egg) lines.push(`<span class="kw-p">${card.mirror ? '鏡子裡的分身' : '布穀鳥的蛋'}：只存在這一回合，回合結束就不見了</span>`);
+  if (card.lit != null) lines.push(`<span class="kw-o">阿轟在數了：現在打 ×${FUSE[card.fuse || 0]}${FUSE.slice((card.fuse || 0) + 1).map((x, i) => `，再等${['一', '兩'][i]}手 ×${x}`).join('')}，${(card.fuse || 0) + 1 < FUSE.length ? '然後' : '這手不打'}就在手上炸掉</span>`);
   if (mark === '🧵') lines.push('<span class="kw-m">提線師綁住了這張：這手沒打出它，得分減半；讓它組進牌型就能扯斷絲線</span>');
   if (mark === '🦜') lines.push('<span class="kw-m">剛被鸚鵡學走：這一手不計分（一手打出 2 張以上，牠的舌頭會打結）</span>');
   if (mark === '🕸') lines.push('<span class="kw-m">被蛛網黏住：本回合不能打出也不能棄掉（仍算留在手上）</span>');
@@ -730,7 +751,7 @@ function consumableSfx(res) {
 function lookAhead(r) {
   preloadCardSheets(!!localStorage.getItem('jester_reverse_meta_v1'));
   const last = r?.anteBlinds.find((b) => b.boss);
-  audio.ahead([audio.getActiveTrackId(), ...(r ? [floorTrack(r.ante), shopTrack(r.ante), last && bossTrack(last, r.ante), floorTrack(r.ante + 1)] : [])]);
+  audio.ahead([audio.getActiveTrackId(), ...(r ? [floorTrack(r.ante), shopTrack(r.ante), ...(last ? bossTracks(last) : []), floorTrack(r.ante + 1)] : [])]);
   const on = r ? [...r.shopMain.map((s) => s.item), r.shopVoucher, ...r.shopPacks, ...(r.activePack?.items || []), ...r.jokers, ...r.consumables] : [];
   preloadCards([...on.map((x) => x?.id), r?.pendingEvent && `ev_${r.pendingEvent.id}`, 'S13', 'back']);
   if (!r) return;
@@ -741,6 +762,7 @@ function lookAhead(r) {
 // ===== TITLE SCREEN =====
 function renderTitle() {
   bg.setMode('menu');
+  entering = null;
   audio.setMode('title');
   $('title-screen').classList.remove('hidden');
   $('game-screen').classList.add('hidden');
@@ -785,10 +807,11 @@ function renderTitle() {
   if (curOpen) {
     $('deck-desc').innerHTML = `<div class="pc-head"><b>${curPc.name}</b><span class="pc-title">${curPc.title}</span></div><div class="pc-bio">${curPc.bio}</div><div class="pc-quote">${curPc.quote}</div><div class="pc-perk"><span class="pc-deck" style="background:${cur.color}">${cur.name}</span>${cur.desc}</div>`;
   } else {
-    const ub = cur.unlock.boss ? BOSS_MAP[cur.unlock.boss] : null;
+    const SECOND_ACT = '這一關在第二幕，要先登上塔頂再往下走。';
+    const ub = cur.unlock.boss ? BOSS_MAP[cur.unlock.boss] : null, guard = ub && guardBefore(cur, profile);
     const how = ub
-      ? `🔒 擊敗 <b>${chapterLabel(cur.unlock.ante)}</b> 的 Boss「<b style="color:#ffd0cc">${ub.name}</b>」（${BOSS_LORE[ub.id]?.title || ''}）即可解鎖。解鎖之前，${ub.name}一定會在${chapterLabel(cur.unlock.ante)}登場。`
-      : `🔒 通過 <b>${chapterLabel(cur.unlock.stage)}「${chapterFor(cur.unlock.stage).name}」</b>（擊敗該關的 Boss 盲注）即可解鎖。${cur.unlock.stage > 8 ? '這一關在第二幕，要先登上塔頂再往下走。' : ''}`;
+      ? `🔒 擊敗 <b>${chapterLabel(cur.unlock.ante)}</b> 的 Boss「<b style="color:#ffd0cc">${ub.name}</b>」（${BOSS_LORE[ub.id]?.title || ''}）即可解鎖。${guard ? `先打敗同一關的${guard.name}，下一局起` : '解鎖之前，'}${ub.name}一定會在${chapterLabel(cur.unlock.ante)}登場。${cur.unlock.ante > 8 ? SECOND_ACT : ''}`
+      : `🔒 通過 <b>${chapterLabel(cur.unlock.stage)}「${chapterFor(cur.unlock.stage).name}」</b>（擊敗該關的 Boss 盲注）即可解鎖。${cur.unlock.stage > 8 ? SECOND_ACT : ''}`;
     $('deck-desc').innerHTML = `<div class="pc-head"><b>？？？</b><span class="pc-title">尚未加入的搭檔</span></div><div class="pc-lock">${how}</div><div class="pc-perk"><span class="pc-deck" style="background:#4a5562">${cur.name}</span>${cur.desc}</div>`;
   }
   // wrap the text and put the half-body portrait on its left
@@ -1244,18 +1267,20 @@ function renderBlinds() {
     }
     col.querySelector('.blind-col-btn').onclick = () => {
       audio.unlock();
-      const go = () => { run.selectBlind(); activeTrayUid = null; renderAll(); const n = run.takeNote(); if (n) showBanner(n, 2600); };
+      const go = () => { entering = null; run.selectBlind(); activeTrayUid = null; renderAll(); const n = run.takeNote(); if (n) showBanner(n, 2600); };
       const lore = b.kind === 'boss' ? BOSS_LORE[b.boss.id] : null;
+      if (lore && storyOn) { entering = b; audio.setMode(sceneTrack()); syncMusicBar(); }
+      const song = lore && TAPES[audio.getActiveTrackId()];
       if (b.boss2 && storyOn) {
         audio.play('boss_in');
-        showDuoCard(b, { btn: '應戰', preview: false, rule: unlockAhead(b) ? '擊敗可解鎖新搭檔' : null }, go);
+        showDuoCard(b, { btn: '應戰', preview: false, song, rule: unlockAhead(b) ? '擊敗可解鎖新搭檔' : null }, go);
       } else if (lore && storyOn) {
         audio.play('boss_in');
         showStory({
           kind: 'boss', boss: b.boss, duel: !b.boss.phase2 && !run.isBossTamed(b),
           kicker: b.boss.special ? '最終 Boss' : b.boss.finisher ? '終局 Boss' : 'Boss 盲注',
           title: b.name, sub: lore.title, quote: bossQuote(lore.intro),
-          rule: bareRule(run.bossDesc(b)) + (unlockAhead(b) ? '　｜　擊敗可解鎖新搭檔' : ''), weak: weakOf(b), btn: '應戰',
+          rule: bareRule(run.bossDesc(b)) + (unlockAhead(b) ? '　｜　擊敗可解鎖新搭檔' : ''), weak: weakOf(b), btn: '應戰', song,
         }, go);
       } else { audio.play('btn'); go(); }
     };
@@ -1442,6 +1467,74 @@ function renderPlay() {
   $('btn-discard').disabled = busy || !run.canDiscard();
   $('btn-sort-rank').disabled = busy;
   $('btn-sort-suit').disabled = busy;
+  if (run.hurl && !busy) for (const c of run.carried()) findCardEl(c.uid)?.classList.add('going'); // the stones 磐爺 will throw in
+  renderSkill();
+}
+
+// ===== WHAT THE PARTNER DOES WHEN YOU TAP THEM =====
+// The button sits above the left end of the hand, out of the way while a hand is being scored.
+function renderSkill() {
+  const now = busy ? null : run.skillNow(), b = $('btn-skill');
+  b.classList.toggle('hidden', !now);
+  if (!now) return;
+  const deck = deckInfo(run.deckId), who = CHARACTERS[deck.id].name;
+  if (b.dataset.deck !== deck.id) {
+    b.dataset.deck = deck.id;
+    b.style.setProperty('--sc', deck.color);
+    paintCharacter($('skill-face'), deck.id);
+    b.onmouseenter = (e) => showTip(e, `${who}・${SKILLS[deck.skill].name}`, deck.desc, '搭檔技', deck.color);
+    b.onmousemove = moveTip;
+    b.onmouseleave = hideTip;
+  }
+  const state = now.id === 'surge' ? (now.left ? `${now.left} 格　×${run.surgeX(now.left)}` : '沒有電')
+    : now.id === 'drive' ? `$${now.left} 換 ${now.next.icon} ${now.next.name}`
+    : now.id === 'hurl' ? (run.skillUsed ? '丟過了' : now.on ? `多丟 ${now.left} 顆` : now.left ? `扛著 ${now.left} 顆` : '沒有石頭')
+    : now.id === 'fetch' ? (run.skillUsed ? '叼過了' : `剩 ${now.left} 條命`)
+    : run.skillUsed ? '用過了' : now.id === 'fuse' ? (now.left ? `火柴 ${now.left} 根` : '火柴用完') : now.ready ? '就這張' : '先選 1 張牌';
+  $('skill-name').textContent = now.on ? SKILLS[now.id].on : now.name;
+  $('skill-state').textContent = state;
+  b.classList.toggle('ready', now.ready);
+  b.classList.toggle('on', now.on);
+  b.setAttribute('aria-pressed', now.on);
+}
+const SKILL_SOUND = { mirror: 'tarot', fuse: 'xmult', drive: 'sign', surge: 'planet', hurl: 'card', fetch: 'spectral' };
+function askPartner() {
+  if (!run || busy) return;
+  const now = run.skillNow();
+  if (!now) return;
+  audio.unlock(); hideTip();
+  if (!now.ready) { audio.play('debuff'); spawnPop($('btn-skill'), now.why, 'pop-mult'); return; }
+  if (now.need === 'pile') { audio.play('btn'); openFetchModal(); return; }
+  skillDone(run.useSkill(), now.id);
+}
+function skillDone(res, id) {
+  if (!res) return;
+  audio.play(SKILL_SOUND[id]);
+  if (res.won) { // the waning moon took the last bite out of the target
+    featWin();
+    audio.play('win');
+    showBanner([res.text, ...(res.won.notes || [])].join(' ｜ '), 3000);
+    return renderAll();
+  }
+  renderPlay();
+  renderSidebar();
+  const el = res.uid ? findCardEl(res.uid) : $('btn-skill');
+  if (el && res.uid) { el.classList.add('skill-hit'); setTimeout(() => el.classList.remove('skill-hit'), 700); }
+  spawnPop(el, res.text, 'pop-xmult');
+}
+// 小九: which card of the discard pile shall the cat bring back?
+function openFetchModal() {
+  openModal(`叼哪一張回來？（剩 ${run.lives} 條命）`, (body) => {
+    const p = document.createElement('div'); p.className = 'ch-foot'; p.style.margin = '0 0 8px';
+    p.textContent = '每回合叼 1 張，花 1 條命。剩 3 條以上，出牌用完時還能押上全部，換最後一手。';
+    const row = document.createElement('div'); row.className = 'fetch-row';
+    for (const c of [...run.fetchable()].sort((a, b) => (a.enh === 'stone') - (b.enh === 'stone') || b.rank - a.rank || 'SHCD'.indexOf(a.suit) - 'SHCD'.indexOf(b.suit))) {
+      const el = buildPlayingCardEl(c);
+      el.onclick = () => { closeModal(); skillDone(run.useSkill(c.uid), 'fetch'); };
+      row.appendChild(el);
+    }
+    body.append(p, row);
+  });
 }
 
 // ===== ANIMATED ASYNC SCORING =====
@@ -1461,6 +1554,7 @@ async function handlePlayHand() {
   const pa = $('played-area');
   pa.innerHTML = '';
   // A card this hand turns to stone or cracks open is laid down as it was; it changes when its moment comes.
+  pa.classList.toggle('many', run.played.length > 5);
   const looksBefore = plan.looksBefore || {};
   run.played.forEach((c) => {
     const el = buildPlayingCardEl(looksBefore[c.uid] ? { ...c, ...looksBefore[c.uid] } : c);
@@ -1881,6 +1975,7 @@ function renderPack() {
 // ===== MODALS =====
 function openModal(title, buildFn, closable = true) {
   hideTip();
+  stopListening();
   $('modal-title').textContent = title;
   $('modal-close').classList.toggle('hidden', !closable);
   const body = $('modal-body');
@@ -1888,7 +1983,12 @@ function openModal(title, buildFn, closable = true) {
   buildFn(body);
   $('modal-backdrop').classList.remove('hidden');
 }
-function closeModal() { $('modal-backdrop').classList.add('hidden'); }
+function closeModal() { $('modal-backdrop').classList.add('hidden'); stopListening(); }
+function stopListening() {
+  if (!audio.guest) return;
+  audio.listen(null);
+  syncMusicBar();
+}
 
 function openRunInfo() {
   openModal('牌型倍率表與本局資訊', (body) => {
@@ -2085,6 +2185,17 @@ function openBuildsModal() {
   });
 }
 
+const songHtml = (track) => `<button type="button" class="coll-song" data-song="${track}" aria-pressed="false" aria-label="試聽主題曲：${TAPES[track].song}"><b lang="en">${TAPES[track].song}</b><small>${TAPES[track].by}</small></button>`;
+// Which of the songs in the codex is being listened to; it pulses until it has arrived
+function showListening(body) {
+  syncMusicBar();
+  for (const x of body.querySelectorAll('.coll-song')) {
+    const on = x.dataset.song === audio.guest;
+    x.setAttribute('aria-pressed', on);
+    x.classList.toggle('wait', on && !audio.isOn(audio.guest));
+  }
+  if (audio.guest && !audio.isOn(audio.guest)) setTimeout(() => showListening(body), 200);
+}
 function openBossModal() {
   const regular = BOSS_BLINDS.filter((b) => !b.finisher && !b.special);
   const finishers = BOSS_BLINDS.filter((b) => b.finisher);
@@ -2110,9 +2221,16 @@ function openBossModal() {
         const target = boss.mult === 2 ? '' : ` · 目標 ${boss.mult}×`;
         const lore = BOSS_LORE[boss.id] || { title: '', intro: '' };
         const quote = lore.intro.startsWith('（') ? lore.intro : `「${lore.intro}」`;
-        const freed = DECKS.find((d) => d.unlock && d.unlock.boss === boss.id);
-        const freedHtml = freed ? `<div class="unlock-tag">${isDeckUnlocked(freed.id, codexMeta) ? `已解鎖搭檔：${CHARACTERS[freed.id].name}` : `擊敗可解鎖搭檔（${chapterLabel(freed.unlock.ante)}必定登場）`}</div>` : '';
-        item.insertAdjacentHTML('beforeend', `<b>${boss.name}</b><div class="boss-role">${lore.title}</div><span class="tt-badge" style="background:${boss.color};margin:0">${tag}${target}</span>${weakHtml(boss) ? `<div class="coll-weak">${weakHtml(boss)}</div>` : ''}${phaseHtml(boss) ? `<div class="coll-weak">${phaseHtml(boss)}</div>` : ''}${boss.alone ? `<div class="coll-weak"><span class="weak-tag wk-none">落單</span>${boss.alone.replace(/^落單：/, '')}</div>` : ''}<div class="coll-desc">${boss.desc.replace(/^(終局|最終) Boss：/, '')}</div>${met && BOSS_FORMS[boss.id] ? `<div class="coll-forms"><b>變種立繪</b>${BOSS_FORMS[boss.id].map((f) => `<button type="button" data-form="${f.id}" aria-label="查看${boss.name}・${f.tag}立繪"><i>${f.tag} ↗</i>${f.desc}</button>`).join('')}${boss.weak ? '<span><i>破綻</i>可能要打中兩三次、只在前 2 手有效，或根本沒有</span>' : ''}</div>` : ''}<div class="boss-quote">${quote}</div>${freedHtml}`);
+        const freed = DECKS.find((d) => d.unlock && d.unlock.boss === boss.id), guard = freed && guardBefore(freed, codexMeta);
+        const freedHtml = freed ? `<div class="unlock-tag">${isDeckUnlocked(freed.id, codexMeta) ? `已解鎖搭檔：${CHARACTERS[freed.id].name}` : `擊敗可解鎖搭檔（${guard ? `先打敗${guard.name}，下一局起${chapterLabel(freed.unlock.ante)}必定登場` : `${chapterLabel(freed.unlock.ante)}必定登場`}）`}</div>` : '';
+        item.insertAdjacentHTML('beforeend', `<b>${boss.name}</b><div class="boss-role">${lore.title}</div><span class="tt-badge" style="background:${boss.color};margin:0">${tag}${target}</span>${met ? songHtml(themeOf(boss.id)) : ''}${weakHtml(boss) ? `<div class="coll-weak">${weakHtml(boss)}</div>` : ''}${phaseHtml(boss) ? `<div class="coll-weak">${phaseHtml(boss)}</div>` : ''}${boss.alone ? `<div class="coll-weak"><span class="weak-tag wk-none">落單</span>${boss.alone.replace(/^落單：/, '')}</div>` : ''}<div class="coll-desc">${boss.desc.replace(/^(終局|最終) Boss：/, '')}</div>${met && BOSS_FORMS[boss.id] ? `<div class="coll-forms"><b>變種立繪</b>${BOSS_FORMS[boss.id].map((f) => `<button type="button" data-form="${f.id}" aria-label="查看${boss.name}・${f.tag}立繪"><i>${f.tag} ↗</i>${f.desc}</button>`).join('')}${boss.weak ? '<span><i>破綻</i>可能要打中兩三次、只在前 2 手有效，或根本沒有</span>' : ''}</div>` : ''}<div class="boss-quote">${quote}</div>${freedHtml}`);
+        const song = item.querySelector('.coll-song');
+        if (song) song.onclick = (e) => {
+          e.stopPropagation();
+          audio.unlock();
+          audio.listen(audio.guest === song.dataset.song ? null : song.dataset.song);
+          showListening(body);
+        };
         for (const btn of item.querySelectorAll('.coll-forms button')) {
           btn.onclick = (e) => {
             e.stopPropagation();
@@ -2216,8 +2334,14 @@ function openChaptersModal() {
 
 function openMusicModal() {
   audio.unlock();
-  const mainCount = MUSIC_TRACKS.filter((t) => !t.classic).length;
-  openModal(`🎵 音樂盒（配樂 ${mainCount}＋經典 ${MUSIC_TRACKS.length - mainCount}）`, (body) => {
+  const meta = loadMeta(), scenes = MUSIC_TRACKS.filter((t) => !t.classic), classics = MUSIC_TRACKS.filter((t) => t.classic), themes = BOSS_TRACKS.filter((t) => t.met(meta));
+  const shelves = [
+    { name: '場景', count: `${scenes.length} 首`, list: scenes },
+    { name: 'Boss', count: `${themes.length} / ${BOSS_TRACKS.length}`, list: themes, note: '每位 Boss 都有自己的主題曲，遇過就會收進這裡。' },
+    { name: '經典', count: `${classics.length} 首`, list: classics, note: '合成器即時演奏的舊版配樂，不會自動播放，可在這裡點選。' },
+  ];
+  let shelf = Math.max(0, shelves.findIndex((s) => s.list.some((t) => t.id === audio.getActiveTrackId())));
+  openModal(`🎵 音樂盒（共 ${scenes.length + BOSS_TRACKS.length + classics.length} 首）`, (body) => {
     const list = document.createElement('div'); list.className = 'opt-list';
     const addRow = (label, getVal, onClick) => {
       const row = document.createElement('div'); row.className = 'opt-row';
@@ -2237,41 +2361,41 @@ function openMusicModal() {
     sub.textContent = '點選曲目立即試聽，或切回「自動跟隨場景」：';
     body.appendChild(sub);
 
-    const grid = document.createElement('div'); grid.className = 'track-grid';
-    const items = [
-      { id: 'auto', name: '✨ 自動跟隨場景', sub: '隨標題／關卡／Boss／商店／補充包／結算／結局自動切換' },
-      ...MUSIC_TRACKS,
-    ];
-    const renderTracks = () => {
-      grid.innerHTML = '';
-      let classicHeader = false;
-      for (const t of items) {
-        if (t.classic && !classicHeader) {
-          classicHeader = true;
-          const thanks = document.createElement('div'); thanks.className = 'track-btn-sub'; thanks.style.gridColumn = '1 / -1';
-          thanks.textContent = `錄音由 ${[...new Set(Object.values(TAPES).flatMap((tape) => tape.by.split(' & ')))].join('、')} 釋出到公眾領域（CC0），感謝他們。`;
-          grid.appendChild(thanks);
-          const h = document.createElement('div'); h.className = 'track-sep';
-          h.textContent = '經典曲目 — 合成器即時演奏的舊版配樂，不會自動播放，可在這裡點選';
-          grid.appendChild(h);
-        }
-        const isSel = audio.trackOverride === t.id;
-        const isNow = t.id !== 'auto' && audio.getActiveTrackId() === t.id && audio.isBgmPlaying();
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'track-btn' + (isSel ? ' active' : '');
-        btn.innerHTML = `<div class="track-btn-name"><span>${t.name}</span><span style="color:var(--gold);font-size:11px">${isSel ? '✓ 已選' : isNow ? '♪ 播放中' : ''}</span></div><div class="track-btn-sub">${t.sub}${TAPES[t.id] ? `・${TAPES[t.id].song} — ${TAPES[t.id].by}` : ''}</div>`;
-        btn.onclick = () => {
-          audio.unlock();
-          if (!audio.isBgmPlaying()) { audio.muted = false; if (audio.bgmLevelIdx === 3) audio.bgmLevelIdx = 1; audio._syncGains(); }
-          audio.setTrackOverride(t.id);
-          audio.play('btn');
-          syncMusicBar();
-          renderTracks();
-        };
-        grid.appendChild(btn);
-      }
+    const auto = document.createElement('div'), tabs = document.createElement('div'), grid = document.createElement('div');
+    auto.className = grid.className = 'track-grid'; tabs.className = 'ach-tabs three';
+    const note = (text) => { const el = document.createElement('div'); el.className = 'track-sep'; el.textContent = text; grid.appendChild(el); };
+    const addTrack = (t, into = grid) => {
+      const isSel = audio.trackOverride === t.id, tape = TAPES[t.id];
+      const isNow = t.id !== 'auto' && audio.getActiveTrackId() === t.id && audio.isBgmPlaying();
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'track-btn' + (isSel ? ' active' : '');
+      btn.innerHTML = `<div class="track-btn-name"><span>${t.name}</span><span style="color:var(--gold);font-size:11px">${isSel ? '✓ 已選' : isNow ? '♪ 播放中' : ''}</span></div><div class="track-btn-sub">${[t.boss ? BOSS_LORE[t.boss].title : t.sub, tape && `${tape.song} — ${tape.by}`].filter(Boolean).join('・')}</div>`;
+      btn.onclick = () => {
+        audio.unlock();
+        if (!audio.isBgmPlaying()) { audio.muted = false; if (audio.bgmLevelIdx === 3) audio.bgmLevelIdx = 1; audio._syncGains(); }
+        audio.setTrackOverride(t.id);
+        audio.play('btn');
+        syncMusicBar();
+        renderTracks();
+      };
+      into.appendChild(btn);
     };
+    shelves.forEach((s, i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `${s.name}<small>${s.count}</small>`;
+      b.onclick = () => { shelf = i; audio.play('btn'); renderTracks(); };
+      tabs.appendChild(b);
+    });
+    const renderTracks = () => {
+      auto.innerHTML = grid.innerHTML = '';
+      addTrack({ id: 'auto', name: '✨ 自動跟隨場景', sub: '隨標題／關卡／Boss／商店／補充包／結算／結局自動切換' }, auto);
+      [...tabs.children].forEach((b, i) => { b.classList.toggle('on', i === shelf); b.setAttribute('aria-pressed', i === shelf); });
+      const { list, note: words } = shelves[shelf];
+      if (words) note(words);
+      list.forEach((t) => addTrack(t));
+      if (list !== classics) note(`錄音由 ${[...new Set(Object.values(TAPES).flatMap((tape) => tape.by.split(' & ')))].filter((by) => by !== 'FreePD').join('、')} 等音樂人釋出到公眾領域（CC0），感謝他們。`);
+    };
+    body.append(auto, tabs);
     renderTracks();
     body.appendChild(grid);
   });
@@ -2394,6 +2518,7 @@ $('btn-discard').onclick = () => {
   if (outcome === 'gameover') { audio.play('lose'); feats.fire('over', { run }); }
   renderAll();
 };
+$('btn-skill').onclick = askPartner;
 $('btn-sort-rank').onclick = () => { if (busy) return; hideTip(); audio.play('card'); run.sortHand('rank'); renderPlay(); };
 $('btn-sort-suit').onclick = () => { if (busy) return; hideTip(); audio.play('card'); run.sortHand('suit'); renderPlay(); };
 $('btn-cashout').onclick = () => { audio.play('coin'); run.claimCashout(); renderAll(); };
@@ -2426,6 +2551,7 @@ window.addEventListener('keydown', (e) => {
   if (run.phase === 'play') {
     if (e.code === 'Space') { e.preventDefault(); handlePlayHand(); }
     else if (e.code === 'KeyD') $('btn-discard').click();
+    else if (e.code === 'KeyF') askPartner();
     else if (e.code === 'KeyS') { run.sortHand(run.sortMode === 'rank' ? 'suit' : 'rank'); renderPlay(); }
   } else if (run.phase === 'shop' && e.code === 'KeyR') {
     $('btn-reroll').click();

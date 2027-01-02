@@ -1,7 +1,7 @@
 // 成就: what can be earned in 小丑牌 and in 莊家牌, and the book that keeps track of it.
 // No DOM in here. Each entry either listens for something happening (on + test) or counts towards
 // a goal (goal + at), and `at` may read the main game's profile, so old records are honoured.
-import { BOSS_BLINDS, BOSS_DUOS, DECKS, HANDS, HAND_ORDER, JOKERS, JOKER_MAP, BUILDS, EVENTS, SIGNS, TRINES, ACT_GIFTS } from './data.js';
+import { BOSS_BLINDS, BOSS_DUOS, DECKS, HANDS, HAND_ORDER, JOKERS, JOKER_MAP, BUILDS, EVENTS, SIGNS, TRINES, ACT_GIFTS, VOLT_MAX, FUSE, ROCK_CARRY } from './data.js';
 import { renamed, trineNamed } from './renamed.js';
 
 export const ACH_KEY = 'jester_achievements_v1';
@@ -31,9 +31,17 @@ export const MAIN = [
     { id: 'endless20', tier: 3, art: 'black_hole', name: '樓梯還在往上', desc: '走到第 20 關。', goal: 20, at: (b, m) => floor(m) },
     { id: 'endless25', tier: 3, art: 'ev_wish_mine', name: '數到沒有數字', desc: '走到第 25 關。', goal: 25, at: (b, m) => floor(m) },
     { id: 'gifts_all', tier: 2, art: 'ev_lost_found', name: '伴手禮', desc: `中場休息時，${ACT_GIFTS.length} 樣東西都帶上樓過。`, goal: ACT_GIFTS.length, at: (b) => b.size('gifts') },
-    { id: 'all_partners', tier: 2, art: 'ev_joker_union', name: '全員到齊', desc: '解鎖全部 11 位搭檔。', goal: DECKS.length, at: (b, m) => DECKS.filter((d) => !d.unlock || (d.unlock.boss ? m.bossesDefeated?.[d.unlock.boss] : m.stagesCleared?.[d.unlock.stage])).length },
+    { id: 'all_partners', tier: 2, art: 'ev_joker_union', name: '全員到齊', desc: `解鎖全部 ${DECKS.length} 位搭檔。`, goal: DECKS.length, at: (b, m) => DECKS.filter((d) => !d.unlock || (d.unlock.boss ? m.bossesDefeated?.[d.unlock.boss] : m.stagesCleared?.[d.unlock.stage])).length },
     { id: 'decks3', tier: 2, art: 'trio', name: '換副牌也一樣', desc: '用 3 款不同的牌組通過第 8 關。', goal: 3, at: (b) => b.size('deckWins') },
-    { id: 'decks11', tier: 3, art: 'court', name: '每一副牌都贏過', desc: '用全部 11 款牌組通過第 8 關。', goal: DECKS.length, at: (b) => b.size('deckWins') },
+    { id: 'decks11', tier: 3, art: 'court', name: '每一副牌都贏過', desc: `用全部 ${DECKS.length} 款牌組通過第 8 關。`, goal: DECKS.length, at: (b) => b.size('deckWins') },
+  ] },
+  { cat: '新搭檔', list: [
+    { id: 'p_twin', tier: 1, art: 'char|twin', name: '鏡子裡外', desc: '用雙雙照出來的分身，湊出四條以上的牌型。', on: 'hand', test: (e) => e.run.played.some((c) => c.mirror) && !!e.plan.evalResult.contains.four_of_a_kind },
+    { id: 'p_powder', tier: 1, art: 'char|powder', name: '說好數到三', desc: `把阿轟點著的牌等到 ×${FUSE[FUSE.length - 1]} 才打出去。`, on: 'hand', test: (e) => e.run.played.some((c) => c.lit != null && c.fuse >= FUSE.length - 1) },
+    { id: 'p_moon', tier: 2, art: 'char|moon', name: '月圓之夜', desc: '第 3 關以後，讓滿月正好落在 Boss 戰，並且打贏。', on: 'win', test: (e) => isBoss(e) && e.run.ante >= 3 && e.run.moon()?.id === 'full' },
+    { id: 'p_volt', tier: 1, art: 'char|volt', name: '一次亮完', desc: `讓阿伏把 ${VOLT_MAX} 格電全部放進同一手。`, on: 'hand', test: (e) => e.plan.surge >= VOLT_MAX },
+    { id: 'p_rock', tier: 2, art: 'char|rock', name: '八張牌的一手', desc: `打出 5 張牌，再讓磐爺多丟 ${ROCK_CARRY} 顆石頭。`, on: 'hand', test: (e) => e.run.deckId === 'rock' && e.run.played.length >= 5 + ROCK_CARRY },
+    { id: 'p_nine', tier: 2, art: 'char|nine', name: '貓有九條命', desc: '靠小九用命換來的那一手過關。', on: 'win', test: (e) => e.run.deckId === 'nine' && e.run.rescued > 0 },
   ] },
   { cat: '魔王', list: [
     { id: 'boss1', tier: 1, art: 'boss|hook', name: '第一個攔路的', desc: '擊敗第一位 Boss。', goal: 1, at: (b, m) => Math.min(1, Object.keys(m.bossesDefeated || {}).length) },

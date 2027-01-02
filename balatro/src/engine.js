@@ -2,6 +2,7 @@
 // Zero DOM dependencies so it can be fully tested in headless Node.
 
 import {
+  DECK_MAP, ROCK_STONES, ROCK_CARRY, MATCHES, FUSE, FARE, VOLT_MAX, VOLT_STEP, LIVES, LIVES_BACK, RESCUE, LIFE_X, MOONS, SKILLS,
   SAVE_KEY, META_KEY, SUITS, RANKS, RANK_CHIPS, HANDS, HAND_ORDER, getAnteBase, DECKS, BOSS_MAP,
   BOSS_BLINDS, SKIP_TAGS, JOKERS, JOKER_MAP, PLANETS, PLANET_MAP,
   TAROTS, TAROT_MAP, VOUCHERS, VOUCHER_MAP, PACKS, PACK_MAP,
@@ -35,9 +36,7 @@ export function loadMeta() {
     // Profiles from before the partner update: credit the unlock Boss of every floor already cleared,
     // so nobody loses a deck they could already play.
     m.bossesDefeated = {};
-    for (const d of DECKS) {
-      if (!d.unlock) continue;
-      if (!d.unlock.boss) continue;
+    for (const d of ['blue', 'yellow', 'checkered', 'abandoned', 'nebula', 'ghost'].map((id) => DECK_MAP[id])) {
       if ((m.bestAnte || 1) > d.unlock.ante || (d.unlock.ante === 8 && (m.wins || 0) > 0)) m.bossesDefeated[d.unlock.boss] = 1;
     }
   }
@@ -210,6 +209,16 @@ export class BalatroRun {
     this.extraDealt = 0;            // 阿青 (blue deck): cards she has slipped you this round, +1 per hand played
     this.changeBank = 0;            // 錢伯 (green deck): shop spending that has not been turned into change yet
     this.changeGiven = 0;           // …and change handed over since the UI last asked
+    this.skillUsed = false;         // 雙雙, 阿轟, 磐爺, 小九: asked for something this round already
+    this.matches = deckId === 'powder' ? MATCHES : 0; // 阿轟 (powder deck): matches left on this floor
+    this.volts = 0;                 // 阿伏 (battery deck): bars stored from hands and discards that were not needed
+    this.armed = 0;                 // …and the bars that go into the next hand
+    this.lives = deckId === 'nine' ? LIVES : 0; // 小九 (nine lives deck): what is left of them
+    this.rescued = 0;               // …and how many of them went into the extra hand of this round
+    this.rides = 0;                 // 望舒 (moon deck): how often she has driven on this floor
+    this.moonlit = false;           // …and the full moon that waits for the next hand
+    this.hurl = false;              // 磐爺 (rock deck): the stones he carries go along with the next hand
+    this.moonNight = 0;             // 望舒 (moon deck): nights gone by; a blind that is skipped is none
     this.roundDiscards = 0;         // discards used this round (Card Trader)
     this.mailRank = pick(RANKS);    // Return Postage: rank that pays when discarded this round
     this.todoHand = 'pair';         // To-Do List: hand type that pays this round
@@ -269,6 +278,7 @@ export class BalatroRun {
         this.deck.push({ uid: this._uid(), suit: s, rank: r, enh: null, ed: null, seal: null, extraChips: 0 });
       }
     }
+    if (deckId === 'rock') for (let i = 0; i < ROCK_STONES; i++) this.deck.push({ uid: this._uid(), suit: SUITS[i % 4], rank: pick(RANKS), enh: 'stone', ed: null, seal: null, extraChips: 0 });
   }
 
   save() {
@@ -598,13 +608,16 @@ export class BalatroRun {
       + 3 * this.countJoker('troubadour') - this.countJoker('merry_andy')
       + this.jokers.reduce((t, j) => t + (j.id === 'turtle_bean' ? (j.state.size || 0) : 0), 0);
     if (this.stageRuleId() === 'zero_g') n += 2;
+    n += this.moon()?.size || 0;
     const on = this.bossIds();
     if (on.includes('manacle')) n -= Math.max(0, this.bp('manacleN', 3) - (this.manacleSlack || 0));
     if (on.includes('water') && this.waterLevel > 0) n = Math.max(Math.min(n, this.bp('waterMin', 7)), n - this.waterLevel);
     if (on.includes('bell') && this.bossPhase2) n -= 2;
     return Math.max(1, n);
   }
-  getMaxDiscards() { return Math.max(0, this.baseDiscards + this._fx('discards') + this.countJoker('drunkard') + 3 * this.countJoker('merry_andy') + (this.stageRuleId() === 'round' ? 1 : 0)); }
+  // How many cards of the hand count towards its size: 磐爺 carries a few stones for you
+  handLoad() { return this.hand.length - (this.deckId === 'rock' ? Math.min(ROCK_CARRY, this.hand.filter((c) => c.enh === 'stone').length) : 0); }
+  getMaxDiscards() { return Math.max(0, this.baseDiscards + (this.moon()?.discards || 0) + this._fx('discards') + this.countJoker('drunkard') + 3 * this.countJoker('merry_andy') + (this.stageRuleId() === 'round' ? 1 : 0)); }
   // Negative-edition Jokers do not take up a slot.
   getMaxJokers() { return this.maxJokers + this.jokers.filter((j) => j.ed === 'neg').length; }
   canUseNow(it) {
@@ -768,7 +781,123 @@ export class BalatroRun {
     if (this.deckId === 'blue' && this.phase === 'play') out.push({ name: `偷發 +${this.extraDealt || 0}`, desc: `阿青每在你打出一手之後多發 1 張牌：這回合手牌上限 +${this.extraDealt || 0}（最多 +${BLUE_EXTRA_MAX}）。沒打完的手數不折現。` });
     if (this.deckId === 'painted' && this.phase === 'play' && (this.roundHands || 0) === 0) out.push({ name: '待上色', desc: '這回合第一手打出的牌裡，1 張還沒有增強的牌會被朵朵上色（永久獲得隨機增強效果）。' });
     if (this.deckId === 'green') out.push({ name: `找零 $${this.changeBank || 0}/${GREEN_CHANGE_PER}`, desc: `在商店每花滿 $${GREEN_CHANGE_PER}（含重擲），錢伯找零 $1。目前累計 $${this.changeBank || 0}。` });
+    if (this.deckId === 'moon') {
+      const m = this.moon(), n = this.moon(true);
+      out.push({ name: m ? `${m.icon} ${this.moonlit && this.phase === 'play' ? `下一手 ×${m.x || MOONS.find((x) => x.x).x}` : m.name}` : `下一晚 ${n.icon} ${n.name}`, desc: `${m ? `今晚是${m.name}：${m.desc}。` : ''}下一個回合是${n.name}：${n.desc}。月亮照新月、上弦、滿月、下弦的順序輪，跳過的盲注不算一晚。付 $${this.fare()} 趕車，月亮馬上走到下一面；同一關每多趕一次貴 $${FARE}。` });
+    }
+    if (this.deckId === 'powder') out.push({ name: `火柴 ${this.matches} 根`, desc: `每關 ${MATCHES} 根火柴，上樓補滿，每回合最多點 1 張手牌。點著就開始倒數：馬上打 ×${FUSE[0]}，等一手 ×${FUSE[1]}，等兩手 ×${FUSE[2]}，再不打就在手上炸掉。打出去也會炸掉（離開牌組）；過關時還沒打，引信就熄掉。` });
+    if (this.deckId === 'volt') out.push({ name: this.armed ? `放電 ×${this.surgeX()}` : `電量 ${this.volts} / ${VOLT_MAX}`, desc: `過關時，沒用完的出牌和棄牌各存 1 格電，最多 ${VOLT_MAX} 格。點阿伏就全部放進下一手，每格 +×${VOLT_STEP}。` });
+    if (this.deckId === 'nine') out.push({ name: this.rescued && this.phase === 'play' ? `最後一手 ×${this.lastStandX()}` : `剩 ${this.lives} 條命`, desc: `每回合一次，花 1 條命，小九從棄牌堆叼回 1 張你指定的牌。出牌用完還沒過關時，只要還有 ${RESCUE} 條命以上，牠會全部押上：用手上剩的牌再出 1 手，每條命 +×${LIFE_X} 倍率。打倒 Boss 補回 ${LIVES_BACK} 條，最多 ${LIVES} 條。` });
+    if (this.deckId === 'rock' && this.phase === 'play') { const n = Math.min(ROCK_CARRY, this.hand.filter((c) => c.enh === 'stone').length); out.push({ name: `扛著 ${n} / ${ROCK_CARRY} 顆`, desc: `手上最多 ${ROCK_CARRY} 張石頭牌不佔手牌上限，磐爺替你扛著。每回合一次，他可以把扛著的石頭跟著你的牌一起丟出去，不佔 5 張的名額。` }); }
     if (this.deckId === 'yellow') out.push({ name: '當鋪價', desc: `在商店買的小丑牌，賣出時拿回當初付的全額。算利息時，金滿的 $${YELLOW_PRINCIPAL} 本金也算進去。` });
+    return out;
+  }
+
+  // ----- Partners of the younger schools -----
+  // 望舒: tonight's moon while a round is on; `next`: the one that comes up with the next round
+  moon(next = false) {
+    if (this.deckId !== 'moon' || (!next && !['play', 'cashout'].includes(this.phase))) return null;
+    return MOONS[(this.moonNight + (next ? 0 : -1) + MOONS.length) % MOONS.length];
+  }
+  // 阿伏: what the bars that are ready (or n of them) make of a hand
+  surgeX(n = this.armed) { return +(1 + VOLT_STEP * n).toFixed(2); }
+  // The one card a move is meant for: whatever is selected besides the card the Bell holds fast
+  _skillCard() {
+    const sel = this.getSelectedCards(), free = sel.filter((c) => c.uid !== this.forcedUid);
+    return free.length === 1 ? free[0] : sel.length === 1 ? sel[0] : null;
+  }
+  // 小九: what the lives are worth that bought the last hand
+  lastStandX() { return +(1 + LIFE_X * this.rescued).toFixed(1); }
+  // 望舒: what the next ride costs
+  fare() { return FARE * (this.rides + 1); }
+  // 磐爺: the stones he would throw along with a hand (those you play yourself are not his to throw)
+  carried() { return this.deckId === 'rock' ? this.hand.filter((c) => c.enh === 'stone' && !this.selectedUids.includes(c.uid)).slice(0, ROCK_CARRY) : []; }
+  // What can be asked of the partner right now: { id, name, left, ready, why, on }. why: what is missing, in words
+  skillNow() {
+    const id = this.classic ? null : DECK_MAP[this.deckId]?.skill;
+    if (!id) return null;
+    const out = { id, name: SKILLS[id].name, need: SKILLS[id].need || null, left: null, ready: false, on: false, why: '' };
+    const say = (why) => { out.why = why; out.ready = !why; return out; };
+    if (this.phase !== 'play') return say('要在出牌的時候');
+    if (id === 'surge') {
+      out.left = this.armed || this.volts;
+      out.on = this.armed > 0;
+      return say(out.left ? '' : '還沒有電：過關時沒用完的出牌和棄牌會存進來');
+    }
+    if (id === 'drive') {
+      out.left = this.fare();
+      out.next = this.moon(true);
+      return say(this.money >= out.left ? '' : `車資要 $${out.left}`);
+    }
+    if (id === 'hurl') {
+      out.left = this.carried().length;
+      out.on = this.hurl;
+      return say(this.skillUsed ? '這回合丟過了' : out.left || this.hurl ? '' : '手上還沒有石頭牌');
+    }
+    if (id === 'fetch') {
+      out.left = this.lives;
+      return say(this.skillUsed ? '這回合叼過了' : !this.lives ? '命用完了：打倒 Boss 會補回來' : this.fetchable().length ? '' : '棄牌堆還沒有牌');
+    }
+    out.left = id === 'fuse' ? this.matches : this.skillUsed ? 0 : 1;
+    if (!out.left && id === 'fuse') return say('火柴用完了：上樓會補滿');
+    if (this.skillUsed) return say('這回合用過了');
+    const c = this._skillCard();
+    if (!c) return say('先選 1 張手牌');
+    if (this.isFaceDown(c)) return say('蓋著的牌不行');
+    if (isJunk(c)) return say('廢紙不行');
+    if (id === 'fuse' && c.enh === 'bomb') return say('這張已經會炸了');
+    return say('');
+  }
+  fetchable() { return this.discardPile.filter((c) => !isJunk(c)); }
+  // Ask. uid: for 叼牌, which card of the discard pile. → { text, uid } or null when it cannot be done
+  useSkill(uid = null) {
+    const now = this.skillNow();
+    if (!now?.ready) return null;
+    let out = null;
+    if (now.id === 'mirror') {
+      // a card for this round only, like the Cuckoo's egg: it is in no deck, so it is gone when the round is
+      const c = this._skillCard(), twin = { ...c, uid: this._uid(), egg: true, mirror: true };
+      this.hand.push(twin);
+      this.sortHand();
+      this.skillUsed = true;
+      out = { text: '分身！', uid: twin.uid };
+    } else if (now.id === 'fuse') {
+      const c = this._skillCard();
+      c.lit = c.enh || '';
+      c.fuse = 0;
+      c.enh = 'bomb';
+      this.matches--;
+      this.skillUsed = true;
+      out = { text: `點著了！×${FUSE[0]}`, uid: c.uid };
+    } else if (now.id === 'surge') {
+      [this.armed, this.volts] = this.armed ? [0, this.armed] : [this.volts, 0];
+      out = { text: this.armed ? `下一手 ×${this.surgeX()}` : '先不放', uid: null };
+    } else if (now.id === 'hurl') {
+      this.hurl = !this.hurl;
+      out = { text: this.hurl ? `下一手多丟 ${now.left} 顆` : '先不丟', uid: null };
+    } else if (now.id === 'drive') {
+      // the next night comes at once, and so does what it brings; what the last one gave stays given
+      this.money -= this.fare();
+      this.rides++;
+      this.moonNight++;
+      const m = this.moon();
+      this.discardsLeft += m.discards || 0;
+      if (m.x) this.moonlit = true;
+      if (m.size) this._drawToFull();
+      if (m.target) this.targetScore = Math.round(this.targetScore * m.target);
+      out = { text: `${m.icon} ${m.desc}`, uid: null };
+      if (this.roundScore >= this.targetScore) out.won = this._winBlind(); // the moon took the bite that was missing
+    } else {
+      const c = this.fetchable().find((x) => x.uid === uid);
+      if (!c) return null;
+      this.discardPile = this.discardPile.filter((x) => x !== c);
+      this.hand.push(c);
+      this.sortHand();
+      this.lives--;
+      this.skillUsed = true;
+      out = { text: '叼回來了', uid: c.uid };
+    }
+    this.save();
     return out;
   }
 
@@ -973,6 +1102,12 @@ export class BalatroRun {
     this.overtimeOn = false;
     this.roundHands = 0;
     this.extraDealt = 0;
+    this.skillUsed = false;
+    this.hurl = false;
+    this.rescued = 0;
+    this.moonlit = false;
+    const moon = this.deckId === 'moon' ? MOONS[this.moonNight++ % MOONS.length] : null;
+    if (moon?.x) this.moonlit = true;
     this.roundDiscards = 0;
     this.castleSuit = pick(SUITS);
     this.ancientSuit = pick(SUITS.filter((x) => x !== this.ancientSuit));
@@ -993,6 +1128,7 @@ export class BalatroRun {
       if (fresh.length) { for (const x of fresh) meta.bossesSeen[x.id] = 1; saveMeta(meta); }
     }
     this.targetScore = this.blindTarget(b);
+    if (moon?.target) this.targetScore = Math.round(this.targetScore * moon.target);
     this.weakHits = 0;
     // Sow Discord: one of the two walks out before the first card is dealt
     if (b.boss2 && this.hasJoker('sow_discord')) { const x = pick(this.bossesOf(b)); this.bossOut = [x.id]; this._note = `離間計：${x.name}拂袖而去！`; }
@@ -1188,12 +1324,12 @@ export class BalatroRun {
     const mask = on.includes('mask');
     let drawn = 0;
     // Magnet: pull one card that pairs with something already in hand to the top of the pile
-    if (!initial && this.hand.length < size && this.jokers.some((j) => j.id === 'magnet' && !this.isJokerDisabled(j))) {
+    if (!initial && this.handLoad() < size && this.jokers.some((j) => j.id === 'magnet' && !this.isJokerDisabled(j))) {
       const ranks = new Set(this.hand.filter((c) => !isStone(c)).map((c) => c.rank));
       const k = this.drawPile.findIndex((c) => !isStone(c) && ranks.has(c.rank));
       if (k >= 0) this.drawPile.push(this.drawPile.splice(k, 1)[0]);
     }
-    while (this.hand.length < size && this.drawPile.length > 0 && drawn < limit) {
+    while (this.handLoad() < size && this.drawPile.length > 0 && drawn < limit) {
       const c = this.drawPile.pop();
       const veiled = curtain === 'open' ? initial : curtain === 'later' ? !initial : curtain === 'half' ? Math.random() < 0.5 : false;
       if (veiled || (mask && this._veils(c))) this.faceDownUids.push(c.uid);
@@ -1312,7 +1448,7 @@ export class BalatroRun {
     const sel = this.getSelectedCards();
     if (sel.length === 0) return null;
     if (sel.some((c) => this.isFaceDown(c))) return { hidden: true };
-    const ev = evaluateHand(sel, this._evalOpts());
+    const ev = evaluateHand(this.hurl ? [...sel, ...this.carried()] : sel, this._evalOpts());
     if (!ev) return null;
     const st = this.getHandStats(ev.id);
     if (this.bossOn('flint')) {
@@ -1520,11 +1656,14 @@ export class BalatroRun {
   // Evaluates played cards, mutates run state safely, and returns an ordered event list for animated playback.
   playSelected() {
     if (!this.canPlay()) return null;
-    const played = this.getSelectedCards();
-    const set = new Set(this.selectedUids);
+    const rocks = this.hurl ? this.carried() : []; // 磐爺 throws them in on top: they score, but they are not among the cards you play
+    const count = this.getSelectedCards().length;
+    const played = [...this.getSelectedCards(), ...rocks];
+    const set = new Set(played.map((c) => c.uid));
+    if (rocks.length) { this.hurl = false; this.skillUsed = true; }
     this.hand = this.hand.filter((c) => !set.has(c.uid));
     this.selectedUids = [];
-    const faceDownPlayed = played.filter((c) => (this.faceDownUids || []).includes(c.uid)).length;
+    const faceDownPlayed = played.slice(0, count).filter((c) => (this.faceDownUids || []).includes(c.uid)).length;
     this.faceDownUids = this.faceDownUids.filter((u) => !set.has(u));
     this.played = played;
     this.handsLeft--;
@@ -1558,37 +1697,37 @@ export class BalatroRun {
     this.pendingBreak = null;   // text of the first weak point this hand hits
     this.pendingBreaks = [];    // { id, text } of every one (two Bosses can be hit by the same hand)
     const recent = this.usedHandsThisRound || [];
-    const cnt = (fn) => played.filter(fn).length;
+    const cnt = (fn) => played.filter(fn).length, own = ev.scoringCards.filter((c) => !rocks.includes(c)).length;
     const weakHit = (id) => {
-      if (id === 'hook' && played.length === 5 && ev.scoringCards.length === 5) return '五張牌一起出手，勾爪卡進了牌堆';
+      if (id === 'hook' && count === 5 && own === 5) return '五張牌一起出手，勾爪卡進了牌堆';
       if (id === 'water' && ev.contains.three_of_a_kind) return '水門打開了';
       if (id === 'goad' && cnt((c) => !isStone(c) && cardHasSuit(c, 'S')) >= 3) return '馬鞭被扯斷了';
-      if (id === 'head' && this.headKeyUid && played.length === 1 && played[0].uid === this.headKeyUid) return '找到鑰匙，鎖打開了';
+      if (id === 'head' && this.headKeyUid && count === 1 && played[0].uid === this.headKeyUid) return '找到鑰匙，鎖打開了';
       if (id === 'manacle' && ev.contains.two_pair) return '鐐銬斷了';
-      if (id === 'psychic' && this._psyOk(played.length) && ev.id === this.psychicHand) return '預言應驗了';
-      if (id === 'pillar' && played.length === 5 && played.every((c) => this._pillarHit(c))) return '回音太吵，石柱自己裂了';
-      if (id === 'curtain' && played.length >= 2 && faceDownPlayed === played.length) return '盲打成功，幕拉開了';
+      if (id === 'psychic' && this._psyOk(count) && ev.id === this.psychicHand) return '預言應驗了';
+      if (id === 'pillar' && count === 5 && played.slice(0, count).every((c) => this._pillarHit(c))) return '回音太吵，石柱自己裂了';
+      if (id === 'curtain' && count >= 2 && faceDownPlayed === count) return '盲打成功，幕拉開了';
       if (id === 'serpent' && played.some((c) => !isStone(c) && c.rank === 7)) return '打蛇打七寸';
       if (id === 'mouth' && ev.id === 'full_house') return '滿桌菜，他吃撐了';
       if (id === 'arm' && recent.length >= 2 && HAND_ORDER.indexOf(recent[recent.length - 2]) > HAND_ORDER.indexOf(recent[recent.length - 1]) && HAND_ORDER.indexOf(recent[recent.length - 1]) > HAND_ORDER.indexOf(ev.id)) return '他跟不上你的步法';
       if (id === 'mask' && faceDownPlayed >= 2) return '面具被揭穿了';
-      if (id === 'tooth' && played.length === 1) return '一張牌，鉗子夾不住';
+      if (id === 'tooth' && count === 1) return '一張牌，鉗子夾不住';
       if (id === 'ox' && (this.handPlayed[ev.id] || 0) === 0) return '你晃過了蠻牛';
       if (id === 'magnet' && cnt((c) => this._magnetHits(c)) >= this.bp('magnetNeed', 3)) return '電路過載短路';
       if (id === 'frost' && cnt((c) => !isStone(c) && (cardHasSuit(c, 'H') || cardHasSuit(c, 'D'))) >= 4) return '冰霜融化了';
       if (id === 'craps' && cnt((c) => !isStone(c) && c.rank === (this.crapsFace === 1 ? 14 : this.crapsFace)) >= 2) return '骰子被你沒收了';
-      if (id === 'tide' && !this._tideHigh(this.roundHands) && played.length === 1) return '潮水撲了個空';
+      if (id === 'tide' && !this._tideHigh(this.roundHands) && count === 1) return '潮水撲了個空';
       if (id === 'puppet' && this.puppetUid && ev.scoringIds.has(this.puppetUid)) return '絲線斷了';
       if (id === 'domino' && ev.contains.straight) return '骨牌一路倒光';
-      if (id === 'metronome' && played.length === 4 && ev.scoringCards.length === 4) return '四四拍收尾，指揮棒放下了';
+      if (id === 'metronome' && count === 4 && own === 4) return '四四拍收尾，指揮棒放下了';
       if (id === 'spider' && cnt((c) => !isStone(c) && c.rank === 8) >= 2) return '八隻腳全被你踩住';
-      if (id === 'scales' && played.length === 4 && this._balance(played) === 0) return '天秤停在正中間';
+      if (id === 'scales' && count === 4 && this._balance(played) === 0) return '天秤停在正中間';
       if (id === 'gears' && ev.contains.straight) return '齒輪一格一格卡死了';
       if (id === 'parrot' && cnt((c) => this._parroted(c)) >= 2) return '牠的舌頭打結了';
-      if (id === 'clipper' && played.length === 3 && ev.scoringCards.length === 3) return '票根剛好用完';
+      if (id === 'clipper' && count === 3 && own === 3) return '票根剛好用完';
       if (id === 'turnstile' && cnt((c) => isFaceCard(c)) >= 3) return '貴賓不用排隊';
-      if (id === 'coinbox' && played.length === 2 && ev.id === 'pair') return '它找不開零錢';
-      if (id === 'abyss' && played.length === 5 && ev.scoringCards.length <= 2) return '你丟下去的牌把洞填滿了';
+      if (id === 'coinbox' && count === 2 && ev.id === 'pair') return '它找不開零錢';
+      if (id === 'abyss' && count === 5 && own <= 2) return '你丟下去的牌把洞填滿了';
       if (id === 'sun_orb' && this.isDay() && cnt((c) => !isStone(c) && (cardHasSuit(c, 'H') || cardHasSuit(c, 'D'))) >= 5) return '太陽提早下山了';
       if (id === 'moon_orb' && !this.isDay() && cnt((c) => !isStone(c) && (cardHasSuit(c, 'S') || cardHasSuit(c, 'C'))) >= 5) return '月亮提早落下了';
       return null;
@@ -1671,7 +1810,7 @@ export class BalatroRun {
       blockMsg = `靈視眼：他盯死了【${HANDS[ev.id].name}】！得分 0`;
     } else if (on('eye') && this.usedHandsThisRound.filter((h) => h === ev.id).length >= eyeMax) {
       blockMsg = eyeMax > 1 ? `靈視眼：同一種牌型最多打 ${eyeMax} 次！得分 0` : '靈視眼：不可重複打出相同牌型！得分 0';
-    } else if (on('psychic') && !this._psyOk(played.length)) {
+    } else if (on('psychic') && !this._psyOk(count)) {
       blockMsg = this.bp('psyMax', 0) ? `讀心者：最多只能打出 ${this.bp('psyMax', 0)} 張牌！得分 0` : `讀心者：必須剛好打出 ${this.bp('psyN', 5)} 張牌！得分 0`;
     } else if (on('mouth') && this.mouthHandId && this.mouthHandId !== ev.id) {
       blockMsg = `巨口：本回合只有【${HANDS[this.mouthHandId].name}】能得分！得分 0`;
@@ -1701,6 +1840,7 @@ export class BalatroRun {
       events.push({ kind: 'mult', text: `越吃越香 +${5 * this.mouthEaten}`, chips, mult });
     }
     const startChips = chips, startMult = mult;
+    let surge = 0; // how many bars 阿伏 put into this hand
     const rule = this.stageRuleId();
     const hasSuit = this._suitFn(); // the Prism makes every card of yours every suit
     const prism = hasSuit !== cardHasSuit;
@@ -1714,7 +1854,7 @@ export class BalatroRun {
       // Pre-play scaling (own Jokers only — copies never grow someone else's counter)
       for (const j of this.jokers) {
         if (off(j)) continue;
-        if (j.id === 'sculptor' && firstHand && played.length === 1 && !played[0].enh && !this.isCardDebuffed(played[0])) {
+        if (j.id === 'sculptor' && firstHand && count === 1 && !played[0].enh && !this.isCardDebuffed(played[0])) {
           played[0].enh = pick(RANDOM_ENHANCEMENTS);
           events.push({ kind: 'joker_info', uid: j.uid, text: `雕成${ENHANCEMENTS[played[0].enh].name}！` });
         }
@@ -1771,7 +1911,7 @@ export class BalatroRun {
             events.push({ kind: 'joker_info', uid: j.uid, text: '+2 倍率' });
           }
         } else if (j.id === 'square') {
-          if (played.length === 4) {
+          if (count === 4) {
             j.state.chips = (j.state.chips || 0) + 4;
             events.push({ kind: 'joker_info', uid: j.uid, text: '+4 籌碼' });
           }
@@ -1809,7 +1949,7 @@ export class BalatroRun {
           } else events.push({ kind: 'joker_info', uid: j.uid, text: `敲！${j.state.hits}/8` });
         }
         if (j.id === 'chain_letter') {
-          if (this.lastPlayedCount && played.length === this.lastPlayedCount) {
+          if (this.lastPlayedCount && count === this.lastPlayedCount) {
             j.state.chain = (j.state.chain || 0) + 1;
             this.money += j.state.chain;
             events.push({ kind: 'joker_info', uid: j.uid, text: `連鎖 ${j.state.chain}：+$${j.state.chain}` });
@@ -1832,7 +1972,7 @@ export class BalatroRun {
         }
         if (j.id === 'black_cat') {
           const before = j.state.count || 0;
-          j.state.count = before + played.length;
+          j.state.count = before + count;
           j.state.lucky = Math.floor(j.state.count / 13) > Math.floor(before / 13);
         }
         if (j.id === 'stamp_album') {
@@ -1896,7 +2036,7 @@ export class BalatroRun {
       const bombs = [], drained = new Set();
 
       // DNA: a lone card played as the round's first hand is cloned into the deck and the hand
-      if (firstHand && played.length === 1) {
+      if (firstHand && count === 1) {
         this.jokers.forEach((j, ji) => {
           if (off(j)) return;
           for (const de of effLists[ji]) {
@@ -1921,6 +2061,7 @@ export class BalatroRun {
       }
 
       // 1. Score each scoring played card (left to right)
+      const lastOwn = Math.max(...ev.scoringCards.map((c, i) => (rocks.includes(c) ? -1 : i))); // the last one that was not thrown in by 磐爺
       ev.scoringCards.forEach((c, sIdx) => {
         if (this.isCardDebuffed(c) || cut.has(c.uid) || gone.has(c.uid)) {
           events.push({ kind: 'debuff', target: 'card', uid: c.uid, text: gone.has(c.uid) ? '消失了！' : cut.has(c.uid) ? '剪掉！' : '失效！', chips, mult });
@@ -1936,7 +2077,7 @@ export class BalatroRun {
           + selzerCount + toppleCount
           + (stone ? skipCount : 0)
           + (c.enh === 'twin' ? 1 : 0)
-          + (rule === 'thread' && sIdx === ev.scoringCards.length - 1 ? 1 : 0)
+          + (rule === 'thread' && sIdx === lastOwn ? 1 : 0)
           + (next.rep || 0);
         for (let rep = 0; rep < reps; rep++) {
           if (rep > 0) events.push({ kind: 'retrigger', target: 'card', uid: c.uid, text: '再次觸發！', chips, mult });
@@ -1958,7 +2099,7 @@ export class BalatroRun {
             mult = +(mult * 2).toFixed(2);
             events.push({ kind: 'xmult', target: 'card', uid: c.uid, val: 2, text: '×2', chips, mult });
           } else if (c.enh === 'bomb') {
-            const f = BOMB_X + bangCount;
+            const f = (c.lit != null ? FUSE[c.fuse || 0] : BOMB_X) + bangCount;
             mult = +(mult * f).toFixed(2);
             events.push({ kind: 'xmult', target: 'card', uid: c.uid, val: f, text: `轟！×${f}`, chips, mult });
           } else if (c.enh === 'battery' && (c.charge || 0) > 0) {
@@ -2207,7 +2348,7 @@ export class BalatroRun {
             case 'droll': if (ev.contains.flush) addM(10); break;
             case 'sly': if (ev.contains.pair) addC(50); break;
             case 'crafty': if (ev.contains.flush) addC(80); break;
-            case 'half': if (played.length <= 3) addM(20); break;
+            case 'half': if (count <= 3) addM(20); break;
             case 'banner': addC(this.discardsLeft * 30); break;
             case 'mystic': if (this.discardsLeft === 0) addM(15); break;
             case 'ice_cream': addC(eff.state.chips || 0); break;
@@ -2303,7 +2444,7 @@ export class BalatroRun {
               if (prism ? live.length >= 2 : red > 0 && black > 0) mulM(prism || red === black ? 2 : 1.5);
               break;
             }
-            case 'beat': if (this.lastPlayedCount && played.length !== this.lastPlayedCount) addM(12); break;
+            case 'beat': if (this.lastPlayedCount && count !== this.lastPlayedCount) addM(12); break;
             case 'snowball': mulM(eff.state.xmult || 1); break;
             case 'sprout': addM(eff.state.mult || 0); break;
             case 'piggy': addM(2 * (eff.state.saved || 0)); break;
@@ -2375,8 +2516,8 @@ export class BalatroRun {
             case 'chain_blast': if (bombs.length >= 2) mulM(bombs.length >= 3 ? 4 : 2); break;
             case 'slow_match': addM(eff.state?.mult || 0); break;
             case 'dynamo': addM(eff.state?.mult || 0); break;
-            case 'seesaw': if (played.length % 2 === 0) addM(12); else addC(60); break;
-            case 'minimalist': mulM(1 + 0.5 * Math.max(0, 5 - played.length)); break;
+            case 'seesaw': if (count % 2 === 0) addM(12); else addC(60); break;
+            case 'minimalist': mulM(1 + 0.5 * Math.max(0, 5 - count)); break;
             case 'tombstone': addM(3 * this.pileCount(isFaceCard)); break;
             case 'gravedigger': mulM(1 + 0.05 * this.discardPile.length); break;
             case 'wisp': addM(6 * spirits); break;
@@ -2435,13 +2576,31 @@ export class BalatroRun {
         if (this.luck(0.5)) { mult = +(mult * 2).toFixed(2); events.push({ kind: 'xmult', text: '最後的賭注 ×2', chips, mult }); }
         else events.push({ kind: 'info', uid: null, text: '最後的賭注：沒中' });
       }
+      if (this.moonlit) {
+        const moon = MOONS.find((m) => m.x);
+        mult = +(mult * moon.x).toFixed(2);
+        events.push({ kind: 'xmult', text: `${moon.name} ×${moon.x}`, chips, mult });
+        this.moonlit = false;
+      }
+      if (this.rescued && isFinalHand) {
+        const f = this.lastStandX();
+        mult = +(mult * f).toFixed(2);
+        events.push({ kind: 'xmult', text: `${this.rescued} 條命 ×${f}`, chips, mult });
+      }
+      if (this.armed) {
+        const f = this.surgeX();
+        mult = +(mult * f).toFixed(2);
+        events.push({ kind: 'xmult', text: `放電 ×${f}`, chips, mult });
+        surge = this.armed;
+        this.armed = 0;
+      }
       if (next.x) {
         mult = +(mult * next.x).toFixed(2);
         events.push({ kind: 'xmult', text: `獅子座 ×${next.x}`, chips, mult });
       }
 
       // Twin Studio: two cards as the round's first hand, and the left one comes out of the darkroom double
-      if (firstHand && played.length === 2 && this.jokers.some((j) => j.id === 'twin_studio' && !off(j))) {
+      if (firstHand && count === 2 && this.jokers.some((j) => j.id === 'twin_studio' && !off(j))) {
         const c = played[0];
         if (!isStone(c) && c.enh !== 'twin' && !glassBrokenUids.has(c.uid) && this.deck.includes(c)) {
           looksBefore[c.uid] = { enh: c.enh };
@@ -2493,7 +2652,7 @@ export class BalatroRun {
         this.deck = this.deck.filter((c) => c.uid !== uid);
       }
       // Sixth Sense: a lone 6 played as the round's first hand is traded for a Spectral card
-      if (firstHand && played.length === 1 && played[0].rank === 6 && !isStone(played[0]) && !glassBrokenUids.has(played[0].uid)) {
+      if (firstHand && count === 1 && played[0].rank === 6 && !isStone(played[0]) && !glassBrokenUids.has(played[0].uid)) {
         const sj = this.jokers.find((x) => x.id === 'sixth_sense' && !this.isJokerDisabled(x));
         if (sj && this.consumables.length < this.maxCons) {
           this.consumables.push(this._makeConsumable('spectral', this._randomSpectralId(false)));
@@ -2555,7 +2714,7 @@ export class BalatroRun {
       if (on('tide') && !breaking('tide')) { const hi = this._tideHigh(this.roundHands); bossScale(hi ? this.bp('tideHi', 1.5) : this.bp('tideLo', 0.5), hi ? '漲潮' : '退潮'); }
       if (on('puppet') && !breaking('puppet') && this.puppetUid && !played.some((c) => c.uid === this.puppetUid)) bossScale(this.bp('puppetCut', 0.5), '提線：沒打出被綁的牌');
       if (on('domino') && !breaking('domino') && this.dominoRanks?.length && !played.some((c) => !isStone(c) && this.dominoLinks(c.rank))) bossScale(0.5, '骨牌：接不上');
-      if (on('metronome') && !breaking('metronome') && this._metroMiss(played.length)) bossScale(0.5, `節拍器：${{ up: '沒有漸強', down: '沒有漸弱', diff: '拍子重複了' }[this.bp('metroMode', 'up')]}`);
+      if (on('metronome') && !breaking('metronome') && this._metroMiss(count)) bossScale(0.5, `節拍器：${{ up: '沒有漸強', down: '沒有漸弱', diff: '拍子重複了' }[this.bp('metroMode', 'up')]}`);
       if (oxHit && this.bp('oxScore', 0)) bossScale(this.bp('oxScore', 0), `蠻牛：最常用的【${HANDS[ev.id].name}】`);
       if (on('crown') && !breaking('crown') && crownShort) bossScale(0.5, '黃金王冠：牌型不夠大');
     }
@@ -2571,7 +2730,7 @@ export class BalatroRun {
       if (this.fateStreak >= 2) willBreak(this.bossesOf().find((x) => x.id === 'fate'), '她寫不下去了');
     } else if (blockMsg) this.fateStreak = 0;
     if (on('domino')) { const rs = played.filter((c) => !isStone(c)).map((c) => c.rank); this.dominoRanks = rs.length ? rs : null; }
-    if (on('metronome')) this.metroLast = played.length;
+    if (on('metronome')) this.metroLast = count;
     if (on('crown')) this.crownBest = crownIdx; // the next hand has to outrank this one
     if (!blockMsg && on('vessel') && this.bossPhase2) {
       mult = +(mult * 0.75).toFixed(2);
@@ -2626,7 +2785,7 @@ export class BalatroRun {
       }
     }
     this.lastHandTotal = handTotal;
-    this.lastPlayedCount = played.length;
+    this.lastPlayedCount = count;
     this.roundScore += handTotal;
     if (on('wall') && handTotal >= this.targetScore / this.bp('wallFrac', 4)) {
       const wall = this.bossesOf().find((x) => x.id === 'wall');
@@ -2649,6 +2808,7 @@ export class BalatroRun {
       handTotal,
       events,
       looksBefore,
+      surge,
       bombs: played.filter((c) => c.enh === 'bomb' && this._pendingBrokenUids instanceof Set && this._pendingBrokenUids.has(c.uid)).length, // how many went off
     };
   }
@@ -2702,6 +2862,14 @@ export class BalatroRun {
       this.handsLeft = 1;
       early.push('延長賽！加時 1 手，這一手 ×2 倍率');
     }
+    // 小九: everything the cat has left for one more hand
+    const saved = this.handsLeft <= 0 && this.deckId === 'nine' && this.lives >= RESCUE && this.hand.length > 0;
+    if (saved) {
+      this.rescued = this.lives;
+      this.lives = 0;
+      this.handsLeft = 1;
+      early.push(`小九押上 ${this.rescued} 條命：用手上的牌再出 1 手 ×${this.lastStandX()}`);
+    }
     if (this.handsLeft <= 0) {
       // Mr. Bones: close enough counts, once
       const bi = this.jokers.findIndex((j) => j.id === 'mr_bones' && !this.isJokerDisabled(j));
@@ -2718,6 +2886,15 @@ export class BalatroRun {
 
     const on = (id) => this.bossOn(id);
     const notes = [...early];
+    // 阿轟: the fuse of a card that stayed in the hand burns on, and at the count of three it goes off right there
+    for (const c of this.hand.filter((x) => x.lit != null && x.enh === 'bomb')) {
+      c.fuse = (c.fuse || 0) + 1;
+      if (c.fuse < FUSE.length) continue;
+      this.hand = this.hand.filter((x) => x !== c);
+      this.deck = this.deck.filter((x) => x.uid !== c.uid);
+      this._onCardsDestroyed([c], []);
+      notes.push(`阿轟數到三：${SUIT_INFO[c.suit].symbol}${RANK_LABEL[c.rank]} 在手上炸掉了`);
+    }
     // Boss: The Hook takes the two highest cards left in hand
     if (on('hook')) {
       const taken = this._hookTargets(this.hand, true);
@@ -2796,7 +2973,7 @@ export class BalatroRun {
       this.hand.push(c);
       notes.push(`渡鴉叼回了 ${SUIT_INFO[c.suit].symbol}${RANK_LABEL[c.rank]}`);
     }
-    this._drawToFull();
+    if (!saved) this._drawToFull(); // for that one the cards still in the hand have to do
     if (this._checkOutOfCards()) return { outcome: 'gameover' };
     if (on('craps')) {
       this._rollCraps();
@@ -2822,6 +2999,17 @@ export class BalatroRun {
     const taxman = this.bossOn('taxman') ? this.bossesOf(b).find((x) => x.id === 'taxman') : null;
     b.status = 'done';
     const notes = [];
+    for (const c of this.deck) if (c.lit != null) { if (c.enh === 'bomb') c.enh = c.lit || null; delete c.lit; delete c.fuse; } // the fuses 阿轟 lit burn out
+    if (this.deckId === 'volt') {
+      if (this.armed) { this.volts = Math.min(VOLT_MAX, this.volts + this.armed); this.armed = 0; } // the hand they were meant for never came
+      const got = Math.min(VOLT_MAX - this.volts, this.handsLeft + this.discardsLeft);
+      if (got > 0) { this.volts += got; notes.push(`阿伏存下 ${got} 格電（${this.volts} / ${VOLT_MAX}）`); }
+    }
+    if (this.deckId === 'nine' && b.kind === 'boss' && this.lives < LIVES) {
+      const back = Math.min(LIVES_BACK, LIVES - this.lives);
+      this.lives += back;
+      notes.push(`小九補回 ${back} 條命（${this.lives} / ${LIVES}）`);
+    }
 
     // Blue seals & Gold cards in hand
     let goldCards = 0;
@@ -3218,7 +3406,7 @@ export class BalatroRun {
 
   // shopShelf: the pick is for a shop shelf, the one place besides The Soul where a Legendary Joker can turn up
   // Some Jokers do nothing without a certain kind of card: they only turn up once the deck holds one.
-  _fitsDeck(j) { return !j.wants || this.deck.some((c) => c.enh === j.wants); }
+  _fitsDeck(j) { return !j.wants || this.deck.some((c) => c.enh === j.wants) || (j.wants === 'bomb' && this.deckId === 'powder'); } // 阿轟 makes his own
   _pickRandomJoker(rarityOverride = null, shopShelf = false) {
     const owned = new Set(this.jokers.map((j) => j.id));
     let rarity = rarityOverride;
@@ -3803,6 +3991,8 @@ export class BalatroRun {
     this.blindIdx++;
     if (this.blindIdx >= 3) {
       this.ante++;
+      if (this.deckId === 'powder') this.matches = MATCHES;
+      this.rides = 0;
       for (const j of this.jokers) if (j.id === 'regular') j.state.mult = (j.state.mult || 0) + 5;
       const meta = loadMeta();
       if (this.ante > (meta.bestAnte || 1)) { meta.bestAnte = this.ante; saveMeta(meta); }

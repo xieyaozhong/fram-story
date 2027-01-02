@@ -1,6 +1,6 @@
 // Playing-card typography, suit pips, Boss emblems and vector fallbacks.
 
-import { RANK_LABEL, SUIT_INFO, HANDS, RARITY_INFO, TRINE_MAP } from './data.js';
+import { RANK_LABEL, SUIT_INFO, HANDS, RARITY_INFO, TRINE_MAP, FUSE } from './data.js';
 import { paintIllustratedCard, paintIllustratedBack, withTile, asVector, strokeSign } from './cardArt.js';
 
 const W = 176, H = 244;
@@ -334,7 +334,7 @@ function drawPlayingCard(canvas, card, highContrast, blit) {
   }
 
   // Enhancement micro-tag at top-right if enhanced
-  const badge = { bonus:'+C', mult:'+M', wild:'★', glass:'×2', steel:'×1.5', gold:'$', lucky:'♣', bomb:'×3', battery: card.charge ? `×${1 + 0.5 * card.charge}` : '' }[card.enh];
+  const badge = { bonus:'+C', mult:'+M', wild:'★', glass:'×2', steel:'×1.5', gold:'$', lucky:'♣', bomb: card.lit != null ? `×${FUSE[card.fuse || 0]}` : '×3', battery: card.charge ? `×${1 + 0.5 * card.charge}` : '' }[card.enh];
   if (badge) {
     const bcol = { bonus:'#009dff', mult:'#fe5f55', wild:'#9b5de5', glass:'#0284c7', steel:'#475569', gold:'#ca8a04', lucky:'#16a34a', bomb:'#c2410c', battery:'#0e7490' }[card.enh];
     ctx.fillStyle = bcol; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;

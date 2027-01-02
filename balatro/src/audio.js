@@ -2,6 +2,7 @@
 // the 21 pieces it used to play are still here as classics: a synthesizer written in Web Audio, with lookahead
 // scheduling, a warm Rhodes electric piano, a walking bass, brushed percussion, celesta bells and a tape echo.
 import { bytes, next, queueAhead, dropAhead } from './kept.js';
+import { THEMES, BOSS_TRACKS, understudy } from './themes.js';
 
 const AUDIO_PREF_KEY = 'jester_deck_audio_v1';
 
@@ -11,7 +12,8 @@ for (let o = 1; o <= 7; o++) {
   NAMES.forEach((n, i) => { FREQ[n + o] = 440 * Math.pow(2, ((o + 1) * 12 + i - 69) / 12); });
 }
 
-// What the music box lists: the soundtrack, one piece for each scene, then the classics (by hand only).
+// What the music box lists: the soundtrack, one piece for each scene, then the classics (by hand only). Between
+// them it puts the themes of the Bosses (themes.js).
 // The story themes of the classics also stand in for a recording that cannot be had.
 export const MUSIC_TRACKS = [
   { id: 'title',    name: '序幕・千燈城', sub: '標題畫面' },
@@ -22,9 +24,6 @@ export const MUSIC_TRACKS = [
   { id: 'skyline',  name: '雲上賭城', sub: '第三幕' },
   { id: 'starsea',  name: '星海盡頭', sub: '第四幕' },
   { id: 'duel',     name: '狹路相逢', sub: '雙 Boss' },
-  { id: 'gaze',     name: '盲注官的凝視', sub: 'Boss 盲注' },
-  { id: 'undertow', name: '暗流', sub: 'Boss 盲注' },
-  { id: 'finisher', name: '聖物・緋色終局', sub: '終局與最終 Boss' },
   { id: 'midnight', name: '午夜商店', sub: '商店與結算' },
   { id: 'bazaar',   name: '深夜特賣', sub: '後期商店' },
   { id: 'victory',  name: '凱旋', sub: '通關結局' },
@@ -65,7 +64,7 @@ export const TAPES = {
   skyline: { song: 'Finally See The Light', by: 'Bryan Teoh', loop: [10.4026, 92.9832], vol: 1.39 },
   starsea: { song: 'Planeteer Reaction', by: 'Bryan Teoh', loop: [11.1045, 110.4149], vol: 1.41 },
   duel: { song: 'Drop Point', by: 'Bryan Teoh', loop: [2.1853, 77.9747], vol: 1.32, fresh: true },
-  gaze: { song: 'Gotta Keep On Movin’', by: 'Bryan Teoh', loop: [8.8053, 61.1689], vol: 1.48, fresh: true },
+  gaze: { song: "Gotta Keep On Movin'", by: 'Bryan Teoh', loop: [8.8053, 61.1689], vol: 1.48, fresh: true },
   undertow: { song: 'Final Level', by: 'HoliznaCC0', loop: [7.4546, 96.07], vol: 1.46, fresh: true },
   finisher: { song: 'Goodnightmare', by: 'Kevin MacLeod', loop: [1.9261, 61.0032], vol: 1.46, fresh: true },
   midnight: { song: 'Take the Sting Out (Jazz Fi)', by: 'Kevin MacLeod', loop: [3.4133, 83.4133], vol: 1.16 },
@@ -73,6 +72,8 @@ export const TAPES = {
   victory: { song: 'Lucky Break', by: 'Bryan Teoh & Nicklas Waroff', loop: [6.8154, 65.8923], vol: 1.37, fresh: true },
   gameover: { song: '3 (jazz)', by: 'HoliznaCC0', loop: [6.075, 78.075], vol: 1.16, fresh: true },
 };
+
+for (const [id, theme] of Object.entries(THEMES)) TAPES[`boss/${id}`] = { ...theme, fresh: true };
 
 // Each track runs on a 14-step eighth-note cycle (7/4 time signature: 4+3 feel),
 // spanning 4 bars (56 steps total) with bass, Rhodes chords, expressive lead, and drums.
@@ -545,7 +546,8 @@ function expandStoryTrack(c) {
 // cannot be had
 const SYN = 'syn-';
 for (const [id, c] of Object.entries(STORY_TRACKS)) TRACK_DATA[SYN + id] = expandStoryTrack(c);
-const known = (id) => MUSIC_TRACKS.some((t) => t.id === id);
+const standIn = (id) => SYN + (id.startsWith('boss/') ? understudy(id) : id);
+const known = (id) => id in TAPES || MUSIC_TRACKS.some((t) => t.id === id);
 
 // Files with recordings that are on their way: id -> { path, wanted, begin, loading (its bytes, or null) }
 const files = new Map();
@@ -595,6 +597,7 @@ export class AudioEngine {
     this.bgmLevelIdx = 1; // 0=high, 1=med (default), 2=low, 3=off
     this.sceneMode = 'title';
     this.trackOverride = 'auto'; // 'auto' or track id
+    this.guest = null;           // a piece to listen to for as long as a window is open
     this.timer = null;
     this.step = 0;
     this.nextTime = 0;
@@ -636,29 +639,34 @@ export class AudioEngine {
   }
 
   getActiveTrackId() {
+    if (this.guest) return this.guest;
     return this.trackOverride !== 'auto' && known(this.trackOverride) ? this.trackOverride : this.sceneMode;
   }
 
   getActiveTrackInfo() {
-    const id = this.getActiveTrackId();
-    return MUSIC_TRACKS.find((t) => t.id === id) || MUSIC_TRACKS[0];
+    const id = this.getActiveTrackId(), theme = BOSS_TRACKS.find((t) => t.id === id);
+    return theme ? { ...theme, name: `${theme.name}主題曲` } : MUSIC_TRACKS.find((t) => t.id === id) || MUSIC_TRACKS[0];
   }
 
   getBgmLabel() {
     return BGM_LEVELS[this.bgmLevelIdx]?.label || '中';
   }
 
+  // A piece somebody asked to listen to is heard even with the music turned off
+  _bgmVal() {
+    return (!this.muted && BGM_LEVELS[this.bgmLevelIdx]?.val) || (this.guest ? BGM_LEVELS[1].val : 0);
+  }
+
   isBgmPlaying() {
-    return !this.muted && (BGM_LEVELS[this.bgmLevelIdx]?.val || 0) > 0;
+    return this._bgmVal() > 0;
   }
 
   _syncGains() {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    const bgmVol = this.muted ? 0 : (BGM_LEVELS[this.bgmLevelIdx]?.val ?? 0.68) * 0.44;
     const sfxVol = (this.muted || !this.sfxEnabled) ? 0 : 0.72;
-    this.master.gain.setTargetAtTime(this.muted ? 0 : 0.56, now, 0.04);
-    this.bgmG.gain.setTargetAtTime(bgmVol, now, 0.05);
+    this.master.gain.setTargetAtTime(this.muted && !this.guest ? 0 : 0.56, now, 0.04);
+    this.bgmG.gain.setTargetAtTime(this._bgmVal() * 0.44, now, 0.05);
     this.sfxG.gain.setTargetAtTime(sfxVol, now, 0.03);
   }
 
@@ -691,7 +699,7 @@ export class AudioEngine {
     this.master.connect(this.ctx.destination);
 
     this.bgmG = this.ctx.createGain();
-    this.bgmG.gain.value = this.muted ? 0 : (BGM_LEVELS[this.bgmLevelIdx]?.val ?? 0.68) * 0.44;
+    this.bgmG.gain.value = this._bgmVal() * 0.44;
     this.bgmG.connect(this.comp);
 
     // Warm lounge stereo-feel feedback tape echo bus
@@ -795,8 +803,23 @@ export class AudioEngine {
     }
   }
 
-  setMode(mode) {
-    this.sceneMode = known(mode) ? mode : 'lounge';
+  // A new scene. Some pieces start from the top whenever theirs comes up, unless they may go on where they were left
+  setMode(mode, goOn = false) {
+    const scene = known(mode) ? mode : 'lounge';
+    if (scene !== this.sceneMode && TAPES[scene]?.fresh && !goOn) this.spots.delete(scene);
+    this.sceneMode = scene;
+  }
+
+  // Listen to a piece for as long as a window is open; null: back to the music of the scene
+  listen(id) {
+    this.guest = id && known(id) ? id : null;
+    if (this.guest && this.guest !== this._playing) this.spots.delete(id);
+    this._syncGains();
+  }
+
+  // Is this piece the one that can be heard now, or still on its way?
+  isOn(id) {
+    return this._playing === id || this._playing === standIn(id);
   }
 
   resetPitch() {
@@ -834,7 +857,7 @@ export class AudioEngine {
     if (!this.isBgmPlaying()) return this._playing;
     const tape = this._load(id, true);
     if (tape.buf) return id;
-    return tape.failed || performance.now() - tape.since > (this._playing ? GOING_ON : PATIENCE) ? SYN + id : this._playing;
+    return tape.failed || performance.now() - tape.since > (this._playing ? GOING_ON : PATIENCE) ? standIn(id) : this._playing;
   }
 
   // The recording of a piece: { buf, failed, since (when it was first to be played) }. Decoded it takes 35 MB or
@@ -899,7 +922,7 @@ export class AudioEngine {
 
   // Put a recording on. Whatever comes before its loop is heard once.
   _roll(id, when) {
-    const { loop, vol, fresh } = TAPES[id], spot = !fresh && this.spots.get(id), src = this.ctx.createBufferSource(), level = this.ctx.createGain();
+    const { loop, vol } = TAPES[id], spot = this.spots.get(id), src = this.ctx.createBufferSource(), level = this.ctx.createGain();
     const from = spot && performance.now() - spot.left < RESUME ? spot.at : 0;
     src.buffer = this.tapes.get(id).buf;
     src.loop = true;

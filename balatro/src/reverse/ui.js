@@ -1,6 +1,7 @@
 // 莊家牌 — the page: naming a school and three leaders, getting ready for each guest, the duel, and the sheets in between.
 import { SwirlBG } from '../bg.js';
 import { AudioEngine } from '../audio.js';
+import { themeOf } from '../themes.js';
 import { CHARACTERS, BOSS_LORE, chapterFor } from '../story.js';
 import { paintPlayingCard, paintJokerCard, paintCardBack } from '../art.js';
 import { paintCharacter } from '../characters.js';
@@ -136,7 +137,8 @@ function put(root, html) { drop(root); root.innerHTML = voice(html); paintArt(ro
 function lookAhead() {
   const g = game, form = (l) => (l.form && l.form !== 'a' ? l.form : '');
   preloadCardSheets();
-  audio.ahead([audio.getActiveTrackId(), 'midnight', 'bazaar', (g?.wave || 0) >= 6 ? 'highroll' : (g?.wave || 0) >= 3 ? 'velvet' : 'lounge']);
+  const up = g ? g.standing() : [];
+  audio.ahead([audio.getActiveTrackId(), 'midnight', ...(up.length === 1 ? [up[0].id === 'house' ? 'boss/house-2' : 'boss/house'] : up.map((l) => themeOf(l.id))), 'bazaar']);
   preloadCards([...(g?.kit || []).map((c) => KIT_MAP[c.id].art), ...(g?.run?.jokers || []).map((j) => j.id), 'dk_sleeve', 'dk_bag', 'dk_burner', 'ev_pawn_window', 'ev_glassblower', 'ev_locker', 'ev_ghost_gambler', 'S13']);
   preloadPortraits([...(g?.leaders || ui.team).flatMap((l) => [[l.id, true, form(l)], [l.id, false, form(l)]]), ...[g?.challenger, ...(g?.queue || [])].flatMap((id) => [[id, true], [id]])]);
 }
@@ -192,7 +194,7 @@ window.addEventListener('resize', () => { bg.resize(); lay($('rv-cards')); lay($
 const MOOD = { c1: [0.42, 0.10, 0.24], c2: [0.24, 0.10, 0.36], c3: [0.07, 0.03, 0.08] };
 const dim = (t) => ({ c1: t.c1.map((x) => x * 0.72), c2: t.c2.map((x) => x * 0.7), c3: t.c3.map((x) => x * 0.7) });
 const hour = () => chapterFor(Math.min(8, Math.ceil((game?.wave || 1) * 8 / DAWN))).tint; // the night gets later as they keep coming
-function scene(track, pal = MOOD, speed = 0.3) { audio.setMode(track); bg.setPalette(pal, speed); }
+function scene(track, pal = MOOD, speed = 0.3, goOn = false) { audio.setMode(track, goOn); bg.setPalette(pal, speed); }
 
 // ===== Sheets =====
 function openSheet(html, act = null, dismiss = false) {
@@ -541,7 +543,7 @@ function leadCard(i) {
 }
 function renderPlan(quiet = false) {
   const g = game, c = ui.sel ? findCard(ui.sel) : null, inHand = c && !inPlan(c.uid);
-  scene(g.vip() ? 'undertow' : 'midnight', dim(hour()), 0.26);
+  scene(g.vip() ? 'duel' : 'midnight', dim(hour()), 0.26);
   const spot = (type) => {
     const card = g.plan[type], want = inHand && c.type === type, on = c && inPlan(c.uid) === type;
     if (!card) return `<button class="rv-spot ${want ? 'want' : ''}" data-act="spot" data-at="${type}"><span><b>${type === 'venue' ? '場地' : '奇遇'}</b><span class="d">${type === 'venue' ? '整場有效，放一張' : '開場前的誘餌，放一張'}</span></span></button>`;
@@ -678,7 +680,7 @@ function pcEl(card, { open = false, mine = false } = {}) {
     if (card.seal) { const s = document.createElement('div'); s.className = `card-seal seal-${card.seal}`; s.textContent = SEALS[card.seal].sym; face.appendChild(s); }
   }
   const tag = mine ? (game.table.bell === card.uid ? '🔔' : null) : run.phase === 'play' && !open ? run.bossMarkFor(card) : null;
-  if (tag) { const m = document.createElement('div'); m.className = 'card-boss-mark'; m.textContent = tag; face.appendChild(m); }
+  if (tag) { const m = document.createElement('div'); m.className = 'card-boss-mark'; m.textContent = tag; el.appendChild(m); }
   return el;
 }
 function lay(box) { // squeeze a row of cards into the width there is
@@ -819,9 +821,9 @@ async function duel() {
   const s = g.phase === 'ready' ? g.startDuel() : { notes: [], used: [], back: true };
   if (!s) { renderPlan(); return; }
   g.table.arrange(ui.sort);
-  const l = g.lead(), top = !!MASTER_MAP[l.id], alone = g.standing().length === 1;
-  scene(alone ? 'finisher' : top ? (g.wave % 2 ? 'gaze' : 'undertow') : g.wave >= 7 ? 'highroll' : g.wave >= 4 ? 'velvet' : 'lounge',
-    alone ? { c1: [0.55, 0.10, 0.22], c2: [0.28, 0.08, 0.40], c3: [0.05, 0.02, 0.08] } : dim(hour()), alone ? 0.5 : 0.34);
+  const l = g.lead(), alone = g.standing().length === 1, lastTheme = l.id === 'house' ? 'boss/house-2' : 'boss/house';
+  // Whoever takes the table brings their own theme, which goes on where it was at their last duel; the last one standing plays to the dealer's
+  scene(alone ? lastTheme : themeOf(l.id), alone ? { c1: [0.55, 0.10, 0.22], c2: [0.28, 0.08, 0.40], c3: [0.05, 0.02, 0.08] } : dim(hour()), alone ? 0.5 : 0.34, true);
   drawDuel();
   audio.play(alone ? 'boss_in' : 'story');
   if (!s.back) {
