@@ -6,9 +6,9 @@ import {
   PANELS, PANEL_MAP, MAX_TOTAL_LV,
   ENDING_META, ENDING_KEYS,
   createInitialState, simulateSequence, getLevelName, getSummaryMeta,
-} from './data.js?v=rpg2';
-import { GrowRpgAudio } from './audio.js?v=rpg2';
-import { GrowRpgRenderer } from './renderer.js?v=rpg2';
+} from './data.js?v=rpg3';
+import { GrowRpgAudio } from './audio.js?v=rpg3';
+import { GrowRpgRenderer } from './renderer.js?v=rpg3';
 
 const STORAGE_KEY = 'growrpg_dx_endings_v1';
 
@@ -69,7 +69,7 @@ function updateEndingCounter() {
 }
 
 function iconUrl(id) {
-  return `./assets/icons/icon_${id}.png?v=rpg2`;
+  return `./assets/icons/icon_${id}.png?v=rpg3`;
 }
 
 // ============================================================================
@@ -324,6 +324,16 @@ window.addEventListener('keydown', (e) => {
     resultOverlay.classList.add('hidden');
     hintOverlay.classList.add('hidden');
   }
+});
+
+// Interactive Click-to-Poke RPG Diorama Easter Egg on Canvas!
+canvas.style.cursor = 'pointer';
+canvas.addEventListener('click', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  audio.unlock();
+  const res = renderer.pokeAt((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height, state);
+  if (res) audio.sfx(res.sfx || 'combo');
 });
 
 // ============================================================================

@@ -4,7 +4,7 @@
 // comic mishap reactions traveling continuously between blocks on the planet!
 // ============================================================================
 
-import { PANELS } from './data.js?v=gp7';
+import { PANELS } from './data.js?v=gp8';
 
 function lerpAngle(a, b, t) {
   const diff = Math.atan2(Math.sin(b - a), Math.cos(b - a));

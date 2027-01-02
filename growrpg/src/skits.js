@@ -5,7 +5,7 @@
 // volleys, healing leaves, bread-gift hearts & comic mishap skits!
 // ============================================================================
 
-import { PANELS } from './data.js?v=rpg2';
+import { PANELS } from './data.js?v=rpg3';
 
 function lerpAngle(a, b, t) {
   const diff = Math.atan2(Math.sin(b - a), Math.cos(b - a));

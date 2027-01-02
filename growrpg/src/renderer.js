@@ -10,10 +10,10 @@
 //    Sword Slash Arcs, Floating Critical Damage Numbers & Aerial Fireworks!
 // ============================================================================
 
-import { PANELS, PANEL_MAP } from './data.js?v=rpg2';
-import { RpgSkitDirector } from './skits.js?v=rpg2';
+import { PANELS, PANEL_MAP } from './data.js?v=rpg3';
+import { RpgSkitDirector } from './skits.js?v=rpg3';
 
-const ASSET_VER = '?v=rpg2';
+const ASSET_VER = '?v=rpg3';
 
 const BG_FILES = {
   meadow: 'assets/bg/bg_meadow.jpg',
@@ -23,16 +23,47 @@ const BG_FILES = {
 };
 
 const VFX_FILES = {
-  fire:  'assets/vfx/vfx_fire.png',
-  flare: 'assets/vfx/vfx_flare.png',
-  light: 'assets/vfx/vfx_light.png',
-  magic: 'assets/vfx/vfx_magic.png',
-  ring:  'assets/vfx/vfx_ring.png',
-  smoke: 'assets/vfx/vfx_smoke.png',
-  spark: 'assets/vfx/vfx_spark.png',
-  star:  'assets/vfx/vfx_star.png',
-  star4: 'assets/vfx/vfx_star4.png',
-  twirl: 'assets/vfx/vfx_twirl.png',
+  fire:      'assets/vfx/vfx_fire.png',
+  flare:     'assets/vfx/vfx_flare.png',
+  light:     'assets/vfx/vfx_light.png',
+  magic:     'assets/vfx/vfx_magic.png',
+  ring:      'assets/vfx/vfx_ring.png',
+  smoke:     'assets/vfx/vfx_smoke.png',
+  spark:     'assets/vfx/vfx_spark.png',
+  star:      'assets/vfx/vfx_star.png',
+  star4:     'assets/vfx/vfx_star4.png',
+  twirl:     'assets/vfx/vfx_twirl.png',
+  slash:     'assets/vfx/vfx_slash.png',
+  slash2:    'assets/vfx/vfx_slash2.png',
+  rune1:     'assets/vfx/vfx_rune1.png',
+  rune2:     'assets/vfx/vfx_rune2.png',
+  rune3:     'assets/vfx/vfx_rune3.png',
+  muzzle:    'assets/vfx/vfx_muzzle.png',
+  jet:       'assets/vfx/vfx_jet.png',
+  streak:    'assets/vfx/vfx_streak.png',
+  beamline:  'assets/vfx/vfx_beamline.png',
+  scorch:    'assets/vfx/vfx_scorch.png',
+  flame:     'assets/vfx/vfx_flame.png',
+  shockring: 'assets/vfx/vfx_shockring.png',
+  cloud1:    'assets/vfx/vfx_cloud1.png',
+  cloud2:    'assets/vfx/vfx_cloud2.png',
+  cloud3:    'assets/vfx/vfx_cloud3.png',
+  expStrip:  'assets/vfx/vfx_explosion_strip.png',
+};
+
+const EMOTE_FILES = {
+  heart:    'assets/emotes/emote_heart.png',
+  idea:     'assets/emotes/emote_idea.png',
+  star:     'assets/emotes/emote_star.png',
+  stars:    'assets/emotes/emote_stars.png',
+  music:    'assets/emotes/emote_music.png',
+  alert:    'assets/emotes/emote_alert.png',
+  drop:     'assets/emotes/emote_drop.png',
+  anger:    'assets/emotes/emote_anger.png',
+  swirl:    'assets/emotes/emote_swirl.png',
+  happy:    'assets/emotes/emote_happy.png',
+  laugh:    'assets/emotes/emote_laugh.png',
+  question: 'assets/emotes/emote_question.png',
 };
 
 const SPRITE_FILES = {
@@ -60,6 +91,7 @@ export class GrowRpgRenderer {
 
     this.bgs = {};
     this.vfx = {};
+    this.emotes = {};
     this.sprites = {};
     this.panelIcons = {};
     this.tintCache = new Map();
@@ -67,8 +99,21 @@ export class GrowRpgRenderer {
     // Load all images
     for (const [k, url] of Object.entries(BG_FILES)) this._load(this.bgs, k, url);
     for (const [k, url] of Object.entries(VFX_FILES)) this._load(this.vfx, k, url);
+    for (const [k, url] of Object.entries(EMOTE_FILES)) this._load(this.emotes, k, url);
     for (const [k, url] of Object.entries(SPRITE_FILES)) this._load(this.sprites, k, url);
     for (const p of PANELS) this._load(this.panelIcons, p.id, `assets/icons/icon_${p.id}.png`);
+
+    this.explosions = [];
+    this.emoteBubbles = [];
+    this.meteors = [];
+    this.meteorTimer = 1.8;
+    this.orbitClouds = Array.from({ length: 5 }, (_, i) => ({
+      angle: i * 1.26,
+      dist: 1.24 + (i % 3) * 0.14,
+      speed: (i % 2 === 0 ? 1 : -1) * (0.042 + i * 0.008),
+      scale: 0.72 + (i % 3) * 0.24,
+      key: `cloud${(i % 3) + 1}`,
+    }));
 
     // Ambient floating weather motes
     this.ambientDrops = Array.from({ length: 34 }, () => ({
@@ -181,7 +226,72 @@ export class GrowRpgRenderer {
     this.heroTargetAngle = null;
     this.heroAttackTimer = 0;
     this.heroBounceOff = 0;
+    this.explosions = [];
+    this.emoteBubbles = [];
     if (this.skitDirector) this.skitDirector.reset();
+  }
+
+  _spawnExplosion(x, y, size = 145, dur = 0.56) {
+    if (this.explosions.length > 14) this.explosions.shift();
+    this.explosions.push({ x, y, size, t: 0, dur, rot: Math.random() * Math.PI * 2 });
+  }
+
+  spawnEmote(key, x, y, dur = 1.25) {
+    if (!this.emotes[key]) return;
+    if (this.emoteBubbles.length > 16) this.emoteBubbles.shift();
+    this.emoteBubbles.push({ key, x, y, t: 0, dur });
+  }
+
+  // Interactive Click-to-Poke RPG Diorama Easter Egg!
+  pokeAt(normX, normY, state) {
+    const px = normX * this.W;
+    const py = normY * this.H;
+    const { cx, cy, R, s } = this.getPlanetGeom();
+
+    let hitId = null;
+    let bestDist = 58 * s;
+    for (const p of PANELS) {
+      if ((state.levels[p.id] || 0) <= 0) continue;
+      const pos = this.getAnchorPos(p.id, 34 * s);
+      const d = Math.hypot(px - pos.x, py - pos.y);
+      if (d < bestDist) { bestDist = d; hitId = p.id; }
+    }
+
+    if (hitId) {
+      this.popAnim[hitId] = { t: 0, dur: 0.55 };
+      const pos = this.getAnchorPos(hitId, 48 * s);
+      const emoteMap = {
+        house: 'happy', tree: 'music', castle: 'star', water: 'music',
+        tower: 'idea', rock: state.rpg.dragonState === 'tamed' ? 'heart' : 'anger',
+        chest: 'stars', stairs: state.rpg.demonState === 'befriended' ? 'heart' : 'alert',
+      };
+      this.spawnEmote(emoteMap[hitId] || 'happy', pos.x, pos.y - 12 * s, 1.35);
+      this.heroTargetAngle = PANEL_MAP[hitId].angle - 0.16;
+      this.heroAttackTimer = 0.75;
+      if (hitId === 'stairs' && state.rpg.demonState !== 'befriended') {
+        this.slashes.push({ x: pos.x, y: pos.y, rot: -0.6, life: 0.5, maxLife: 0.5, color: '#ffe868' });
+        this._spawnExplosion(pos.x, pos.y, 130 * s, 0.52);
+        this.shake = 8 * s;
+      } else {
+        this._spawnBurst(pos.x, pos.y, '#ffe878', 10, s, 'star');
+      }
+      if (this.skitDirector) {
+        const others = PANELS.filter((x) => x.id !== hitId && (state.levels[x.id] || 0) > 0);
+        if (others.length > 0) {
+          const dst = others[Math.floor(Math.random() * others.length)].id;
+          this.skitDirector.onEvent({ type: 'combo', from: hitId, target: dst }, state);
+        }
+      }
+      return { hit: hitId, sfx: hitId === 'stairs' && state.rpg.demonState !== 'befriended' ? 'boss_clash' : 'combo' };
+    }
+
+    if (Math.hypot(px - cx, py - cy) < R * 1.05) {
+      this.shockwaves.push({ x: px, y: py, r: 8 * s, maxR: 78 * s, color: '#fff296', life: 0.45, maxLife: 0.45 });
+      this._spawnBurst(px, py, '#ffe878', 10, s, 'star4');
+      this.spawnEmote(Math.random() < 0.5 ? 'heart' : 'laugh', px, py - 24 * s, 1.25);
+      return { hit: 'planet', sfx: 'hero_action' };
+    }
+    return null;
   }
 
   clearPopups() {
@@ -325,13 +435,21 @@ export class GrowRpgRenderer {
 
       if (evt.type === 'place') {
         this.shockwaves.push({ x: pos.x, y: pos.y, r: 10 * s, maxR: 62 * s, color: '#ffffff', life: 0.42, maxLife: 0.42 });
+        this.spawnEmote('idea', pos.x, pos.y - 26 * s, 1.15);
         for (let i = 0; i < 4; i++) {
           this._spawnVfxParticle({
             x: pos.x + (Math.random() - 0.5) * 16 * s, y: pos.y + (Math.random() - 0.5) * 16 * s,
             vx: (Math.random() - 0.5) * 44 * s, vy: (Math.random() - 0.5) * 44 * s,
-            size: 26 * s, grow: 26 * s, vfx: 'smoke', color: '#ffffff', alpha: 0.52, life: 0.48, additive: false,
+            size: 28 * s, grow: 28 * s, vfx: 'cloud1', color: '#ffffff', alpha: 0.56, life: 0.5, additive: false,
           });
         }
+      } else if (evt.type === 'max') {
+        this.spawnEmote('stars', pos.x, pos.y - 28 * s, 1.35);
+        this._spawnVfxParticle({ x: pos.x, y: pos.y, size: 112 * s, grow: 48 * s, vfx: 'rune1', color: '#ffe458', alpha: 0.85, vrot: 2.2, life: 0.65 });
+      } else if (evt.type === 'mishap') {
+        this.spawnEmote(evt.target === 'stairs' ? 'alert' : 'drop', pos.x, pos.y - 28 * s, 1.4);
+      } else if (evt.type === 'combo') {
+        this.spawnEmote(evt.target === 'stairs' && state?.rpg?.demonState === 'befriended' ? 'heart' : 'music', pos.x, pos.y - 26 * s, 1.2);
       }
 
       if (evt.type === 'mishap' && evt.target === 'stairs') {
@@ -340,14 +458,17 @@ export class GrowRpgRenderer {
       }
 
       if (evt.type === 'boss_clash') {
-        // Hero lunges right to the monster/boss and unleashes a blazing JRPG slash!
+        // Hero lunges right to the monster/boss and unleashes a blazing CC0 HD Slash + 9-Frame Explosion!
         this.heroTargetAngle = (PANEL_MAP[evt.target].angle) - 0.28;
         this.heroAttackTimer = 1.2;
         this.shake = 18 * s;
         this.screenFlash = { alpha: 0.42, color: '#fff4c4' };
-        this.slashes.push({ x: pos.x, y: pos.y, rot: -0.6, life: 0.55, maxLife: 0.55, color: '#ffe868' });
-        this.slashes.push({ x: pos.x, y: pos.y, rot: 0.75, life: 0.55, maxLife: 0.55, color: '#68f2ff' });
-        this.shockwaves.push({ x: pos.x, y: pos.y, r: 14 * s, maxR: 155 * s, color: '#ffe058', life: 0.65, maxLife: 0.65 });
+        this.slashes.push({ x: pos.x, y: pos.y, rot: -0.65, life: 0.62, maxLife: 0.62, color: '#ffe868' });
+        this.slashes.push({ x: pos.x, y: pos.y, rot: 0.72, life: 0.62, maxLife: 0.62, color: '#68f2ff' });
+        this._spawnExplosion(pos.x, pos.y, 175 * s, 0.62);
+        this._spawnVfxParticle({ x: pos.x, y: pos.y, size: 145 * s, grow: 65 * s, vfx: 'scorch', color: '#ff9638', alpha: 0.85, life: 0.58 });
+        this.spawnEmote('alert', pos.x, pos.y - 36 * s, 1.25);
+        this.shockwaves.push({ x: pos.x, y: pos.y, r: 14 * s, maxR: 165 * s, color: '#ffe058', life: 0.68, maxLife: 0.68 });
         this._spawnBurst(pos.x, pos.y, '#ffe458', 22, s * 1.2, 'spark');
         this.damageNums.push({
           x: pos.x, y: pos.y - 24 * s,
@@ -565,6 +686,26 @@ export class GrowRpgRenderer {
     this._emitLiveAmbientVfx(dt, state);
     if (this.skitDirector) this.skitDirector.update(vfxDt, state);
 
+    // 9-Frame Explosions, Vector Emotes, Orbiting Clouds & Shooting Stars
+    for (const ex of this.explosions) ex.t += vfxDt;
+    this.explosions = this.explosions.filter((ex) => ex.t < ex.dur);
+    for (const em of this.emoteBubbles) em.t += vfxDt;
+    this.emoteBubbles = this.emoteBubbles.filter((em) => em.t < em.dur);
+    for (const cl of this.orbitClouds) cl.angle += cl.speed * dt;
+    this.meteorTimer -= vfxDt;
+    if (this.meteorTimer <= 0) {
+      this.meteorTimer = 2.6 + Math.random() * 3.4;
+      this.meteors.push({
+        x: this.W * (0.15 + Math.random() * 0.7),
+        y: this.H * (0.04 + Math.random() * 0.22),
+        vx: (250 + Math.random() * 190) * (Math.random() < 0.5 ? 1 : -1),
+        vy: 115 + Math.random() * 85,
+        t: 0, dur: 0.65 + Math.random() * 0.35,
+      });
+    }
+    for (const m of this.meteors) { m.t += vfxDt; m.x += m.vx * vfxDt; m.y += m.vy * vfxDt; }
+    this.meteors = this.meteors.filter((m) => m.t < m.dur);
+
     const end = state.flags.ending;
     if (end && end !== 'hero_defeat' && end !== 'hero_victory' && Math.random() < dt * 3.1) {
       this._spawnFirework();
@@ -670,11 +811,23 @@ export class GrowRpgRenderer {
       this._drawVfx(ctx, th === 'arcane' ? 'star4' : 'magic', ax, ay, (10 + d.size * 10) * s, col, 0.58, this.time + d.phase, true);
     }
 
+    // Deep-Space Shooting Star Meteors across the painted sky!
+    for (const m of this.meteors) {
+      const mp = m.t / m.dur;
+      const ma = Math.sin(mp * Math.PI);
+      const ang = Math.atan2(m.vy, m.vx) + Math.PI * 0.5;
+      this._drawVfx(ctx, 'streak', m.x, m.y, 110 * s, '#fff4cc', 0.85 * ma, ang, true);
+      this._drawVfx(ctx, 'star4', m.x, m.y, 28 * s, '#ffffff', 0.95 * ma, m.t * 8, true);
+    }
+
     // Atmosphere halo behind the fantasy globe for razor-sharp foreground contrast
     const auraCol = th === 'dragon' ? '#ff9638'
       : (th === 'arcane' ? '#9270ff'
         : (th === 'demon' ? '#ff64b8' : '#fff6c8'));
     this._drawVfx(ctx, 'ring', cx, cy, R * 3.85, auraCol, th === 'meadow' ? 0.34 : 0.44, 0, true);
+    if (state.flags.ending && state.flags.ending !== 'hero_defeat') {
+      this._drawVfx(ctx, 'rune1', cx, cy, R * 3.45, auraCol, 0.28, this.time * 0.22, true);
+    }
   }
 
   _drawBackOrbit(ctx, cx, cy, R, s, state) {
@@ -772,6 +925,27 @@ export class GrowRpgRenderer {
       ctx.restore();
     }
 
+    // HD Spherical Atmospheric Fresnel Rim-Light & Sunlit Specular Gloss!
+    const th = state.flags.theme;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, R * 1.02, 0, Math.PI * 2); ctx.clip();
+    const specG = ctx.createRadialGradient(-R * 0.40, -R * 0.42, R * 0.06, -R * 0.14, -R * 0.14, R * 1.15);
+    specG.addColorStop(0, 'rgba(255, 255, 245, 0.26)');
+    specG.addColorStop(0.45, 'rgba(255, 255, 255, 0.04)');
+    specG.addColorStop(0.82, 'rgba(10, 22, 48, 0.08)');
+    specG.addColorStop(1, 'rgba(8, 16, 40, 0.28)');
+    ctx.fillStyle = specG;
+    ctx.fillRect(-R * 1.05, -R * 1.05, R * 2.1, R * 2.1);
+    ctx.restore();
+
+    // Soft Volumetric Orbiting CC0 Cloud Puffs gliding gracefully around the RPG globe!
+    const cloudCol = th === 'dragon' ? '#ffd2a4' : (th === 'arcane' ? '#d4c4ff' : (th === 'demon' ? '#f6b8e0' : '#ffffff'));
+    for (const cl of this.orbitClouds) {
+      const clX = Math.cos(cl.angle) * (R * cl.dist);
+      const clY = Math.sin(cl.angle) * (R * cl.dist * 0.45) - R * 0.14;
+      this._drawVfx(ctx, cl.key, clX, clY, 64 * cl.scale * s, cloudCol, th === 'meadow' ? 0.26 : 0.20, cl.angle * 0.4, false);
+    }
+
     ctx.restore();
   }
 
@@ -802,12 +976,15 @@ export class GrowRpgRenderer {
       });
     }
 
-    // 2. TREE -> Sapling -> Golden World Tree Yggdrasil (spr_tree_max)
+    // 2. TREE -> Sapling -> Golden World Tree Yggdrasil with Rotating Life Rune Halo!
     if (lv('tree') > 0) {
       this._atSurface(ctx, cx, cy, R - 6 * s, 'tree', () => {
         const L = lv('tree');
         const h = (42 + L * 12) * s;
-        if (L >= 4) this._drawVfx(ctx, 'ring', 0, -h * 0.56, h * 1.32, '#78ff8e', 0.48, 0, true);
+        if (L >= 4) {
+          this._drawVfx(ctx, 'rune1', 0, -h * 0.56, h * 1.48, '#8eff98', 0.48, this.time * 0.9, true);
+          this._drawVfx(ctx, 'ring', 0, -h * 0.56, h * 1.32, '#78ff8e', 0.48, 0, true);
+        }
         if (L <= 2) this._drawSpr(ctx, this.panelIcons, 'tree', h * 0.88, 4 * s);
         else this._drawSpr(ctx, this.sprites, 'tree_max', h, 6 * s);
       });
@@ -818,29 +995,35 @@ export class GrowRpgRenderer {
       this._atSurface(ctx, cx, cy, R - 7 * s, 'castle', () => {
         const L = lv('castle');
         const h = (44 + L * 13) * s;
-        if (L >= 5) this._drawVfx(ctx, 'flare', 0, -h * 0.92, h * 0.95, '#ffe878', 0.65, 0, true);
+        if (L >= 5) {
+          this._drawVfx(ctx, 'rune3', 0, -h * 0.92, h * 1.05, '#ffe878', 0.52, this.time * 0.8, true);
+          this._drawVfx(ctx, 'flare', 0, -h * 0.92, h * 0.95, '#ffe878', 0.65, 0, true);
+        }
         if (L <= 2) this._drawSpr(ctx, this.panelIcons, 'castle', h * 0.86, 4 * s);
         else this._drawSpr(ctx, this.sprites, 'castle_max', h, 6 * s);
       });
     }
 
-    // 4. WATER -> Sparkling Azure Fountain Crest
+    // 4. WATER -> Sparkling Azure Fountain Crest with Spray Plume
     if (lv('water') > 0) {
       this._atSurface(ctx, cx, cy, R - 5 * s, 'water', () => {
         const L = lv('water');
         const h = (34 + L * 9) * s;
+        this._drawVfx(ctx, 'muzzle', 0, -h * 0.72, h * 1.1, '#68ecff', 0.52, 0, true);
         this._drawVfx(ctx, 'magic', 0, -h * 0.55, h * 1.35, '#68e8ff', 0.58, this.time * 2.4, true);
         this._drawSpr(ctx, this.panelIcons, 'water', h * 0.86, 4 * s);
       });
     }
 
-    // 5. TOWER -> Watchtower -> Grand Arcane Star-Tower (spr_tower_max)
+    // 5. TOWER -> Watchtower -> Grand Arcane Star-Tower with Dual Counter-Rotating Magic Circles!
     if (lv('tower') > 0) {
       this._atSurface(ctx, cx, cy, R - 6 * s, 'tower', () => {
         const L = lv('tower');
         const h = (46 + L * 13.5) * s;
         if (L >= 3) {
-          this._drawVfx(ctx, 'flare', 0, -h * 0.92, (48 + L * 12) * s, '#6ef4ff', 0.72 + Math.sin(this.time * 5) * 0.15, 0, true);
+          this._drawVfx(ctx, 'rune1', 0, -h * 0.94, (64 + L * 12) * s, '#7ef4ff', 0.62, this.time * 1.6, true);
+          this._drawVfx(ctx, 'rune2', 0, -h * 0.94, (44 + L * 9) * s, '#d094ff', 0.68, -this.time * 2.2, true);
+          this._drawVfx(ctx, 'flare', 0, -h * 0.94, (48 + L * 12) * s, '#6ef4ff', 0.72 + Math.sin(this.time * 5) * 0.15, 0, true);
         }
         if (L <= 1) this._drawSpr(ctx, this.panelIcons, 'tower', h * 0.88, 4 * s);
         else this._drawSpr(ctx, this.sprites, 'tower_max', h, 6 * s);
@@ -1245,21 +1428,40 @@ export class GrowRpgRenderer {
       ctx.restore();
     }
 
-    // 2. Blazing JRPG Sword Slash Cross-Arcs!
+    // 2. Blazing CC0 HD Crescent JRPG Sword Slash Cross-Arcs!
     for (const sl of this.slashes) {
       const r = Math.max(0, sl.life / sl.maxLife);
+      this._drawVfx(ctx, 'slash', sl.x, sl.y, (135 + (1 - r) * 65) * s, sl.color, r, sl.rot, true);
+      this._drawVfx(ctx, 'slash2', sl.x, sl.y, (115 + (1 - r) * 45) * s, '#ffffff', r * 0.9, sl.rot + 0.25, true);
+    }
+
+    // 2B. TRUE 9-Frame Animated CC0 Cartoon Explosions!
+    const expImg = this._img(this.vfx, 'expStrip');
+    if (expImg) {
+      for (const ex of this.explosions) {
+        const idx = Math.min(8, Math.floor((ex.t / ex.dur) * 9));
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = Math.min(1, (1 - ex.t / ex.dur) * 1.8);
+        ctx.translate(ex.x, ex.y);
+        ctx.rotate(ex.rot);
+        ctx.drawImage(expImg, idx * 192, 0, 192, 192, -ex.size * 0.5, -ex.size * 0.5, ex.size, ex.size);
+        ctx.restore();
+      }
+    }
+
+    // 2C. Crisp CC0 Kenney Vector Comic Emote Speech Bubbles!
+    for (const em of this.emoteBubbles) {
+      const im = this._img(this.emotes, em.key);
+      if (!im) continue;
+      const ep = em.t / em.dur;
+      const pop = ep < 0.18 ? (0.4 + (ep / 0.18) * 0.75) : (ep < 0.3 ? (1.15 - ((ep - 0.18) / 0.12) * 0.15) : 1.0);
+      const alpha = Math.min(1, ep * 6) * Math.min(1, (1 - ep) * 4.5);
+      const sz = 40 * s * pop;
+      const lift = ep * 24 * s;
       ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = r;
-      ctx.translate(sl.x, sl.y);
-      ctx.rotate(sl.rot);
-      ctx.strokeStyle = sl.color;
-      ctx.lineWidth = (14 * r + 2) * s;
-      ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.arc(0, 0, 56 * s, -0.85, 0.85); ctx.stroke();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = (5 * r + 1) * s;
-      ctx.beginPath(); ctx.arc(0, 0, 56 * s, -0.7, 0.7); ctx.stroke();
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+      ctx.drawImage(im, em.x - sz * 0.5, em.y - lift - sz * 0.5, sz, sz);
       ctx.restore();
     }
 
