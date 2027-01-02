@@ -22,8 +22,7 @@ const sheets = {
   "arcana": "magician empress emperor hierophant lovers chariot justice hermit wheel strength hanged death temperance devil priestess star moon sun world fool tower judgement",
   "spectral": "talisman deja_vu trance medium aura cryptid familiar grim sigil immolate wraith ectoplasm hex black_hole soul",
   "planets": "pluto mercury uranus venus saturn jupiter earth mars neptune planetx ceres eris",
-  // Skip the six original Joker slots so the signs, packs and encounter keep their positions.
-  "zodiac": "z_aries z_taurus z_gemini z_cancer z_leo z_virgo z_libra z_scorpio z_sagittarius z_capricorn z_aquarius z_pisces - - - - - - zodiac jumbo_zod ev_whats_your_sign",
+  "zodiac": "z_aries z_taurus z_gemini z_cancer z_leo z_virgo z_libra z_scorpio z_sagittarius z_capricorn z_aquarius z_pisces zodiac jumbo_zod ev_whats_your_sign",
   "jokers-zodiac": "zodiac_wheel one_star pocket_scope orion_belt southern_cross ophiuchus",
   "vouchers": "overstock clearance seed_money grabber wasteful paint_brush crystal_ball reroll_surplus",
   "vouchers-2": "vip_card neon_sign big_pack free_pack gift_threshold window_shopping staff_door overtime welcome opening_night informant recast observatory workshop refill blank",
@@ -41,9 +40,7 @@ const sheets = {
 };
 const tiles = new Map();
 for (const [name, keys] of Object.entries(sheets)) {
-  keys.split(' ').forEach((key, index) => {
-    if (key !== '-') tiles.set(key, { name, index });
-  });
+  keys.split(' ').forEach((key, index) => tiles.set(key, { name, index }));
 }
 
 // While a sheet is still downloading the card is drawn in its final layout
@@ -64,10 +61,16 @@ export function asVector(paint) {
   try { paint(); } finally { vectorOnly = false; }
 }
 
+// The original zodiac sheet had six extra slots before the packs and encounter.
+// Both preload and paint must request the compact layout, even with a warm cache.
+function sheetPath(name) {
+  return '../cards/' + name + '.webp' + (name === 'zodiac' ? '?v=2' : '');
+}
+
 export function withTile(canvas, key, render, fallback) {
   if (vectorOnly) return false;
   const tile = tiles.get(key);
-  return paintWhenReady(canvas, tile && '../cards/' + tile.name + '.webp', img => {
+  return paintWhenReady(canvas, tile && sheetPath(tile.name), img => {
     const cols = img.naturalWidth / 240;
     const x = tile.index % cols * 240, y = Math.floor(tile.index / cols) * 240;
     // Inset the sample to avoid picking up adjacent faces when scaling down.
@@ -108,7 +111,7 @@ export function paintTile(canvas, key, size = 160) {
 
 // Fetch every card sheet in the background so cards show their art at once.
 export function preloadCardSheets() {
-  preloadImages(Object.keys(sheets).map((name) => '../cards/' + name + '.webp')); // same keys withTile uses
+  preloadImages(Object.keys(sheets).map(sheetPath));
 }
 
 // The twelve signs of the zodiac as pen strokes in a 24 × 24 box: the character ♈ would come out as an emoji on a phone.
@@ -170,6 +173,19 @@ function jewel(ctx, x, y, color) {
   ctx.restore();
 }
 
+// Place the sign over the nameplate seam so it never covers the subject's face.
+function signMedallion(ctx, id, y, accent) {
+  const x = W / 2;
+  ctx.save();
+  ctx.fillStyle = gradient(ctx, [accent, '#181932', '#090924'], y - 20, y + 16);
+  ctx.strokeStyle = gradient(ctx, ['#fff8d5', '#ba7934', '#ffe9a4', '#a76a2c'], y - 18, y + 18);
+  ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(x, y, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#fff2cb'; ctx.lineWidth = 2.7;
+  strokeSign(ctx, id, x, y, 27);
+  ctx.restore();
+}
+
 function title(ctx, str, y, size, color = '#fff8e8') {
   ctx.fillStyle = color;
   ctx.font = '900 ' + size + 'px "Noto Sans TC", sans-serif';
@@ -192,7 +208,9 @@ export function paintIllustratedCard(canvas, kind, def, fallback) {
     ctx.fillStyle = '#0b0c18'; ctx.fillRect(0, 0, W, H);
     ctx.save();
     ctx.beginPath(); ctx.roundRect(5, 5, W - 10, H - 10, 11); ctx.clip();
-    blit(ctx, 5, 5, W - 10, seam - 4);
+    // Keep the zodiac silhouettes and pack fans inside the inner gold rim.
+    const inset = kind === 'sign' || (kind === 'pack' && def.kind === 'sign') ? 9 : 5;
+    blit(ctx, inset, inset, W - 2 * inset, seam + 1 - inset);
     ctx.fillStyle = gradient(ctx, ['#07091400', '#070914a8', '#070914'], seam - 22, seam + 4);
     ctx.fillRect(5, seam - 22, W - 10, 26);
     ctx.fillStyle = gradient(ctx, [accent, '#111529', '#080d1b'], seam - 16, H);
@@ -204,6 +222,11 @@ export function paintIllustratedCard(canvas, kind, def, fallback) {
     if (kind === 'voucher') ctx.setLineDash([6, 5]);
     ctx.beginPath(); ctx.moveTo(9, seam); ctx.lineTo(W - 9, seam); ctx.stroke();
     ctx.setLineDash([]);
+    if (kind === 'sign') {
+      signMedallion(ctx, def.id, seam - 5, accent);
+      title(ctx, def.name, seam + 30, 24);
+      return;
+    }
     const count = { common: 1, uncommon: 2, rare: 3, legendary: 4 }[def.rarity] || 1;
     for (let i = 0; i < count; i++) jewel(ctx, W / 2 + (i - (count - 1) / 2) * 15, seam, accent);
     title(ctx, def.name, seam + (extra ? 24 : 25), extra ? 22 : 24);
@@ -215,12 +238,6 @@ export function paintIllustratedCard(canvas, kind, def, fallback) {
       ctx.beginPath(); ctx.roundRect(9, 9, 42, 31, [9, 0, 9, 0]); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#ffe7ad'; ctx.font = 'bold 19px serif';
       ctx.fillText(def.sym, 30, 26, 36);
-    }
-    if (kind === 'sign') {
-      ctx.fillStyle = '#12173a'; ctx.strokeStyle = accent; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.roundRect(9, 9, 42, 36, [9, 0, 9, 0]); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = '#ffe7ad'; ctx.lineWidth = 2.4;
-      strokeSign(ctx, def.id, 30, 27, 25);
     }
     if (kind === 'pack') {
       for (let x = 13; x < W - 13; x += 6) {
