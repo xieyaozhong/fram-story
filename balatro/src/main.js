@@ -6,20 +6,20 @@ import {
   ENHANCEMENTS, EDITIONS, SEALS, SKIP_TAGS, RARITY_INFO, JOKERS, JOKER_MAP,
   PLANET_MAP, TAROT_MAP, VOUCHERS, VOUCHER_MAP, BOSS_BLINDS, BOSS_FORMS, makeBossVariant, SPECTRAL_MAP, BOSS_MAP,
   STAGE_RULES, stageRuleFor, EVENTS, EVENT_MAP, BUILDS, BUILD_MAP, JOKER_BUILDS, SHOP_LEGEND_RATE,
-  TILES, TILE_MAP, TILE_SETS, BOSS_DUOS, DUO_MAP, DUO_FLOORS, RELIC_DUO, GIFT_MAP, LAST_FLOOR, JUNK, fmtBig,
+  SIGNS, SIGN_MAP, TRINES, TRINE_MAP, BOSS_DUOS, DUO_MAP, DUO_FLOORS, RELIC_DUO, GIFT_MAP, LAST_FLOOR, JUNK, fmtBig,
 } from './data.js';
 import { SwirlBG } from './bg.js';
 import { AudioEngine, MUSIC_TRACKS } from './audio.js';
 import { PROLOGUE, CHAPTERS, ACT_NAMES, BOSS_LORE, ENDINGS, GIFT_LINES, CHARACTERS, chapterFor, chapterLabel } from './story.js';
 import {
   paintPlayingCard, paintJokerCard, paintPlanetCard, paintTarotCard,
-  paintVoucherCard, paintPackCard, paintCardBack, paintBossIcon, paintSpectralCard, paintTileCard,
+  paintVoucherCard, paintPackCard, paintCardBack, paintBossIcon, paintSpectralCard, paintSignCard,
 } from './art.js';
 import { paintCharacter } from './characters.js';
 import { paintBoss } from './bosses.js';
 import './partners.js'; // vector silhouettes for the four stage-unlocked partners
 import { BalatroRun, loadMeta, disableMetaWrites, isDeckUnlocked, deckUnlockedByBoss, decksUnlockedByStage } from './engine.js';
-import { preloadCardSheets, paintEventIcon, hasEventIcon } from './cardArt.js';
+import { preloadCardSheets, paintEventIcon, hasEventIcon, SIGN_GLYPHS } from './cardArt.js';
 import { Book, buildsHeld } from './achievements.js';
 import { announce, renderAchievements } from './achievementsView.js';
 
@@ -46,7 +46,7 @@ function featState() {
   for (const b of buildsHeld(run)) if (b.n >= 4) feats.put('builds', b.id);
   feats.best('topLevel', Math.max(...Object.values(run.handLevels)));
   if (run.phase === 'victory' && run.victoryKind === 'act1') feats.put('deckWins', run.deckId);
-  for (const id of run.tilesUsed || []) feats.put('tiles', id);
+  for (const id of run.signsUsed) feats.put('signs', id);
   feats.fire('state', { run });
 }
 // A blind has just been beaten
@@ -152,10 +152,10 @@ function showStory(opts, onDone) {
     renderPortrait();
     card.appendChild(art);
   }
-  if (opts.joker || opts.voucher || opts.tile) {
+  if (opts.joker || opts.voucher || opts.sign) {
     const cv = document.createElement('canvas');
     cv.className = 'story-portrait';
-    if (opts.tile) paintTileCard(cv, opts.tile); else if (opts.voucher) paintVoucherCard(cv, opts.voucher); else paintJokerCard(cv, opts.joker);
+    if (opts.sign) paintSignCard(cv, opts.sign); else if (opts.voucher) paintVoucherCard(cv, opts.voucher); else paintJokerCard(cv, opts.joker);
     card.appendChild(cv);
   }
   if (opts.icon && hasEventIcon(opts.icon)) {
@@ -167,13 +167,16 @@ function showStory(opts, onDone) {
     frame.appendChild(cv);
     card.appendChild(frame);
   }
-  if (opts.tiles) {
+  if (opts.trine) {
+    const sky = document.createElement('div');
+    sky.className = 'story-trine';
+    sky.innerHTML = wheelSvg(opts.trine);
     const row = document.createElement('div');
-    row.className = 'story-tiles';
-    for (const id of opts.tiles) { const { el, cv } = makeCardShell(null, 'mini'); paintTileCard(cv, TILE_MAP[id]); row.appendChild(el); }
-    card.appendChild(row);
+    row.className = 'story-signs';
+    for (const id of TRINE_MAP[opts.trine].signs) { const { el, cv } = makeCardShell(null, 'mini'); paintSignCard(cv, SIGN_MAP[id]); row.appendChild(el); }
+    card.append(sky, row);
   }
-  const body = opts.duo || opts.boss || opts.portrait || opts.joker || opts.voucher || opts.tile ? document.createElement('div') : card;
+  const body = opts.duo || opts.boss || opts.portrait || opts.joker || opts.voucher || opts.sign ? document.createElement('div') : card;
   if (body !== card) {
     body.className = 'story-details';
     card.appendChild(body);
@@ -568,10 +571,33 @@ function setBlindChip(el, b, portrait = false, duel = false) {
   }
 }
 
-// The rack (牌尺): every set, its tiles lit once they have been used, and what the set pays.
-function rackHtml(only = null) {
-  const rack = run ? run.tileRack() : TILE_SETS.map((t) => ({ ...t, have: [], done: false }));
-  return rack.filter((t) => !only || t.id === only).map((t) => `<div class="mj-set${t.done ? ' done' : ''}"><b>${t.name}</b><span class="mj-tiles">${t.tiles.map((id) => `<i class="${t.have.includes(id) ? 'on' : ''}">${TILE_MAP[id].sym}</i>`).join('')}</span><span class="mj-pay">${t.done ? '已胡：' : ''}${t.desc}</span></div>`).join('');
+// ===== The star chart (星盤) =====
+// A sign is lit once its card has been used; the three signs of an element, all lit, are joined into a grand trine.
+const starChart = () => (run ? run.starChart() : TRINES.map((t) => ({ ...t, have: [], done: false })));
+// The chart as a wheel. closing: the trine that has just been completed, drawn in while one watches.
+function wheelSvg(closing = null) {
+  const at = (id, r, off = 0) => { const a = (SIGNS.findIndex((s) => s.id === id) + off) * Math.PI / 6; return [100 + r * Math.sin(a), 100 - r * Math.cos(a)].map((v) => v.toFixed(1)); };
+  const chart = starChart();
+  const lines = chart.map((t) => {
+    const pts = t.signs.map((id) => at(id, 63));
+    const edges = t.signs.map((id, i) => { const k = (i + 1) % 3; return `<path class="${t.have.includes(id) && t.have.includes(t.signs[k]) ? 'on' : ''}" d="M${pts[i]}L${pts[k]}"/>`; }).join('');
+    return `<g class="wh-trine${t.done ? ' done' : ''}${t.id === closing ? ' closing' : ''}" style="--ec:${t.color}">${t.done ? `<path class="fill" d="M${pts.join('L')}Z"/>` : edges}</g>`;
+  }).join('');
+  const signs = SIGNS.map((s) => {
+    const t = chart.find((x) => x.id === s.el), on = t.have.includes(s.id), [x, y] = at(s.id, 82.5), [dx, dy] = at(s.id, 63), a = at(s.id, 68, 0.5), b = at(s.id, 97, 0.5);
+    return `<g class="wh-sign${on ? ' on' : ''}" style="--ec:${t.color}"><path class="bar" d="M${a}L${b}"/><circle cx="${dx}" cy="${dy}" r="3.2"/><path class="gl" transform="translate(${x - 10.8} ${y - 10.8}) scale(0.9)" d="${SIGN_GLYPHS[s.id]}"/></g>`;
+  }).join('');
+  return `<svg class="star-wheel" viewBox="0 0 200 200" role="img" aria-label="星盤：點亮 ${run?.signsUsed.length || 0} 個星座"><circle class="rim" cx="100" cy="100" r="97"/><circle class="rim" cx="100" cy="100" r="68"/>${lines}${signs}</svg>`;
+}
+// One line for every element: its three signs, and what the trine pays
+function trineRows(only = null) {
+  return starChart().filter((t) => !only || t.id === only).map((t) => `<div class="tr-row${t.done ? ' done' : ''}" style="--ec:${t.color};--ed:${t.deep}"><b>${t.name}</b><span class="tr-signs">${t.signs.map((id) => `<i class="${t.have.includes(id) ? 'on' : ''}"><svg viewBox="0 0 24 24"><path d="${SIGN_GLYPHS[id]}"/></svg>${SIGN_MAP[id].name.slice(0, 2)}</i>`).join('')}</span><span class="tr-pay">${t.done ? '已連成大三角' : '連成大三角'}：${t.desc}</span></div>`).join('');
+}
+const chartHtml = () => `<div class="star-chart">${wheelSvg()}<div class="tr-rows">${trineRows()}</div></div>`;
+function openChartModal() {
+  openModal(`星盤（點亮 ${run.signsUsed.length} / ${SIGNS.length}）`, (body) => {
+    body.innerHTML = `<p class="chart-note">每用過一種星座牌，就點亮星盤上的一格。同一象的三個星座全亮，就連成大三角，拿一份永久獎勵（每象每局一次）。</p>${chartHtml()}`;
+  });
 }
 
 function buildPlayingCardEl(card, opts = {}) {
@@ -675,12 +701,12 @@ function buildConsumableEl(it, opts = {}) {
       `升級 <span class="kw-o">${h.name}</span><br/><span class="kw-c">+${h.dChips} 籌碼</span> 與 <span class="kw-m">+${h.dMult} 倍率</span>`,
       '星球牌', '#0284c7'
     ));
-  } else if (it.kind === 'tile') {
-    const def = TILE_MAP[it.id];
-    paintTileCard(cv, def);
-    if (run && !(run.tilesUsed || []).includes(def.id)) el.insertAdjacentHTML('beforeend', '<div class="tile-new">新</div>'); // not on the rack yet
-    const last = def.id === 'mj_bai' && run?.lastTile ? `<br/>上一張：<span class="kw-o">${TILE_MAP[run.lastTile].name}</span>` : '';
-    el.addEventListener('mouseenter', (e) => showTip(e, def.name, `${def.desc}${last}<div class="mj-tip">${rackHtml(def.set)}</div>`, '麻將牌', '#0f766e'));
+  } else if (it.kind === 'sign') {
+    const def = SIGN_MAP[it.id], el4 = TRINE_MAP[def.el];
+    paintSignCard(cv, def);
+    if (run && !run.signsUsed.includes(def.id)) el.insertAdjacentHTML('beforeend', '<div class="sign-new">新</div>'); // not on the star chart yet
+    const last = def.copy && run?.lastSign ? `<br/>上一張：<span class="kw-o">${SIGN_MAP[run.lastSign].name}</span>` : '';
+    el.addEventListener('mouseenter', (e) => showTip(e, def.name, `${def.desc}${last}<div class="tr-tip">${trineRows(def.el)}</div>`, `星座牌 · ${el4.name}`, el4.deep));
   } else if (it.kind === 'spectral') {
     const def = SPECTRAL_MAP[it.id];
     paintSpectralCard(cv, def);
@@ -697,7 +723,7 @@ function consumableSfx(res) {
   if (res.kind === 'planet') return 'planet';
   if (res.kind === 'spectral') return /傳說/.test(res.msg || '') ? 'legend' : 'spectral';
   if (res.kind === 'tarot') return 'tarot';
-  if (res.kind === 'tile') return /胡了/.test(res.msg || '') ? 'legend' : 'tile';
+  if (res.kind === 'sign') return /大三角/.test(res.msg || '') ? 'legend' : 'sign';
   return 'buy';
 }
 
@@ -845,19 +871,18 @@ function renderAll() {
   maybeShowChapterStory();
   maybeShowEvent();
   maybeShowUnlocks();
-  maybeShowSet();
+  maybeShowTrine();
   featState();
 }
 
-// A set of tiles has just been completed: lay it out and say what it paid.
-function maybeShowSet() {
-  const id = run.newSet;
-  if (!id || storyOpen) return;
-  run.takeSet(); run.save();
-  const t = TILE_SETS.find((x) => x.id === id);
-  feats.put('sets', id);
+// A grand trine has just closed: the star chart draws it in and says what it paid.
+function maybeShowTrine() {
+  if (!run.newTrine || storyOpen) return;
+  const { id, won } = run.takeTrine(), t = TRINE_MAP[id];
+  run.save();
+  feats.put('trines', id);
   audio.play('legend');
-  showStory({ kind: 'set', tiles: t.tiles, accent: '#34d399', kicker: '胡了！', title: t.name, lines: [t.desc], btn: '收下' }, renderAll);
+  showStory({ kind: 'trine', trine: id, accent: t.color, kicker: '三顆星連起來了！', title: `${t.name}大三角`, lines: [won], btn: '收下' }, renderAll);
 }
 
 // A duo in the side panel: one line for each of them, struck out once it has left the table.
@@ -1000,12 +1025,13 @@ function renderSidebar() {
     p.addEventListener('mouseleave', hideTip);
     tagsEl.appendChild(p);
   }
-  // Tiles: what is laid up for the next hand, and how far the rack has got
-  for (const fx of run.tileEffects()) {
-    const p = document.createElement('div');
-    p.className = 'tag-pill tile-pill' + (fx.hot ? ' hot' : '');
+  // Zodiac cards: what they hold ready for the next hand, and how much of the star chart is lit
+  for (const fx of run.signEffects()) {
+    const p = document.createElement(fx.chart ? 'button' : 'div');
+    p.className = 'tag-pill sign-pill' + (fx.hot ? ' hot' : '') + (fx.chart ? ' chart' : '');
     p.textContent = fx.name;
-    p.addEventListener('mouseenter', (e) => showTip(e, fx.rack ? '麻將牌尺' : fx.name, fx.rack ? rackHtml() : fx.desc, '麻將牌', '#0f766e'));
+    if (fx.chart) p.onclick = () => { hideTip(); audio.play('btn'); openChartModal(); };
+    p.addEventListener('mouseenter', (e) => showTip(e, fx.chart ? '星盤' : fx.name, fx.chart ? `<div class="tr-tip">${trineRows()}</div>` : fx.desc, '星座牌', '#4338ca'));
     p.addEventListener('mouseleave', hideTip);
     tagsEl.appendChild(p);
   }
@@ -1795,7 +1821,7 @@ function renderShop() {
     const buy = document.createElement('button'); buy.className = 'card-act-btn cab-buy'; buy.textContent = '開啟'; buy.disabled = !can;
     buy.onclick = (e) => {
       e.stopPropagation(); hideTip();
-      if (run.buyPack(idx)) { audio.play(def.kind === 'spectral' || def.kind === 'tile' ? def.kind : 'tarot'); renderAll(); }
+      if (run.buyPack(idx)) { audio.play(def.kind === 'spectral' || def.kind === 'sign' ? def.kind : 'tarot'); renderAll(); }
     };
     bar.appendChild(buy); el.appendChild(bar); ptWrap.appendChild(el);
   });
@@ -1828,7 +1854,7 @@ function renderPack() {
   });
 
   const hw = $('pack-hand-wrap');
-  if (pk.def.kind === 'tarot' || pk.def.kind === 'spectral' || pk.def.kind === 'tile') {
+  if (pk.def.kind === 'tarot' || pk.def.kind === 'spectral' || pk.def.kind === 'sign') {
     hw.classList.remove('hidden');
     renderHandInto($('pack-hand'), pk.hand, (c) => {
       const res = run.toggleSelect(c.uid);
@@ -1869,14 +1895,14 @@ function openRunInfo() {
       tbl.appendChild(row);
     }
     body.appendChild(tbl);
-    if (run && (run.tilesUsed || []).length) {
-      const r = document.createElement('div'); r.className = 'voucher-list mj-rack';
-      r.innerHTML = `<div class="vl-title">麻將牌尺（用過 ${run.tilesUsed.length} / ${TILES.length} 種）</div>${rackHtml()}`;
+    if (run && run.signsUsed.length) {
+      const r = document.createElement('div'); r.className = 'voucher-list';
+      r.innerHTML = `<div class="vl-title">星盤（點亮 ${run.signsUsed.length} / ${SIGNS.length} 個星座）</div>${chartHtml()}`;
       body.appendChild(r);
     }
     if (run && run.gifts?.length) {
       const g = document.createElement('div'); g.className = 'voucher-list';
-      g.innerHTML = `<div class="vl-title">帶上來的東西</div>${run.gifts.map((id) => `<div class="mj-set done"><b>${GIFT_MAP[id].name}</b><span class="mj-pay">${GIFT_MAP[id].desc}</span></div>`).join('')}`;
+      g.innerHTML = `<div class="vl-title">帶上來的東西</div>${run.gifts.map((id) => `<div class="gift-row"><b>${GIFT_MAP[id].name}</b><span>${GIFT_MAP[id].desc}</span></div>`).join('')}`;
       body.appendChild(g);
     }
     if (run && run.vouchers.length > 0) {
@@ -1920,7 +1946,7 @@ function openDeckModal() {
   });
 }
 
-const SHELVES = ['voucher', 'tile', 'kind']; // pages of the collection that are not Jokers
+const SHELVES = ['voucher', 'sign', 'kind']; // pages of the collection that are not Jokers
 function openCollectionModal(startBuild = 'all') {
   openModal(`小丑牌圖鑑（共 ${JOKERS.length} 張）`, (body) => {
     const bar = document.createElement('div'); bar.className = 'build-filter';
@@ -1929,9 +1955,9 @@ function openCollectionModal(startBuild = 'all') {
       bar.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.build === id));
       let shown = 0;
       grid.querySelectorAll('.coll-item').forEach((it) => { const v = SHELVES.includes(it.dataset.builds); const ok = id === 'all' ? !v : it.dataset.builds.split(',').includes(id); it.classList.toggle('hidden', !ok); if (ok) shown++; });
-      count.innerHTML = id === 'voucher' ? `優惠券：${shown} 張 — 每一關的商店會出 1 張，買下後整局有效。` : id === 'tile' ? `麻將牌：${shown} 種 — 用掉之後會擺上牌尺，湊齊一組就胡一次（每組每局一次）。<div class="mj-codex">${rackHtml()}</div>` : id === 'kind' ? `牌種：撲克牌可以帶 1 種增強、1 種版本和 1 個蠟封，三樣可以疊在同一張牌上。` : id === 'all' ? `全部 ${shown} 張` : `${BUILD_MAP[id].name}：${shown} 張 — ${BUILD_MAP[id].how}`;
+      count.innerHTML = id === 'voucher' ? `優惠券：${shown} 張 — 每一關的商店會出 1 張，買下後整局有效。` : id === 'sign' ? `星座牌：${shown} 種 — 用掉就點亮星盤上的一格；同一象的三個星座連成大三角，就拿一份永久獎勵（每象每局一次）。${chartHtml()}` : id === 'kind' ? `牌種：撲克牌可以帶 1 種增強、1 種版本和 1 個蠟封，三樣可以疊在同一張牌上。` : id === 'all' ? `全部 ${shown} 張` : `${BUILD_MAP[id].name}：${shown} 張 — ${BUILD_MAP[id].how}`;
     };
-    for (const b of [{ id: 'all', name: '全部', color: '#475569' }, ...BUILDS, { id: 'kind', name: '🂠 牌種', color: '#38bdf8' }, { id: 'tile', name: '🀄 麻將牌', color: '#34d399' }, { id: 'voucher', name: '🎟 優惠券', color: '#f5c23b' }]) {
+    for (const b of [{ id: 'all', name: '全部', color: '#475569' }, ...BUILDS, { id: 'kind', name: '🂠 牌種', color: '#38bdf8' }, { id: 'sign', name: '🌟 星座牌', color: '#a5b4fc' }, { id: 'voucher', name: '🎟 優惠券', color: '#f5c23b' }]) {
       const btn = document.createElement('button'); btn.className = 'build-chip'; btn.dataset.build = b.id; btn.textContent = b.name;
       btn.style.setProperty('--bc', b.color);
       btn.onclick = () => { audio.play('btn'); apply(b.id); };
@@ -1974,17 +2000,17 @@ function openCollectionModal(startBuild = 'all') {
     Object.values(ENHANCEMENTS).forEach((d, i) => sample('enh', d, { uid: 'k' + i, suit: SUITS[i % 4], rank: [14, 13, 12, 11, 10, 9][i % 6], enh: d.id, charge: d.id === 'battery' ? 4 : 0 }, '增強', '#0369a1'));
     Object.values(EDITIONS).filter((d) => d.id !== 'neg').forEach((d, i) => sample('ed', d, { uid: 'e' + i, suit: SUITS[i % 4], rank: 7 + i }, '版本', '#9333ea'));
     Object.values(SEALS).forEach((d, i) => sample('seal', d, { uid: 's' + i, suit: SUITS[i % 4], rank: 14 - i }, '蠟封', '#b45309'));
-    for (const def of TILES) {
-      const item = document.createElement('button'); item.className = 'coll-item'; item.dataset.builds = 'tile';
+    for (const def of TRINES.flatMap((t) => t.signs).map((id) => SIGN_MAP[id])) {
+      const item = document.createElement('button'); item.className = 'coll-item'; item.dataset.builds = 'sign';
       const { el, cv } = makeCardShell(null);
-      paintTileCard(cv, def);
+      paintSignCard(cv, def);
       item.appendChild(el);
-      const set = TILE_SETS.find((t) => t.id === def.set);
-      const on = !!run && (run.tilesUsed || []).includes(def.id);
-      item.insertAdjacentHTML('beforeend', `<b>${def.name}</b><span class="tt-badge" style="background:#0f766e;margin:0">麻將牌 · ${set.name}</span><div class="coll-desc">${def.desc}</div>${on ? '<div class="coll-how">這一局已經擺上牌尺</div>' : ''}`);
+      const t = TRINE_MAP[def.el];
+      const on = !!run && run.signsUsed.includes(def.id);
+      item.insertAdjacentHTML('beforeend', `<b>${def.name}</b><span class="tt-badge" style="background:${t.deep};margin:0">星座牌 · ${t.name}</span><div class="coll-desc">${def.desc}</div>${on ? '<div class="coll-how">這一局已經點亮</div>' : ''}`);
       item.onclick = () => {
-        audio.play('tile');
-        showStory({ kind: 'joker', tile: def, accent: '#34d399', title: def.name, kicker: `麻將牌　·　${set.name}（${set.desc}）`, lines: [item.querySelector('.coll-desc').textContent], btn: '關閉', preview: true }, () => item.focus({ preventScroll: true }));
+        audio.play('sign');
+        showStory({ kind: 'joker', sign: def, accent: t.color, title: def.name, kicker: `星座牌　·　${t.name}大三角（${t.desc}）`, lines: [item.querySelector('.coll-desc').textContent], btn: '關閉', preview: true }, () => item.focus({ preventScroll: true }));
       };
       grid.appendChild(item);
     }

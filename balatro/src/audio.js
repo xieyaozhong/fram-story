@@ -1072,11 +1072,12 @@ export class AudioEngine {
         [784, 622, 523, 415, 311].forEach((f, i) => this._tone(f, 'sine', now + i * 0.07, 0.36, 0.2, d, 3000, f * 0.985));
         this._noise(now, 0.4, 0.05, 4000);
         break;
-      case 'tile': // a mahjong tile put down on the table
-        this._noise(now, 0.03, 0.34, 2600);
-        this._tone(1240, 'triangle', now, 0.045, 0.24, d, 5200, 900);
-        this._noise(now + 0.07, 0.025, 0.2, 3000);
-        this._tone(1480, 'triangle', now + 0.07, 0.04, 0.16, d, 5200, 1100);
+      case 'sign': // a star coming out, and two more answering it
+        [[1047, 0, 0.22], [1568, 0.09, 0.17], [2093, 0.2, 0.13]].forEach(([f, t, v]) => {
+          this._tone(f, 'sine', now + t, 0.55, v, d, 6000);
+          this._tone(f * 2.76, 'sine', now + t, 0.16, v * 0.22, d, 9000);
+        });
+        this._noise(now, 0.25, 0.03, 7000);
         break;
       case 'legend':
         [392, 523, 659, 784, 1046, 1319, 1568].forEach((f, i) => this._tone(f, 'triangle', now + i * 0.06, 0.5, 0.24, d, 4600));

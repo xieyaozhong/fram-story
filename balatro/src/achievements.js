@@ -1,7 +1,8 @@
 // 成就: what can be earned in 小丑牌 and in 莊家牌, and the book that keeps track of it.
 // No DOM in here. Each entry either listens for something happening (on + test) or counts towards
 // a goal (goal + at), and `at` may read the main game's profile, so old records are honoured.
-import { BOSS_BLINDS, BOSS_DUOS, DECKS, HANDS, HAND_ORDER, JOKERS, JOKER_MAP, BUILDS, EVENTS, TILES, TILE_SETS, ACT_GIFTS } from './data.js';
+import { BOSS_BLINDS, BOSS_DUOS, DECKS, HANDS, HAND_ORDER, JOKERS, JOKER_MAP, BUILDS, EVENTS, SIGNS, TRINES, ACT_GIFTS } from './data.js';
+import { renamed, trineNamed } from './renamed.js';
 
 export const ACH_KEY = 'jester_achievements_v1';
 export const TIERS = { 1: { name: '銅', color: '#c98a53' }, 2: { name: '銀', color: '#b9c7d6' }, 3: { name: '金', color: '#f5c23b' } };
@@ -60,14 +61,14 @@ export const MAIN = [
     { id: 'score6', tier: 2, art: 'space', name: '百萬一手', desc: '單手得分 1,000,000 以上。', on: 'hand', test: (e) => e.plan.handTotal >= 1e6, old: (m) => (m.bestHand || 0) >= 1e6 },
     { id: 'score9', tier: 3, art: 'supernova', name: '數字寫不下了', desc: '單手得分 1,000,000,000 以上。', on: 'hand', test: (e) => e.plan.handTotal >= 1e9, old: (m) => (m.bestHand || 0) >= 1e9 },
   ] },
-  { cat: '牌種與麻將', list: [
+  { cat: '牌種與星座', list: [
     { id: 'boom3', tier: 1, art: 'chain_blast', name: '轟', desc: '一手炸掉 3 張以上的炸藥牌。', on: 'hand', test: (e) => e.plan.bombs >= 3 },
     { id: 'charged', tier: 1, art: 'charger', name: '充飽了', desc: '把一張電池牌充到 6 格。', on: 'state', test: (e) => e.run.deck.some((c) => c.enh === 'battery' && c.charge >= 6) },
     { id: 'twins5', tier: 2, art: 'gemini', name: '五張等於十張', desc: '一手打出 5 張都會計分的雙生牌。', on: 'hand', test: (e) => e.plan.evalResult.scoringCards.filter((c) => c.enh === 'twin').length >= 5 },
     { id: 'spirits8', tier: 2, art: 'wisp', name: '墓園客滿', desc: '棄牌堆裡同時躺著 8 張亡魂牌。', on: 'state', test: (e) => e.run.discardPile.filter((c) => c.enh === 'spirit').length >= 8 },
-    { id: 'tiles_all', tier: 2, art: 'tile_reader', name: '牌尺擺滿', desc: `用過全部 ${TILES.length} 種麻將牌。`, goal: TILES.length, at: (b) => b.count('tiles', TILES.map((t) => t.id)) },
-    { id: 'sets_all', tier: 3, art: 'kong_bloom', name: '胡遍四方', desc: `湊齊過全部 ${TILE_SETS.length} 組麻將牌型。`, goal: TILE_SETS.length, at: (b) => b.count('sets', TILE_SETS.map((t) => t.id)) },
-    { id: 'sets3', tier: 3, art: 'kokushi', name: '今晚手氣真好', desc: '同一局湊齊 3 組麻將牌型。', on: 'state', test: (e) => (e.run.tileSets || []).length >= 3 },
+    { id: 'signs_all', tier: 2, art: 'pocket_scope', name: '星盤點滿', desc: `用過全部 ${SIGNS.length} 種星座牌。`, goal: SIGNS.length, at: (b) => b.count('signs', SIGNS.map((t) => t.id)) },
+    { id: 'trines_all', tier: 3, art: 'southern_cross', name: '四象俱全', desc: `連成過全部 ${TRINES.length} 種大三角。`, goal: TRINES.length, at: (b) => b.count('trines', TRINES.map((t) => t.id)) },
+    { id: 'trines3', tier: 3, art: 'ophiuchus', name: '今晚星象真好', desc: '同一局連成 3 個大三角。', on: 'state', test: (e) => e.run.trines.length >= 3 },
   ] },
   { cat: '小丑牌與流派', list: [
     { id: 'own50', tier: 1, art: 'stamp_album', name: '集郵', desc: '擁有過 50 種不同的小丑牌。', goal: 50, at: (b) => b.size('jokers') },
@@ -198,6 +199,16 @@ const RANKS = {
   rev: [[0, '代班荷官'], [4, '領班'], [9, '樓層經理'], [15, '塔主'], [22, '真正的莊家'], [29, '千燈城的夜'], [45, '不夜城的主人']],
 };
 
+// What is on file, under today's names
+function onFile() {
+  const s = JSON.parse(renamed(localStorage.getItem(ACH_KEY)) || 'null');
+  if (s?.sets?.sets) {
+    const { sets, ...rest } = s.sets;
+    s.sets = { ...rest, trines: { ...rest.trines, ...Object.fromEntries(Object.keys(sets).map((k) => [trineNamed(k), 1])) } };
+  }
+  return s;
+}
+
 export class Book {
   constructor(which, { meta = () => ({}), onUnlock = () => {} } = {}) {
     this.which = which; this.meta = meta; this.onUnlock = onUnlock; this.off = false;
@@ -205,7 +216,7 @@ export class Book {
   }
   read() {
     let s = null;
-    try { s = JSON.parse(localStorage.getItem(ACH_KEY) || 'null'); } catch {}
+    try { s = onFile(); } catch {}
     this.firstTime = !s?.since?.[this.which];
     this.store = { got: {}, n: {}, sets: {}, since: {}, ...(s && typeof s === 'object' ? s : {}) };
   }
@@ -215,7 +226,7 @@ export class Book {
     const s = this.store;
     s.since[this.which] = s.since[this.which] || Date.now();
     try {
-      const o = JSON.parse(localStorage.getItem(ACH_KEY) || 'null') || {};
+      const o = onFile() || {};
       s.got = { ...o.got, ...s.got };
       s.since = { ...o.since, ...s.since };
       for (const [k, v] of Object.entries(o.n || {})) s.n[k] = Math.max(v, s.n[k] || 0);

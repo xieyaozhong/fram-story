@@ -128,7 +128,7 @@ export const SEALS = {
   gold:   { id: 'gold',   name: '金蠟封', sym: '$', desc: '計分時獲得 <span class="kw-g">+$3</span>' },
   purple: { id: 'purple', name: '紫蠟封', sym: '✦', desc: '被棄牌時生成 1 張隨機塔羅牌' },
   black:  { id: 'black',  name: '黑蠟封', sym: '✝', s2: true, desc: '被摧毀時（炸掉、碎掉、獻祭…）生成 1 張隨機 <span class="kw-p">幻靈牌</span>（須有空位）' },
-  green:  { id: 'green',  name: '綠蠟封', sym: '發', s2: true, desc: '計分時有 <span class="kw-o">1/3 機率</span> 生成 1 張 <span class="kw-o">麻將牌</span>（須有空位）' },
+  green:  { id: 'green',  name: '綠蠟封', sym: '☾', s2: true, desc: '計分時有 <span class="kw-o">1/3 機率</span> 生成 1 張 <span class="kw-o">星座牌</span>（須有空位）' },
 };
 
 // 52 Boss blinds: 40 regular (gated by minAnte) + 7 finishers (floors 8, 24, 32…) + the ones with a floor of their own
@@ -487,7 +487,7 @@ export const JOKERS = [
   { id: 'golden',      name: '黃金小丑', rarity: 'common',   cost: 6, bg: '#fef08a', ac: '#b45309', ac2: '#f5c23b', desc: () => '每回合過關結算額外獲得 <span class="kw-g">+$4</span>' },
   { id: 'green',       name: '常青小丑', rarity: 'common',   cost: 4, bg: '#dcfce7', ac: '#15803d', ac2: '#4ade80', init: { mult: 0 }, desc: (j) => `每次出牌 <span class="kw-m">+1</span>、棄牌 <span class="kw-m">-1</span> 倍率（目前 <span class="kw-m">+${j.state?.mult ?? 0}</span>）` },
   { id: 'supernova',   name: '超新星',   rarity: 'common',   cost: 5, bg: '#1e1b4b', ac: '#f97316', ac2: '#facc15', dark: true, desc: () => '加上本局已打出 <span class="kw-o">目前牌型</span> 的次數至 <span class="kw-m">倍率</span>' },
-  { id: 'constellation', name: '星座圖', rarity: 'uncommon', cost: 6, bg: '#0f172a', ac: '#38bdf8', ac2: '#fde047', dark: true, init: { xmult: 1 }, desc: (j) => `每用 1 張星球牌 <span class="kw-x">+×0.15</span>（目前 <span class="kw-x">×${(j.state?.xmult ?? 1).toFixed(2)}</span>）` },
+  { id: 'constellation', name: '星座圖', rarity: 'uncommon', cost: 6, bg: '#0f172a', ac: '#38bdf8', ac2: '#fde047', dark: true, init: { xmult: 1 }, desc: (j, run) => `每用 1 張${run?.classic ? '星球牌' : '星球牌或星座牌'} <span class="kw-x">+×0.15</span>（目前 <span class="kw-x">×${(j.state?.xmult ?? 1).toFixed(2)}</span>）` },
   { id: 'steel_joker', name: '鋼鐵小丑', rarity: 'uncommon', cost: 7, bg: '#cbd5e1', ac: '#334155', ac2: '#009dff', desc: (_, run) => { const n = run ? run.deck.filter(c => c.enh === 'steel').length : 0; return `牌組中每張鋼鐵牌 <span class="kw-x">+×0.2</span>（目前 <span class="kw-x">×${(1 + n * 0.2).toFixed(1)}</span>）`; } },
   { id: 'four_fingers',name: '四指怪傑', rarity: 'uncommon', cost: 7, bg: '#ffedd5', ac: '#9a3412', ac2: '#f59e0b', desc: () => '<span class="kw-o">同花</span> 與 <span class="kw-o">順子</span> 只需 <span class="kw-o">4 張牌</span> 即可組成' },
   { id: 'baron',       name: '赤紅男爵', rarity: 'rare',     cost: 8, bg: '#450a0a', ac: '#f5c23b', ac2: '#ef4444', dark: true, desc: () => '每張留在手中的 <span class="kw-o">K</span> 給予 <span class="kw-x">×1.5 倍率</span>' },
@@ -718,7 +718,7 @@ export const JOKERS = [
   { id: 'clover',       name: '千年幸運草', rarity: 'legendary', cost: 20, bg: '#052e16', ac: '#4ade80', ac2: '#f5c23b', dark: true, desc: () => '這一手每有 1 次 <span class="kw-o">機率中獎</span>（幸運牌、血石、名片、輪盤…），<span class="kw-x">×1.3 倍率</span>' },
   { id: 'gougu',        name: '勾股弦',     rarity: 'legendary', cost: 20, bg: '#0c4a6e', ac: '#f5c23b', ac2: '#7dd3fc', dark: true, desc: () => '勾三、股四、弦五：每張計分的 <span class="kw-o">3、4、5</span> 給予 <span class="kw-x">×2 倍率</span>' },
   { id: 'all_in',       name: '梭哈',       rarity: 'legendary', cost: 20, bg: '#7f1d1d', ac: '#f5c23b', ac2: '#f8fafc', dark: true, desc: (_, run) => { const n = run && run.phase === 'play' ? run.handsLeft : run && run.getMaxHands ? run.getMaxHands() : 4; return `出牌時把 <span class="kw-o">剩下的出牌次數全部押上</span>：<span class="kw-x">×（次數 × 次數）倍率</span>，然後出牌次數歸零（${run && run.phase === 'play' ? '現在出手' : '例如'}：${n} 次 → <span class="kw-x">×${n * n}</span>）`; } },
-  { id: 'grimoire',     name: '魔導書',     rarity: 'legendary', cost: 20, bg: '#2e1065', ac: '#c084fc', ac2: '#f5c23b', dark: true, desc: (_, run) => `本局每用過 1 張 <span class="kw-o">消耗牌</span>（塔羅／星球／幻靈）<span class="kw-x">+×0.1 倍率</span>${run ? `（目前 <span class="kw-x">×${(1 + 0.1 * (run.consUsed || 0)).toFixed(1)}</span>）` : ''}` },
+  { id: 'grimoire',     name: '魔導書',     rarity: 'legendary', cost: 20, bg: '#2e1065', ac: '#c084fc', ac2: '#f5c23b', dark: true, desc: (_, run) => `本局每用過 1 張 <span class="kw-o">消耗牌</span>（塔羅／星球／幻靈${run?.classic ? '' : '／星座'}）<span class="kw-x">+×0.1 倍率</span>${run ? `（目前 <span class="kw-x">×${(1 + 0.1 * (run.consUsed || 0)).toFixed(1)}</span>）` : ''}` },
   { id: 'pocket_watch', name: '懷錶',       rarity: 'legendary', cost: 20, bg: '#134e4a', ac: '#f5c23b', ac2: '#99f6e4', dark: true, desc: () => '本回合每出 1 手牌 <span class="kw-x">+×1 倍率</span>：第 1 手 <span class="kw-x">×2</span>、第 2 手 <span class="kw-x">×3</span>、第 3 手 <span class="kw-x">×4</span>…' },
   { id: 'one_sword',    name: '十年磨一劍', rarity: 'legendary', cost: 20, bg: '#0f172a', ac: '#cbd5e1', ac2: '#38bdf8', dark: true, init: { xmult: 1, hand: null }, desc: (j) => `連續打出 <span class="kw-o">同一種牌型</span>，每連 1 手永久 <span class="kw-x">+×0.15 倍率</span>；換牌型就 <span class="kw-o">歸零</span>（目前 <span class="kw-x">×${(j.state?.xmult ?? 1).toFixed(2)}</span>${j.state?.hand && HANDS[j.state.hand] ? `・在磨【${HANDS[j.state.hand].name}】` : ''}）` },
   { id: 'spirit_stone', name: '仙石',       rarity: 'legendary', cost: 20, bg: '#1c1917', ac: '#fbbf24', ac2: '#a8a29e', dark: true, desc: (_, run) => `牌組中每張 <span class="kw-o">石頭牌</span> <span class="kw-x">+×0.2 倍率</span>${run ? `（目前 <span class="kw-x">×${(1 + 0.2 * run.deck.filter((c) => c.enh === 'stone').length).toFixed(1)}</span>）` : ''}` },
@@ -738,7 +738,7 @@ export const JOKERS = [
   { id: 'power_strip', name: '延長線', rarity: 'uncommon', cost: 6, bg: '#1c1917', ac: '#f97316', ac2: '#e7e5e4', s2: true, wants: 'battery', dark: true, desc: () => '計分的電池牌只放掉 <span class="kw-o">一半</span> 的電' },
   { id: 'electric_eel', name: '電鰻', rarity: 'uncommon', cost: 6, bg: '#042f2e', ac: '#facc15', ac2: '#2dd4bf', s2: true, dark: true, desc: () => '每回合第一手結束後，打出的 1 張沒有增強的牌變成 <span class="kw-o">電池牌</span>' },
   // --- 雙生流 ---
-  { id: 'gemini', name: '雙子座', rarity: 'rare', cost: 8, bg: '#1e1b4b', ac: '#e879f9', ac2: '#fde68a', s2: true, wants: 'twin', dark: true, desc: () => '每張計分的 <span class="kw-o">雙生牌</span> 給予 <span class="kw-x">×1.5 倍率</span>（雙生牌會觸發 2 次）' },
+  { id: 'gemini', name: '孿生面具', rarity: 'rare', cost: 8, bg: '#1e1b4b', ac: '#e879f9', ac2: '#fde68a', s2: true, wants: 'twin', dark: true, desc: () => '每張計分的 <span class="kw-o">雙生牌</span> 給予 <span class="kw-x">×1.5 倍率</span>（雙生牌會觸發 2 次）' },
   { id: 'twin_studio', name: '雙胞胎照相館', rarity: 'uncommon', cost: 7, bg: '#3b0764', ac: '#f0abfc', ac2: '#fbbf24', s2: true, dark: true, desc: () => '每回合第一手剛好打出 <span class="kw-o">2 張牌</span> 時，左邊那張永久變成 <span class="kw-o">雙生牌</span>' },
   { id: 'seesaw', name: '蹺蹺板', rarity: 'common', cost: 4, bg: '#14532d', ac: '#f87171', ac2: '#60a5fa', s2: true, dark: true, desc: () => '打出的張數是 <span class="kw-o">偶數</span> 時 <span class="kw-m">+12 倍率</span>，<span class="kw-o">奇數</span> 時 <span class="kw-c">+60 籌碼</span>' },
   { id: 'minimalist', name: '極簡主義', rarity: 'rare', cost: 8, bg: '#f8fafc', ac: '#0f172a', ac2: '#ef4444', s2: true, desc: () => '打出的牌每少 1 張（不滿 5 張），<span class="kw-x">+×0.5 倍率</span>' },
@@ -750,12 +750,12 @@ export const JOKERS = [
   { id: 'gravedigger', name: '掘墓人', rarity: 'rare', cost: 8, bg: '#1c1917', ac: '#a16207', ac2: '#a3e635', s2: true, dark: true, desc: (_, run) => `棄牌堆裡每有 1 張牌 <span class="kw-x">+×0.05 倍率</span>${run && run.phase === 'play' ? `（目前 <span class="kw-x">×${(1 + 0.05 * run.discardPile.length).toFixed(2)}</span>）` : ''}` },
   { id: 'wisp', name: '鬼火', rarity: 'common', cost: 5, bg: '#022c22', ac: '#5eead4', ac2: '#a78bfa', s2: true, wants: 'spirit', dark: true, desc: () => '棄牌堆裡每有 1 張 <span class="kw-o">亡魂牌</span> <span class="kw-m">+6 倍率</span>' },
   { id: 'meng_po', name: '孟婆湯', rarity: 'uncommon', cost: 6, bg: '#312e81', ac: '#fda4af', ac2: '#99f6e4', s2: true, dark: true, desc: () => '每回合第一次棄牌 <span class="kw-o">不消耗</span> 棄牌次數' },
-  // --- 麻將流 ---
-  { id: 'mahjong_table', name: '麻將桌', rarity: 'uncommon', cost: 6, bg: '#14532d', ac: '#f8fafc', ac2: '#ef4444', s2: true, dark: true, desc: () => '選擇盲注時生成 1 張隨機 <span class="kw-o">麻將牌</span>（須有空位）' },
-  { id: 'tenpai', name: '聽牌', rarity: 'rare', cost: 8, bg: '#064e3b', ac: '#fbbf24', ac2: '#f87171', s2: true, dark: true, desc: (_, run) => `麻將牌尺上每有 1 組只差 1 張或已經湊齊，<span class="kw-x">×1.5 倍率</span>${run && run.tileRack ? `（目前 <span class="kw-o">${run.tenpaiSets()} 組</span>）` : ''}` },
-  { id: 'tile_reader', name: '搓牌高手', rarity: 'common', cost: 5, bg: '#1e3a8a', ac: '#fde68a', ac2: '#4ade80', s2: true, dark: true, desc: (_, run) => `本局每用過 1 種不同的 <span class="kw-o">麻將牌</span> <span class="kw-m">+5 倍率</span>（目前 <span class="kw-m">+${5 * (run?.tilesUsed?.length || 0)}</span>）` },
-  { id: 'pung', name: '碰！', rarity: 'uncommon', cost: 6, bg: '#7f1d1d', ac: '#f8fafc', ac2: '#22c55e', s2: true, dark: true, init: { xmult: 1 }, desc: (j) => `打出的牌型含有 <span class="kw-o">三條</span> 時，永久 <span class="kw-x">+×0.1 倍率</span>（目前 <span class="kw-x">×${(j.state?.xmult ?? 1).toFixed(2)}</span>）` },
-  { id: 'kong_bloom', name: '槓上開花', rarity: 'uncommon', cost: 5, bg: '#500724', ac: '#f9a8d4', ac2: '#facc15', s2: true, dark: true, desc: () => '打出的牌型含有 <span class="kw-o">四條</span> 時，生成 1 張 <span class="kw-o">麻將牌</span>（須有空位）' },
+  // --- 占星流 ---
+  { id: 'zodiac_wheel', name: '黃道輪盤', rarity: 'uncommon', cost: 6, bg: '#1e1b4b', ac: '#f5c23b', ac2: '#a78bfa', s2: true, dark: true, desc: () => '選擇盲注時生成 1 張隨機 <span class="kw-o">星座牌</span>（須有空位）' },
+  { id: 'one_star', name: '只差一顆星', rarity: 'rare', cost: 8, bg: '#0f172a', ac: '#fde047', ac2: '#60a5fa', s2: true, dark: true, desc: (_, run) => `星盤上每有 1 組 <span class="kw-o">大三角</span> 只差 1 個星座、或是已經連成，<span class="kw-x">×1.5 倍率</span>${run && run.starChart ? `（目前 <span class="kw-o">${run.trinesNear()} 組</span>）` : ''}` },
+  { id: 'pocket_scope', name: '口袋望遠鏡', rarity: 'common', cost: 5, bg: '#1e3a8a', ac: '#fbbf24', ac2: '#bae6fd', s2: true, dark: true, desc: (_, run) => `本局每用過 1 種不同的 <span class="kw-o">星座牌</span> <span class="kw-m">+6 倍率</span>（目前 <span class="kw-m">+${6 * (run?.signsUsed?.length || 0)}</span>）` },
+  { id: 'orion_belt', name: '獵戶腰帶', rarity: 'uncommon', cost: 6, bg: '#172554', ac: '#f8fafc', ac2: '#f59e0b', s2: true, dark: true, init: { xmult: 1 }, desc: (j) => `打出的牌型含有 <span class="kw-o">三條</span> 時，永久 <span class="kw-x">+×0.1 倍率</span>（目前 <span class="kw-x">×${(j.state?.xmult ?? 1).toFixed(2)}</span>）` },
+  { id: 'southern_cross', name: '南十字星', rarity: 'uncommon', cost: 5, bg: '#083344', ac: '#a5f3fc', ac2: '#facc15', s2: true, dark: true, desc: () => '打出的牌型含有 <span class="kw-o">四條</span> 時，生成 1 張 <span class="kw-o">星座牌</span>（須有空位）' },
   // --- 獵魔流：對付兩個魔王 ---
   { id: 'sow_discord', name: '離間計', rarity: 'uncommon', cost: 6, bg: '#3f0d12', ac: '#fbbf24', ac2: '#38bdf8', s2: true, dark: true, desc: () => '<span class="kw-m">雙 Boss</span> 同桌時，開局就有 1 個拂袖而去（隨機）；單獨的 Boss 目標分數 <span class="kw-o">−10%</span>' },
   { id: 'two_birds', name: '一石二鳥', rarity: 'uncommon', cost: 6, bg: '#0c4a6e', ac: '#f87171', ac2: '#fde047', s2: true, dark: true, desc: (_, run) => `每打中 1 次 Boss 的 <span class="kw-o">破綻</span>，本回合之後的每一手 <span class="kw-x">×1.5 倍率</span>${run && run.roundBreaks ? `（目前 <span class="kw-x">×${(1.5 ** run.roundBreaks).toFixed(2)}</span>）` : ''}` },
@@ -764,7 +764,7 @@ export const JOKERS = [
   { id: 'perpetual', name: '永動機', rarity: 'legendary', cost: 20, bg: '#082f49', ac: '#fcd34d', ac2: '#22d3ee', s2: true, dark: true, desc: () => '<span class="kw-o">電池牌</span> 計分時 <span class="kw-o">不會放電</span>，上限提高到 <span class="kw-o">12 格</span>（×7）' },
   { id: 'bunshin', name: '分身術', rarity: 'legendary', cost: 20, bg: '#1e1b4b', ac: '#f472b6', ac2: '#a5f3fc', s2: true, dark: true, desc: () => '你打出的每張牌都算作 <span class="kw-o">2 張</span> 一樣的牌（雙生牌算 <span class="kw-o">3 張</span>），石頭牌除外' },
   { id: 'charon', name: '渡亡人', rarity: 'legendary', cost: 20, bg: '#020617', ac: '#34d399', ac2: '#e2e8f0', s2: true, dark: true, desc: () => '每回合開始時，牌組裡所有 <span class="kw-o">亡魂牌</span> 直接送進棄牌堆；每張改為 <span class="kw-x">×1.3 倍率</span>' },
-  { id: 'kokushi', name: '國士無雙', rarity: 'legendary', cost: 20, bg: '#052e16', ac: '#f8fafc', ac2: '#ef4444', s2: true, dark: true, desc: (_, run) => `本局每用過 1 種不同的 <span class="kw-o">麻將牌</span> <span class="kw-x">+×0.5 倍率</span>（目前 <span class="kw-x">×${(1 + 0.5 * (run?.tilesUsed?.length || 0)).toFixed(1)}</span>）` },
+  { id: 'ophiuchus', name: '蛇夫座', rarity: 'legendary', cost: 20, bg: '#052e2b', ac: '#fde68a', ac2: '#34d399', s2: true, dark: true, desc: (_, run) => `本局每用過 1 種不同的 <span class="kw-o">星座牌</span>、每連成 1 個 <span class="kw-o">大三角</span>，<span class="kw-x">+×0.5 倍率</span>（目前 <span class="kw-x">×${(1 + 0.5 * ((run?.signsUsed?.length || 0) + (run?.trines?.length || 0))).toFixed(1)}</span>）` },
 ];
 export const JOKER_MAP = Object.fromEntries(JOKERS.map(j => [j.id, j]));
 // Chance that a Joker on a shop shelf is a Legendary one; the legend of a build the run is on is this many times likelier to be the one.
@@ -834,33 +834,33 @@ export const SPECTRALS = [
 ];
 export const SPECTRAL_MAP = Object.fromEntries(SPECTRALS.map(t => [t.id, t]));
 
-// ===== Mahjong tiles (麻將牌): the fourth kind of consumable =====
-// Each does one thing when used, and is then laid on the rack (牌尺) for the rest of the run.
-// A whole set on the rack pays out once (TILE_SETS). face: what is carved on the tile.
-export const TILES = [
-  { id: 'mj_east',   name: '東風', face: '東', sym: '東', set: 'winds', minSel: 1, maxSel: 2, enh: 'bomb',    desc: '將最多 2 張選中牌強化為 <span class="kw-m">炸藥牌</span>（計分時 ×3，之後炸掉）' },
-  { id: 'mj_south',  name: '南風', face: '南', sym: '南', set: 'winds', minSel: 1, maxSel: 2, enh: 'battery', desc: '將最多 2 張選中牌強化為 <span class="kw-c">電池牌</span>（先充好 2 格電）' },
-  { id: 'mj_west',   name: '西風', face: '西', sym: '西', set: 'winds', minSel: 1, maxSel: 2, enh: 'spirit',  desc: '將最多 2 張選中牌強化為 <span class="kw-p">亡魂牌</span>（在棄牌堆裡時，每一手 ×1.2）' },
-  { id: 'mj_north',  name: '北風', face: '北', sym: '北', set: 'winds', minSel: 1, maxSel: 1, enh: 'twin',    desc: '將 1 張選中牌強化為 <span class="kw-p">雙生牌</span>（1 張算 2 張）' },
-  { id: 'mj_zhong',  name: '紅中', face: '中', sym: '中', set: 'dragons', minSel: 1, maxSel: 2, seal: 'black', desc: '為最多 2 張選中牌蓋上 <span class="kw-o">黑蠟封</span>（被摧毀時生成幻靈牌）' },
-  { id: 'mj_fa',     name: '青發', face: '發', sym: '發', set: 'dragons', minSel: 1, maxSel: 1, seal: 'green', desc: '發！獲得 <span class="kw-g">$6</span>，並為 1 張選中牌蓋上 <span class="kw-o">綠蠟封</span>（計分時可能生成麻將牌）' },
-  { id: 'mj_bai',    name: '白板', face: '',   sym: '白', set: 'dragons', minSel: 0, maxSel: 0, desc: '變成你 <span class="kw-o">上一張</span> 用過的麻將牌（白板除外，須有空位）' },
-  { id: 'mj_spring', name: '春',   face: '春', sym: '春', set: 'seasons', minSel: 0, maxSel: 0, floor: ['handSize', 1], desc: '這一關的手牌上限 <span class="kw-o">+1</span>' },
-  { id: 'mj_summer', name: '夏',   face: '夏', sym: '夏', set: 'seasons', minSel: 0, maxSel: 0, floor: ['hands', 1], desc: '這一關每回合 <span class="kw-c">+1 次出牌</span>（回合中使用立刻生效）' },
-  { id: 'mj_autumn', name: '秋',   face: '秋', sym: '秋', set: 'seasons', minSel: 0, maxSel: 0, floor: ['discount', 0.7], desc: '這一關的商店全面 <span class="kw-g">7 折</span>' },
-  { id: 'mj_winter', name: '冬',   face: '冬', sym: '冬', set: 'seasons', minSel: 0, maxSel: 0, floor: ['discards', 2], desc: '這一關每回合 <span class="kw-m">+2 次棄牌</span>（回合中使用立刻生效）' },
-  { id: 'mj_dot',    name: '一筒', face: '◎', sym: '筒', set: 'suits', minSel: 0, maxSel: 0, next: ['x', 2], desc: '你打出的下一手 <span class="kw-x">×2 倍率</span>' },
-  { id: 'mj_wan',    name: '五萬', face: '五萬', sym: '萬', set: 'suits', minSel: 0, maxSel: 0, next: ['lv', 5], desc: '你打出的下一手，牌型等級視為 <span class="kw-o">+5 級</span>' },
-  { id: 'mj_bam',    name: '九條', face: '九條', sym: '條', set: 'suits', minSel: 0, maxSel: 0, next: ['rep', 1], desc: '你打出的下一手，每張計分牌 <span class="kw-o">多觸發 1 次</span>' },
+// ===== Zodiac cards (星座牌): the fourth kind of consumable =====
+// Each does one thing when used, and then lights its place on the star chart (星盤) for the rest of the run.
+// The three signs of one element, all lit, join up into a grand trine (大三角), which pays out once (TRINES).
+// In the order of the zodiac, so the element of a sign is also its place modulo four.
+export const SIGNS = [
+  { id: 'z_aries',       name: '白羊座', el: 'fire',  minSel: 1, maxSel: 2, enh: 'bomb',    desc: '將最多 2 張選中牌強化為 <span class="kw-m">炸藥牌</span>（計分時 ×3，之後炸掉）' },
+  { id: 'z_taurus',      name: '金牛座', el: 'earth', minSel: 0, maxSel: 0, floor: ['discount', 0.7], desc: '這一關的商店全面 <span class="kw-g">7 折</span>' },
+  { id: 'z_gemini',      name: '雙子座', el: 'air',   minSel: 1, maxSel: 1, enh: 'twin',    desc: '將 1 張選中牌強化為 <span class="kw-p">雙生牌</span>（1 張算 2 張）' },
+  { id: 'z_cancer',      name: '巨蟹座', el: 'water', minSel: 0, maxSel: 0, floor: ['handSize', 1], desc: '這一關的手牌上限 <span class="kw-o">+1</span>' },
+  { id: 'z_leo',         name: '獅子座', el: 'fire',  minSel: 0, maxSel: 0, next: ['x', 2], desc: '你打出的下一手 <span class="kw-x">×2 倍率</span>' },
+  { id: 'z_virgo',       name: '處女座', el: 'earth', minSel: 1, maxSel: 2, seal: 'black', desc: '為最多 2 張選中牌蓋上 <span class="kw-o">黑蠟封</span>（被摧毀時生成幻靈牌）' },
+  { id: 'z_libra',       name: '天秤座', el: 'air',   minSel: 1, maxSel: 1, seal: 'green', money: 6, desc: '獲得 <span class="kw-g">$6</span>，並為 1 張選中牌蓋上 <span class="kw-o">綠蠟封</span>（計分時可能生成星座牌）' },
+  { id: 'z_scorpio',     name: '天蠍座', el: 'water', minSel: 1, maxSel: 2, enh: 'spirit',  desc: '將最多 2 張選中牌強化為 <span class="kw-p">亡魂牌</span>（在棄牌堆裡時，每一手 ×1.2）' },
+  { id: 'z_sagittarius', name: '射手座', el: 'fire',  minSel: 0, maxSel: 0, next: ['rep', 1], desc: '你打出的下一手，每張計分牌 <span class="kw-o">多觸發 1 次</span>' },
+  { id: 'z_capricorn',   name: '摩羯座', el: 'earth', minSel: 0, maxSel: 0, floor: ['hands', 1], desc: '這一關每回合 <span class="kw-c">+1 次出牌</span>（回合中使用立刻生效）' },
+  { id: 'z_aquarius',    name: '水瓶座', el: 'air',   minSel: 1, maxSel: 2, enh: 'battery', desc: '將最多 2 張選中牌強化為 <span class="kw-c">電池牌</span>（先充好 2 格電）' },
+  { id: 'z_pisces',      name: '雙魚座', el: 'water', minSel: 0, maxSel: 0, copy: true, desc: '變成你 <span class="kw-o">上一張</span> 用過的星座牌（須有空位）' },
 ];
-export const TILE_MAP = Object.fromEntries(TILES.map((t) => [t.id, t]));
-export const TILE_SETS = [
-  { id: 'winds',   name: '大四喜', tiles: ['mj_east', 'mj_south', 'mj_west', 'mj_north'], desc: '小丑牌欄位永久 +1 格' },
-  { id: 'dragons', name: '大三元', tiles: ['mj_zhong', 'mj_fa', 'mj_bai'], desc: '隨機 1 張小丑牌變成負片（沒有可以變的就拿 $25）' },
-  { id: 'seasons', name: '四季花', tiles: ['mj_spring', 'mj_summer', 'mj_autumn', 'mj_winter'], desc: '每回合永久 +1 次出牌' },
-  { id: 'suits',   name: '三門齊', tiles: ['mj_dot', 'mj_wan', 'mj_bam'], desc: '所有牌型升 2 級' },
-];
-export const TILE_SHOP_RATE = 0.07; // how often a shop shelf slot holds a tile
+export const SIGN_MAP = Object.fromEntries(SIGNS.map((t) => [t.id, t]));
+export const TRINES = [
+  { id: 'fire',  name: '火象', color: '#ff8a5c', deep: '#b23a14', desc: '每回合永久 +1 次出牌' },
+  { id: 'earth', name: '土象', color: '#9be15d', deep: '#3d7a1c', desc: '小丑牌欄位永久 +1 格' },
+  { id: 'air',   name: '風象', color: '#c9a7ff', deep: '#6b3cc0', desc: '所有牌型升 2 級' },
+  { id: 'water', name: '水象', color: '#5cc8ff', deep: '#0d689f', desc: '隨機 1 張小丑牌變成負片（沒有可以變的就拿 $25）' },
+].map((t) => ({ ...t, signs: SIGNS.filter((x) => x.el === t.id).map((x) => x.id) }));
+export const TRINE_MAP = Object.fromEntries(TRINES.map((t) => [t.id, t]));
+export const SIGN_SHOP_RATE = 0.07; // how often a shop shelf slot holds a zodiac card
 
 export const VOUCHERS = [
   { id: 'overstock',  name: '超量庫存', cost: 10, color: '#2563eb', desc: '商店主欄位永久 <span class="kw-o">+1 格</span>' },
@@ -908,8 +908,8 @@ export const PACKS = [
   { id: 'spectral',  name: '幻靈補充包', cost: 4, kind: 'spectral', count: 2, choose: 1, color: '#475569', desc: '從 2 張 <span class="kw-p">幻靈牌</span> 中挑選 1 張立即使用' },
   { id: 'jumbo_buf', name: '巨型丑角包', cost: 6, kind: 'joker',  count: 4, choose: 1, color: '#c2410c', desc: '從 4 張 <span class="kw-o">小丑牌</span> 中挑選 1 張加入牌區' },
   { id: 'jumbo_std', name: '巨型標準包', cost: 6, kind: 'card',   count: 5, choose: 1, color: '#b91c1c', desc: '從 5 張強化撲克牌中挑選 1 張加入牌組' },
-  { id: 'mahjong',   name: '麻將補充包', cost: 4, kind: 'tile',   count: 3, choose: 1, color: '#0f766e', s2: true, desc: '從 3 張 <span class="kw-o">麻將牌</span> 中挑選 1 張立即使用' },
-  { id: 'jumbo_mj',  name: '巨型麻將包', cost: 6, kind: 'tile',   count: 5, choose: 1, color: '#115e59', s2: true, desc: '從 5 張 <span class="kw-o">麻將牌</span> 中挑選 1 張立即使用' },
+  { id: 'zodiac',    name: '星座補充包', cost: 4, kind: 'sign',   count: 3, choose: 1, color: '#4f46e5', s2: true, desc: '從 3 張 <span class="kw-o">星座牌</span> 中挑選 1 張立即使用' },
+  { id: 'jumbo_zod', name: '巨型星座包', cost: 6, kind: 'sign',   count: 5, choose: 1, color: '#4338ca', s2: true, desc: '從 5 張 <span class="kw-o">星座牌</span> 中挑選 1 張立即使用' },
 ];
 export const PACK_MAP = Object.fromEntries(PACKS.map(p => [p.id, p]));
 
@@ -942,7 +942,7 @@ export const ACT_GIFTS = [
   { id: 'chair',  name: '多一張椅子', desc: '小丑牌欄位永久 +1 格' },
   { id: 'arm',    name: '多一隻手',   desc: '每回合永久 +1 次出牌' },
   { id: 'eyes',   name: '多一雙眼',   desc: '手牌上限永久 +2 張' },
-  { id: 'pocket', name: '多兩個口袋', desc: '消耗牌欄位永久 +2 格，並立刻裝滿麻將牌' },
+  { id: 'pocket', name: '多兩個口袋', desc: '消耗牌欄位永久 +2 格，並立刻裝滿星座牌' },
   { id: 'polish', name: '一層亮漆',   desc: '最多 2 張沒有版本的小丑牌變成多彩（×1.5）' },
   { id: 'score',  name: '一本舊牌譜', desc: '所有牌型升 3 級' },
 ];
@@ -1486,12 +1486,12 @@ export const EVENTS = [
       { label: '上一炷香', cost: 5, need: 'cons', hint: '獲得 1 張隨機幻靈牌', ops: [['consumable', 'spectral', 1]] },
       { label: '鞠躬離開', hint: '什麼都不做', ops: [] },
     ] },
-  { id: 'three_missing', name: '三缺一', who: '三個老人家', build: 'mahjong', s2: true,
-    text: '「來來來，就差你一個！」牌洗好了，椅子拉開了，茶也倒了。你連會不會打都還沒說。',
+  { id: 'whats_your_sign', name: '你什麼星座？', who: '吧台另一頭的女人', build: 'zodiac', s2: true,
+    text: '「先別說，讓我猜。」她把橄欖從酒杯裡撈出來，盯著你看了三秒，「你這種人，我一看就知道。」',
     choices: [
-      { label: '坐下來', need: 'cons', hint: '獲得最多 2 張隨機麻將牌（須有空位）', ops: [['consumable', 'tile', 2]] },
-      { label: '打大一點', cost: 5, hint: '一半機率自摸：拿 $15；不然就放槍', ops: [['chance', 0.5, '自摸！', [['money', 15]], '放槍了。「年輕人，下次再來。」', []]] },
-      { label: '說你不會', hint: '什麼都不做', ops: [] },
+      { label: '讓她慢慢猜', need: 'cons', hint: '獲得最多 2 張隨機星座牌（須有空位）', ops: [['consumable', 'sign', 2]] },
+      { label: '賭她猜錯', cost: 5, hint: '一半機率她猜錯：拿 $15；不然就被她說中', ops: [['chance', 0.5, '猜錯了！她笑著把錢推過來。', [['money', 15]], '一次就中。「你們這個星座的都愛賭。」', []]] },
+      { label: '說你不信這套', hint: '什麼都不做', ops: [] },
     ] },
   { id: 'two_invitations', name: '兩張請帖', who: '送信的小丑', build: 'hunt', s2: true, min: 3, when: (run) => run.canDuoUp(),
     text: '兩張請帖，同一個時間，同一張桌子。「他們都想先跟你打。」信差攤手，「不然……一起？」',
@@ -1511,7 +1511,7 @@ export const EVENTS = [
     text: '「釣什麼？」「釣掉下去的東西。」他提起竿子，鉤上掛著一張濕漉漉的牌。',
     choices: [
       { label: '跟他買下來', cost: 12, need: 'joker', hint: '獲得 1 張隨機稀有小丑牌', ops: [['joker', 'rare']] },
-      { label: '借竿子試試', hint: '一半機率釣到 1 張麻將牌和 1 張幻靈牌（須有空位），不然就被扯走 $6', ops: [['chance', 0.5, '有東西上鉤了！', [['consumable', 'tile', 1], ['consumable', 'spectral', 1]], '線斷了。', [['loseMoney', 6]]]] },
+      { label: '借竿子試試', hint: '一半機率釣到 1 張星座牌和 1 張幻靈牌（須有空位），不然就被扯走 $6', ops: [['chance', 0.5, '有東西上鉤了！', [['consumable', 'sign', 1], ['consumable', 'spectral', 1]], '線斷了。', [['loseMoney', 6]]]] },
       { label: '陪他看雲', hint: '什麼都不做', ops: [] },
     ] },
   { id: 'wish_mine', name: '願望礦坑', who: '頭燈一閃一閃的礦工', s2: true, min: 17, w: 2,
@@ -1561,15 +1561,15 @@ export const BUILDS = [
   { id: 'stone', name: '石頭流', color: '#78716c', how: '把牌一張張變成石頭：沒有點數、沒有花色，但打出去一定計分——再讓石頭自己長出倍率。', legend: 'spirit_stone',
     core: ['marble', 'stone_joker', 'fossil', 'pet_rock', 'golem', 'moai', 'stonehenge', 'geode', 'skipping_stone', 'sisyphus'], support: ['hiker', 'mime', 'dice', 'dna', 'juggler'], tip: '高塔塔羅牌能把任何一張牌變成石頭牌。打出去的走石魔像和打水漂，留在手上的走摩艾和默劇演員；有了巨石陣，五張石頭就是五條。' },
   { id: 'blast', name: '爆破流', color: '#ea580c', how: '讓牌炸掉：炸藥牌一次給你 ×3，然後化成灰——每一張灰都讓下一次爆炸更大。', legend: 'big_bang',
-    core: ['powder_keg', 'defuser', 'chain_blast', 'pyrotechnist', 'scavenger', 'slow_match'], support: ['erosion', 'glass_joker', 'trading', 'dusk', 'selzer', 'sixth_sense'], tip: '東風麻將牌能把牌變成炸藥牌；蓋上黑蠟封再炸，還會掉出幻靈牌。牌組會越炸越薄，記得留幾張能湊牌型的。牌組裡有炸藥牌之後，拆彈專家、連環爆、慢燃引線才會上架。' },
+    core: ['powder_keg', 'defuser', 'chain_blast', 'pyrotechnist', 'scavenger', 'slow_match'], support: ['erosion', 'glass_joker', 'trading', 'dusk', 'selzer', 'sixth_sense'], tip: '白羊座能把牌變成炸藥牌；蓋上黑蠟封再炸，還會掉出幻靈牌。牌組會越炸越薄，記得留幾張能湊牌型的。牌組裡有炸藥牌之後，拆彈專家、連環爆、慢燃引線才會上架。' },
   { id: 'charge', name: '蓄電流', color: '#06b6d4', how: '忍耐的流派：電池牌留在手上越久越亮，等 Boss 來了再一次放光。', legend: 'perpetual',
-    core: ['charger', 'dynamo', 'solar_panel', 'tesla_coil', 'power_strip', 'electric_eel'], support: ['mime', 'juggler', 'troubadour', 'turtle_bean', 'boomerang', 'drunkard'], tip: '電量會跨回合保留，每回合開始還會自己多 1 格：小盲注慢慢充，Boss 那一手再打。南風麻將牌做出來的電池先附 2 格電。牌組裡有了第一張電池牌（南風、電鰻、奇遇都能給），這一派其他的小丑牌才會上架。' },
+    core: ['charger', 'dynamo', 'solar_panel', 'tesla_coil', 'power_strip', 'electric_eel'], support: ['mime', 'juggler', 'troubadour', 'turtle_bean', 'boomerang', 'drunkard'], tip: '電量會跨回合保留，每回合開始還會自己多 1 格：小盲注慢慢充，Boss 那一手再打。水瓶座做出來的電池先附 2 格電。牌組裡有了第一張電池牌（水瓶座、電鰻、奇遇都能給），這一派其他的小丑牌才會上架。' },
   { id: 'twins', name: '雙生流', color: '#d946ef', how: '用最少的牌打出最大的牌型：一張雙生牌就是對子，兩張就是四條。', legend: 'bunshin',
-    core: ['gemini', 'twin_studio', 'seesaw', 'minimalist', 'bulk_buy'], support: ['half', 'duo', 'trio', 'family', 'dna', 'card_sharp', 'photograph', 'chad'], tip: '照相館每回合第一手打 2 張，就多 1 張雙生牌；死神塔羅牌可以把雙生牌再複製一張。' },
+    core: ['gemini', 'twin_studio', 'seesaw', 'minimalist', 'bulk_buy'], support: ['half', 'duo', 'trio', 'family', 'dna', 'card_sharp', 'photograph', 'chad'], tip: '照相館每回合第一手打 2 張，就多 1 張雙生牌；雙子座也能直接做一張；死神塔羅牌可以把雙生牌再複製一張。' },
   { id: 'grave', name: '墓園流', color: '#4f46e5', how: '棄牌堆也是你的地盤：送下去的亡魂不會安靜，每一張都在替你加倍。', legend: 'charon',
-    core: ['tombstone', 'soul_banner', 'raven', 'gravedigger', 'wisp', 'meng_po'], support: ['gravekeeper', 'merry_andy', 'drunkard', 'castle', 'hit_road', 'paper_crane'], tip: '先棄牌再出牌：亡魂牌要躺進棄牌堆才有用。沒有棄牌的 Boss 會很難受，先把亡魂牌打出去也算。' },
-  { id: 'mahjong', name: '麻將流', color: '#16a34a', how: '三缺一，缺的就是你：每用一張麻將牌就擺上牌尺，湊齊一組就胡一次。', legend: 'kokushi',
-    core: ['mahjong_table', 'tenpai', 'tile_reader', 'pung', 'kong_bloom'], support: ['candle', 'hallucination', 'trio', 'family', 'gift_card', 'zany'], tip: '麻將補充包、商店貨架、綠蠟封都會出現麻將牌。四組各能胡一次：大四喜、大三元、四季花、三門齊。' },
+    core: ['tombstone', 'soul_banner', 'raven', 'gravedigger', 'wisp', 'meng_po'], support: ['gravekeeper', 'merry_andy', 'drunkard', 'castle', 'hit_road', 'paper_crane'], tip: '天蠍座和招魂幡都能做出亡魂牌。先棄牌再出牌：亡魂牌要躺進棄牌堆才有用。沒有棄牌的 Boss 會很難受，先把亡魂牌打出去也算。' },
+  { id: 'zodiac', name: '占星流', color: '#818cf8', how: '星星都排好了，就等你翻開：每用一張星座牌就點亮星盤上的一格，同一象的三個星座連成大三角，就拿一份永久獎勵。', legend: 'ophiuchus',
+    core: ['zodiac_wheel', 'one_star', 'pocket_scope', 'orion_belt', 'southern_cross'], support: ['constellation', 'candle', 'hallucination', 'trio', 'family', 'gift_card', 'zany'], tip: '星座補充包、商店貨架、綠蠟封都會出現星座牌。火、土、風、水四象各有三個星座，各能連成一次大三角；雙魚座會變成你上一張用過的，留給想再用一次的那張。' },
 ];
 export const BUILD_MAP = Object.fromEntries(BUILDS.map((b) => [b.id, b]));
 // Joker id -> builds it belongs to (core first).

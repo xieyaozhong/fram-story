@@ -7,9 +7,10 @@ import {
   TAROTS, TAROT_MAP, VOUCHERS, VOUCHER_MAP, PACKS, PACK_MAP,
   ENHANCEMENTS, EDITIONS, SEALS, SUIT_INFO, SPECTRALS, SPECTRAL_MAP,
   RANDOM_ENHANCEMENTS, RANDOM_EDITIONS, RANK_LABEL, STAGE_RULES, EVENTS, EVENT_MAP, EVENT_TAGS, BOSS_FORMS, makeBossVariant, WEAK_ONE_SHOT, WEAK_CRACK, WEAK_TIMED, WEAK_NONE_REWARD, BUILD_MAP, BOSS_CALL_HANDS, BOSS_PROPHECY_HANDS, RARITY_INFO, BUILDS, SHOP_LEGEND_RATE, SHOP_LEGEND_BIAS, GIFT_EVERY, WINDOW_SHOP_PAY, BLANK_BOSSES,
-  LAST_FLOOR, BOSS_DUOS, DUO_FLOORS, DUO_ENDLESS, DUO_K, DUO_K_HIGH, DUO_REWARD, RELIC_DUO, TILES, TILE_MAP, TILE_SETS, TILE_SHOP_RATE, ACT_GIFTS, GIFT_MAP,
+  LAST_FLOOR, BOSS_DUOS, DUO_FLOORS, DUO_ENDLESS, DUO_K, DUO_K_HIGH, DUO_REWARD, RELIC_DUO, SIGNS, SIGN_MAP, TRINES, TRINE_MAP, SIGN_SHOP_RATE, ACT_GIFTS, GIFT_MAP,
   STYLE_ENHANCEMENTS, STYLE_ENH_RATE, BOMB_X, BATTERY_MAX, BATTERY_MAX_EVER, BATTERY_STEP, CHARGER_MORE, SPIRIT_X, SPIRIT_X_FERRY, fmtBig
 } from './data.js';
+import { renamed, trineNamed } from './renamed.js';
 import { evaluateHand, cardHasSuit, isFaceCard, isStone, isJunk } from './poker.js';
 
 function shuffle(arr) {
@@ -24,7 +25,7 @@ function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 export function loadMeta() {
   let m = null;
   try {
-    const raw = localStorage.getItem(META_KEY);
+    const raw = renamed(localStorage.getItem(META_KEY));
     if (raw) m = JSON.parse(raw);
   } catch {}
   if (!m || typeof m !== 'object') m = { wins: 0, trueWins: 0, bestHand: 0, bestAnte: 1 };
@@ -155,10 +156,10 @@ export class BalatroRun {
     this.wonAnte20 = false;
     this.giftChoices = null;        // what may be taken along into Act III and IV (ids of ACT_GIFTS), until one is taken
     this.gifts = [];                // …and what was
-    this.tilesUsed = [];            // mahjong tiles on the rack: every kind used this run
-    this.tileSets = [];             // sets already paid out
-    this.lastTile = null;           // for the White Board
-    this.nextHand = null;           // what tiles have laid up for the next hand played: { x, lv, rep }
+    this.signsUsed = [];            // signs lit on the star chart: every zodiac card used this run, once
+    this.trines = [];               // grand trines that have paid out
+    this.lastSign = null;           // for Pisces
+    this.nextHand = null;           // what the stars hold ready for the next hand played: { x, rep }
     this.usedDuoIds = [];
     this.pendingVictory = null;     // 'act1' … 'act4' — shown after the cash-out
     this.victoryKind = null;
@@ -276,7 +277,7 @@ export class BalatroRun {
   }
   static load() {
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
+      const raw = renamed(localStorage.getItem(SAVE_KEY));
       if (!raw) return null;
       const d = JSON.parse(raw);
       const run = Object.assign(new BalatroRun(d.deckId || 'red'), d);
@@ -289,8 +290,19 @@ export class BalatroRun {
       run.discardPile = relink(run.discardPile);
       run.played = relink(run.played);
       if (run.activePack && Array.isArray(run.activePack.hand)) run.activePack.hand = relink(run.activePack.hand);
+      run._settleChart();
       return run;
     } catch { return null; }
+  }
+  // A run from before the zodiac cards had their name: its sets are the trines that paid the same, with their
+  // signs lit, and a trine that the renaming happened to complete pays out. Any other run is left as it is.
+  _settleChart() {
+    this.trines = this.trines.map(trineNamed);
+    if (typeof this.newTrine === 'string') this.newTrine = { id: trineNamed(this.newTrine), won: TRINE_MAP[trineNamed(this.newTrine)].desc };
+    this.signsUsed = [...new Set([...this.signsUsed, ...this.trines.flatMap((id) => TRINE_MAP[id].signs)])];
+    if (this.nextHand?.lv) this.nextHand = { rep: this.nextHand.rep, x: (this.nextHand.x || 1) * 2 };
+    if (PACK_MAP[this.activePack?.def?.id]) this.activePack.def = this.packDef(this.activePack.def.id);
+    for (const t of TRINES) this._payTrine(t);
   }
   static clearSave() {
     try { localStorage.removeItem(SAVE_KEY); } catch {}
@@ -315,13 +327,12 @@ export class BalatroRun {
     if ((this.coinStopped || []).includes(j.uid)) return '沒投到幣，這一手停擺！';
     return '被擋在旋轉門外，無法觸發！（調整順序可以換誰進場）';
   }
-  // What tiles have laid up for the next hand, and the rack, for the side panel: [{ name, desc, hot }]
-  tileEffects() {
+  // What zodiac cards hold ready for the next hand, and the star chart, for the side panel: [{ name, desc, hot }]
+  signEffects() {
     const out = [], n = this.nextHand || {};
-    if (n.x) out.push({ name: `下一手 ×${n.x}`, desc: `一筒：你打出的下一手 ×${n.x} 倍率。`, hot: true });
-    if (n.lv) out.push({ name: `下一手 +${n.lv} 級`, desc: `五萬：你打出的下一手，牌型等級視為 +${n.lv} 級。`, hot: true });
-    if (n.rep) out.push({ name: `下一手多觸發 ${n.rep} 次`, desc: `九條：你打出的下一手，每張計分牌多觸發 ${n.rep} 次。`, hot: true });
-    if ((this.tilesUsed || []).length) out.push({ name: `牌尺 ${this.tilesUsed.length}/${TILES.length}`, rack: true });
+    if (n.x) out.push({ name: `下一手 ×${n.x}`, desc: `獅子座：你打出的下一手 ×${n.x} 倍率。`, hot: true });
+    if (n.rep) out.push({ name: `下一手多觸發 ${n.rep} 次`, desc: `射手座：你打出的下一手，每張計分牌多觸發 ${n.rep} 次。`, hot: true });
+    if (this.signsUsed.length) out.push({ name: `星盤 ${this.signsUsed.length}/${SIGNS.length}`, chart: true });
     return out;
   }
   // The weak point (破綻) or second phase of a Boss blind, for display. Null once it no longer applies.
@@ -599,7 +610,7 @@ export class BalatroRun {
   canUseNow(it) {
     if (it.kind === 'planet') return true;
     if (it.kind === 'tarot') return TAROT_MAP[it.id].minSel === 0;
-    if (it.kind === 'tile') return TILE_MAP[it.id].minSel === 0;
+    if (it.kind === 'sign') return SIGN_MAP[it.id].minSel === 0;
     if (it.kind === 'spectral') { const d = SPECTRAL_MAP[it.id]; return d.minSel === 0 && !d.needsHand; }
     return false;
   }
@@ -1019,7 +1030,7 @@ export class BalatroRun {
         j.state.form = pick(pool);
       }
       if (j.id === 'cartomancer' && this.consumables.length < this.maxCons) this.consumables.push(this._makeConsumable('tarot', pick(TAROTS).id));
-      if (j.id === 'mahjong_table' && this.consumables.length < this.maxCons) this.consumables.push(this._makeConsumable('tile', this._randomTileId()));
+      if (j.id === 'zodiac_wheel' && this.consumables.length < this.maxCons) this.consumables.push(this._makeConsumable('sign', this._randomSignId()));
       if (j.id === 'marble') { this.deck.push({ uid: this._uid(), suit: pick(SUITS), rank: pick(RANKS), enh: 'stone', ed: null, seal: null, extraChips: 0 }); this._onCardAdded(); }
     }
 
@@ -1642,7 +1653,7 @@ export class BalatroRun {
         events.push({ kind: 'banner', text: `投幣機：錢不夠，${due.length - paid} 張小丑牌停擺` });
       }
     }
-    // Tiles laid down for "the next hand you play": this is it
+    // Zodiac cards used for "the next hand you play": this is it
     const next = this.nextHand || {};
     this.nextHand = null;
     // Astronaut: a lucky launch levels the hand up before it is scored
@@ -1652,10 +1663,6 @@ export class BalatroRun {
       events.push({ kind: 'joker_info', uid: j.uid, text: `${HANDS[ev.id].name} Lv.${this.handLevels[ev.id]}` });
     }
     const st = this.getHandStats(ev.id);
-    if (next.lv) {
-      st.level += next.lv; st.chips += next.lv * HANDS[ev.id].dChips; st.mult += next.lv * HANDS[ev.id].dMult;
-      events.push({ kind: 'banner', text: `五萬：${HANDS[ev.id].name} 這一手視為 Lv.${st.level}` });
-    }
 
     // ----- Boss effects that void the whole hand -----
     let blockMsg = null;
@@ -1711,14 +1718,14 @@ export class BalatroRun {
           played[0].enh = pick(RANDOM_ENHANCEMENTS);
           events.push({ kind: 'joker_info', uid: j.uid, text: `雕成${ENHANCEMENTS[played[0].enh].name}！` });
         }
-        if (j.id === 'pung' && ev.contains.three_of_a_kind) {
+        if (j.id === 'orion_belt' && ev.contains.three_of_a_kind) {
           j.state.xmult = +((j.state.xmult || 1) + 0.1).toFixed(2);
-          events.push({ kind: 'joker_info', uid: j.uid, text: `碰！×${j.state.xmult.toFixed(1)}` });
+          events.push({ kind: 'joker_info', uid: j.uid, text: `三星連線 ×${j.state.xmult.toFixed(1)}` });
         }
-        if (j.id === 'kong_bloom' && ev.contains.four_of_a_kind && this.consumables.length < this.maxCons) {
-          const t = this._randomTileId();
-          this.consumables.push(this._makeConsumable('tile', t));
-          events.push({ kind: 'joker_info', uid: j.uid, text: `槓！${TILE_MAP[t].name}` });
+        if (j.id === 'southern_cross' && ev.contains.four_of_a_kind && this.consumables.length < this.maxCons) {
+          const t = this._randomSignId();
+          this.consumables.push(this._makeConsumable('sign', t));
+          events.push({ kind: 'joker_info', uid: j.uid, text: `+${SIGN_MAP[t].name}` });
         }
         if (j.id === 'bulk_buy' && ev.contains.four_of_a_kind) { this.money += 4; events.push({ kind: 'gold', target: 'joker', uid: j.uid, val: 4, text: '+$4' }); }
         if (j.id === 'green') {
@@ -1992,9 +1999,9 @@ export class BalatroRun {
             events.push({ kind: 'gold', target: 'card', uid: c.uid, val: 3, text: '+$3', chips, mult });
           }
           if (c.seal === 'green' && this.consumables.length < this.maxCons && this.luck(1 / 3)) {
-            const t = this._randomTileId();
-            this.consumables.push(this._makeConsumable('tile', t));
-            events.push({ kind: 'info', uid: c.uid, text: `綠蠟封→${TILE_MAP[t].name}` });
+            const t = this._randomSignId();
+            this.consumables.push(this._makeConsumable('sign', t));
+            events.push({ kind: 'info', uid: c.uid, text: `綠蠟封→${SIGN_MAP[t].name}` });
           }
 
           // On-scored card Joker triggers
@@ -2373,11 +2380,11 @@ export class BalatroRun {
             case 'tombstone': addM(3 * this.pileCount(isFaceCard)); break;
             case 'gravedigger': mulM(1 + 0.05 * this.discardPile.length); break;
             case 'wisp': addM(6 * spirits); break;
-            case 'tenpai': mulM(+(1.5 ** this.tenpaiSets()).toFixed(2)); break;
-            case 'tile_reader': addM(5 * (this.tilesUsed || []).length); break;
-            case 'pung': mulM(eff.state?.xmult || 1); break;
+            case 'one_star': mulM(+(1.5 ** this.trinesNear()).toFixed(2)); break;
+            case 'pocket_scope': addM(6 * this.signsUsed.length); break;
+            case 'orion_belt': mulM(eff.state?.xmult || 1); break;
             case 'two_birds': mulM(+(1.5 ** (this.roundBreaks || 0)).toFixed(2)); break;
-            case 'kokushi': mulM(1 + 0.5 * (this.tilesUsed || []).length); break;
+            case 'ophiuchus': mulM(1 + 0.5 * (this.signsUsed.length + this.trines.length)); break;
             case 'matador':
               if (isBossRound) {
                 this.money += 3;
@@ -2430,7 +2437,7 @@ export class BalatroRun {
       }
       if (next.x) {
         mult = +(mult * next.x).toFixed(2);
-        events.push({ kind: 'xmult', text: `一筒 ×${next.x}`, chips, mult });
+        events.push({ kind: 'xmult', text: `獅子座 ×${next.x}`, chips, mult });
       }
 
       // Twin Studio: two cards as the round's first hand, and the left one comes out of the darkroom double
@@ -3087,18 +3094,18 @@ export class BalatroRun {
     if (id === 'chair') this.maxJokers++;
     if (id === 'arm') this.baseHands++;
     if (id === 'eyes') this.handSize += 2;
-    if (id === 'pocket') { this.maxCons += 2; while (this.consumables.length < this.maxCons) this.consumables.push(this._makeConsumable('tile', this._randomTileId())); }
+    if (id === 'pocket') { this.maxCons += 2; while (this.consumables.length < this.maxCons) this.consumables.push(this._makeConsumable('sign', this._randomSignId())); }
     if (id === 'polish') for (const j of shuffle(this.jokers.filter((x) => !x.ed)).slice(0, 2)) j.ed = 'poly';
     if (id === 'score') for (const h of Object.keys(HANDS)) this.handLevels[h] = (this.handLevels[h] || 1) + 3;
   }
 
-  // ===== Mahjong tiles =====
-  _randomTileId() { return pick(TILES).id; }
-  // The rack: every set, which of its tiles are down, and whether it has paid out
-  tileRack() { return TILE_SETS.map((t) => ({ ...t, have: t.tiles.filter((id) => (this.tilesUsed || []).includes(id)), done: (this.tileSets || []).includes(t.id) })); }
-  tenpaiSets() { return this.tileRack().filter((t) => t.done || t.tiles.length - t.have.length === 1).length; }
-  _applyTile(it, sel) {
-    const t = TILE_MAP[it.id];
+  // ===== Zodiac cards =====
+  _randomSignId() { return pick(SIGNS).id; }
+  // The star chart: every grand trine, which of its signs are lit, and whether it has paid out
+  starChart() { return TRINES.map((t) => ({ ...t, have: t.signs.filter((id) => this.signsUsed.includes(id)), done: this.trines.includes(t.id) })); }
+  trinesNear() { return this.starChart().filter((t) => t.done || t.signs.length - t.have.length === 1).length; }
+  _applySign(it, sel) {
+    const t = SIGN_MAP[it.id];
     if (!t) return { ok: false };
     if (t.minSel > 0 && (sel.length < t.minSel || sel.length > t.maxSel)) return { ok: false, reason: `請先選取 ${t.minSel === t.maxSel ? t.minSel : `${t.minSel}～${t.maxSel}`} 張手牌！` };
     if (t.minSel > 0 && sel.some(isJunk)) return { ok: false, reason: '廢紙沒辦法加工！' };
@@ -3108,8 +3115,8 @@ export class BalatroRun {
       msg = `${t.name}：變成【${ENHANCEMENTS[t.enh].name}】！`;
     } else if (t.seal) {
       for (const c of sel) c.seal = t.seal;
-      if (t.id === 'mj_fa') this.money += 6;
-      msg = `${t.name}：${t.id === 'mj_fa' ? '+$6，' : ''}蓋上【${SEALS[t.seal].name}】！`;
+      if (t.money) this.money += t.money;
+      msg = `${t.name}：${t.money ? `+$${t.money}，` : ''}蓋上【${SEALS[t.seal].name}】！`;
     } else if (t.floor) {
       const [key, n] = t.floor;
       if (!this.floorFx || this.floorFx.ante !== this.ante) this.floorFx = { ante: this.ante };
@@ -3117,7 +3124,6 @@ export class BalatroRun {
       if (key === 'discount') { f.discount = +((f.discount || 1) * n).toFixed(3); this._repriceShop(n); } else f[key] = (f[key] || 0) + n;
       if (this.phase === 'play') {
         if (key === 'hands') this.handsLeft += n;
-        if (key === 'discards') this.discardsLeft += n;
         if (key === 'handSize') this._drawToFull();
       }
       msg = `${t.name}：${strip(t.desc)}`;
@@ -3126,37 +3132,38 @@ export class BalatroRun {
       this.nextHand = this.nextHand || {};
       this.nextHand[key] = key === 'x' ? (this.nextHand.x || 1) * n : (this.nextHand[key] || 0) + n;
       msg = `${t.name}：${strip(t.desc)}`;
-    } else if (t.id === 'mj_bai') {
-      if (!this.lastTile) return { ok: false, reason: '這一局還沒用過別的麻將牌！' };
+    } else if (t.copy) {
+      if (!this.lastSign) return { ok: false, reason: '這一局還沒用過別的星座牌！' };
       if (this.consumables.length >= this.maxCons) return { ok: false, reason: '消耗牌欄位已滿！' };
-      this.consumables.push(this._makeConsumable('tile', this.lastTile));
-      msg = `白板：變成了【${TILE_MAP[this.lastTile].name}】！`;
+      this.consumables.push(this._makeConsumable('sign', this.lastSign));
+      msg = `${t.name}：變成了【${SIGN_MAP[this.lastSign].name}】！`;
     }
-    if (t.id !== 'mj_bai') this.lastTile = t.id;
-    return { ok: true, kind: 'tile', msg: msg + this._layTile(t) };
+    if (!t.copy) this.lastSign = t.id;
+    for (const j of this.jokers) if (j.id === 'constellation') j.state.xmult = +((j.state.xmult || 1) + 0.15).toFixed(2);
+    return { ok: true, kind: 'sign', msg: msg + this._lightSign(t) };
   }
-  // A used tile goes on the rack; a set that is now complete pays out.
-  _layTile(t) {
-    this.tilesUsed = this.tilesUsed || [];
-    this.tileSets = this.tileSets || [];
-    if (this.tilesUsed.includes(t.id)) return '';
-    this.tilesUsed.push(t.id);
-    const set = TILE_SETS.find((x) => x.id === t.set);
-    if (!set || this.tileSets.includes(set.id) || !set.tiles.every((id) => this.tilesUsed.includes(id))) return '';
-    this.tileSets.push(set.id);
-    this.newSet = set.id; // the page shows it once (takeSet)
-    let won = set.desc;
-    if (set.id === 'winds') this.maxJokers++;
-    if (set.id === 'seasons') { this.baseHands++; if (this.phase === 'play') this.handsLeft++; }
-    if (set.id === 'suits') for (const h of Object.keys(HANDS)) this.handLevels[h] = (this.handLevels[h] || 1) + 2;
-    if (set.id === 'dragons') {
+  // A used sign lights up on the star chart; a grand trine that is now complete pays out.
+  _lightSign(t) {
+    if (this.signsUsed.includes(t.id)) return '';
+    this.signsUsed.push(t.id);
+    return this._payTrine(TRINE_MAP[t.el]);
+  }
+  _payTrine(tr) {
+    if (this.trines.includes(tr.id) || !tr.signs.every((id) => this.signsUsed.includes(id))) return '';
+    this.trines.push(tr.id);
+    let won = tr.desc;
+    if (tr.id === 'fire') { this.baseHands++; if (this.phase === 'play') this.handsLeft++; }
+    if (tr.id === 'earth') this.maxJokers++;
+    if (tr.id === 'air') for (const h of Object.keys(HANDS)) this.handLevels[h] = (this.handLevels[h] || 1) + 2;
+    if (tr.id === 'water') {
       const j = pick(this.jokers.filter((x) => x.ed !== 'neg'));
       if (j) { j.ed = 'neg'; won = `【${JOKER_MAP[j.id].name}】變成負片，小丑牌欄位 +1`; } else { this.money += 25; won = '獲得 $25'; }
     }
-    return `　胡了！${set.name}：${won}`;
+    this.newTrine = { id: tr.id, won }; // the page shows it once (takeTrine)
+    return `　${tr.name}大三角：${won}`;
   }
-  takeSet() { const t = this.newSet || null; this.newSet = null; return t; }
-  // Autumn, used inside a shop: what is already on the shelves gets cheaper too
+  takeTrine() { const t = this.newTrine || null; this.newTrine = null; return t; }
+  // Taurus, used inside a shop: what is already on the shelves gets cheaper too
   _repriceShop(k) {
     if (this.phase !== 'shop' && this.phase !== 'pack') return;
     for (const x of [...this.shopMain, ...this.shopPacks]) if (x && !x.bought && x.price > 0) x.price = Math.max(1, Math.floor(x.price * k));
@@ -3272,9 +3279,9 @@ export class BalatroRun {
       } else if (this.spectralRate && Math.random() < this.spectralRate) {
         const sp = this._makeConsumable('spectral', this._randomSpectralId());
         this.shopMain.push({ item: sp, price: this.priceOf(sp.cost, isInitial), bought: false });
-      } else if (!this.classic && Math.random() < TILE_SHOP_RATE) {
-        const tl = this._makeConsumable('tile', this._randomTileId());
-        this.shopMain.push({ item: tl, price: this.priceOf(tl.cost, isInitial), bought: false });
+      } else if (!this.classic && Math.random() < SIGN_SHOP_RATE) {
+        const sg = this._makeConsumable('sign', this._randomSignId());
+        this.shopMain.push({ item: sg, price: this.priceOf(sg.cost, isInitial), bought: false });
       } else if (r < 0.56) {
         const def = this._pickRandomJoker(null, true);
         const jk = this._makeJoker(def.id);
@@ -3405,7 +3412,7 @@ export class BalatroRun {
       if (def.kind === 'tarot') items.push(this._makeConsumable('tarot', pick(TAROTS).id));
       else if (def.kind === 'planet') items.push(this._makeConsumable('planet', this._pickRandomPlanet().id));
       else if (def.kind === 'spectral') items.push(this._makeConsumable('spectral', this._randomSpectralId()));
-      else if (def.kind === 'tile') items.push(this._makeConsumable('tile', pick(TILES.filter((t) => !items.some((x) => x.id === t.id))).id));
+      else if (def.kind === 'sign') items.push(this._makeConsumable('sign', pick(SIGNS.filter((t) => !items.some((x) => x.id === t.id))).id));
       else if (def.kind === 'joker') items.push(this._makeJoker(this._pickRandomJoker().id));
       else if (def.kind === 'card') {
         const enh = Math.random() < 0.75 ? pick(!this.classic && Math.random() < STYLE_ENH_RATE ? STYLE_ENHANCEMENTS : RANDOM_ENHANCEMENTS) : null;
@@ -3414,7 +3421,7 @@ export class BalatroRun {
         items.push({ uid: this._uid(), kind: 'card', suit: pick(SUITS), rank: pick(RANKS), enh, seal, ed, extraChips: 0 });
       }
     }
-    const sampleHand = def.kind === 'tarot' || def.kind === 'spectral' || def.kind === 'tile' ? shuffle([...this.deck]).slice(0, this.getHandSize()) : [];
+    const sampleHand = def.kind === 'tarot' || def.kind === 'spectral' || def.kind === 'sign' ? shuffle([...this.deck]).slice(0, this.getHandSize()) : [];
     sampleHand.sort((a, b) => b.rank - a.rank);
     this.selectedUids = [];
     this.activePack = { def, items, left: def.choose, hand: sampleHand };
@@ -3473,7 +3480,7 @@ export class BalatroRun {
       this.consumables.splice(idx, 0, it);
       return res;
     }
-    if ((it.kind === 'tarot' && TAROT_MAP[it.id].maxSel > 0) || (it.kind === 'spectral' && SPECTRAL_MAP[it.id].maxSel > 0) || (it.kind === 'tile' && TILE_MAP[it.id].maxSel > 0)) this.selectedUids = [];
+    if ((it.kind === 'tarot' && TAROT_MAP[it.id].maxSel > 0) || (it.kind === 'spectral' && SPECTRAL_MAP[it.id].maxSel > 0) || (it.kind === 'sign' && SIGN_MAP[it.id].maxSel > 0)) this.selectedUids = [];
     const window_ = this.bossOn('window') ? this.bossesOf().find((x) => x.id === 'window') : null;
     if (window_ && this._weakOpen(false, window_) && (it.kind === 'tarot' || it.kind === 'spectral')) this._breakBoss('魔法震碎了窗戶', window_);
     // 再來一張: one in three stays in its slot for a second use (never a third)
@@ -3613,7 +3620,7 @@ export class BalatroRun {
 
   _applyConsumableInner(it, sel, handRef = null) {
     if (it.kind === 'spectral') return this._applySpectral(it, sel, handRef);
-    if (it.kind === 'tile') return this._applyTile(it, sel);
+    if (it.kind === 'sign') return this._applySign(it, sel);
     if (it.kind === 'planet') {
       const pl = PLANET_MAP[it.id];
       this.handLevels[pl.hand] = (this.handLevels[pl.hand] || 1) + 1;
@@ -4225,10 +4232,10 @@ export class BalatroRun {
       case 'consumable': {
         let got = 0;
         for (let i = 0; i < b && this.consumables.length < this.maxCons; i++) {
-          const id = a === 'tarot' ? pick(TAROTS).id : a === 'planet' ? this._pickRandomPlanet().id : a === 'tile' ? this._randomTileId() : this._randomSpectralId(false);
+          const id = a === 'tarot' ? pick(TAROTS).id : a === 'planet' ? this._pickRandomPlanet().id : a === 'sign' ? this._randomSignId() : this._randomSpectralId(false);
           const it = this._makeConsumable(a, id);
           this.consumables.push(it);
-          const def = { tarot: TAROT_MAP, planet: PLANET_MAP, tile: TILE_MAP, spectral: SPECTRAL_MAP }[a][id];
+          const def = { tarot: TAROT_MAP, planet: PLANET_MAP, sign: SIGN_MAP, spectral: SPECTRAL_MAP }[a][id];
           out.push(`獲得【${def.name}】`);
           got++;
         }

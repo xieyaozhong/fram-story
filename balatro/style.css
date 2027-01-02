@@ -822,7 +822,8 @@ button.coll-item:is(:hover, :focus-visible) { outline: 2px solid var(--gold); }
   .story-card:is(.partner, .boss, .joker), .story-portrait { animation: none; }
 }
 @keyframes portraitIn { from { transform: translateY(14px) scale(0.94); opacity: 0; } to { transform: none; opacity: 1; } }
-.story-card:is(.partner, .joker) .story-line { text-align: center; }
+.story-card:is(.partner, .joker, .trine) .story-line { text-align: center; }
+.story-card.trine .story-line { font-size: 17px; font-weight: 900; color: #fff; }
 @media (max-height: 700px) { .partner-box { display: none; } }
 
 .track-sep { grid-column: 1 / -1; font-size: 12px; font-weight: 900; color: #9fc0db; margin-top: 6px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.2); }
@@ -1427,7 +1428,7 @@ button.coll-item:is(:hover, :focus-visible) { outline: 2px solid var(--gold); }
 .title-reverse b { display: block; font-size: 18px; font-weight: 900; }
 .title-reverse span { font-size: 13px; line-height: 1.4; color: #dcc6de; }
 
-/* ===== Two Bosses at one table, mahjong tiles, gifts (second season) ===== */
+/* ===== Two Bosses at one table, the star chart, gifts (second season) ===== */
 .blind-box.duo .blind-name { font-size: 16px; letter-spacing: 1px; }
 .blind-box.duo .blind-body { gap: 5px; }
 .blind-box.duo .blind-chip-icon { width: 42px; height: 42px; }
@@ -1473,20 +1474,49 @@ button.coll-item:is(:hover, :focus-visible) { outline: 2px solid var(--gold); }
 .duo-text { display: flex; flex-direction: column; gap: 1px; font-size: 12px; color: #b9c7d6; min-width: 0; }
 .duo-text b { font-size: 15px; color: #fff; }
 .duo-text small { color: #f5c23b; font-weight: 700; }
-.tile-pill { background: #0f5f4c; color: #d9fff0; border: 1.5px solid #34d399; }
-.tile-pill.hot { background: #b45309; border-color: #fde047; color: #fffbe6; }
-.tile-new { position: absolute; top: -6px; right: -6px; z-index: 7; padding: 0 5px; height: 17px; border-radius: 9px; background: #16a34a; border: 1.5px solid #fff; color: #fff; font-size: 10px; line-height: 14px; font-weight: 900; }
-.mj-set { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 3px 0; font-size: 12px; }
-.mj-set > b { min-width: 46px; color: #a7f3d0; }
-.mj-set.done > b { color: #fde047; }
-.mj-tiles { display: inline-flex; gap: 3px; }
-.mj-tiles i { width: 20px; height: 26px; display: grid; place-items: center; border-radius: 4px; background: #273341; color: #64748b; font: 900 14px 'Noto Serif TC', 'Noto Sans TC', serif; border: 1.5px solid #3b4a5a; }
-.mj-tiles i.on { background: #fbf7ea; color: #b91c1c; border-color: #0f766e; box-shadow: 0 2px 0 #0f766e; }
-.mj-pay { color: #cbd5e1; flex: 1 1 120px; }
-.mj-tip { margin-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.15); padding-top: 4px; }
-.mj-codex { max-width: 460px; margin: 6px auto 0; text-align: left; }
-.story-tiles { display: flex; justify-content: center; gap: 8px; margin: 2px 0 10px; }
-.story-tiles .g-card { position: static; margin: 0; }
+.sign-pill { background: #2a2a72; color: #e6e9ff; border: 1.5px solid #8b93ff; }
+.sign-pill.chart { font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+.sign-pill.chart::before { content: '✦ '; color: #fde68a; }
+.sign-pill.hot { background: #b45309; border-color: #fde047; color: #fffbe6; }
+.sign-new { position: absolute; top: -6px; right: -6px; z-index: 7; padding: 0 5px; height: 17px; border-radius: 9px; background: #4f46e5; border: 1.5px solid #fff; color: #fff; font-size: 10px; line-height: 14px; font-weight: 900; }
+.star-chart { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 18px; margin: 8px auto 4px; }
+.star-wheel { width: 168px; height: 168px; flex: none; border-radius: 50%; background: radial-gradient(circle at 50% 45%, #232a6b, #0b0f2c 72%); }
+.star-wheel .rim { fill: none; stroke: #e9c46a; stroke-width: 1.6; opacity: 0.85; }
+.wh-sign .bar { stroke: #e9c46a; stroke-width: 1; opacity: 0.45; }
+.wh-sign .gl { fill: none; stroke: #66709c; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.wh-sign circle { fill: #39406e; }
+.wh-sign.on .gl { stroke: var(--ec); stroke-width: 2.7; }
+.wh-sign.on circle { fill: #fff; stroke: var(--ec); stroke-width: 2.2; }
+.wh-trine path { fill: none; stroke: var(--ec); stroke-width: 1; opacity: 0.2; stroke-dasharray: 2 4; }
+.wh-trine path.on { opacity: 0.95; stroke-width: 1.8; stroke-dasharray: none; }
+.wh-trine path.fill { fill: var(--ec); fill-opacity: 0.2; opacity: 1; stroke-width: 3; stroke-linejoin: round; stroke-dasharray: none; }
+.tr-rows { flex: 1 1 240px; max-width: 400px; display: flex; flex-direction: column; gap: 7px; }
+.tr-row { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 3px 8px; text-align: left; font-size: 12px; line-height: 1.45; }
+.tr-row > b { padding: 1px 8px; border-radius: 8px; background: var(--ed); color: #fff; font-weight: 900; white-space: nowrap; }
+.tr-signs { display: flex; gap: 4px; }
+.tr-signs i { display: inline-flex; align-items: center; gap: 2px; padding: 1px 6px 1px 3px; border-radius: 8px; border: 1.5px solid #3f4a5c; color: #8f9db0; font-style: normal; font-weight: 700; white-space: nowrap; }
+.tr-signs svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.tr-signs i.on { border-color: var(--ec); color: #fff; }
+.tr-signs i.on svg { color: var(--ec); }
+.tr-pay { grid-column: 1 / -1; color: #cbd5e1; }
+.tr-row.done .tr-pay { color: var(--ec); font-weight: 700; }
+.tr-tip { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: #161c40; }
+.tt-body > .tr-tip:first-child { margin-top: 0; }
+.tr-tip .tr-row { font-size: 11.5px; line-height: 1.35; }
+@media (min-width: 701px) { .tooltip:has(.tr-tip) { width: 284px; } }
+.chart-note { margin: 0; color: #c8d3e0; font-size: 13px; line-height: 1.6; }
+.modal-body .star-wheel { width: min(56vw, 212px); height: min(56vw, 212px); }
+.gift-row { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; padding: 3px 0; font-size: 12px; }
+.gift-row > b { color: #fde047; }
+.gift-row > span { color: #cbd5e1; }
+.story-trine { display: flex; justify-content: center; margin: 2px 0 8px; }
+.story-trine .star-wheel { width: min(46vw, 196px); height: min(46vw, 196px); box-shadow: 0 0 0 4px rgba(233, 196, 106, 0.25), 0 8px 26px rgba(0, 0, 0, 0.5); }
+.wh-trine.closing .fill { stroke-dasharray: 340; stroke-dashoffset: 340; fill-opacity: 0; animation: trine-draw 0.9s 0.15s ease-out forwards, trine-fill 0.5s 0.95s ease-out forwards; }
+@keyframes trine-draw { to { stroke-dashoffset: 0; } }
+@keyframes trine-fill { to { fill-opacity: 0.34; } }
+.story-signs { display: flex; justify-content: center; gap: 8px; margin: 0 0 10px; }
+.story-signs .g-card { position: static; margin: 0; }
+@media (prefers-reduced-motion: reduce) { .wh-trine.closing .fill { animation: none; stroke-dashoffset: 0; fill-opacity: 0.34; } }
 .end-gifts { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 4px; }
 .end-gifts > p { margin: 0 0 2px; color: #ffe9b8; font-weight: 700; font-size: 14px; }
 .end-gift { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 12px; border: 2.5px solid #f5c23b; background: linear-gradient(180deg, #3b2d0c, #221a08); color: #fff; font: inherit; text-align: left; cursor: pointer; }
@@ -1500,7 +1530,13 @@ button.coll-item:is(:hover, :focus-visible) { outline: 2px solid var(--gold); }
   .duo-row { font-size: 10px; padding: 3px 6px 4px 7px; line-height: 1.36; }
   .blind-duo-art canvas { width: 58px; height: 58px; border-width: 3px; border-radius: 12px; }
   .story-duo-row { font-size: 12.5px; }
-  .tile-new { height: 15px; font-size: 9px; line-height: 12px; }
+  .sign-new { height: 15px; font-size: 9px; line-height: 12px; }
+}
+/* On a short phone the tip has to fit between the trays and the hand: what a trine pays is on the star chart */
+@media (max-width: 700px) and (max-height: 740px) and (orientation: portrait) {
+  .tooltip .tr-pay { display: none; }
+  .tr-tip { margin-top: 4px; padding: 4px 6px; }
+  .tooltip:has(.tr-tip) .tt-badge { display: none; }
 }
 /* On a short phone two Bosses would push the hand off the screen: their text scrolls inside the card instead. */
 @media (max-width: 700px) and (orientation: portrait) and (max-height: 760px) {

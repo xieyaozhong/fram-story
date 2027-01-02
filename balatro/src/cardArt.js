@@ -1,4 +1,4 @@
-import { HANDS, RARITY_INFO } from './data.js';
+import { HANDS, RARITY_INFO, TRINE_MAP } from './data.js';
 import { paintWhenReady, preloadImages } from './illustrations.js';
 
 // 240 px tiles in row order, keyed by permanent IDs so changing the shop
@@ -18,23 +18,20 @@ const sheets = {
   "jokers-11": "fossil pet_rock golem moai stonehenge geode skipping_stone sisyphus",
   "jokers-12": "phoenix octo_dealer kaleidoscope prism gavel janus clover gougu all_in grimoire pocket_watch one_sword spirit_stone",
   "jokers-13": "powder_keg defuser chain_blast pyrotechnist scavenger slow_match charger dynamo solar_panel tesla_coil power_strip electric_eel gemini twin_studio seesaw minimalist bulk_buy tombstone soul_banner raven",
-  // Keep the mahjong artwork in its original slots. "-" skips tiles repainted on season-2.
-  "jokers-14": "- - - mahjong_table tenpai tile_reader pung kong_bloom - - - - - - kokushi",
   "court": "S14 H14 C14 D14 S11 H11 C11 D11 S12 H12 C12 D12 S13 H13 C13 D13",
   "arcana": "magician empress emperor hierophant lovers chariot justice hermit wheel strength hanged death temperance devil priestess star moon sun world fool tower judgement",
   "spectral": "talisman deja_vu trance medium aura cryptid familiar grim sigil immolate wraith ectoplasm hex black_hole soul",
   "planets": "pluto mercury uranus venus saturn jupiter earth mars neptune planetx ceres eris",
-  "tiles": "mj_east mj_south mj_west mj_north mj_zhong mj_fa mj_bai mj_spring mj_summer mj_autumn mj_winter mj_dot mj_wan mj_bam",
+  // The zodiac: its twelve cards, six Jokers, two packs and one encounter
+  "zodiac": "z_aries z_taurus z_gemini z_cancer z_leo z_virgo z_libra z_scorpio z_sagittarius z_capricorn z_aquarius z_pisces zodiac_wheel one_star pocket_scope orion_belt southern_cross ophiuchus zodiac jumbo_zod ev_whats_your_sign",
   "vouchers": "overstock clearance seed_money grabber wasteful paint_brush crystal_ball reroll_surplus",
   "vouchers-2": "vip_card neon_sign big_pack free_pack gift_threshold window_shopping staff_door overtime welcome opening_night informant recast observatory workshop refill blank",
   "packs": "arcana celestial buffoon standard jumbo_arc mega_cel spectral jumbo_buf jumbo_std",
-  "packs-2": "mahjong jumbo_mj",
   // Encounter icons: "ev_" + the encounter's id, so they can never collide with a card of the same name
   "events-1": "ev_pawn_window ev_drunk_bet ev_stargazer ev_smuggler ev_fountain ev_cardsharp ev_blackout ev_informant ev_lost_found ev_mender ev_coupon ev_old_friend ev_tailor ev_dye_vat ev_medusa_mirror ev_photocopier ev_barber ev_lift_boy ev_laundry ev_goldsmith",
   "events-2": "ev_glassblower ev_clover ev_wax_stall ev_recycler ev_tattoo ev_stray_cat ev_loan_office ev_safe_deposit ev_piano_tip ev_black_market ev_slot_machine ev_lucky_cat ev_busker ev_toll_guard ev_cursed_chip ev_tax_window ev_flash_sale ev_vending ev_voucher_desk ev_tarot_reader",
   "events-3": "ev_locker ev_meteor_shower ev_professor ev_weatherman ev_photo_booth ev_saw_box ev_joker_union ev_barter ev_auction ev_costume_trunk ev_high_roller ev_purist ev_debt_collector ev_night_kitchen ev_mirror_hall ev_time_clock ev_shrine ev_investor ev_fortune_machine ev_twin_dealers",
   "events-4": "ev_ghost_gambler ev_elevator_stuck ev_quarry ev_jade_gamble ev_sculptor ev_fossil_hunter ev_stone_lions ev_touchstone ev_rockslide ev_stone_soup",
-  "events-5": "- - - - ev_three_missing",
   "season-2": "gravedigger wisp meng_po sow_discord two_birds big_bang perpetual bunshin charon ev_fireworks_stall ev_battery_swap ev_twin_vendors ev_midnight_grave ev_two_invitations ev_peacemaker ev_cloud_fisher ev_wish_mine junk",
   // 莊家牌 (reverse/kit.js): "dk_" + the card's id. The other cards there borrow an encounter icon.
   "dealer": "dk_sleeve dk_notes dk_interest dk_ante dk_roster dk_recall dk_encore dk_chain dk_icebox dk_seal dk_ledger dk_fee dk_roll dk_scale dk_tips dk_again dk_score dk_shred dk_spring dk_drown dk_gong dk_heir dk_grudge dk_tumbler",
@@ -43,9 +40,7 @@ const sheets = {
 };
 const tiles = new Map();
 for (const [name, keys] of Object.entries(sheets)) {
-  keys.split(' ').forEach((key, index) => {
-    if (key !== '-') tiles.set(key, { name, index });
-  });
+  keys.split(' ').forEach((key, index) => tiles.set(key, { name, index }));
 }
 
 // While a sheet is still downloading the card is drawn in its final layout
@@ -113,6 +108,31 @@ export function preloadCardSheets() {
   preloadImages(Object.keys(sheets).map((name) => '../cards/' + name + '.webp')); // same keys withTile uses
 }
 
+// The twelve signs of the zodiac as pen strokes in a 24 × 24 box: the character ♈ would come out as an emoji on a phone.
+export const SIGN_GLYPHS = {
+  z_aries: 'M12 21V10.5M12 10.5C12 5.4 9.8 3.4 7.6 3.4S4 5 4 7c0 1.7 1 2.9 2.6 3.1M12 10.5C12 5.4 14.2 3.4 16.4 3.4S20 5 20 7c0 1.7-1 2.9-2.6 3.1',
+  z_taurus: 'M4.6 3C5.2 7.6 8.2 9.8 12 9.8S18.8 7.6 19.4 3M12 9.8a5.6 5.6 0 1 0 .01 0',
+  z_gemini: 'M4.6 3.4c4.6 2.4 10.2 2.4 14.8 0M4.6 20.6c4.6-2.4 10.2-2.4 14.8 0M8.8 5v14M15.2 5v14',
+  z_cancer: 'M7.4 6.9a2.7 2.7 0 1 0 .01 0M16.6 11.7a2.7 2.7 0 1 0 .01 0M4.7 9.4C5.9 5.2 13.4 3.4 20.4 7M19.3 14.6C18.1 18.8 10.6 20.6 3.6 17',
+  z_leo: 'M7.2 12.4a2.8 2.8 0 1 0 .01 0M9.6 13.8C8.6 11 7.2 9.2 8 6.6C9 3.4 14 2.6 15.8 5.6C17.6 8.8 14 12.4 13.6 16.2C13.3 19.4 16 21 19.2 18.6',
+  z_virgo: 'M3.4 5.2C4.8 5.2 5.4 6 5.4 7.6V17.6M5.4 8C6 5 9.4 4.6 9.4 8V17.6M9.4 8C10 5 13.4 4.6 13.4 8V16.4C13.4 19 15 20.8 17.6 21.2M13.4 10.2C15 7.4 19.6 7.8 19.4 11.6C19.2 15.4 15 18.8 11 20.8',
+  z_libra: 'M3.6 20H20.4M3.6 15.6H9.4C7.4 14.4 6.6 12.6 6.6 10.8C6.6 7.6 8.9 5 12 5S17.4 7.6 17.4 10.8C17.4 12.6 16.6 14.4 14.6 15.6H20.4',
+  z_scorpio: 'M3 5.2C4.4 5.2 5 6 5 7.6V17.6M5 8C5.6 5 9 4.6 9 8V17.6M9 8C9.6 5 13 4.6 13 8V16.6C13 18.8 14.4 19.8 16.2 19.8H20.6M18 17L20.8 19.8L18 22.6',
+  z_sagittarius: 'M4 20L19.6 4.4M11.4 4.2H19.8V12.6M6 11.4L12.6 18',
+  z_capricorn: 'M3.4 4.6C5.8 4.6 6.8 6.4 6.8 9V16M6.8 9C7.2 6.2 8.8 4.6 10.6 4.6S13.6 6 13.6 8.8V16C13.6 19 12 20.8 9.6 20.8M13.6 15.2A3.5 3.5 0 1 1 17 18.6C15.2 18.6 13.9 17.4 13.6 15.2',
+  z_aquarius: 'M3 10.2L6.8 6.6L10.2 10.2L13.8 6.6L17.2 10.2L21 6.6M3 17.6L6.8 14L10.2 17.6L13.8 14L17.2 17.6L21 14',
+  z_pisces: 'M5.6 3.2C10 8 10 16 5.6 20.8M18.4 3.2C14 8 14 16 18.4 20.8M4 12H20',
+};
+// Draws a sign's strokes size px wide, centred on (x, y), in the pen the context holds
+export function strokeSign(ctx, id, x, y, size) {
+  const k = size / 24;
+  ctx.save();
+  ctx.translate(x - size / 2, y - size / 2); ctx.scale(k, k);
+  ctx.lineWidth /= k; ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.stroke(new Path2D(SIGN_GLYPHS[id]));
+  ctx.restore();
+}
+
 const W = 176, H = 244;
 function surface(canvas) {
   canvas.width = W * 1.5;
@@ -159,7 +179,7 @@ export function paintIllustratedCard(canvas, kind, def, fallback) {
     const rarity = RARITY_INFO[def.rarity];
     const accent = {
       joker: rarity?.color, tarot: '#edb6ff', spectral: def.rare ? '#ffd557' : '#78eeff',
-      planet: '#76bbff', voucher: def.color, pack: def.color, tile: '#8ff0c0',
+      planet: '#76bbff', voucher: def.color, pack: def.color, sign: TRINE_MAP[def.el]?.color,
     }[kind];
     const extra = kind === 'planet' ? '升級 · ' + HANDS[def.hand].name
       : kind === 'pack' ? def.count + ' 選 ' + def.choose : '';
@@ -192,6 +212,12 @@ export function paintIllustratedCard(canvas, kind, def, fallback) {
       ctx.beginPath(); ctx.roundRect(9, 9, 42, 31, [9, 0, 9, 0]); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#ffe7ad'; ctx.font = 'bold 19px serif';
       ctx.fillText(def.sym, 30, 26, 36);
+    }
+    if (kind === 'sign') {
+      ctx.fillStyle = '#12173a'; ctx.strokeStyle = accent; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.roundRect(9, 9, 42, 36, [9, 0, 9, 0]); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#ffe7ad'; ctx.lineWidth = 2.4;
+      strokeSign(ctx, def.id, 30, 27, 25);
     }
     if (kind === 'pack') {
       for (let x = 13; x < W - 13; x += 6) {

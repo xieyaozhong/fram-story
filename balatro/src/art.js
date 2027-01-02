@@ -1,7 +1,7 @@
 // Playing-card typography, suit pips, Boss emblems and vector fallbacks.
 
-import { RANK_LABEL, SUIT_INFO, HANDS, RARITY_INFO } from './data.js';
-import { paintIllustratedCard, paintIllustratedBack, withTile, asVector } from './cardArt.js';
+import { RANK_LABEL, SUIT_INFO, HANDS, RARITY_INFO, TRINE_MAP } from './data.js';
+import { paintIllustratedCard, paintIllustratedBack, withTile, asVector, strokeSign } from './cardArt.js';
 
 const W = 176, H = 244;
 
@@ -1551,22 +1551,26 @@ function paintStoneFace(ctx) {
   label(ctx, '+50', W / 2, H / 2 + 15, 22, '#7dd3fc');
 }
 
-// A mahjong tile as a card. Without its picture: an ivory tile on green felt with the face written on it.
-export function paintTileCard(canvas, def) {
-  if (paintIllustratedCard(canvas, 'tile', def, () => asVector(() => paintTileCard(canvas, def)))) return;
+// A zodiac card. Without its picture: the sign written in starlight on the colour of its element.
+export function paintSignCard(canvas, def) {
+  if (paintIllustratedCard(canvas, 'sign', def, () => asVector(() => paintSignCard(canvas, def)))) return;
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
-  const g = ctx.createRadialGradient(W / 2, 96, 10, W / 2, 110, 170);
-  g.addColorStop(0, '#1f7a5c'); g.addColorStop(1, '#06281f');
+  const col = TRINE_MAP[def.el].color;
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#1b2150'); g.addColorStop(1, '#070a1c');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#0c4a3a'; ctx.beginPath(); ctx.roundRect(44, 34, 96, 132, 12); ctx.fill();
-  ctx.fillStyle = '#fbf7ea'; ctx.strokeStyle = '#1b2028'; ctx.lineWidth = 3.5;
-  ctx.beginPath(); ctx.roundRect(38, 26, 96, 132, 12); ctx.fill(); ctx.stroke();
-  const col = { winds: '#1e3a8a', dragons: def.id === 'mj_fa' ? '#15803d' : '#b91c1c', seasons: '#b45309', suits: '#1d4ed8' }[def.set];
-  if (def.face) label(ctx, def.face[0], 86, 94, 70, col, 'Noto Serif TC'); else { ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 5; ctx.strokeRect(54, 44, 64, 96); }
-  ctx.strokeStyle = '#8ff0c0'; ctx.lineWidth = 5; ctx.strokeRect(10, 10, W - 20, H - 20);
-  ctx.fillStyle = '#d1fae5'; ctx.beginPath(); ctx.roundRect(14, H - 56, W - 28, 40, 8); ctx.fill();
-  label(ctx, def.name, W / 2, H - 35, 22, '#064e3b', 'Noto Sans TC');
+  ctx.fillStyle = '#fff';
+  for (let i = 0; i < 26; i++) { ctx.globalAlpha = 0.25 + (i % 5) * 0.14; ctx.beginPath(); ctx.arc(16 + (i * 67) % (W - 32), 16 + (i * 101) % 158, 0.8 + (i % 3) * 0.5, 0, Math.PI * 2); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  const glow = ctx.createRadialGradient(W / 2, 98, 6, W / 2, 98, 84);
+  glow.addColorStop(0, col); glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalAlpha = 0.45; ctx.fillStyle = glow; ctx.fillRect(0, 0, W, 190); ctx.globalAlpha = 1;
+  ctx.strokeStyle = 'rgba(255,231,173,0.5)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(W / 2, 98, 64, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#ffe7ad'; ctx.lineWidth = 6; strokeSign(ctx, def.id, W / 2, 98, 84);
+  ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.strokeRect(10, 10, W - 20, H - 20);
+  ctx.fillStyle = 'rgba(7,10,28,0.85)'; ctx.beginPath(); ctx.roundRect(14, H - 56, W - 28, 40, 8); ctx.fill();
+  label(ctx, def.name, W / 2, H - 35, 22, '#fff8e8', 'Noto Sans TC');
 }
 
 export function paintSpectralCard(canvas, def) {
