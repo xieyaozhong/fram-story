@@ -2,13 +2,23 @@ import { paintWhenReady, preloadImages } from './illustrations.js';
 
 // Avatar squares in the 448 × 560 artwork, specified as [centre X, centre Y, side].
 // A tight crop keeps expressions readable at 34–60 px. Relics need their full silhouette.
+// The six new schools have revised art. Keep each pair of crops with its
+// versioned filename so preloading and drawing always select the same asset.
+const PARTNER_V2 = {
+  //       normal            duel
+  twin:   [[224, 220, 436], [224, 221, 442]],
+  powder: [[226, 185, 352], [220, 177, 346]],
+  moon:   [[221, 184, 342], [245, 173, 328]],
+  volt:   [[206, 170, 336], [214, 165, 324]],
+  rock:   [[222, 194, 368], [233, 171, 322]],
+  nine:   [[229, 215, 336], [227, 189, 318]],
+};
+
 const FOCUS = {
   red: [236, 217, 360], blue: [231, 209, 330], yellow: [201, 194, 348],
   checkered: [241, 195, 365], abandoned: [234, 205, 350], nebula: [225, 209, 360],
   painted: [224, 184, 350], green: [217, 182, 354], ghost: [226, 191, 366],
   magic: [211, 193, 358], black: [209, 188, 352],
-  twin: [224, 216, 410], powder: [216, 206, 312], moon: [214, 204, 330],
-  volt: [212, 184, 324], rock: [224, 202, 344], nine: [218, 222, 312],
   hook: [236, 193, 370], water: [225, 182, 356], needle: [227, 189, 350],
   wall: [220, 179, 350], club: [214, 166, 330], goad: [236, 173, 344],
   head: [222, 182, 364], window: [222, 175, 348], eye: [224, 205, 384],
@@ -35,8 +45,6 @@ const DUEL_FOCUS = {
   checkered: [210, 169, 338], abandoned: [157, 156, 300], nebula: [215, 157, 310],
   painted: [217, 181, 346], green: [211, 163, 320], ghost: [245, 166, 332],
   magic: [292, 180, 304], black: [190, 156, 310], house: [235, 193, 370],
-  twin: [224, 216, 410], powder: [228, 196, 310], moon: [230, 198, 324],
-  volt: [216, 176, 320], rock: [244, 204, 326], nine: [220, 210, 316],
   hook: [241, 195, 374], water: [265, 162, 320], needle: [214, 157, 312],
   wall: [268, 170, 335], club: [192, 150, 298], goad: [188, 178, 352],
   head: [222, 158, 315], window: [246, 148, 295], eye: [227, 179, 357],
@@ -98,6 +106,12 @@ const FORM_FOCUS = {
 
 // The file with this portrait in this pose, and how its face is framed. Null: only the vector drawing exists.
 function painting(id, duel, form) {
+  if (Object.hasOwn(PARTNER_V2, id)) {
+    return {
+      variant: false, path: `../portraits/${duel ? 'duel/' : ''}${id}-v2.webp`,
+      crop: PARTNER_V2[id][duel ? 1 : 0],
+    };
+  }
   if (!id || !Object.hasOwn(FOCUS, id)) return null;
   const key = form && `${id}-${form}`, variant = !!key && Object.hasOwn(FORM_FOCUS, key);
   return {
