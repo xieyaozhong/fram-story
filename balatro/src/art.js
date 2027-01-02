@@ -127,7 +127,7 @@ const PIP_POS = {
 };
 
 export function paintPlayingCard(canvas, card, highContrast = false) {
-  const key = card.enh === 'stone' ? 'stone' : card.rank >= 11 ? card.suit + card.rank : null;
+  const key = card.enh === 'stone' || card.enh === 'junk' ? card.enh : card.rank >= 11 ? card.suit + card.rank : null;
   if (!withTile(canvas, key, blit => drawPlayingCard(canvas, card, highContrast, blit), () => drawPlayingCard(canvas, card, highContrast))) {
     drawPlayingCard(canvas, card, highContrast);
   }
@@ -139,47 +139,77 @@ function paintEnhBadge(ctx, card) {
   const x = 31, y = H - 33;
   ctx.save();
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  const plate = (w, fill, edge) => { ctx.fillStyle = fill; ctx.strokeStyle = edge; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(x - 20, y - 20, w, 40, 11); ctx.fill(); ctx.stroke(); };
+  const plate = (w, fill, edge) => {
+    const rim = ctx.createLinearGradient(x, y - 20, x, y + 20);
+    rim.addColorStop(0, '#fff4c6'); rim.addColorStop(0.3, edge);
+    rim.addColorStop(0.7, fill); rim.addColorStop(1, edge);
+    const enamel = ctx.createLinearGradient(x, y - 20, x, y + 20);
+    enamel.addColorStop(0, edge); enamel.addColorStop(0.4, fill); enamel.addColorStop(1, '#08091b');
+    box(ctx, x - 22, y - 20, w + 4, 44, 13, '#20112399', false);
+    ctx.strokeStyle = rim; ctx.lineWidth = 3;
+    box(ctx, x - 20, y - 20, w, 40, 11, enamel);
+  };
   if (card.enh === 'bomb') {
     plate(40, '#3b0d06', '#fb923c');
-    ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.arc(x - 1, y + 4, 11, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.strokeStyle = '#d6b48a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + 5, y - 6); ctx.quadraticCurveTo(x + 8, y - 15, x + 13, y - 11); ctx.stroke();
-    ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(x + 14, y - 11, 4.5, 0, Math.PI * 2); ctx.fill();
+    const shell = ctx.createRadialGradient(x - 7, y - 2, 1, x - 3, y + 3, 13);
+    shell.addColorStop(0, '#ced9ff'); shell.addColorStop(0.45, '#3b4266'); shell.addColorStop(1, '#080715');
+    ctx.strokeStyle = '#ffd89b'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(x + 2, y - 6); ctx.quadraticCurveTo(x + 5, y - 16, x + 11, y - 10); ctx.stroke();
+    ctx.lineWidth = 2;
+    disc(ctx, x - 3, y + 3, 12, shell);
+    drawSuit(ctx, 'D', x + 11, y - 10, 8, '#ffb310');
+    disc(ctx, x + 11, y - 10, 3, '#fffbd4', false);
   } else if (card.enh === 'battery') {
     const n = card.charge || 0;
     plate(n > 0 ? 56 : 40, n > 0 ? '#083344' : '#1f2937', n > 0 ? '#22d3ee' : '#64748b');
-    ctx.fillStyle = n > 0 ? '#fde047' : '#64748b';
+    const bolt = ctx.createLinearGradient(x, y - 15, x, y + 15);
+    bolt.addColorStop(0, '#fffbd2'); bolt.addColorStop(0.5, '#ffdf39'); bolt.addColorStop(1, '#f78c13');
+    ctx.fillStyle = n > 0 ? bolt : '#9baac2';
     ctx.beginPath(); ctx.moveTo(x + 3, y - 15); ctx.lineTo(x - 9, y + 3); ctx.lineTo(x - 1, y + 3); ctx.lineTo(x - 4, y + 15); ctx.lineTo(x + 9, y - 3); ctx.lineTo(x + 1, y - 3); ctx.closePath(); ctx.fill();
-    if (n > 0) label(ctx, String(n), x + 23, y + 1, n > 9 ? 18 : 24, '#a5f3fc');
+    if (n > 0) label(ctx, String(n), x + 22, y + 1, n > 9 ? 18 : 25, '#d8ffff');
   } else if (card.enh === 'twin') {
     plate(40, '#3b0764', '#e879f9');
-    for (const [dx, dy, f] of [[3, -4, '#a855f7'], [-4, 3, '#fdf4ff']]) { ctx.fillStyle = f; ctx.strokeStyle = '#1e1b4b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(x - 9 + dx, y - 12 + dy, 17, 22, 3); ctx.fill(); ctx.stroke(); }
-    label(ctx, '2', x - 4, y + 4, 16, '#7e22ce');
+    ctx.strokeStyle = '#ffd891'; ctx.lineWidth = 2;
+    box(ctx, x - 5, y - 15, 18, 23, 3, '#a855f7');
+    ctx.strokeStyle = '#3b0764';
+    box(ctx, x - 14, y - 9, 20, 24, 3, '#fff7ff');
+    label(ctx, '2', x - 4, y + 4, 19, '#6b21a8');
   } else if (card.enh === 'spirit') {
     plate(40, '#1e1b4b', '#a5b4fc');
-    ctx.fillStyle = '#e0e7ff';
+    const glow = ctx.createLinearGradient(x, y - 13, x, y + 13);
+    glow.addColorStop(0, '#ffffff'); glow.addColorStop(0.5, '#d9fcff'); glow.addColorStop(1, '#8885ff');
+    ctx.fillStyle = glow;
     ctx.beginPath(); ctx.moveTo(x - 11, y + 13); ctx.lineTo(x - 11, y - 2); ctx.arc(x, y - 2, 11, Math.PI, 0); ctx.lineTo(x + 11, y + 13);
     ctx.lineTo(x + 5.5, y + 8); ctx.lineTo(x, y + 13); ctx.lineTo(x - 5.5, y + 8); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#312e81'; ctx.beginPath(); ctx.arc(x - 4, y - 2, 2.4, 0, Math.PI * 2); ctx.arc(x + 4, y - 2, 2.4, 0, Math.PI * 2); ctx.fill();
+    for (const dx of [-4, 4]) oval(ctx, x + dx, y - 2, 2.5, 3.5, '#211851', false);
   }
   ctx.restore();
 }
 
 // Waste paper from the Copier: a smudged print nobody can read.
-function paintJunkFace(ctx, card) {
+function paintJunkFace(ctx, card, blit) {
+  const n = parseInt(String(card.uid || '').slice(1), 10) || 7;
+  if (blit) {
+    blit(ctx, 0, 0, W, H);
+    // Stamp each copy separately, below the Copier's eye.
+    return stampJunk(ctx, H * 0.61, -0.12 - (n % 7) * 0.02);
+  }
   const g = ctx.createLinearGradient(0, 0, W, H);
   g.addColorStop(0, '#f1f5f9'); g.addColorStop(0.55, '#d8dee6'); g.addColorStop(1, '#b6bfca');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  const n = parseInt(String(card.uid || '').slice(1), 10) || 7;
   ctx.strokeStyle = 'rgba(71,85,105,0.35)'; ctx.lineWidth = 2;
   for (let i = 0; i < 4; i++) { const y = 30 + ((n * 37 + i * 61) % 180); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y + ((i * 53 + n) % 60) - 30); ctx.stroke(); }
   ctx.fillStyle = 'rgba(71,85,105,0.55)';
   for (let i = 0; i < 9; i++) { if (i === 4) continue; const w = 50 + ((n * 13 + i * 29) % 70); ctx.fillRect(26, 42 + i * 19, w, 7); }
   ctx.fillStyle = 'rgba(15,23,42,0.1)'; ctx.fillRect(0, (n * 23) % 150, W, 26);
-  ctx.save(); ctx.translate(W / 2, H / 2 + 4); ctx.rotate(-0.2);
-  ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 5; ctx.strokeRect(-58, -25, 116, 50);
-  label(ctx, '廢 紙', 0, 2, 34, '#dc2626', 'Noto Sans TC');
+  stampJunk(ctx, H / 2 + 4, -0.2);
+}
+
+function stampJunk(ctx, y, angle) {
+  ctx.save(); ctx.translate(W / 2, y); ctx.rotate(angle);
+  ctx.strokeStyle = '#bd141c'; ctx.lineWidth = 5; ctx.strokeRect(-62, -27, 124, 54);
+  ctx.lineWidth = 1.5; ctx.strokeRect(-56, -21, 112, 42);
+  label(ctx, '廢 紙', 0, 2, 34, '#bd141c', 'Noto Sans TC');
   ctx.restore();
 }
 
@@ -188,7 +218,7 @@ function drawPlayingCard(canvas, card, highContrast, blit) {
   const ctx = canvas.getContext('2d');
   ctx.scale(1.5, 1.5);
   ctx.imageSmoothingQuality = 'high';
-  if (card.enh === 'junk') return paintJunkFace(ctx, card);
+  if (card.enh === 'junk') return paintJunkFace(ctx, card, blit);
   if (card.enh === 'stone') {
     if (!blit) return paintStoneFace(ctx);
     ctx.fillStyle = '#102332'; ctx.fillRect(0, 0, W, H);

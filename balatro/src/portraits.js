@@ -21,11 +21,11 @@ const FOCUS = {
   heart: [224, 236, 448], leaf: [224, 234, 448], vessel: [224, 246, 448],
   acorn: [224, 252, 448], bell: [224, 227, 448],
   crown: [224, 224, 448], looking_glass: [224, 224, 448],
-  scales: [224, 206, 420], gears: [224, 172, 310], parrot: [212, 176, 290],
-  printer: [224, 258, 400], clipper: [224, 190, 340], coinbox: [224, 196, 360],
-  turnstile: [224, 212, 390], abyss: [224, 256, 380], gatekeeper: [224, 206, 400],
-  sun_orb: [224, 212, 400], moon_orb: [224, 212, 400], fate: [222, 232, 390],
-  chance: [226, 214, 380],
+  scales: [224, 224, 448], gears: [228, 172, 344], parrot: [225, 153, 306],
+  printer: [224, 258, 432], clipper: [224, 174, 348], coinbox: [229, 190, 380],
+  turnstile: [224, 218, 436], abyss: [224, 249, 448], gatekeeper: [224, 211, 422],
+  sun_orb: [224, 224, 448], moon_orb: [224, 224, 448], fate: [224, 224, 448],
+  chance: [224, 213, 426],
 };
 
 const DUEL_FOCUS = {
@@ -45,11 +45,11 @@ const DUEL_FOCUS = {
   craps: [259, 159, 295], tide: [169, 178, 316], puppet: [285, 157, 302],
   domino: [253, 137, 270], metronome: [234, 150, 284], spider: [278, 159, 298],
   crown: [224, 224, 448], looking_glass: [224, 224, 448],
-  scales: [224, 206, 420], gears: [224, 172, 310], parrot: [212, 176, 290],
-  printer: [224, 258, 400], clipper: [224, 190, 340], coinbox: [224, 196, 360],
-  turnstile: [224, 212, 390], abyss: [224, 256, 380], gatekeeper: [224, 206, 400],
-  sun_orb: [224, 212, 400], moon_orb: [224, 212, 400], fate: [222, 232, 390],
-  chance: [226, 214, 380],
+  scales: [224, 224, 448], gears: [216, 175, 350], parrot: [234, 166, 332],
+  printer: [224, 246, 428], clipper: [230, 181, 362], coinbox: [214, 193, 386],
+  turnstile: [224, 218, 436], abyss: [224, 249, 448], gatekeeper: [224, 215, 430],
+  sun_orb: [224, 227, 448], moon_orb: [224, 224, 448], fate: [224, 224, 448],
+  chance: [222, 208, 416],
 };
 
 // Keys match the Boss ID and ability form stored in the current blind.
@@ -82,14 +82,14 @@ const FORM_FOCUS = {
   'frost-c': [162, 193, 324], 'tide-c': [186, 191, 362],
   'puppet-c': [252, 140, 280], 'metronome-c': [204, 136, 272],
   'spider-c': [242, 153, 306],
-  'scales-b': [224, 206, 420], 'gears-b': [224, 172, 310], 'parrot-b': [212, 176, 290],
-  'printer-b': [224, 258, 400], 'clipper-b': [224, 190, 340], 'coinbox-b': [224, 196, 360],
-  'turnstile-b': [224, 212, 390], 'abyss-b': [224, 256, 380],
-  'gatekeeper-b': [224, 206, 400],
-  'scales-c': [224, 206, 420], 'gears-c': [224, 172, 310], 'parrot-c': [212, 176, 290],
-  'printer-c': [224, 258, 400], 'clipper-c': [224, 190, 340], 'coinbox-c': [224, 196, 360],
-  'turnstile-c': [224, 212, 390], 'abyss-c': [224, 256, 380],
-  'gatekeeper-c': [224, 206, 400],
+  'scales-b': [224, 224, 448], 'gears-b': [255, 174, 348], 'parrot-b': [264, 161, 322],
+  'printer-b': [224, 245, 438], 'clipper-b': [216, 180, 360], 'coinbox-b': [238, 193, 386],
+  'turnstile-b': [224, 220, 440], 'abyss-b': [224, 252, 448],
+  'gatekeeper-b': [224, 164, 328],
+  'scales-c': [224, 224, 448], 'gears-c': [229, 179, 358], 'parrot-c': [226, 164, 328],
+  'printer-c': [224, 246, 436], 'clipper-c': [223, 181, 362], 'coinbox-c': [226, 200, 400],
+  'turnstile-c': [224, 222, 444], 'abyss-c': [224, 239, 448],
+  'gatekeeper-c': [224, 215, 430],
 };
 
 export function paintPortrait(canvas, id, mode, scale, fallback, fallbackCrop, duel = false, form = '') {
