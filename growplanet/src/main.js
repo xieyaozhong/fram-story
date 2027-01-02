@@ -3,9 +3,9 @@
 import {
   PANELS, PANEL_MAP, TOTAL_MAX_LV, ENDING_CATALOG,
   createInitialState, applyPanelTurn, getTotalLevel, buildOutcomeSummary,
-} from './data.js?v=gp5';
-import { GrowAudio } from './audio.js?v=gp5';
-import { GrowPlanetRenderer } from './renderer.js?v=gp5';
+} from './data.js?v=gp6';
+import { GrowAudio } from './audio.js?v=gp6';
+import { GrowPlanetRenderer } from './renderer.js?v=gp6';
 
 const $ = (id) => document.getElementById(id);
 
@@ -98,7 +98,7 @@ function buildPanelTrays() {
     btn.title = `${p.zh} (${p.en}) — ${p.desc}`;
     const pipsHtml = Array.from({ length: p.maxLv }, () => '<span class="pip"></span>').join('');
     btn.innerHTML = `
-      <div class="panel-icon-wrap"><img src="${p.icon}?v=gp5" alt="${p.zh}" /></div>
+      <div class="panel-icon-wrap"><img src="${p.icon}?v=gp6" alt="${p.zh}" /></div>
       <div class="panel-info">
         <div class="panel-name-row">
           <span class="panel-zh">${p.zh}</span>
@@ -161,12 +161,13 @@ function syncUI() {
     pips.forEach((pip, idx) => pip.classList.toggle('on', idx < lv));
   }
 
+  document.body.dataset.theme = state.flags.theme || 'green';
   if (state.order.length === 0) {
     seqStrip.innerHTML = '<span class="seq-placeholder">點擊左右面板開始培育你的星球（共 12 回合 · 5 種結局等你探索！）</span>';
   } else {
     seqStrip.innerHTML = state.order.map((id, idx) => {
       const p = PANEL_MAP[id];
-      return `<span class="seq-chip">${idx + 1}.<img src="${p.icon}?v=gp5" alt="" />${p.zh}</span>`;
+      return `<span class="seq-chip">${idx + 1}.<img src="${p.icon}?v=gp6" alt="" />${p.zh}</span>`;
     }).join('');
   }
 }
@@ -183,7 +184,7 @@ function showOutcomeModal() {
   $('res-grid').innerHTML = PANELS.map((p) => {
     const lv = state.levels[p.id];
     const isMax = lv >= p.maxLv;
-    return `<div class="res-cell${isMax ? ' is-max' : ''}"><img src="${p.icon}?v=gp5" alt="" /><span>${p.zh} ${isMax ? 'MAX' : `Lv.${lv}`}</span></div>`;
+    return `<div class="res-cell${isMax ? ' is-max' : ''}"><img src="${p.icon}?v=gp6" alt="" /><span>${p.zh} ${isMax ? 'MAX' : `Lv.${lv}`}</span></div>`;
   }).join('');
   resultOverlay.classList.remove('hidden');
 }
@@ -203,6 +204,7 @@ function onPanelClick(panelId, onTurnDone = null) {
   audio.startBgm();
 
   renderer.triggerPanelFlyIn(panelId);
+  audio.sfx('flyin');
 
   const { state: nextState, turnEvents } = applyPanelTurn(state, panelId);
   state = nextState;

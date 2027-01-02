@@ -1,9 +1,11 @@
-// GROW PLANET (成長星球 · Ver.3 DX) — 30-Sprite EYEZMAZE Cinematic 60fps Renderer
-// Supports 5 Full Planet Themes & Endings (Green/Normal, Volcano/Magma, Ocean/Atlantis, Aurora/Ice, Cyber/Mech)
-// Plus Rich EYEZMAZE Performances: Panel Fly-In Parabolic Arcs, Transformation Shockwaves, UFO Fusion Beams,
-// Ballistic Comet Launches, Flowing Aurora Ribbons, Rising Ocean Bubbles, Underwater Sunbeams, Snowfall & Lasers!
+// GROW PLANET (成長星球 · Ver.3 DX ULTRA) — AAA Studio-Grade 60fps Cinematic Renderer
+// Combines:
+//  - 5 Painted Storybook HD Parallax Backdrops (Peaceful Ghibli Sky, Volcano Cosmos, Atlantis Ocean, Aurora Ice, Cyber Nebula)
+//  - 10 Genuine Kenney CC0 Particle Pack VFX Sprites rendered with Cached Color-Tinting & True Additive HDR Bloom
+//  - 30 Hand-Illustrated EYEZMAZE-Style Sprites with Elastic Squash-and-Stretch, Drop Shadows & Continuous Live Emitters
+//  - Dynamic Cinematic Camera Director (Spring Zoom, Focus Pan, Sleek Letterbox Bars, Sweeping Milestone Cutscene Banners!)
 
-import { PANELS, PANEL_MAP } from './data.js?v=gp5';
+import { PANELS, PANEL_MAP } from './data.js?v=gp6';
 
 export const PANEL_ANGLES = {
   ladder:    -Math.PI * 0.50,
@@ -21,36 +23,58 @@ export const PANEL_ANGLES = {
 };
 
 const SPRITE_KEYS = {
-  planet_green:  './assets/sprites/spr_planet_green.png?v=gp5',
-  planet_sliced: './assets/sprites/spr_planet_sliced.png?v=gp5',
-  planet_ocean:  './assets/sprites/spr_planet_ocean.png?v=gp5',
-  planet_ice:    './assets/sprites/spr_planet_ice.png?v=gp5',
-  planet_cyber:  './assets/sprites/spr_planet_cyber.png?v=gp5',
-  sun:           './assets/sprites/spr_sun.png?v=gp5',
-  ufo:           './assets/sprites/spr_ufo.png?v=gp5',
-  mecha_gold:    './assets/sprites/spr_mecha_gold.png?v=gp5',
-  mountain_max:  './assets/sprites/spr_mountain_max.png?v=gp5',
-  village:       './assets/sprites/spr_village.png?v=gp5',
-  mascot:        './assets/sprites/spr_mascot.png?v=gp5',
-  robot_silver:  './assets/sprites/spr_robot_silver.png?v=gp5',
-  dish:          './assets/sprites/spr_dish.png?v=gp5',
-  train:         './assets/sprites/spr_train.png?v=gp5',
-  phoenix:       './assets/sprites/spr_phoenix.png?v=gp5',
-  volcano:       './assets/sprites/spr_volcano.png?v=gp5',
-  comet_sun:     './assets/sprites/spr_comet_sun.png?v=gp5',
-  windmill:      './assets/sprites/spr_windmill.png?v=gp5',
-  tv_dome:       './assets/sprites/spr_tv_dome.png?v=gp5',
-  gear:          './assets/sprites/spr_gear.png?v=gp5',
-  tornado:       './assets/sprites/spr_tornado.png?v=gp5',
-  pipe:          './assets/sprites/spr_pipe.png?v=gp5',
-  screw:         './assets/sprites/spr_screw.png?v=gp5',
-  whale:         './assets/sprites/spr_whale.png?v=gp5',
-  submarine:     './assets/sprites/spr_submarine.png?v=gp5',
-  atlantis:      './assets/sprites/spr_atlantis.png?v=gp5',
-  ice_castle:    './assets/sprites/spr_ice_castle.png?v=gp5',
-  ice_sleigh:    './assets/sprites/spr_ice_sleigh.png?v=gp5',
-  starship:      './assets/sprites/spr_starship.png?v=gp5',
-  biodome:       './assets/sprites/spr_biodome.png?v=gp5',
+  planet_green:  './assets/sprites/spr_planet_green.png?v=gp6',
+  planet_sliced: './assets/sprites/spr_planet_sliced.png?v=gp6',
+  planet_ocean:  './assets/sprites/spr_planet_ocean.png?v=gp6',
+  planet_ice:    './assets/sprites/spr_planet_ice.png?v=gp6',
+  planet_cyber:  './assets/sprites/spr_planet_cyber.png?v=gp6',
+  sun:           './assets/sprites/spr_sun.png?v=gp6',
+  ufo:           './assets/sprites/spr_ufo.png?v=gp6',
+  mecha_gold:    './assets/sprites/spr_mecha_gold.png?v=gp6',
+  mountain_max:  './assets/sprites/spr_mountain_max.png?v=gp6',
+  village:       './assets/sprites/spr_village.png?v=gp6',
+  mascot:        './assets/sprites/spr_mascot.png?v=gp6',
+  robot_silver:  './assets/sprites/spr_robot_silver.png?v=gp6',
+  dish:          './assets/sprites/spr_dish.png?v=gp6',
+  train:         './assets/sprites/spr_train.png?v=gp6',
+  phoenix:       './assets/sprites/spr_phoenix.png?v=gp6',
+  volcano:       './assets/sprites/spr_volcano.png?v=gp6',
+  comet_sun:     './assets/sprites/spr_comet_sun.png?v=gp6',
+  windmill:      './assets/sprites/spr_windmill.png?v=gp6',
+  tv_dome:       './assets/sprites/spr_tv_dome.png?v=gp6',
+  gear:          './assets/sprites/spr_gear.png?v=gp6',
+  tornado:       './assets/sprites/spr_tornado.png?v=gp6',
+  pipe:          './assets/sprites/spr_pipe.png?v=gp6',
+  screw:         './assets/sprites/spr_screw.png?v=gp6',
+  whale:         './assets/sprites/spr_whale.png?v=gp6',
+  submarine:     './assets/sprites/spr_submarine.png?v=gp6',
+  atlantis:      './assets/sprites/spr_atlantis.png?v=gp6',
+  ice_castle:    './assets/sprites/spr_ice_castle.png?v=gp6',
+  ice_sleigh:    './assets/sprites/spr_ice_sleigh.png?v=gp6',
+  starship:      './assets/sprites/spr_starship.png?v=gp6',
+  biodome:       './assets/sprites/spr_biodome.png?v=gp6',
+};
+
+const BG_KEYS = {
+  green:   './assets/bg/bg_green.jpg?v=gp6',
+  volcano: './assets/bg/bg_volcano.jpg?v=gp6',
+  ocean:   './assets/bg/bg_ocean.jpg?v=gp6',
+  ice:     './assets/bg/bg_ice.jpg?v=gp6',
+  cyber:   './assets/bg/bg_cyber.jpg?v=gp6',
+};
+
+// Genuine CC0 Kenney Particle Pack VFX Textures (normalized crisp white-with-luminance-alpha!)
+const VFX_KEYS = {
+  star:  './assets/vfx/vfx_star.png?v=gp6',
+  star4: './assets/vfx/vfx_star4.png?v=gp6',
+  flare: './assets/vfx/vfx_flare.png?v=gp6',
+  magic: './assets/vfx/vfx_magic.png?v=gp6',
+  ring:  './assets/vfx/vfx_ring.png?v=gp6',
+  smoke: './assets/vfx/vfx_smoke.png?v=gp6',
+  spark: './assets/vfx/vfx_spark.png?v=gp6',
+  twirl: './assets/vfx/vfx_twirl.png?v=gp6',
+  light: './assets/vfx/vfx_light.png?v=gp6',
+  fire:  './assets/vfx/vfx_fire.png?v=gp6',
 };
 
 export class GrowPlanetRenderer {
@@ -64,15 +88,28 @@ export class GrowPlanetRenderer {
     this.screenFlash = { alpha: 0, color: '#ffffff' };
     this.themeBlend = { volcano: 0, ocean: 0, ice: 0, cyber: 0 };
 
-    // Expressive EYEZMAZE Cinematic FX queues!
+    // Cinematic Camera Director State!
+    this.camZoom = 1.0;
+    this.camTargetZoom = 1.0;
+    this.camFocusX = 0;
+    this.camFocusY = 0;
+    this.camTargetX = 0;
+    this.camTargetY = 0;
+    this.camHoldTimer = 0;
+    this.letterbox = 0;
+    this.letterboxTarget = 0;
+    this.banner = null; // { title, sub, color, life, maxLife }
+
+    // Expressive VFX Queues
     this.popAnim = {};
     this.popups = [];
     this.arcs = [];
-    this.beams = [];        // Thick fusion / transformation energy beams!
-    this.shockwaves = [];   // Expanding planet transformation shockwave rings!
-    this.flyingIcons = [];  // Panel icon flying from side tray onto the planet!
-    this.ballistics = [];   // Dramatic comet ballistic launch arc!
-    this.particles = [];
+    this.beams = [];
+    this.shockwaves = [];
+    this.flyingIcons = [];
+    this.ballistics = [];
+    this.particles = []; // { x, y, vx, vy, size, vfx, color, alpha, rot, vrot, life, maxLife, additive }
+    this.emitAccum = 0;
 
     this.colonists = Array.from({ length: 6 }, (_, i) => ({
       angle: i * 1.05,
@@ -83,36 +120,73 @@ export class GrowPlanetRenderer {
       x: (i * 0.293) % 1,
       y: (i * 0.617) % 1,
       size: 0.6 + (i % 4) * 0.35,
-      speed: 0.05 + (i % 5) * 0.018,
+      speed: 0.045 + (i % 5) * 0.016,
       phase: i * 1.3,
     }));
 
     this.sprites = {};
+    this.bgs = {};
+    this.vfx = {};
     this.panelIcons = {};
-    this._preloadSprites();
+    this.tintCache = new Map();
+    this._preloadAll();
     this.resize();
   }
 
-  _preloadSprites() {
+  _preloadAll() {
     for (const [k, url] of Object.entries(SPRITE_KEYS)) {
-      const img = new Image();
-      img.src = url;
-      this.sprites[k] = img;
+      const img = new Image(); img.src = url; this.sprites[k] = img;
+    }
+    for (const [k, url] of Object.entries(BG_KEYS)) {
+      const img = new Image(); img.src = url; this.bgs[k] = img;
+    }
+    for (const [k, url] of Object.entries(VFX_KEYS)) {
+      const img = new Image(); img.src = url; this.vfx[k] = img;
     }
     for (const p of PANELS) {
-      const img = new Image();
-      img.src = `${p.icon}?v=gp5`;
-      this.panelIcons[p.id] = img;
+      const img = new Image(); img.src = `${p.icon}?v=gp6`; this.panelIcons[p.id] = img;
     }
   }
 
-  _img(key) {
-    const im = this.sprites[key];
+  _img(map, key) {
+    const im = map[key];
     return im && im.complete && im.naturalWidth > 0 ? im : null;
   }
 
+  // Ultra-fast cached offscreen color tinting for Kenney CC0 white-alpha VFX sprites!
+  _getTintedVfx(key, color) {
+    const src = this._img(this.vfx, key);
+    if (!src) return null;
+    if (!color || color === '#ffffff') return src;
+    const ck = `${key}|${color}`;
+    let c = this.tintCache.get(ck);
+    if (c) return c;
+    if (this.tintCache.size > 120) this.tintCache.clear();
+    c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const g = c.getContext('2d');
+    g.drawImage(src, 0, 0, 128, 128);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = color;
+    g.fillRect(0, 0, 128, 128);
+    this.tintCache.set(ck, c);
+    return c;
+  }
+
+  _drawVfx(ctx, key, x, y, size, color = '#ffffff', alpha = 1, rot = 0, additive = true) {
+    const im = this._getTintedVfx(key, color);
+    if (!im || alpha <= 0.01) return;
+    ctx.save();
+    if (additive) ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.translate(x, y);
+    if (rot !== 0) ctx.rotate(rot);
+    ctx.drawImage(im, -size * 0.5, -size * 0.5, size, size);
+    ctx.restore();
+  }
+
   _drawSpr(ctx, key, h, yOff = 0, centered = false) {
-    const im = this._img(key);
+    const im = this._img(this.sprites, key);
     if (!im) return false;
     const aspect = im.naturalWidth / im.naturalHeight;
     const dh = h;
@@ -141,6 +215,12 @@ export class GrowPlanetRenderer {
     this.themeBlend = { volcano: 0, ocean: 0, ice: 0, cyber: 0 };
     this.shake = 0;
     this.screenFlash = { alpha: 0, color: '#ffffff' };
+    this.camZoom = 1.0; this.camTargetZoom = 1.0;
+    this.camFocusX = 0; this.camFocusY = 0;
+    this.camTargetX = 0; this.camTargetY = 0;
+    this.camHoldTimer = 0;
+    this.letterbox = 0; this.letterboxTarget = 0;
+    this.banner = null;
     this.popAnim = {};
     this.popups = [];
     this.arcs = [];
@@ -154,6 +234,11 @@ export class GrowPlanetRenderer {
   clearPopups() {
     this.popups = [];
     this.arcs = [];
+    this.banner = null;
+    this.letterboxTarget = 0;
+    this.camTargetZoom = 1.0;
+    this.camTargetX = 0;
+    this.camTargetY = 0;
   }
 
   getPlanetGeom() {
@@ -171,6 +256,81 @@ export class GrowPlanetRenderer {
     return { x: cx + Math.cos(ang) * r, y: cy + Math.sin(ang) * r, ang };
   }
 
+  _triggerCinematicFocus(zoom, fx, fy, dur, bannerTitle = null, bannerSub = null, bannerColor = '#ffe678') {
+    this.camTargetZoom = zoom;
+    this.camTargetX = fx;
+    this.camTargetY = fy;
+    this.camHoldTimer = Math.max(this.camHoldTimer, dur);
+    this.letterboxTarget = 1;
+    if (bannerTitle) {
+      this.banner = { title: bannerTitle, sub: bannerSub || '', color: bannerColor, life: dur + 0.55, maxLife: dur + 0.55 };
+    }
+  }
+
+  _spawnVfxParticle(opts) {
+    if (this.particles.length > 260) this.particles.shift();
+    this.particles.push({
+      x: opts.x, y: opts.y,
+      vx: opts.vx || 0, vy: opts.vy || 0,
+      size: opts.size || 24,
+      grow: opts.grow || 0,
+      vfx: opts.vfx || 'star4',
+      color: opts.color || '#ffffff',
+      alpha: opts.alpha ?? 1,
+      rot: opts.rot ?? (Math.random() * Math.PI * 2),
+      vrot: opts.vrot ?? ((Math.random() - 0.5) * 3.5),
+      drag: opts.drag ?? 0.96,
+      life: opts.life || 0.75,
+      maxLife: opts.life || 0.75,
+      additive: opts.additive !== false,
+    });
+  }
+
+  _spawnBurst(x, y, color, count, s = 1, vfxKey = 'star') {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = (42 + Math.random() * 155) * s;
+      this._spawnVfxParticle({
+        x, y,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 18 * s,
+        size: (16 + Math.random() * 24) * s,
+        vfx: i % 3 === 0 ? 'star4' : vfxKey,
+        color,
+        life: 0.55 + Math.random() * 0.45,
+        additive: true,
+      });
+    }
+    // Luminous center lens flare flash!
+    this._spawnVfxParticle({
+      x, y, size: 78 * s, grow: 55 * s, vfx: 'flare', color, alpha: 0.9, rot: 0, vrot: 0, life: 0.35, additive: true,
+    });
+  }
+
+  _spawnFirework() {
+    const { cx, cy, R, s } = this.getPlanetGeom();
+    const ang = Math.random() * Math.PI * 2;
+    const dist = R * (1.52 + Math.random() * 0.68);
+    const fx = cx + Math.cos(ang) * dist;
+    const fy = cy + Math.sin(ang) * dist * 0.82;
+    const palette = ['#ffe858', '#ff6496', '#58f2ff', '#78ff98', '#ffa238', '#d488ff'];
+    const col = palette[Math.floor(Math.random() * palette.length)];
+
+    // Center flash + glowing ring + 14 Kenney diamond star trails!
+    this._spawnVfxParticle({ x: fx, y: fy, size: 95 * s, grow: 40 * s, vfx: 'flare', color: '#ffffff', alpha: 0.95, rot: 0, vrot: 0, life: 0.32 });
+    this._spawnVfxParticle({ x: fx, y: fy, size: 42 * s, grow: 135 * s, vfx: 'light', color: col, alpha: 0.78, life: 0.62 });
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + Math.random() * 0.12;
+      const sp = (58 + Math.random() * 92) * s;
+      this._spawnVfxParticle({
+        x: fx, y: fy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        size: (18 + Math.random() * 14) * s,
+        vfx: i % 2 === 0 ? 'star' : 'magic',
+        color: i % 4 === 0 ? '#ffffff' : col,
+        life: 0.78 + Math.random() * 0.4,
+      });
+    }
+  }
+
   triggerPanelFlyIn(panelId) {
     const p = PANEL_MAP[panelId];
     if (!p) return;
@@ -183,7 +343,7 @@ export class GrowPlanetRenderer {
   triggerEventFx(evt) {
     const { cx, cy, R, s } = this.getPlanetGeom();
     if (evt.target && PANEL_MAP[evt.target]) {
-      this.popAnim[evt.target] = { t: 0, dur: 0.58 };
+      this.popAnim[evt.target] = { t: 0, dur: 0.62 };
       const pos = this.getAnchorPos(evt.target, 38 * s);
       const col = evt.type === 'max' ? '#ffe048'
         : (evt.type === 'mishap' ? '#ff6454'
@@ -203,18 +363,37 @@ export class GrowPlanetRenderer {
         this.popups = this.popups.filter((p) => p.panelId !== evt.target);
         this.popups.push({ panelId: evt.target, rise: 0, text: tag, color: col, life: 1.05, maxLife: 1.05, priority });
       }
-      this._spawnBurst(pos.x, pos.y, col, evt.type === 'max' ? 18 : 10, s);
+
+      this._spawnBurst(pos.x, pos.y, col, evt.type === 'max' ? 14 : 7, s, evt.type === 'max' ? 'star' : 'magic');
+
+      // Soft Kenney smoke puff + impact ring when placing any new panel!
       if (evt.type === 'place') {
-        this.shockwaves.push({ x: pos.x, y: pos.y, r: 8 * s, maxR: 52 * s, color: '#ffffff', life: 0.4, maxLife: 0.4 });
+        this.shockwaves.push({ x: pos.x, y: pos.y, r: 10 * s, maxR: 62 * s, color: '#ffffff', life: 0.42, maxLife: 0.42 });
+        for (let i = 0; i < 4; i++) {
+          this._spawnVfxParticle({
+            x: pos.x + (Math.random() - 0.5) * 16 * s,
+            y: pos.y + (Math.random() - 0.5) * 16 * s,
+            vx: (Math.random() - 0.5) * 45 * s, vy: (Math.random() - 0.5) * 45 * s,
+            size: 26 * s, grow: 28 * s, vfx: 'smoke', color: '#ffffff', alpha: 0.55, life: 0.5, additive: false,
+          });
+        }
       }
+
       if (evt.from && PANEL_MAP[evt.from]) {
         if (evt.type === 'beam') {
-          this.beams.push({ fromId: evt.from, toId: evt.target, color: '#ffe868', life: 1.15, maxLife: 1.15 });
-          this.screenFlash = { alpha: 0.42, color: '#fff8c8' };
-          this.shake = 10 * s;
+          this.beams.push({ fromId: evt.from, toId: evt.target, color: '#ffe868', life: 1.25, maxLife: 1.25 });
+          this.screenFlash = { alpha: 0.30, color: '#fff8c8' };
+          this.shake = 11 * s;
+          this._triggerCinematicFocus(
+            1.12, (pos.x - cx) * 0.25, (pos.y - cy) * 0.25, 1.3,
+            evt.target === 'cube' ? '🛸 飛碟合體 · 黃金守護機甲覺醒！'
+              : (evt.target === 'egg' ? '🌳 玻璃溫室 · 奇蹟生命之樹綻放！' : '✨ 全星球能量同步共振！'),
+            'CINEMATIC RESONANCE', '#ffe878'
+          );
         } else if (evt.type === 'launch') {
-          this.ballistics.push({ fromId: evt.from, t: 0, dur: 0.72 });
-          this.shake = 12 * s;
+          this.ballistics.push({ fromId: evt.from, t: 0, dur: 0.78 });
+          this.shake = 14 * s;
+          this._triggerCinematicFocus(1.10, -40 * s, -40 * s, 1.25, '☄️ 熔岩加農砲 · 火山彗星昇空！', 'VOLCANIC COMET IGNITION', '#ffa438');
         } else {
           this.arcs.push({ fromId: evt.from, toId: evt.target, color: col, life: 0.85, maxLife: 0.85 });
         }
@@ -222,51 +401,114 @@ export class GrowPlanetRenderer {
     }
 
     if (evt.type === 'slice' || evt.type === 'transform') {
-      this.shake = 18 * s;
-      const thCol = evt.theme === 'ocean' ? '#3cd8ff'
-        : (evt.theme === 'ice' ? '#a8f4ff'
-          : (evt.theme === 'cyber' ? '#48ffea' : '#ff7828'));
-      this.screenFlash = { alpha: 0.52, color: thCol };
-      this.shockwaves.push({ x: cx, y: cy, r: R * 0.35, maxR: R * 2.5, color: thCol, life: 0.85, maxLife: 0.85 });
-      this.shockwaves.push({ x: cx, y: cy, r: R * 0.15, maxR: R * 1.9, color: '#ffffff', life: 0.65, maxLife: 0.65 });
-      this._spawnBurst(cx, cy, thCol, 38, s);
-      this._spawnBurst(cx, cy, '#ffffff', 20, s);
+      this.shake = 20 * s;
+      const cfgMap = {
+        volcano: { col: '#ff7828', vfx: 'fire',  title: '🌋 地殼切開 · 熔岩地心覺醒！',   sub: 'MAGMA CORE REVEALED' },
+        ocean:   { col: '#3cd8ff', vfx: 'light', title: '🌊 潮汐奇蹟 · 亞特蘭提斯深海！', sub: 'ATLANTIS CRYSTAL OCEAN' },
+        ice:     { col: '#a8f4ff', vfx: 'star',  title: '❄️ 極光降臨 · 冰雪星辰國度！',   sub: 'AURORA ICE KINGDOM' },
+        cyber:   { col: '#48ffea', vfx: 'spark', title: '🤖 系統同步 · 賽博機械星城！',   sub: 'CYBER MECH METROPOLIS' },
+      };
+      const cfg = cfgMap[evt.theme] || cfgMap.volcano;
+      this.screenFlash = { alpha: 0.56, color: cfg.col };
+      this.shockwaves.push({ x: cx, y: cy, r: R * 0.25, maxR: R * 2.75, color: cfg.col, life: 0.92, maxLife: 0.92 });
+      this.shockwaves.push({ x: cx, y: cy, r: R * 0.12, maxR: R * 2.05, color: '#ffffff', life: 0.68, maxLife: 0.68 });
+      this._spawnBurst(cx, cy, cfg.col, 24, s * 1.25, cfg.vfx);
+      this._spawnVfxParticle({ x: cx, y: cy, size: R * 2.2, grow: R * 1.4, vfx: 'light', color: cfg.col, alpha: 0.85, life: 0.72 });
+      this._triggerCinematicFocus(1.14, 0, 0, 1.45, cfg.title, cfg.sub, cfg.col);
     }
 
     if (evt.type === 'ending') {
       this.shake = 10 * s;
-      this.screenFlash = { alpha: 0.38, color: '#fffce0' };
-      this.shockwaves.push({ x: cx, y: cy, r: R * 0.6, maxR: R * 2.6, color: '#ffe458', life: 0.9, maxLife: 0.9 });
-      for (let i = 0; i < 7; i++) this._spawnFirework();
+      this.screenFlash = { alpha: 0.42, color: '#fffce0' };
+      this.shockwaves.push({ x: cx, y: cy, r: R * 0.5, maxR: R * 2.8, color: '#ffe458', life: 1.0, maxLife: 1.0 });
+      this._triggerCinematicFocus(1.06, 0, 0, 1.8, '★ GRAND FINALE · ALL Lv.MAX 奇蹟誕生！ ★', 'GROW PLANET DX', '#ffe878');
+      for (let i = 0; i < 8; i++) this._spawnFirework();
     }
   }
 
-  _spawnBurst(x, y, color, count, s = 1) {
-    for (let i = 0; i < count; i++) {
-      if (this.particles.length > 180) this.particles.shift();
-      const a = Math.random() * Math.PI * 2;
-      const sp = (45 + Math.random() * 145) * s;
-      this.particles.push({
-        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 18 * s,
-        r: (3 + Math.random() * 4.5) * s, color, life: 0.55 + Math.random() * 0.4, maxLife: 0.95,
+  _emitLiveAmbientVfx(dt, state) {
+    this.emitAccum += dt;
+    if (this.emitAccum < 0.08) return;
+    this.emitAccum = 0;
+
+    const { cx, cy, R, s } = this.getPlanetGeom();
+
+    // 1. Volcano Crater Volumetric Smoke & Lava Embers!
+    if (state.flags.volcanoMode && state.levels.hill > 0) {
+      const p = this.getAnchorPos('hill', (38 + state.levels.hill * 9) * s);
+      this._spawnVfxParticle({
+        x: p.x, y: p.y, vx: (Math.random() - 0.5) * 18 * s, vy: -32 * s,
+        size: 24 * s, grow: 30 * s, vfx: 'smoke', color: '#ffd0b0', alpha: 0.36, life: 0.95, additive: false,
+      });
+      if (Math.random() < 0.55) {
+        this._spawnVfxParticle({
+          x: p.x, y: p.y, vx: (Math.random() - 0.5) * 32 * s, vy: -52 * s,
+          size: 16 * s, vfx: 'fire', color: '#ff9628', alpha: 0.85, life: 0.65,
+        });
+      }
+    }
+
+    // 2. Steam Train Volumetric Chimney Smoke along 360° Track!
+    if (state.flags.trainMode) {
+      const trAng = state.flags.railroadMode ? (this.time * 0.68) : (-Math.PI * 0.72);
+      const trR = R + 42 * s;
+      const sx = cx + Math.cos(trAng) * trR;
+      const sy = cy + Math.sin(trAng) * trR;
+      this._spawnVfxParticle({
+        x: sx, y: sy, vx: Math.cos(trAng) * 20 * s, vy: Math.sin(trAng) * 20 * s,
+        size: 18 * s, grow: 26 * s, vfx: 'smoke', color: '#ffffff', alpha: 0.52, life: 0.85, additive: false,
       });
     }
-  }
 
-  _spawnFirework() {
-    const { cx, cy, R, s } = this.getPlanetGeom();
-    const ang = Math.random() * Math.PI * 2;
-    const dist = R * (1.55 + Math.random() * 0.65);
-    const fx = cx + Math.cos(ang) * dist;
-    const fy = cy + Math.sin(ang) * dist * 0.84;
-    const palette = ['#ffe44d', '#ff6488', '#5ef2ff', '#78ff8c', '#ff9838', '#d488ff'];
-    const col = palette[Math.floor(Math.random() * palette.length)];
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      const sp = (55 + Math.random() * 85) * s;
-      this.particles.push({
-        x: fx, y: fy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-        r: (3.2 + Math.random() * 2.5) * s, color: col, life: 0.85 + Math.random() * 0.35, maxLife: 1.2,
+    // 3. Fire-Phoenix Blazing Ember Feathers!
+    if (state.flags.phoenixMode) {
+      const p = this.getAnchorPos('egg', 52 * s);
+      this._spawnVfxParticle({
+        x: p.x + (Math.random() - 0.5) * 34 * s, y: p.y + (Math.random() - 0.5) * 24 * s,
+        vx: (Math.random() - 0.5) * 26 * s, vy: -24 * s,
+        size: 20 * s, vfx: 'fire', color: '#ffae30', alpha: 0.75, life: 0.58,
+      });
+    }
+
+    // 4. Starlight Sleigh Shimmering Stardust Ribbon!
+    if (state.flags.sleighMode) {
+      const slA = this.time * 0.62 - 0.94;
+      const slR = R + 42 * s;
+      this._spawnVfxParticle({
+        x: cx + Math.cos(slA) * slR, y: cy + Math.sin(slA) * slR,
+        vx: (Math.random() - 0.5) * 14 * s, vy: (Math.random() - 0.5) * 14 * s,
+        size: 22 * s, vfx: Math.random() < 0.5 ? 'star' : 'magic', color: '#ffe888', alpha: 0.88, life: 0.65,
+      });
+    }
+
+    // 5. Cyber Starship Ion Wake!
+    if (state.flags.starshipMode) {
+      const stA = this.time * 0.88 - 1.34;
+      const stR = R + 48 * s;
+      this._spawnVfxParticle({
+        x: cx + Math.cos(stA) * stR, y: cy + Math.sin(stA) * stR,
+        size: 26 * s, grow: 14 * s, vfx: 'flare', color: '#4cf4ff', alpha: 0.82, life: 0.42,
+      });
+    }
+
+    // 6. Biodome Life Tree Healing Motes!
+    if (state.flags.biodomeMode) {
+      const p = this.getAnchorPos('egg', 46 * s);
+      this._spawnVfxParticle({
+        x: p.x + (Math.random() - 0.5) * 32 * s, y: p.y + (Math.random() - 0.5) * 32 * s,
+        vx: (Math.random() - 0.5) * 16 * s, vy: -22 * s,
+        size: 18 * s, vfx: 'magic', color: '#7affb8', alpha: 0.82, life: 0.72,
+      });
+    }
+
+    // 7. Periodic Twinkling Diamond Glints on Lv.MAX Structures!
+    const maxed = PANELS.filter((p) => (state.levels[p.id] || 0) >= p.maxLv);
+    if (maxed.length > 0 && Math.random() < 0.48) {
+      const pick = maxed[Math.floor(Math.random() * maxed.length)];
+      const p = this.getAnchorPos(pick.id, (32 + Math.random() * 24) * s);
+      this._spawnVfxParticle({
+        x: p.x + (Math.random() - 0.5) * 26 * s, y: p.y + (Math.random() - 0.5) * 26 * s,
+        size: 22 * s, vfx: 'star', color: '#fff4a8', alpha: 0.9, vrot: 2.2, life: 0.52,
       });
     }
   }
@@ -275,9 +517,28 @@ export class GrowPlanetRenderer {
     const vfxDt = Math.max(dt, Math.min(0.12, rawDt));
     this.time += dt;
     if (this.shake > 0) this.shake = Math.max(0, this.shake - vfxDt * 28);
-    if (this.screenFlash.alpha > 0) this.screenFlash.alpha = Math.max(0, this.screenFlash.alpha - vfxDt * 1.4);
+    if (this.screenFlash.alpha > 0) this.screenFlash.alpha = Math.max(0, this.screenFlash.alpha - vfxDt * 1.45);
 
-    // Smoothly transition between all 5 planet globe themes!
+    // Smooth Cinematic Camera & Letterbox Spring
+    if (this.camHoldTimer > 0) {
+      this.camHoldTimer -= vfxDt;
+      if (this.camHoldTimer <= 0) {
+        this.camTargetZoom = 1.0;
+        this.camTargetX = 0;
+        this.camTargetY = 0;
+        this.letterboxTarget = 0;
+      }
+    }
+    this.camZoom += (this.camTargetZoom - this.camZoom) * Math.min(1, vfxDt * 5.2);
+    this.camFocusX += (this.camTargetX - this.camFocusX) * Math.min(1, vfxDt * 5.2);
+    this.camFocusY += (this.camTargetY - this.camFocusY) * Math.min(1, vfxDt * 5.2);
+    this.letterbox += (this.letterboxTarget - this.letterbox) * Math.min(1, vfxDt * 6.5);
+
+    if (this.banner) {
+      this.banner.life -= vfxDt;
+      if (this.banner.life <= 0) this.banner = null;
+    }
+
     for (const k of ['volcano', 'ocean', 'ice', 'cyber']) {
       const tgt = state.flags.theme === k ? 1 : 0;
       this.themeBlend[k] += (tgt - this.themeBlend[k]) * Math.min(1, vfxDt * 4.2);
@@ -304,8 +565,10 @@ export class GrowPlanetRenderer {
       pt.life -= vfxDt;
       pt.x += pt.vx * dt;
       pt.y += pt.vy * dt;
-      pt.vx *= 0.96;
-      pt.vy *= 0.96;
+      pt.vx *= pt.drag;
+      pt.vy *= pt.drag;
+      pt.size += pt.grow * dt;
+      pt.rot += pt.vrot * dt;
     }
     this.particles = this.particles.filter((pt) => pt.life > 0);
 
@@ -314,18 +577,21 @@ export class GrowPlanetRenderer {
       c.phase += dt * 10;
     }
 
-    // Celebratory ending fireworks across ALL 5 endings!
+    this._emitLiveAmbientVfx(dt, state);
+
     const end = state.flags.ending;
-    if (end && end !== 'good' && end !== 'partial' && Math.random() < dt * 2.1) {
+    if (end && end !== 'good' && end !== 'partial' && Math.random() < dt * 2.2) {
       this._spawnFirework();
     }
   }
 
-  _popScale(id) {
+  // Elastic Disney/EYEZMAZE Squash-and-Stretch transform!
+  _popSquash(id) {
     const p = this.popAnim[id];
-    if (!p) return 1;
+    if (!p) return { sx: 1, sy: 1 };
     const x = p.t / p.dur;
-    return 1 + Math.sin(x * Math.PI * 2.5) * 0.25 * (1 - x);
+    const wave = Math.sin(x * Math.PI * 2.6) * 0.28 * (1 - x);
+    return { sx: 1 - wave * 0.65, sy: 1 + wave };
   }
 
   render(state) {
@@ -336,210 +602,144 @@ export class GrowPlanetRenderer {
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
+
+    // 1. Cross-Fading Painted Storybook HD Parallax Sky Backdrop!
+    this._drawPaintedSky(ctx, W, H, cx, cy, R, s, state);
+
+    // Apply Dynamic Cinematic Camera Zoom + Focus Pan + Shake to the Stage!
+    ctx.save();
+    ctx.translate(W * 0.5 - this.camFocusX, H * 0.5 - this.camFocusY);
+    ctx.scale(this.camZoom, this.camZoom);
+    ctx.translate(-W * 0.5, -H * 0.5);
     if (this.shake > 0.2) {
       ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
     }
 
-    // 1. Dynamic 5-Theme Sky & Atmospheric Performances (Aurora / Underwater Rays / Cyber Lasers / Volcano Embers!)
-    this._drawSky(ctx, W, H, cx, cy, R, s, state);
-
-    // 2. Back Orbital Elements (Rainbow, Orbital Ring, Sun / Comet / Ice Moon!)
+    // 2. Back Orbital Elements (Rainbow, Orbital Ring, Smiling Sun / Volcanic Comet / Aurora Moon!)
     this._drawBackOrbit(ctx, cx, cy, R, s, state);
 
-    // 3. Back-mounted radial structures
+    // 3. Back-mounted structures
     this._drawBackStructures(ctx, cx, cy, R, s, state);
 
-    // 4. Hand-Illustrated 5-Theme Spherical Planet Globe!
+    // 4. Hand-Illustrated 5-Theme Spherical Planet Globe
     this._drawPlanetSphere(ctx, cx, cy, R, s, state);
 
-    // 5. Front-mounted hand-illustrated structures & Orbiting Vehicles/Guardians (Onky / Train / Whale & Sub / Sleigh / Starship!)
+    // 5. Front-mounted structures & Orbiting Guardians/Vehicles
     this._drawFrontStructures(ctx, cx, cy, R, s, state);
     this._drawOrbitingGuardians(ctx, cx, cy, R, s, state);
 
-    // 6. Cinematic Overlays (Fly-In Icons, Ballistic Comet, Fusion Beams, Shockwaves, Particles, Popups & Flash!)
+    // 6. HDR Additive Kenney CC0 VFX, Fly-In Icons, Beams, Ballistic Comet, Shockwaves & Popups
     this._drawFxOverlay(ctx, s);
+
+    ctx.restore();
+
+    // 7. Screen-Space Cinema Framing (Subtle Letterbox Bars, Sweeping Cutscene Title Banner & Flash!)
+    this._drawCinemaOverlay(ctx, W, H, s);
 
     ctx.restore();
   }
 
-  _drawSky(ctx, W, H, cx, cy, R, s, state) {
-    const th = state.flags.theme;
-    const isMax = state.flags.ending === 'normal_max';
+  _drawBgCover(ctx, img, W, H, alpha, zoom = 1.04) {
+    if (!img || alpha <= 0.01) return;
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    const scale = Math.max(W / iw, H / ih) * zoom;
+    const dw = iw * scale, dh = ih * scale;
+    const dx = (W - dw) * 0.5 + Math.sin(this.time * 0.22) * (W * 0.012);
+    const dy = (H - dh) * 0.5 + Math.cos(this.time * 0.18) * (H * 0.010);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.drawImage(img, dx, dy, dw, dh);
+    ctx.restore();
+  }
 
-    const sky = ctx.createLinearGradient(0, 0, 0, H);
-    if (th === 'volcano') {
-      sky.addColorStop(0, '#1e102a');
-      sky.addColorStop(0.52, '#5a1e2e');
-      sky.addColorStop(1, '#a83c20');
-    } else if (th === 'ocean') {
-      sky.addColorStop(0, '#093462');
-      sky.addColorStop(0.5, '#1674a8');
-      sky.addColorStop(1, '#5cd6e8');
-    } else if (th === 'ice') {
-      sky.addColorStop(0, '#0c1638');
-      sky.addColorStop(0.52, '#1c3a6e');
-      sky.addColorStop(1, '#78c4e8');
-    } else if (th === 'cyber') {
-      sky.addColorStop(0, '#0a0e24');
-      sky.addColorStop(0.52, '#14264c');
-      sky.addColorStop(1, '#1a4a6e');
-    } else if (state.flags.volcanoMode) {
-      sky.addColorStop(0, '#3a4a6e');
-      sky.addColorStop(0.6, '#b86858');
-      sky.addColorStop(1, '#f4b078');
-    } else if (isMax) {
-      sky.addColorStop(0, '#225298');
-      sky.addColorStop(0.48, '#66b2ea');
-      sky.addColorStop(1, '#e6f8ff');
-    } else {
-      sky.addColorStop(0, '#78c2ee');
-      sky.addColorStop(0.55, '#c2e8fc');
-      sky.addColorStop(1, '#f4fbff');
-    }
-    ctx.fillStyle = sky;
+  _drawPaintedSky(ctx, W, H, cx, cy, R, s, state) {
+    const th = state.flags.theme;
+    const altTotal = Math.min(1, this.themeBlend.volcano + this.themeBlend.ocean + this.themeBlend.ice + this.themeBlend.cyber);
+    const kenBurns = 1.045 + Math.sin(this.time * 0.25) * 0.015;
+
+    // Fallback base fill
+    ctx.fillStyle = '#182848';
     ctx.fillRect(0, 0, W, H);
 
-    // THEME-SPECIFIC CINEMATIC BACKGROUND PERFORMANCES!!
-    // A. 🌊 OCEAN: Volumetric Underwater God Rays & Rising Translucent Bubbles!
+    // Base Studio-Ghibli Peaceful Painted Sky Backdrop
+    if (altTotal < 0.99) {
+      this._drawBgCover(ctx, this._img(this.bgs, 'green'), W, H, 1 - altTotal, kenBurns);
+      if (state.flags.ending === 'normal_max') {
+        // Subtle twilight deepening when Normal Ending stars & fireworks ignite!
+        ctx.fillStyle = 'rgba(18, 42, 92, 0.26)';
+        ctx.fillRect(0, 0, W, H);
+      }
+    }
+
+    // Smoothly cross-fade into Volcano / Ocean / Aurora Ice / Cyber Painted HD Backdrops!
+    for (const k of ['volcano', 'ocean', 'ice', 'cyber']) {
+      if (this.themeBlend[k] > 0.01) {
+        this._drawBgCover(ctx, this._img(this.bgs, k), W, H, this.themeBlend[k], kenBurns);
+      }
+    }
+
+    // Live Ambient Weather Layers Overlaid on Top of Painted Backdrops!
     if (th === 'ocean') {
       ctx.save();
-      for (let i = 0; i < 5; i++) {
-        const rx = W * (0.12 + i * 0.20) + Math.sin(this.time * 0.7 + i) * 24 * s;
-        const grad = ctx.createLinearGradient(rx, 0, rx + 70 * s, H * 0.85);
-        grad.addColorStop(0, 'rgba(175, 250, 255, 0.22)');
-        grad.addColorStop(1, 'rgba(175, 250, 255, 0)');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.moveTo(rx - 22 * s, 0); ctx.lineTo(rx + 28 * s, 0);
-        ctx.lineTo(rx + 125 * s, H); ctx.lineTo(rx + 22 * s, H);
-        ctx.closePath(); ctx.fill();
-      }
       for (const b of this.ambientDrops) {
         const by = H - (((b.y + this.time * b.speed) % 1) * (H + 40));
         const bx = b.x * W + Math.sin(this.time * 2.2 + b.phase) * 14 * s;
         const br = (4 + b.size * 5) * s;
-        ctx.strokeStyle = 'rgba(210, 252, 255, 0.55)';
+        ctx.strokeStyle = 'rgba(215, 252, 255, 0.58)';
         ctx.lineWidth = 1.6 * s;
         ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-        ctx.beginPath(); ctx.arc(bx - br * 0.3, by - br * 0.3, br * 0.25, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.52)';
+        ctx.beginPath(); ctx.arc(bx - br * 0.3, by - br * 0.3, br * 0.26, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
-    }
-
-    // B. ❄️ ICE: Flowing Multi-Color Aurora Borealis Ribbons & Drifting Snowflakes!
-    if (th === 'ice') {
-      ctx.save();
-      const auroraColors = ['rgba(68, 255, 198, 0.26)', 'rgba(104, 196, 255, 0.22)', 'rgba(196, 128, 255, 0.20)'];
-      auroraColors.forEach((col, band) => {
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.moveTo(0, H * (0.14 + band * 0.08));
-        for (let x = 0; x <= W; x += 48) {
-          const wave = Math.sin(x * 0.0055 + this.time * (0.9 + band * 0.3) + band * 1.4) * 34 * s;
-          ctx.lineTo(x, H * (0.16 + band * 0.07) + wave);
-        }
-        ctx.lineTo(W, H * (0.38 + band * 0.08));
-        ctx.lineTo(0, H * (0.38 + band * 0.08));
-        ctx.closePath();
-        ctx.fill();
-      });
-      ctx.fillStyle = 'rgba(240, 250, 255, 0.85)';
+    } else if (th === 'ice') {
+      // Extra live shimmering snowflakes & subtle animated aurora bloom!
       for (const sf of this.ambientDrops) {
         const sy = ((sf.y + this.time * sf.speed * 1.15) % 1) * H;
         const sx = sf.x * W + Math.sin(this.time * 1.8 + sf.phase) * 20 * s;
-        ctx.beginPath(); ctx.arc(sx, sy, (2.2 + sf.size * 2.4) * s, 0, Math.PI * 2); ctx.fill();
+        this._drawVfx(ctx, 'star4', sx, sy, (10 + sf.size * 10) * s, '#dff8ff', 0.72, this.time + sf.phase, true);
       }
-      ctx.restore();
-    }
-
-    // C. 🤖 CYBER: Holographic Grid & Sweeping Cyan/Magenta Neon Lasers!
-    if (th === 'cyber') {
+    } else if (th === 'cyber') {
+      // Sweeping holographic cyan/magenta scan beams!
       ctx.save();
-      ctx.strokeStyle = 'rgba(64, 240, 255, 0.12)';
-      ctx.lineWidth = 1.2 * s;
-      const step = 54 * s;
-      for (let gx = (this.time * 14) % step; gx < W; gx += step) {
-        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
-      }
-      for (let gy = (this.time * 10) % step; gy < H; gy += step) {
-        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
-      }
-      // Sweeping holographic scan lasers radiating behind the Cyber Globe
+      ctx.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 4; i++) {
-        const ang = this.time * (0.5 + i * 0.15) * (i % 2 === 0 ? 1 : -1) + i * 1.57;
-        ctx.strokeStyle = i % 2 === 0 ? 'rgba(64, 244, 255, 0.25)' : 'rgba(255, 96, 224, 0.22)';
-        ctx.lineWidth = 3 * s;
+        const ang = this.time * (0.45 + i * 0.14) * (i % 2 === 0 ? 1 : -1) + i * 1.57;
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(64, 244, 255, 0.18)' : 'rgba(255, 96, 224, 0.16)';
+        ctx.lineWidth = 3.2 * s;
         ctx.beginPath();
         ctx.moveTo(cx, cy);
         ctx.lineTo(cx + Math.cos(ang) * W, cy + Math.sin(ang) * W);
         ctx.stroke();
       }
       ctx.restore();
-    }
-
-    // D. 🌋 VOLCANO: Rising Glowing Lava Embers!
-    if (th === 'volcano') {
-      ctx.save();
+    } else if (th === 'volcano') {
       for (const em of this.ambientDrops) {
-        const ey = H - (((em.y + this.time * em.speed * 1.4) % 1) * H);
-        const ex = em.x * W + Math.sin(this.time * 2.6 + em.phase) * 18 * s;
-        ctx.fillStyle = 'rgba(255, 168, 56, 0.72)';
-        ctx.beginPath(); ctx.arc(ex, ey, (1.8 + em.size * 2.0) * s, 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.restore();
-    }
-
-    // Soft atmosphere halo behind planet
-    const aura = ctx.createRadialGradient(cx, cy, R * 0.85, cx, cy, R * 2.25);
-    const auraCol = th === 'volcano' ? 'rgba(255, 118, 36, 0.38)'
-      : (th === 'ocean' ? 'rgba(72, 232, 255, 0.36)'
-        : (th === 'ice' ? 'rgba(156, 240, 255, 0.38)'
-          : (th === 'cyber' ? 'rgba(64, 244, 255, 0.34)'
-            : (isMax ? 'rgba(255, 248, 192, 0.48)' : 'rgba(255, 255, 255, 0.42)'))));
-    aura.addColorStop(0, auraCol);
-    aura.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = aura;
-    ctx.fillRect(0, 0, W, H);
-
-    // Twinkling stars in space/night themes
-    if (th !== 'green' || isMax || state.levels.ladder >= 5) {
-      for (let i = 0; i < 38; i++) {
-        const sx = ((i * 197.3 + 43) % 1000) / 1000 * W;
-        const sy = ((i * 113.7 + 29) % 1000) / 1000 * H * 0.72;
-        const tw = 0.4 + 0.6 * Math.sin(this.time * 3.1 + i * 1.3);
-        ctx.fillStyle = `rgba(255, 252, 224, ${(tw * 0.85).toFixed(2)})`;
-        ctx.beginPath(); ctx.arc(sx, sy, (1.4 + (i % 3) * 0.9) * s, 0, Math.PI * 2); ctx.fill();
+        const ey = H - (((em.y + this.time * em.speed * 1.35) % 1) * H);
+        const ex = em.x * W + Math.sin(this.time * 2.5 + em.phase) * 18 * s;
+        this._drawVfx(ctx, 'ring', ex, ey, (10 + em.size * 10) * s, '#ffaa44', 0.72, 0, true);
       }
     }
 
-    // Soft pastel clouds on peaceful green sky
-    if (th === 'green') {
-      ctx.fillStyle = state.flags.volcanoMode ? 'rgba(255, 212, 180, 0.42)' : 'rgba(255, 255, 255, 0.72)';
-      for (let i = 0; i < 4; i++) {
-        const drift = ((this.time * (8 + i * 2) + i * 290) % (W + 240)) - 120;
-        const cyCloud = H * (0.14 + i * 0.14);
-        const cs = (22 + (i % 2) * 10) * s;
-        ctx.beginPath();
-        ctx.arc(drift, cyCloud, cs, 0, Math.PI * 2);
-        ctx.arc(drift + cs * 0.9, cyCloud - cs * 0.25, cs * 0.82, 0, Math.PI * 2);
-        ctx.arc(drift + cs * 1.75, cyCloud, cs * 0.76, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
+    // Soft glowing atmosphere halo behind planet for razor-sharp foreground/background separation!
+    const auraCol = th === 'volcano' ? '#ff7828'
+      : (th === 'ocean' ? '#48e8ff'
+        : (th === 'ice' ? '#9ef4ff'
+          : (th === 'cyber' ? '#48f8ff' : '#fff8cc')));
+    this._drawVfx(ctx, 'ring', cx, cy, R * 3.8, auraCol, th === 'green' ? 0.34 : 0.42, 0, true);
   }
 
   _drawBackOrbit(ctx, cx, cy, R, s, state) {
     const th = state.flags.theme;
 
-    // 1. Radiant Rainbow Arc on Peaceful / Ocean worlds!
+    // 1. Radiant Rainbow Arc
     if ((state.flags.waterFlowing && state.levels.ball >= 3 && th === 'green') || th === 'ocean') {
       const rbColors = ['#ff5964', '#ff9f1c', '#ffe66d', '#4ce07a', '#3cc6f4', '#8e6cff'];
       ctx.save();
-      ctx.globalAlpha = state.flags.ending ? 0.68 : 0.42;
+      ctx.globalAlpha = state.flags.ending ? 0.72 : 0.46;
       rbColors.forEach((col, i) => {
         ctx.strokeStyle = col;
-        ctx.lineWidth = 4.5 * s;
+        ctx.lineWidth = 4.6 * s;
         ctx.beginPath();
         ctx.arc(cx, cy + R * 0.08, R * 1.66 - i * 4.6 * s, -Math.PI * 0.88, -Math.PI * 0.12);
         ctx.stroke();
@@ -547,19 +747,19 @@ export class GrowPlanetRenderer {
       ctx.restore();
     }
 
-    // 2. Orbital Ring / Crystal Ice Ring / Cyber Telemetry Halo!
+    // 2. Luminous Orbital Ring
     if (state.levels.gear >= 3 || th !== 'green') {
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(-0.22);
-      ctx.strokeStyle = th === 'volcano' ? 'rgba(255, 160, 56, 0.58)'
-        : (th === 'ocean' ? 'rgba(116, 244, 255, 0.52)'
-          : (th === 'ice' ? 'rgba(196, 242, 255, 0.62)'
-            : (th === 'cyber' ? 'rgba(64, 248, 255, 0.72)' : 'rgba(255, 232, 130, 0.52)')));
+      ctx.strokeStyle = th === 'volcano' ? 'rgba(255, 168, 64, 0.62)'
+        : (th === 'ocean' ? 'rgba(116, 244, 255, 0.58)'
+          : (th === 'ice' ? 'rgba(204, 246, 255, 0.68)'
+            : (th === 'cyber' ? 'rgba(64, 248, 255, 0.78)' : 'rgba(255, 236, 138, 0.58)')));
       ctx.lineWidth = (th === 'cyber' ? 4.2 : 3.2) * s;
       if (th === 'cyber') {
         ctx.setLineDash([16 * s, 8 * s]);
-        ctx.lineDashOffset = -this.time * 40 * s;
+        ctx.lineDashOffset = -this.time * 42 * s;
       }
       ctx.beginPath();
       ctx.ellipse(0, 0, R * 1.84, R * 0.48, 0, 0, Math.PI * 2);
@@ -568,39 +768,52 @@ export class GrowPlanetRenderer {
       ctx.restore();
     }
 
-    // 3. Orbiting Smiling Sun / Volcanic Comet Sun / Glowing Aurora Ice Moon!
+    // 3. Orbiting Sun / Volcanic Comet Sun / Glowing Aurora Moon with HDR Kenney Lens Flare!
     const ballLv = state.levels.ball;
     if (ballLv > 0) {
-      const sc = this._popScale('ball');
+      const sq = this._popSquash('ball');
       const orbitR = R * (1.32 + Math.min(ballLv, 4) * 0.16);
       const ang = -Math.PI * 0.725 + Math.sin(this.time * 0.65) * 0.05;
       const bx = cx + Math.cos(ang) * orbitR;
       const by = cy + Math.sin(ang) * orbitR;
-      const size = (44 + ballLv * 12) * s * sc;
+      const size = (44 + ballLv * 12) * s;
+
+      // HDR Kenney additive sun bloom & subtle anamorphic flare!
+      const flareCol = th === 'ice' ? '#a8f0ff' : (state.flags.cometLaunched ? '#ff8828' : '#ffe878');
+      this._drawVfx(ctx, 'ring', bx, by, size * 2.2, flareCol, 0.55, 0, true);
+      this._drawVfx(ctx, 'flare', bx, by, size * 2.0, flareCol, 0.42 + Math.sin(this.time * 3) * 0.1, 0, true);
 
       ctx.save();
       ctx.translate(bx, by);
-      const glow = ctx.createRadialGradient(0, 0, size * 0.15, 0, 0, size * 0.85);
-      if (th === 'ice') {
-        glow.addColorStop(0, 'rgba(190, 242, 255, 0.78)');
-        glow.addColorStop(1, 'rgba(120, 210, 255, 0)');
-      } else {
-        glow.addColorStop(0, state.flags.cometLaunched ? 'rgba(255, 128, 28, 0.65)' : 'rgba(255, 236, 110, 0.6)');
-        glow.addColorStop(1, 'rgba(255, 190, 40, 0)');
-      }
-      ctx.fillStyle = glow;
-      ctx.beginPath(); ctx.arc(0, 0, size * 0.85, 0, Math.PI * 2); ctx.fill();
-
+      ctx.scale(sq.sx, sq.sy);
       if (state.flags.cometLaunched) {
         const pulse = 1 + Math.sin(this.time * 6) * 0.05;
         ctx.scale(pulse, pulse);
         this._drawSpr(ctx, 'comet_sun', size * 1.38, 0, true);
       } else if (th === 'ice') {
-        // Luminous Aurora Ice Moon!
-        ctx.fillStyle = '#eaf8ff'; ctx.strokeStyle = '#5c9cc8'; ctx.lineWidth = 3 * s;
-        ctx.beginPath(); ctx.arc(0, 0, size * 0.42, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = 'rgba(168, 224, 252, 0.65)';
-        ctx.beginPath(); ctx.arc(-size * 0.12, -size * 0.08, size * 0.09, 0, Math.PI * 2); ctx.arc(size * 0.13, size * 0.11, size * 0.07, 0, Math.PI * 2); ctx.fill();
+        // Painterly Luminous Storybook Aurora Moon with soft lunar maria & silver rim!
+        const mr = size * 0.44;
+        this._drawVfx(ctx, 'light', 0, 0, mr * 4.2, '#9ceeff', 0.48, 0, true);
+        const mg = ctx.createRadialGradient(-mr * 0.28, -mr * 0.28, mr * 0.08, 0, 0, mr);
+        mg.addColorStop(0, '#ffffff');
+        mg.addColorStop(0.58, '#e4f7ff');
+        mg.addColorStop(0.88, '#a6d8f6');
+        mg.addColorStop(1, '#7ab4dc');
+        ctx.fillStyle = mg;
+        ctx.beginPath(); ctx.arc(0, 0, mr, 0, Math.PI * 2); ctx.fill();
+        ctx.save();
+        ctx.beginPath(); ctx.arc(0, 0, mr, 0, Math.PI * 2); ctx.clip();
+        // Soft painterly lunar seas & craters
+        ctx.fillStyle = 'rgba(110, 168, 212, 0.26)';
+        ctx.beginPath(); ctx.ellipse(-mr * 0.24, -mr * 0.12, mr * 0.26, mr * 0.19, -0.3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(mr * 0.26, mr * 0.22, mr * 0.22, mr * 0.16, 0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(128, 186, 226, 0.34)';
+        ctx.beginPath(); ctx.arc(-mr * 0.16, mr * 0.28, mr * 0.10, 0, Math.PI * 2); ctx.arc(mr * 0.18, -mr * 0.22, mr * 0.08, 0, Math.PI * 2); ctx.fill();
+        // Crescent silver rim highlight
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = 2.6 * s;
+        ctx.beginPath(); ctx.arc(-mr * 0.05, -mr * 0.05, mr * 0.94, Math.PI * 0.82, Math.PI * 1.68); ctx.stroke();
+        ctx.restore();
       } else {
         const pulse = 1 + Math.sin(this.time * 3.5) * 0.04;
         ctx.scale(pulse, pulse);
@@ -617,15 +830,14 @@ export class GrowPlanetRenderer {
     ctx.save();
     ctx.translate(cx, cy);
 
-    // Floating drop shadow
-    ctx.fillStyle = 'rgba(12, 22, 38, 0.18)';
-    ctx.beginPath(); ctx.ellipse(0, R * 1.14, R * 0.66, R * 0.11, 0, 0, Math.PI * 2); ctx.fill();
+    // Soft floating ambient drop shadow
+    ctx.fillStyle = 'rgba(8, 16, 32, 0.22)';
+    ctx.beginPath(); ctx.ellipse(0, R * 1.14, R * 0.68, R * 0.11, 0, 0, Math.PI * 2); ctx.fill();
 
     const diam = R * 2.06;
-    const greenImg = this._img('planet_green');
+    const greenImg = this._img(this.sprites, 'planet_green');
     const altTotal = Math.min(1, this.themeBlend.volcano + this.themeBlend.ocean + this.themeBlend.ice + this.themeBlend.cyber);
 
-    // Base lush green globe fading smoothly out when transforming into any of the 4 secret themes!
     if (altTotal < 0.99 && greenImg) {
       ctx.save();
       ctx.globalAlpha = 1 - altTotal;
@@ -638,7 +850,6 @@ export class GrowPlanetRenderer {
       ctx.restore();
     }
 
-    // Animated blue river on peaceful green globe
     if (water && th === 'green' && !state.flags.volcanoMode && altTotal < 0.2) {
       ctx.save();
       ctx.beginPath(); ctx.arc(0, 0, R * 0.96, 0, Math.PI * 2); ctx.clip();
@@ -646,14 +857,13 @@ export class GrowPlanetRenderer {
       ctx.strokeStyle = 'rgba(54, 188, 246, 0.88)';
       ctx.lineWidth = rw; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.arc(0, R * 0.12, R * 0.84, -Math.PI * 0.22, Math.PI * 0.82); ctx.stroke();
-      ctx.strokeStyle = 'rgba(225, 250, 255, 0.82)';
+      ctx.strokeStyle = 'rgba(225, 250, 255, 0.85)';
       ctx.lineWidth = rw * 0.24; ctx.setLineDash([11 * s, 9 * s]); ctx.lineDashOffset = -this.time * 28 * s;
       ctx.beginPath(); ctx.arc(0, R * 0.12, R * 0.84, -Math.PI * 0.22, Math.PI * 0.82); ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
     }
 
-    // Cross-faded Special Hand-Illustrated Planet Globes (Volcano / Ocean / Ice / Cyber!)
     const specialMap = [
       ['volcano', 'planet_sliced'],
       ['ocean',   'planet_ocean'],
@@ -662,25 +872,19 @@ export class GrowPlanetRenderer {
     ];
     for (const [k, sprKey] of specialMap) {
       const a = this.themeBlend[k];
-      const im = this._img(sprKey);
+      const im = this._img(this.sprites, sprKey);
       if (a > 0.02 && im) {
         ctx.save();
         ctx.globalAlpha = a;
         ctx.drawImage(im, -diam * 0.5, -diam * 0.5, diam, diam);
         if (k === 'volcano') {
-          const pulse = 0.20 + 0.12 * Math.sin(this.time * 5.2);
-          const cg = ctx.createRadialGradient(R * 0.15, -R * 0.15, R * 0.04, R * 0.15, -R * 0.15, R * 0.65);
-          cg.addColorStop(0, `rgba(255, 250, 185, ${pulse + 0.2})`);
-          cg.addColorStop(0.55, `rgba(255, 118, 24, ${pulse})`);
-          cg.addColorStop(1, 'rgba(255, 80, 10, 0)');
-          ctx.fillStyle = cg;
-          ctx.beginPath(); ctx.arc(R * 0.15, -R * 0.15, R * 0.65, 0, Math.PI * 2); ctx.fill();
+          this._drawVfx(ctx, 'ring', R * 0.14, -R * 0.14, R * 1.35, '#ffaa38', 0.42 + Math.sin(this.time * 5.2) * 0.15, 0, true);
         }
         ctx.restore();
       }
     }
 
-    // 360° Equatorial Track (Steel Railroad in Volcano / Glowing Ice Track in Ice / Maglev Track in Cyber!)
+    // 360° Equatorial Tracks
     if (state.flags.railroadMode) {
       const trR = R + 6.5 * s;
       ctx.strokeStyle = '#3a2416'; ctx.lineWidth = 8.5 * s;
@@ -692,14 +896,14 @@ export class GrowPlanetRenderer {
       ctx.beginPath(); ctx.arc(0, 0, trR + 2.2 * s, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.arc(0, 0, trR - 2.2 * s, 0, Math.PI * 2); ctx.stroke();
     } else if (state.flags.sleighMode) {
-      ctx.strokeStyle = 'rgba(180, 245, 255, 0.72)'; ctx.lineWidth = 3.5 * s;
+      ctx.strokeStyle = 'rgba(180, 245, 255, 0.72)'; ctx.lineWidth = 3.2 * s;
       ctx.setLineDash([10 * s, 6 * s]); ctx.lineDashOffset = -this.time * 32 * s;
-      ctx.beginPath(); ctx.arc(0, 0, R + 22 * s, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, R + 32 * s, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
     } else if (state.flags.starshipMode) {
-      ctx.strokeStyle = 'rgba(64, 244, 255, 0.65)'; ctx.lineWidth = 3 * s;
+      ctx.strokeStyle = 'rgba(64, 244, 255, 0.72)'; ctx.lineWidth = 3 * s;
       ctx.setLineDash([14 * s, 8 * s]); ctx.lineDashOffset = -this.time * 48 * s;
-      ctx.beginPath(); ctx.arc(0, 0, R + 26 * s, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, R + 36 * s, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
     }
 
@@ -708,11 +912,14 @@ export class GrowPlanetRenderer {
 
   _atSurface(ctx, cx, cy, r, id, fn) {
     const ang = PANEL_ANGLES[id] ?? -Math.PI * 0.5;
-    const sc = this._popScale(id);
+    const sq = this._popSquash(id);
     ctx.save();
     ctx.translate(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r);
     ctx.rotate(ang + Math.PI * 0.5);
-    ctx.scale(sc, sc);
+    ctx.scale(sq.sx, sq.sy);
+    // Subtle ground contact shadow right where structure meets the globe!
+    ctx.fillStyle = 'rgba(12, 18, 28, 0.24)';
+    ctx.beginPath(); ctx.ellipse(0, 2, 16, 4.5, 0, 0, Math.PI * 2); ctx.fill();
     fn();
     ctx.restore();
   }
@@ -721,7 +928,7 @@ export class GrowPlanetRenderer {
     const lv = (id) => state.levels[id] || 0;
     const th = state.flags.theme;
 
-    // 1. LADDER -> Space Elevator + Docked UFO!
+    // 1. LADDER -> Space Elevator + Docked UFO with HDR Tractor Beam & Lens Flare!
     if (lv('ladder') > 0 && !state.flags.railroadMode) {
       this._atSurface(ctx, cx, cy, R - 4 * s, 'ladder', () => {
         const L = lv('ladder');
@@ -746,12 +953,17 @@ export class GrowPlanetRenderer {
           if (state.flags.ufoDocked) {
             const bob = Math.sin(this.time * 4.2) * 5 * s;
             ctx.save();
-            ctx.fillStyle = 'rgba(110, 238, 255, 0.25)';
+            ctx.globalCompositeOperation = 'lighter';
+            const beamG = ctx.createLinearGradient(0, -h - 16 * s, 0, -h + 24 * s);
+            beamG.addColorStop(0, 'rgba(110, 245, 255, 0.52)');
+            beamG.addColorStop(1, 'rgba(110, 245, 255, 0)');
+            ctx.fillStyle = beamG;
             ctx.beginPath();
             ctx.moveTo(-14 * s, -h - 14 * s + bob); ctx.lineTo(14 * s, -h - 14 * s + bob);
-            ctx.lineTo(28 * s, -h + 18 * s); ctx.lineTo(-28 * s, -h + 18 * s);
+            ctx.lineTo(32 * s, -h + 24 * s); ctx.lineTo(-32 * s, -h + 24 * s);
             ctx.closePath(); ctx.fill();
             ctx.restore();
+            this._drawVfx(ctx, 'flare', 0, -h - 30 * s + bob, 90 * s, '#6ef4ff', 0.65, 0, true);
             this._drawSpr(ctx, 'ufo', 52 * s, -h - 8 * s + bob, false);
           }
         }
@@ -766,18 +978,12 @@ export class GrowPlanetRenderer {
         this._drawSpr(ctx, 'pipe', h, 4 * s, false);
         if (state.flags.waterFlowing || state.flags.volcanoMode || th === 'ocean' || th === 'ice') {
           const dropCol = state.flags.volcanoMode ? '#ff8828' : (th === 'ice' ? '#d8f8ff' : '#7ae4ff');
-          for (let i = 0; i < 4; i++) {
-            const ph = (this.time * 2.8 + i * 0.25) % 1;
-            const dx = (i - 1.5) * 7 * s * ph;
-            const dy = -h * 0.92 - Math.sin(ph * Math.PI) * 18 * s;
-            ctx.fillStyle = dropCol;
-            ctx.beginPath(); ctx.arc(dx, dy, (3.2 * (1 - ph * 0.5)) * s, 0, Math.PI * 2); ctx.fill();
-          }
+          this._drawVfx(ctx, 'magic', 0, -h * 0.92, 34 * s, dropCol, 0.55, this.time * 3, true);
         }
       });
     }
 
-    // 3. PROPELLER
+    // 3. PROPELLER (with Kenney Twirl & Lightning Sparks when Power Linked!)
     if (lv('propeller') > 0) {
       this._atSurface(ctx, cx, cy, R - 5 * s, 'propeller', () => {
         const L = lv('propeller');
@@ -786,29 +992,27 @@ export class GrowPlanetRenderer {
         ctx.save();
         if (dmg) ctx.rotate(0.45);
         else ctx.rotate(Math.sin(this.time * (L >= 4 ? 14 : 6)) * 0.04);
-        this._drawSpr(ctx, 'windmill', h, 4 * s, false);
         if (!dmg && L >= 4) {
-          ctx.strokeStyle = state.flags.fireTornado ? 'rgba(255, 140, 48, 0.55)' : 'rgba(130, 232, 255, 0.52)';
-          ctx.lineWidth = 3 * s; ctx.setLineDash([12 * s, 8 * s]); ctx.lineDashOffset = -this.time * 48 * s;
-          ctx.beginPath(); ctx.arc(0, -h * 0.66, h * 0.42, 0, Math.PI * 2); ctx.stroke();
-          ctx.setLineDash([]);
+          const wCol = state.flags.fireTornado ? '#ff9238' : '#7aeaff';
+          this._drawVfx(ctx, 'twirl', 0, -h * 0.66, h * 1.15, wCol, 0.55, this.time * 7, true);
+        }
+        this._drawSpr(ctx, 'windmill', h, 4 * s, false);
+        if (!dmg && state.flags.powerLinked && Math.sin(this.time * 18) > 0.6) {
+          this._drawVfx(ctx, 'spark', 0, -h * 0.62, 42 * s, '#fff078', 0.85, Math.sin(this.time * 9), true);
         }
         ctx.restore();
       });
     }
 
-    // 4. TORNADO
+    // 4. TORNADO (with Spinning Kenney Twirl Vortex Aura!)
     if (lv('tornado') > 0) {
       this._atSurface(ctx, cx, cy, R - 4 * s, 'tornado', () => {
         const L = lv('tornado');
         const h = (40 + L * 11) * s;
         ctx.save();
         ctx.translate(Math.sin(this.time * 9) * 3.5 * s, 0);
-        if (state.flags.fireTornado) {
-          const fg = ctx.createRadialGradient(0, -h * 0.5, 4 * s, 0, -h * 0.5, h * 0.68);
-          fg.addColorStop(0, 'rgba(255, 152, 36, 0.65)'); fg.addColorStop(1, 'rgba(255, 72, 16, 0)');
-          ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(0, -h * 0.5, h * 0.68, 0, Math.PI * 2); ctx.fill();
-        }
+        const tCol = state.flags.fireTornado ? '#ff7828' : '#9ceeff';
+        this._drawVfx(ctx, 'twirl', 0, -h * 0.55, h * 1.2, tCol, state.flags.fireTornado ? 0.72 : 0.44, -this.time * 6, true);
         this._drawSpr(ctx, 'tornado', h, 4 * s, false);
         ctx.restore();
       });
@@ -827,7 +1031,7 @@ export class GrowPlanetRenderer {
       });
     }
 
-    // 6. PLATE (Scanning Satellite Radar!)
+    // 6. PLATE (Scanning Radar Waves!)
     if (lv('plate') > 0) {
       this._atSurface(ctx, cx, cy, R - 5 * s, 'plate', () => {
         const L = lv('plate');
@@ -836,26 +1040,26 @@ export class GrowPlanetRenderer {
         ctx.rotate(Math.sin(this.time * 2.2) * 0.14);
         this._drawSpr(ctx, 'dish', h, 4 * s, false);
         if (L >= 2) {
+          this._drawVfx(ctx, 'flare', 4 * s, -h * 0.86, 44 * s, '#6ef4ff', 0.65, 0, true);
           for (let i = 0; i < 2; i++) {
             const ph = (this.time * 1.6 + i * 0.5) % 1;
             ctx.strokeStyle = `rgba(92, 236, 255, ${(0.85 * (1 - ph)).toFixed(2)})`;
             ctx.lineWidth = 2.4 * s;
-            ctx.beginPath(); ctx.arc(4 * s, -h * 0.85, (8 + ph * 24) * s, -Math.PI * 0.78, -Math.PI * 0.22); ctx.stroke();
+            ctx.beginPath(); ctx.arc(4 * s, -h * 0.85, (8 + ph * 26) * s, -Math.PI * 0.78, -Math.PI * 0.22); ctx.stroke();
           }
         }
         ctx.restore();
       });
     }
 
-    // 7. SCREW
+    // 7. SCREW (HDR Thruster Plume!)
     if (lv('screw') > 0) {
       this._atSurface(ctx, cx, cy, R - 4 * s, 'screw', () => {
         const L = lv('screw');
         const h = (36 + L * 9.5) * s;
         if (L >= 2) {
-          const fl = (14 + L * 6 + Math.sin(this.time * 24) * 4) * s;
-          ctx.fillStyle = th === 'volcano' ? 'rgba(255, 118, 28, 0.82)' : 'rgba(84, 234, 255, 0.78)';
-          ctx.beginPath(); ctx.moveTo(-11 * s, -h * 0.75); ctx.lineTo(11 * s, -h * 0.75); ctx.lineTo(0, -h * 0.75 - fl); ctx.closePath(); ctx.fill();
+          const jCol = th === 'volcano' ? '#ff7a28' : '#58ecff';
+          this._drawVfx(ctx, 'fire', 0, -h * 0.92, (28 + L * 8) * s, jCol, 0.82, Math.PI, true);
         }
         this._drawSpr(ctx, 'screw', h, 4 * s, false);
       });
@@ -871,32 +1075,29 @@ export class GrowPlanetRenderer {
         const L = lv('hill');
         const h = (44 + L * 12) * s;
         if (state.flags.atlantisMode) {
+          this._drawVfx(ctx, 'ring', 0, -h * 0.55, h * 1.45, '#58f2ff', 0.48, 0, true);
           this._drawSpr(ctx, 'atlantis', h * 1.08, 6 * s, false);
         } else if (state.flags.iceCastleMode) {
+          this._drawVfx(ctx, 'flare', 0, -h * 0.92, h * 1.1, '#a8f4ff', 0.65, 0, true);
           this._drawSpr(ctx, 'ice_castle', h * 1.12, 6 * s, false);
         } else if (state.flags.volcanoMode) {
+          this._drawVfx(ctx, 'ring', 0, -h * 0.82, h * 1.1, '#ff7828', 0.52, 0, true);
           this._drawSpr(ctx, 'volcano', h * 1.05, 6 * s, false);
-          for (let i = 0; i < 3; i++) {
-            const ph = (this.time * 1.9 + i * 0.33) % 1;
-            ctx.fillStyle = `rgba(255, 168, 48, ${(1 - ph).toFixed(2)})`;
-            ctx.beginPath();
-            ctx.arc((Math.sin(this.time * 4 + i * 2) * 8) * s, -h * 0.9 - ph * 22 * s, (3.2 * (1 - ph * 0.4)) * s, 0, Math.PI * 2);
-            ctx.fill();
-          }
         } else {
           this._drawSpr(ctx, 'mountain_max', h, 6 * s, false);
+          if (state.flags.waterFlowing) {
+            this._drawVfx(ctx, 'magic', 4 * s, -12 * s, 28 * s, '#96f0ff', 0.55, this.time * 2, true);
+          }
         }
       });
     }
 
-    // 2. EGG -> Egg / Chick -> Village / Fire-Phoenix / Biodome Tree of Life! (Whale orbits in _drawOrbitingGuardians!)
+    // 2. EGG -> Egg / Chick -> Village / Fire-Phoenix / Biodome Tree of Life!
     if (lv('egg') > 0 && !state.flags.whaleMode) {
       this._atSurface(ctx, cx, cy, R - 6 * s, 'egg', () => {
         const L = lv('egg');
         if (state.flags.biodomeMode) {
-          const glow = ctx.createRadialGradient(0, -45 * s, 8 * s, 0, -45 * s, 56 * s);
-          glow.addColorStop(0, 'rgba(110, 255, 168, 0.55)'); glow.addColorStop(1, 'rgba(72, 240, 140, 0)');
-          ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, -45 * s, 56 * s, 0, Math.PI * 2); ctx.fill();
+          this._drawVfx(ctx, 'ring', 0, -46 * s, 128 * s, '#6effb0', 0.55, 0, true);
           this._drawSpr(ctx, 'biodome', 92 * s, 5 * s, false);
         } else if (state.flags.phoenixMode) {
           const hover = Math.sin(this.time * 3.8) * 7 * s;
@@ -904,9 +1105,8 @@ export class GrowPlanetRenderer {
           ctx.save();
           ctx.translate(0, -18 * s + hover);
           ctx.scale(flap, 2 - flap);
-          const pg = ctx.createRadialGradient(0, -40 * s, 6 * s, 0, -40 * s, 52 * s);
-          pg.addColorStop(0, 'rgba(255, 192, 48, 0.55)'); pg.addColorStop(1, 'rgba(255, 96, 20, 0)');
-          ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(0, -40 * s, 52 * s, 0, Math.PI * 2); ctx.fill();
+          this._drawVfx(ctx, 'ring', 0, -42 * s, 130 * s, '#ff9828', 0.58, 0, true);
+          this._drawVfx(ctx, 'flare', 0, -48 * s, 110 * s, '#ffe468', 0.45, 0, true);
           this._drawSpr(ctx, 'phoenix', 86 * s, 0, false);
           ctx.restore();
         } else if (L === 1) {
@@ -922,13 +1122,12 @@ export class GrowPlanetRenderer {
           ctx.fillStyle = '#181410'; ctx.beginPath(); ctx.arc(4 * s, -15 * s - hop, 1.8 * s, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#ff7e18'; ctx.beginPath(); ctx.moveTo(10 * s, -14 * s - hop); ctx.lineTo(16 * s, -11 * s - hop); ctx.lineTo(10 * s, -9 * s - hop); ctx.closePath(); ctx.fill();
         } else {
-          const h = (44 + L * 9) * s;
-          this._drawSpr(ctx, 'village', h, 6 * s, false);
+          this._drawSpr(ctx, 'village', (44 + L * 9) * s, 6 * s, false);
         }
       });
     }
 
-    // 3. CUBE -> Silver Robot / Golden Mecha! (Train / Sub / Sleigh / Starship orbit dynamically!)
+    // 3. CUBE -> Silver Robot / Golden Winged Star-Guardian Mecha with HDR Aura!
     if (lv('cube') > 0 && !state.flags.trainMode && !state.flags.subMode && !state.flags.sleighMode && !state.flags.starshipMode) {
       this._atSurface(ctx, cx, cy, R - 6 * s, 'cube', () => {
         const L = lv('cube');
@@ -937,19 +1136,17 @@ export class GrowPlanetRenderer {
         ctx.save();
         ctx.translate(0, bob);
         if (gold) {
-          const aura = ctx.createRadialGradient(0, -52 * s, 8 * s, 0, -52 * s, 60 * s);
-          aura.addColorStop(0, 'rgba(255, 232, 92, 0.58)'); aura.addColorStop(1, 'rgba(255, 210, 48, 0)');
-          ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(0, -52 * s, 60 * s, 0, Math.PI * 2); ctx.fill();
+          this._drawVfx(ctx, 'ring', 0, -52 * s, 145 * s, '#ffe458', 0.56, 0, true);
+          this._drawVfx(ctx, 'flare', 0, -64 * s, 120 * s, '#fff098', 0.52, 0, true);
           this._drawSpr(ctx, 'mecha_gold', 98 * s, 5 * s, false);
         } else {
-          const h = (38 + L * 10) * s;
-          this._drawSpr(ctx, 'robot_silver', h, 5 * s, false);
+          this._drawSpr(ctx, 'robot_silver', (38 + L * 10) * s, 5 * s, false);
         }
         ctx.restore();
       });
     }
 
-    // 4. SCREEN -> Retro Star TV Monitor & Holographic Beam!
+    // 4. SCREEN -> Retro Star TV Monitor & Shimmering Hologram Beam!
     if (lv('screen') > 0) {
       this._atSurface(ctx, cx, cy, R - 5 * s, 'screen', () => {
         const L = lv('screen');
@@ -957,12 +1154,14 @@ export class GrowPlanetRenderer {
         const nopow = state.status.screen === 'nopower';
         if (!nopow && L >= 4) {
           ctx.save();
-          ctx.fillStyle = state.flags.theme === 'volcano' ? 'rgba(255, 148, 48, 0.28)' : 'rgba(96, 238, 255, 0.30)';
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.fillStyle = state.flags.theme === 'volcano' ? 'rgba(255, 148, 48, 0.34)' : 'rgba(96, 238, 255, 0.36)';
           ctx.beginPath();
           ctx.moveTo(-16 * s, -h * 0.72); ctx.lineTo(16 * s, -h * 0.72);
-          ctx.lineTo(36 * s, -h * 1.45); ctx.lineTo(-36 * s, -h * 1.45);
+          ctx.lineTo(38 * s, -h * 1.52); ctx.lineTo(-38 * s, -h * 1.52);
           ctx.closePath(); ctx.fill();
           ctx.restore();
+          this._drawVfx(ctx, 'star', 0, -h * 1.18, 42 * s, '#fff296', 0.78, this.time * 2, true);
         }
         ctx.save();
         if (nopow) ctx.filter = 'grayscale(0.85) brightness(0.75)';
@@ -973,24 +1172,26 @@ export class GrowPlanetRenderer {
   }
 
   _drawOrbitingGuardians(ctx, cx, cy, R, s, state) {
-    // 1. Classic White EYEZMAZE "Onky" Mascots Marching Around Green / Ice Worlds!
+    // 1. White EYEZMAZE "Onky" Mascots bouncing with squash-and-stretch!
     const eggLv = state.levels.egg;
     if (eggLv >= 2 && (state.flags.theme === 'green' || state.flags.theme === 'ice') && !state.flags.phoenixMode) {
       const count = Math.min(5, eggLv);
       const celebrate = Boolean(state.flags.ending && state.flags.ending !== 'good' && state.flags.ending !== 'partial');
       for (let i = 0; i < count; i++) {
         const c = this.colonists[i];
-        const hop = celebrate ? Math.abs(Math.sin(this.time * 9 + i)) * 9 * s : Math.abs(Math.sin(c.phase)) * 3 * s;
+        const phase = celebrate ? this.time * 9 + i : c.phase;
+        const hop = Math.abs(Math.sin(phase)) * (celebrate ? 10 : 3.5) * s;
+        const sqY = 1 + Math.sin(phase * 2) * 0.08;
         ctx.save();
         ctx.translate(cx + Math.cos(c.angle) * (R - 2 * s + hop), cy + Math.sin(c.angle) * (R - 2 * s + hop));
         ctx.rotate(c.angle + Math.PI * 0.5);
-        if (c.speed < 0) ctx.scale(-1, 1);
+        ctx.scale((c.speed < 0 ? -1 : 1) * (2 - sqY), sqY);
         this._drawSpr(ctx, 'mascot', (celebrate ? 34 : 28) * s, 2 * s, false);
         ctx.restore();
       }
     }
 
-    // 2. 🌋 VOLCANO: Chugging Vintage Red-Gold Steam Locomotive on 360° Railroad!
+    // 2. 🌋 VOLCANO: Steam Locomotive on 360° Railroad!
     if (state.flags.trainMode) {
       const trAng = state.flags.railroadMode ? (this.time * 0.68) : (-Math.PI * 0.72);
       const trR = R + 6 * s;
@@ -1013,22 +1214,20 @@ export class GrowPlanetRenderer {
       ctx.save();
       ctx.translate(cx + Math.cos(trAng) * trR, cy + Math.sin(trAng) * trR);
       ctx.rotate(trAng + Math.PI * 0.5);
-      for (let sp = 0; sp < 2; sp++) {
-        const ph = (this.time * 2.4 + sp * 0.5) % 1;
-        ctx.fillStyle = `rgba(255, 255, 255, ${(0.82 * (1 - ph)).toFixed(2)})`;
-        ctx.beginPath(); ctx.arc((10 - ph * 20) * s, (-42 - ph * 18) * s, (4 + ph * 6) * s, 0, Math.PI * 2); ctx.fill();
-      }
+      const bob = Math.sin(this.time * 18) * 1.4 * s;
+      ctx.translate(0, bob);
       this._drawSpr(ctx, 'train', 52 * s, 4 * s, false);
       ctx.restore();
     }
 
-    // 3. 🌊 OCEAN: Swimming Guardian Blue Whale & Patrolling Brass Submarine!
+    // 3. 🌊 OCEAN: Guardian Blue Whale & Brass Submarine!
     if (state.flags.whaleMode) {
       const wa = this.time * 0.42 + 0.3;
       const wr = R + 12 * s + Math.sin(this.time * 2.5) * 6 * s;
       ctx.save();
       ctx.translate(cx + Math.cos(wa) * wr, cy + Math.sin(wa) * wr);
       ctx.rotate(wa + Math.PI * 0.5);
+      this._drawVfx(ctx, 'magic', 6 * s, -54 * s, 34 * s, '#9ef4ff', 0.65, this.time * 3, true);
       this._drawSpr(ctx, 'whale', 64 * s, 6 * s, false);
       ctx.restore();
     }
@@ -1038,24 +1237,25 @@ export class GrowPlanetRenderer {
       ctx.save();
       ctx.translate(cx + Math.cos(sa) * sr, cy + Math.sin(sa) * sr);
       ctx.rotate(sa + Math.PI * 0.5);
-      // Glowing submarine headlight beam cone!
-      ctx.fillStyle = 'rgba(255, 246, 150, 0.28)';
-      ctx.beginPath(); ctx.moveTo(24 * s, -22 * s); ctx.lineTo(76 * s, -40 * s); ctx.lineTo(76 * s, -4 * s); ctx.closePath(); ctx.fill();
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const hg = ctx.createLinearGradient(22 * s, -22 * s, 84 * s, -22 * s);
+      hg.addColorStop(0, 'rgba(255, 248, 165, 0.52)'); hg.addColorStop(1, 'rgba(255, 248, 165, 0)');
+      ctx.fillStyle = hg;
+      ctx.beginPath(); ctx.moveTo(22 * s, -22 * s); ctx.lineTo(84 * s, -44 * s); ctx.lineTo(84 * s, 0); ctx.closePath(); ctx.fill();
+      ctx.restore();
       this._drawSpr(ctx, 'submarine', 50 * s, 4 * s, false);
       ctx.restore();
     }
 
-    // 4. ❄️ ICE: Gliding Starlight Sleigh Leaving Sparkling Stardust Trail!
+    // 4. ❄️ ICE: Gliding Starlight Sleigh!
     if (state.flags.sleighMode) {
       const slA = this.time * 0.62 - 0.8;
-      const slR = R + 22 * s + Math.sin(this.time * 3.2) * 5 * s;
+      const slR = R + 32 * s + Math.sin(this.time * 3.2) * 5 * s;
       ctx.save();
       ctx.translate(cx + Math.cos(slA) * slR, cy + Math.sin(slA) * slR);
       ctx.rotate(slA + Math.PI * 0.5);
-      for (let i = 1; i <= 5; i++) {
-        ctx.fillStyle = `rgba(255, 242, 148, ${(0.8 - i * 0.14).toFixed(2)})`;
-        ctx.beginPath(); ctx.arc(-i * 11 * s, (-14 + Math.sin(this.time * 8 + i) * 4) * s, (4.5 - i * 0.6) * s, 0, Math.PI * 2); ctx.fill();
-      }
+      this._drawVfx(ctx, 'flare', 0, -24 * s, 82 * s, '#ffe888', 0.6, 0, true);
       this._drawSpr(ctx, 'ice_sleigh', 52 * s, 4 * s, false);
       ctx.restore();
     }
@@ -1063,15 +1263,18 @@ export class GrowPlanetRenderer {
     // 5. 🤖 CYBER: High-Speed Orbiting Retro-Futuristic Starship Cruiser!
     if (state.flags.starshipMode) {
       const stA = this.time * 0.88 - 1.2;
-      const stR = R + 26 * s;
+      const stR = R + 36 * s;
       ctx.save();
       ctx.translate(cx + Math.cos(stA) * stR, cy + Math.sin(stA) * stR);
       ctx.rotate(stA + Math.PI * 0.5);
-      // Glowing cyan engine ion trail!
-      const tg = ctx.createLinearGradient(-16 * s, -22 * s, -72 * s, -22 * s);
-      tg.addColorStop(0, 'rgba(72, 246, 255, 0.85)'); tg.addColorStop(1, 'rgba(72, 246, 255, 0)');
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const tg = ctx.createLinearGradient(-16 * s, -22 * s, -82 * s, -22 * s);
+      tg.addColorStop(0, 'rgba(72, 246, 255, 0.92)'); tg.addColorStop(1, 'rgba(72, 246, 255, 0)');
       ctx.fillStyle = tg;
-      ctx.beginPath(); ctx.moveTo(-14 * s, -30 * s); ctx.lineTo(-72 * s, -22 * s); ctx.lineTo(-14 * s, -14 * s); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-14 * s, -30 * s); ctx.lineTo(-82 * s, -22 * s); ctx.lineTo(-14 * s, -14 * s); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      this._drawVfx(ctx, 'flare', -24 * s, -22 * s, 64 * s, '#52f6ff', 0.78, 0, true);
       this._drawSpr(ctx, 'starship', 54 * s, 4 * s, false);
       ctx.restore();
     }
@@ -1080,28 +1283,30 @@ export class GrowPlanetRenderer {
   _drawFxOverlay(ctx, s) {
     const { cx, cy, R } = this.getPlanetGeom();
 
-    // 1. Expanding Planet Transformation Shockwave Rings!
+    // 1. Expanding HDR Shockwave Rings!
     for (const sw of this.shockwaves) {
       const prog = 1 - Math.max(0, sw.life / sw.maxLife);
       const rad = sw.r + (sw.maxR - sw.r) * (1 - Math.pow(1 - prog, 2));
       ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = Math.max(0, 1 - prog);
       ctx.strokeStyle = sw.color;
-      ctx.lineWidth = (9 * (1 - prog) + 2) * s;
+      ctx.lineWidth = (10 * (1 - prog) + 2) * s;
       ctx.beginPath(); ctx.arc(sw.x, sw.y, rad, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     }
 
-    // 2. Flying Panel Drop-In Parabolic Arc!
+    // 2. Flying Panel Drop-In Parabolic Arc with Kenney Stardust!
     for (const fl of this.flyingIcons) {
       const p = Math.min(1, fl.t / fl.dur);
       const e = 1 - Math.pow(1 - p, 2);
       const dst = this.getAnchorPos(fl.panelId, 16 * s);
       const x = fl.sx + (dst.x - fl.sx) * e;
       const y = fl.sy + (dst.y - fl.sy) * e - Math.sin(p * Math.PI) * 95 * s;
+      this._drawVfx(ctx, 'flare', x, y, 76 * s, '#ffe888', 0.85 * (1 - p * 0.4), 0, true);
       const im = this.panelIcons[fl.panelId];
       if (im && im.complete && im.naturalWidth > 0) {
-        const sz = (52 - p * 14) * s;
+        const sz = (52 - p * 12) * s;
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate((1 - p) * 0.45);
@@ -1110,7 +1315,7 @@ export class GrowPlanetRenderer {
       }
     }
 
-    // 3. Ballistic Comet Launch Arc (Magma Pipe -> Orbiting Comet Sun!)
+    // 3. Ballistic Comet Launch Arc with Blazing Fireball VFX!
     for (const bl of this.ballistics) {
       const p = Math.min(1, bl.t / bl.dur);
       const st = this.getAnchorPos(bl.fromId, 24 * s);
@@ -1118,30 +1323,29 @@ export class GrowPlanetRenderer {
       const ex = cx + Math.cos(ang) * (R * 1.96);
       const ey = cy + Math.sin(ang) * (R * 1.96);
       const bx = st.x + (ex - st.x) * p;
-      const by = st.y + (ey - st.y) * p - Math.sin(p * Math.PI) * 140 * s;
-      ctx.save();
-      ctx.fillStyle = '#ff9228';
-      ctx.beginPath(); ctx.arc(bx, by, (18 + p * 10) * s, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fff5a0';
-      ctx.beginPath(); ctx.arc(bx, by, 10 * s, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
+      const by = st.y + (ey - st.y) * p - Math.sin(p * Math.PI) * 145 * s;
+      this._drawVfx(ctx, 'fire', bx, by, (64 + p * 32) * s, '#ff8828', 0.95, this.time * 8, true);
+      this._drawVfx(ctx, 'flare', bx, by, 120 * s, '#fff4a0', 0.95, 0, true);
     }
 
-    // 4. Blazing Multi-Layer Fusion Beams!
+    // 4. Blazing Multi-Layer Fusion Beams with Endpoint Flares!
     for (const b of this.beams) {
       const p1 = this.getAnchorPos(b.fromId, 38 * s);
       const p2 = this.getAnchorPos(b.toId, 34 * s);
       const ratio = Math.max(0, b.life / b.maxLife);
       ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = ratio;
       ctx.lineCap = 'round';
       ctx.strokeStyle = b.color;
-      ctx.lineWidth = (18 * ratio + 4) * s;
+      ctx.lineWidth = (22 * ratio + 5) * s;
       ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = (7 * ratio + 2) * s;
+      ctx.lineWidth = (8 * ratio + 2) * s;
       ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
       ctx.restore();
+      this._drawVfx(ctx, 'flare', p2.x, p2.y, 140 * s * ratio, b.color, ratio, 0, true);
+      this._drawVfx(ctx, 'light', p2.x, p2.y, 120 * s * (1.2 - ratio * 0.4), '#ffffff', ratio * 0.85, this.time * 4, true);
     }
 
     // 5. Chain-Reaction Energy Arcs
@@ -1150,46 +1354,109 @@ export class GrowPlanetRenderer {
       const p2 = this.getAnchorPos(a.toId, 28 * s);
       const ratio = Math.max(0, a.life / a.maxLife);
       ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = ratio;
       ctx.strokeStyle = a.color;
-      ctx.lineWidth = (4.5 * ratio + 1.5) * s;
+      ctx.lineWidth = (5 * ratio + 1.8) * s;
       ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.quadraticCurveTo(cx, cy, p2.x, p2.y); ctx.stroke();
       ctx.restore();
     }
 
-    // 6. Sparkle & Firework Particles
+    // 6. All Kenney CC0 Particle Pack Sprites (Additive Bloom & Volumetric Smoke!)
     for (const pt of this.particles) {
       const r = Math.max(0, pt.life / pt.maxLife);
-      ctx.globalAlpha = r;
-      ctx.fillStyle = pt.color;
-      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r * (0.4 + r * 0.6), 0, Math.PI * 2); ctx.fill();
+      this._drawVfx(ctx, pt.vfx, pt.x, pt.y, pt.size * (0.45 + r * 0.55), pt.color, pt.alpha * r, pt.rot, pt.additive);
     }
-    ctx.globalAlpha = 1;
 
-    // 7. Zero-Overlap Radially Anchored Popups
+    // 7. Zero-Overlap Radially Anchored Popups with Automatic Anti-Collision Stagger
     ctx.font = `900 ${Math.round(15 * s)}px "Noto Sans TC", sans-serif`;
     ctx.textAlign = 'center';
     ctx.lineWidth = 4 * s;
     ctx.lineJoin = 'round';
     ctx.strokeStyle = 'rgba(20, 18, 28, 0.92)';
+    const minPopupY = this.banner ? this.H * 0.215 : 36 * s;
+    const placedPopups = [];
     for (const pop of this.popups) {
       const pos = this.getAnchorPos(pop.panelId, (42 + pop.rise) * s);
       const px = Math.max(76 * s, Math.min(this.W - 76 * s, pos.x));
-      const py = Math.max(36 * s, Math.min(this.H - 72 * s, pos.y));
+      let py = Math.max(minPopupY, Math.min(this.H - 72 * s, pos.y));
+      for (let tries = 0; tries < 4; tries++) {
+        const hit = placedPopups.some((o) => Math.abs(px - o.x) < 96 * s && Math.abs(py - o.y) < 22 * s);
+        if (!hit) break;
+        py = py + 23 * s <= this.H - 72 * s ? py + 23 * s : py - 23 * s;
+      }
+      placedPopups.push({ x: px, y: py });
       ctx.globalAlpha = Math.min(1, pop.life / Math.min(0.45, pop.maxLife));
       ctx.strokeText(pop.text, px, py);
       ctx.fillStyle = pop.color;
       ctx.fillText(pop.text, px, py);
     }
     ctx.globalAlpha = 1;
+  }
 
-    // 8. Soft Transformation Screen Flash
+  _drawCinemaOverlay(ctx, W, H, s) {
+    // 1. Sleek Cinema Letterbox Bars gliding smoothly during dramatic cutscenes!
+    if (this.letterbox > 0.02) {
+      const barH = Math.round(H * 0.055 * this.letterbox);
+      ctx.fillStyle = `rgba(10, 14, 24, ${(0.72 * this.letterbox).toFixed(2)})`;
+      ctx.fillRect(0, 0, W, barH);
+      ctx.fillRect(0, H - barH, W, barH);
+    }
+
+    // 2. Sweeping Milestone Cutscene Title Banner across the Upper Sky!
+    if (this.banner) {
+      const b = this.banner;
+      const prog = 1 - Math.max(0, b.life / b.maxLife);
+      const fadeIn = Math.min(1, prog * 6);
+      const fadeOut = Math.min(1, b.life * 2.5);
+      const alpha = fadeIn * fadeOut;
+      const slide = (1 - fadeIn) * 28 * s;
+      const by = H * 0.105 + slide;
+      const bw = Math.min(W * 0.72, 620 * s);
+      const bh = 58 * s;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const bg = ctx.createLinearGradient(W * 0.5 - bw * 0.5, by, W * 0.5 + bw * 0.5, by);
+      bg.addColorStop(0, 'rgba(14, 20, 38, 0)');
+      bg.addColorStop(0.16, 'rgba(14, 20, 38, 0.82)');
+      bg.addColorStop(0.84, 'rgba(14, 20, 38, 0.82)');
+      bg.addColorStop(1, 'rgba(14, 20, 38, 0)');
+      ctx.fillStyle = bg;
+      ctx.fillRect(W * 0.5 - bw * 0.5, by - bh * 0.5, bw, bh);
+
+      // Luminous top & bottom gold/theme hairline borders
+      const lineG = ctx.createLinearGradient(W * 0.5 - bw * 0.45, by, W * 0.5 + bw * 0.45, by);
+      lineG.addColorStop(0, 'rgba(255,255,255,0)');
+      lineG.addColorStop(0.5, b.color);
+      lineG.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = lineG;
+      ctx.fillRect(W * 0.5 - bw * 0.45, by - bh * 0.5, bw * 0.9, 2.2 * s);
+      ctx.fillRect(W * 0.5 - bw * 0.45, by + bh * 0.5 - 2.2 * s, bw * 0.9, 2.2 * s);
+
+      ctx.textAlign = 'center';
+      ctx.font = `900 ${Math.round(21 * s)}px "Noto Sans TC", sans-serif`;
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = b.color;
+      ctx.shadowBlur = 14 * s;
+      ctx.fillText(b.title, W * 0.5, by + 3 * s);
+      if (b.sub) {
+        ctx.shadowBlur = 0;
+        ctx.font = `700 ${Math.round(10.5 * s)}px "Fredoka", sans-serif`;
+        ctx.fillStyle = b.color;
+        ctx.fillText(b.sub, W * 0.5, by + 20 * s);
+      }
+      ctx.restore();
+    }
+
+    // 3. Soft Additive Transformation Screen Flash
     if (this.screenFlash.alpha > 0.01) {
       ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = this.screenFlash.alpha;
       ctx.fillStyle = this.screenFlash.color;
-      ctx.fillRect(0, 0, this.W, this.H);
+      ctx.fillRect(0, 0, W, H);
       ctx.restore();
     }
   }
