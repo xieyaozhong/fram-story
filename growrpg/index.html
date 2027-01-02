@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>GROW RPG · 成長星球 RPG DX（經典 8 要素勇者討伐魔王手繪復刻版）</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css?v=rpg1" />
+</head>
+<body>
+  <div id="app">
+    <!-- Top Bar + Cross-Game Portal -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <span class="brand-en">GROW RPG</span>
+        <span class="brand-zh">成長星球 RPG DX</span>
+        <span class="ending-counter" id="ending-counter" title="已解鎖 4 大 RPG 結局數">🏆 結局 0 / 4</span>
+      </div>
+      <div class="bar-controls">
+        <button type="button" id="btn-speed" class="ctrl-btn" title="切換動畫速度 (F)">🐢 正常速</button>
+        <button type="button" id="btn-hint" class="ctrl-btn ctrl-hint" title="查看 4 大 RPG 結局圖鑑與一鍵重播">💡 攻略與圖鑑</button>
+        <button type="button" id="btn-mute" class="ctrl-btn" title="音效／音樂開關 (M)">🔊 音樂</button>
+        <button type="button" id="btn-reset" class="ctrl-btn ctrl-reset" title="重置冒險 (R)">🔄 重來</button>
+        <nav class="portal-nav" aria-label="遊戲傳送門">
+          <a class="p-pill p-planet" href="../growplanet/" target="_blank" rel="noopener noreferrer">🌍 成長星球</a>
+          <a class="p-pill p-farm" href="../" target="_blank" rel="noopener noreferrer">🌱 牧場</a>
+          <a class="p-pill p-aqua" href="../insaniquarium/" target="_blank" rel="noopener noreferrer">🐠 水族</a>
+          <a class="p-pill p-joker" href="../balatro/" target="_blank" rel="noopener noreferrer">🃏 小丑</a>
+          <a class="p-pill p-mario" href="../mario/" target="_blank" rel="noopener noreferrer">🍄 馬力歐</a>
+          <a class="p-pill p-raiden" href="../raiden/" target="_blank" rel="noopener noreferrer">⚡ 雷電</a>
+          <a class="p-pill p-unlight" href="../unlight/" target="_blank" rel="noopener noreferrer">⚜ UNLIGHT</a>
+          <a class="p-pill p-ms" href="../metalslug/" target="_blank" rel="noopener noreferrer">🔫 越南大戰</a>
+          <a class="p-pill p-temple" href="../templerun/" target="_blank" rel="noopener noreferrer">🏃 神廟逃亡</a>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Main EYEZMAZE 3-Column RPG Layout (4 Left + Stage + 4 Right) -->
+    <main class="play-layout">
+      <aside class="panel-tray" id="tray-left" aria-label="左側 4 個 RPG 要素"></aside>
+
+      <section class="planet-stage">
+        <div class="stage-hud-top">
+          <div class="hud-badge turn-badge">TURN <strong id="hud-turn">0 / 8</strong></div>
+          <div class="hud-badge hero-badge" id="hud-hero-badge">⚔️ 勇者 <strong id="hud-hero-lv">Lv.1</strong> · <span id="hud-hero-title">見習冒險勇者</span></div>
+          <div class="lv-meter-wrap" title="世界總成長等級">
+            <span class="lv-label">WORLD LV</span>
+            <div class="lv-bar-track"><div class="lv-bar-fill" id="hud-lv-fill"></div></div>
+            <strong class="lv-num" id="hud-lv-num">0 / 39</strong>
+          </div>
+          <div class="hud-badge max-badge">★ MAX <strong id="hud-max-count">0 / 8</strong></div>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="rpg-canvas" width="1200" height="900"></canvas>
+
+          <div class="event-ticker" id="event-ticker">
+            ⚔️ 依序點擊左右 8 個奇幻要素放到星球上，培育勇者討伐魔王！探索「⚔️聖劍／🐉龍騎士／🔮魔導／😈和解」4 大結局！
+          </div>
+
+          <!-- Ending Celebration / Result Overlay -->
+          <div class="overlay hidden" id="result-overlay">
+            <div class="modal-card result-card">
+              <div class="res-badge" id="res-badge">⚔️ COMPLETE!</div>
+              <h2 class="res-title" id="res-title">傳說聖劍勇者 · 魔王討伐</h2>
+              <div class="res-meta">
+                <span class="res-rank" id="res-rank">評價 S 傳說勇者 · 25,000 pts</span>
+                <span class="res-score" id="res-score">世界總等級 39 / 39</span>
+              </div>
+              <p class="res-desc" id="res-desc"></p>
+              <div class="res-grid" id="res-grid"></div>
+              <div class="res-tip" id="res-tip"></div>
+              <div class="modal-actions">
+                <button type="button" id="btn-res-close" class="btn-soft">👀 欣賞王國</button>
+                <button type="button" id="btn-res-retry" class="btn-primary">🔄 挑戰其他結局</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4-Ending RPG Codex & One-Click Cinema Replay Modal -->
+          <div class="overlay hidden" id="hint-overlay">
+            <div class="modal-card hint-card">
+              <div class="hint-head">
+                <h2>📖 4 大 RPG 結局全圖鑑 &amp; 一鍵電影重播</h2>
+                <button type="button" id="btn-hint-close" class="btn-close">✕</button>
+              </div>
+
+              <div class="codex-grid" id="codex-grid"></div>
+
+              <div class="clues-box">
+                <h3>🧭 冒險進化推理法則</h3>
+                <ul>
+                  <li><strong>原作經典王道：</strong>「村莊 → 森林 → 城堡 → 河川」先穩固王國與夥伴，再建「魔法塔」與「岩山」斬龍、開「寶箱」奪聖劍，最後才開啟「階梯」與魔王決戰！</li>
+                  <li><strong>馴龍隱藏線：</strong>第 1 回合喚醒「岩山」並緊接「河川 → 森林」，可用聖泉與世界樹收服黃金飛龍成為龍騎士！</li>
+                  <li><strong>星界魔導線：</strong>「魔法塔 → 河川 → 森林 → 寶箱」四連魔力共鳴，讓星球昇華為蒼穹魔導帝國！</li>
+                  <li><strong>魔王和解線：</strong>第 1 回合直接開啟「階梯」讓小魔王爬出地底，立刻用「村莊 → 河川 → 森林」款待他，開啟人魔共存慶典！</li>
+                </ul>
+              </div>
+
+              <div class="spoiler-wrap">
+                <button type="button" id="btn-toggle-spoiler" class="btn-soft">🔓 展開全部 4 結局順序攻略與「🎬 一鍵觀賞」</button>
+                <div class="spoiler-list hidden" id="spoiler-list"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="seq-strip" id="seq-strip">
+          <span class="seq-placeholder">點擊左側或右側的 RPG 奇幻面板，開啟勇者 8 回合討伐魔王大冒險！</span>
+        </div>
+      </section>
+
+      <aside class="panel-tray" id="tray-right" aria-label="右側 4 個 RPG 要素"></aside>
+    </main>
+  </div>
+
+  <script type="module" src="./src/main.js?v=rpg1"></script>
+</body>
+</html>
