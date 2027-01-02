@@ -3,9 +3,9 @@
 import {
   PANELS, PANEL_MAP, TOTAL_MAX_LV, ENDING_CATALOG,
   createInitialState, applyPanelTurn, getTotalLevel, buildOutcomeSummary,
-} from './data.js?v=gp6';
-import { GrowAudio } from './audio.js?v=gp6';
-import { GrowPlanetRenderer } from './renderer.js?v=gp6';
+} from './data.js?v=gp7';
+import { GrowAudio } from './audio.js?v=gp7';
+import { GrowPlanetRenderer } from './renderer.js?v=gp7';
 
 const $ = (id) => document.getElementById(id);
 
@@ -98,7 +98,7 @@ function buildPanelTrays() {
     btn.title = `${p.zh} (${p.en}) — ${p.desc}`;
     const pipsHtml = Array.from({ length: p.maxLv }, () => '<span class="pip"></span>').join('');
     btn.innerHTML = `
-      <div class="panel-icon-wrap"><img src="${p.icon}?v=gp6" alt="${p.zh}" /></div>
+      <div class="panel-icon-wrap"><img src="${p.icon}?v=gp7" alt="${p.zh}" /></div>
       <div class="panel-info">
         <div class="panel-name-row">
           <span class="panel-zh">${p.zh}</span>
@@ -167,7 +167,7 @@ function syncUI() {
   } else {
     seqStrip.innerHTML = state.order.map((id, idx) => {
       const p = PANEL_MAP[id];
-      return `<span class="seq-chip">${idx + 1}.<img src="${p.icon}?v=gp6" alt="" />${p.zh}</span>`;
+      return `<span class="seq-chip">${idx + 1}.<img src="${p.icon}?v=gp7" alt="" />${p.zh}</span>`;
     }).join('');
   }
 }
@@ -184,7 +184,7 @@ function showOutcomeModal() {
   $('res-grid').innerHTML = PANELS.map((p) => {
     const lv = state.levels[p.id];
     const isMax = lv >= p.maxLv;
-    return `<div class="res-cell${isMax ? ' is-max' : ''}"><img src="${p.icon}?v=gp6" alt="" /><span>${p.zh} ${isMax ? 'MAX' : `Lv.${lv}`}</span></div>`;
+    return `<div class="res-cell${isMax ? ' is-max' : ''}"><img src="${p.icon}?v=gp7" alt="" /><span>${p.zh} ${isMax ? 'MAX' : `Lv.${lv}`}</span></div>`;
   }).join('');
   resultOverlay.classList.remove('hidden');
 }
@@ -228,7 +228,7 @@ function onPanelClick(panelId, onTurnDone = null) {
 
   queue.forEach((evt, i) => {
     const tid = setTimeout(() => {
-      renderer.triggerEventFx(evt);
+      renderer.triggerEventFx(evt, state);
       audio.sfx(evt.type === 'place' ? 'place'
         : (evt.type === 'slice' || evt.type === 'transform' ? 'transform'
           : (evt.type === 'beam' ? 'beam'

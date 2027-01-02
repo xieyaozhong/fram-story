@@ -38,20 +38,20 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 7px 14px;
+  gap: 6px;
+  padding: 6px 10px;
   background: linear-gradient(180deg, #ffffff, #edf5fc);
   border-bottom: 2px solid #c4d8ea;
   box-shadow: 0 3px 12px rgba(42, 76, 112, 0.1);
   flex-shrink: 0;
   z-index: 20;
 }
-.brand-group { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.brand-group { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
 .brand-en {
   font-family: 'Fredoka', sans-serif;
-  font-size: 20px;
+  font-size: 17px;
   font-weight: 700;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.3px;
   background: linear-gradient(180deg, #3ba4ec, #2c6eb8);
   -webkit-background-clip: text;
   background-clip: text;
@@ -59,32 +59,32 @@ html, body {
   white-space: nowrap;
 }
 .brand-zh {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 900;
   color: #365678;
   background: #e1f0fc;
   border: 1.5px solid #a8cceb;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 999px;
   white-space: nowrap;
 }
 .ending-counter {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 900;
   color: #9e6208;
   background: #fff4cc;
   border: 1.5px solid #f0c954;
-  padding: 2px 9px;
+  padding: 2px 7px;
   border-radius: 999px;
   white-space: nowrap;
 }
 
-.bar-controls { display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; }
+.bar-controls { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
 .ctrl-btn {
   font-family: inherit;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 800;
-  padding: 4px 10px;
+  padding: 4px 7px;
   border-radius: 8px;
   border: 1.5px solid #b6cce0;
   background: linear-gradient(180deg, #ffffff, #e8f2fa);
@@ -99,10 +99,10 @@ html, body {
 .ctrl-hint { border-color: #ebc252; background: linear-gradient(180deg, #fffdf0, #fff0ba); color: #8c5608; }
 .ctrl-reset { border-color: #e89e98; background: linear-gradient(180deg, #fff8f8, #ffe5e2); color: #a82c24; }
 
-.portal-nav { display: flex; align-items: center; gap: 4px; margin-left: 4px; }
+.portal-nav { display: flex; align-items: center; gap: 3px; margin-left: 2px; }
 .p-pill {
   text-decoration: none;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 800;
   color: #fff;
   padding: 3px 7px;

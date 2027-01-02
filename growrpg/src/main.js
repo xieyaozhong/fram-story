@@ -6,9 +6,9 @@ import {
   PANELS, PANEL_MAP, MAX_TOTAL_LV,
   ENDING_META, ENDING_KEYS,
   createInitialState, simulateSequence, getLevelName, getSummaryMeta,
-} from './data.js?v=rpg1';
-import { GrowRpgAudio } from './audio.js?v=rpg1';
-import { GrowRpgRenderer } from './renderer.js?v=rpg1';
+} from './data.js?v=rpg2';
+import { GrowRpgAudio } from './audio.js?v=rpg2';
+import { GrowRpgRenderer } from './renderer.js?v=rpg2';
 
 const STORAGE_KEY = 'growrpg_dx_endings_v1';
 
@@ -69,7 +69,7 @@ function updateEndingCounter() {
 }
 
 function iconUrl(id) {
-  return `./assets/icons/icon_${id}.png?v=rpg1`;
+  return `./assets/icons/icon_${id}.png?v=rpg2`;
 }
 
 // ============================================================================
@@ -181,7 +181,7 @@ async function onPickPanel(id) {
   if (turnRecord && turnRecord.events) {
     for (const evt of turnRecord.events) {
       eventTicker.textContent = evt.msg;
-      renderer.triggerEventFx(evt);
+      renderer.triggerEventFx(evt, state);
       audio.sfx(evt.type);
       const pause = evt.type === 'ending' ? 1100
         : (evt.type === 'transform' || evt.type === 'boss_clash' || evt.type === 'beam' ? 760

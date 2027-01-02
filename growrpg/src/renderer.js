@@ -10,9 +10,10 @@
 //    Sword Slash Arcs, Floating Critical Damage Numbers & Aerial Fireworks!
 // ============================================================================
 
-import { PANELS, PANEL_MAP } from './data.js?v=rpg1';
+import { PANELS, PANEL_MAP } from './data.js?v=rpg2';
+import { RpgSkitDirector } from './skits.js?v=rpg2';
 
-const ASSET_VER = '?v=rpg1';
+const ASSET_VER = '?v=rpg2';
 
 const BG_FILES = {
   meadow: 'assets/bg/bg_meadow.jpg',
@@ -84,6 +85,7 @@ export class GrowRpgRenderer {
     this.heroBounceOff = 0;
 
     this.emitAccum = 0;
+    this.skitDirector = new RpgSkitDirector(this);
     this.resetFx();
   }
 
@@ -179,6 +181,7 @@ export class GrowRpgRenderer {
     this.heroTargetAngle = null;
     this.heroAttackTimer = 0;
     this.heroBounceOff = 0;
+    if (this.skitDirector) this.skitDirector.reset();
   }
 
   clearPopups() {
@@ -288,8 +291,13 @@ export class GrowRpgRenderer {
     this.flyingIcons.push({ panelId, sx: startX, sy: startY, t: 0, dur: 0.36 });
   }
 
-  triggerEventFx(evt) {
+  triggerEventFx(evt, state = null) {
     const { cx, cy, R, s } = this.getPlanetGeom();
+    if (this.skitDirector && state) this.skitDirector.onEvent(evt, state);
+    if (evt.target && PANEL_MAP[evt.target] && (evt.type === 'place' || evt.type === 'combo' || evt.type === 'hero_action')) {
+      this.heroTargetAngle = PANEL_MAP[evt.target].angle - 0.16;
+      this.heroAttackTimer = Math.max(this.heroAttackTimer, 0.72);
+    }
     if (evt.target && PANEL_MAP[evt.target]) {
       this.popAnim[evt.target] = { t: 0, dur: 0.62 };
       const pos = this.getAnchorPos(evt.target, 38 * s);
@@ -555,6 +563,7 @@ export class GrowRpgRenderer {
     this.particles = this.particles.filter((pt) => pt.life > 0);
 
     this._emitLiveAmbientVfx(dt, state);
+    if (this.skitDirector) this.skitDirector.update(vfxDt, state);
 
     const end = state.flags.ending;
     if (end && end !== 'hero_defeat' && end !== 'hero_victory' && Math.random() < dt * 3.1) {
@@ -600,8 +609,9 @@ export class GrowRpgRenderer {
     // 4. All 8 Hand-Illustrated Progressive RPG Structures
     this._drawStructures(ctx, cx, cy, R, s, state);
 
-    // 5. Live Articulated RPG Characters: Hero, Party, Galleon, Slime, Red/Gold Dragon, Demon King!
+    // 5. Live Articulated RPG Characters & EYEZMAZE Inter-Block Story Skits!
     this._drawRpgActors(ctx, cx, cy, R, s, state);
+    if (this.skitDirector) this.skitDirector.render(ctx, s);
 
     // 6. HDR Kenney CC0 VFX, Slash Arcs, Beams, Critical Damage Numbers & Popups
     this._drawFxOverlay(ctx, s);

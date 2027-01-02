@@ -5,7 +5,8 @@
 //  - 30 Hand-Illustrated EYEZMAZE-Style Sprites with Elastic Squash-and-Stretch, Drop Shadows & Continuous Live Emitters
 //  - Dynamic Cinematic Camera Director (Spring Zoom, Focus Pan, Sleek Letterbox Bars, Sweeping Milestone Cutscene Banners!)
 
-import { PANELS, PANEL_MAP } from './data.js?v=gp6';
+import { PANELS, PANEL_MAP } from './data.js?v=gp7';
+import { PlanetSkitDirector } from './skits.js?v=gp7';
 
 export const PANEL_ANGLES = {
   ladder:    -Math.PI * 0.50,
@@ -110,6 +111,7 @@ export class GrowPlanetRenderer {
     this.ballistics = [];
     this.particles = []; // { x, y, vx, vy, size, vfx, color, alpha, rot, vrot, life, maxLife, additive }
     this.emitAccum = 0;
+    this.skitDirector = new PlanetSkitDirector(this);
 
     this.colonists = Array.from({ length: 6 }, (_, i) => ({
       angle: i * 1.05,
@@ -229,6 +231,7 @@ export class GrowPlanetRenderer {
     this.flyingIcons = [];
     this.ballistics = [];
     this.particles = [];
+    if (this.skitDirector) this.skitDirector.reset();
   }
 
   clearPopups() {
@@ -340,8 +343,9 @@ export class GrowPlanetRenderer {
     this.flyingIcons.push({ panelId, sx: startX, sy: startY, t: 0, dur: 0.36 });
   }
 
-  triggerEventFx(evt) {
+  triggerEventFx(evt, state = null) {
     const { cx, cy, R, s } = this.getPlanetGeom();
+    if (this.skitDirector && state) this.skitDirector.onEvent(evt, state);
     if (evt.target && PANEL_MAP[evt.target]) {
       this.popAnim[evt.target] = { t: 0, dur: 0.62 };
       const pos = this.getAnchorPos(evt.target, 38 * s);
@@ -578,6 +582,7 @@ export class GrowPlanetRenderer {
     }
 
     this._emitLiveAmbientVfx(dt, state);
+    if (this.skitDirector) this.skitDirector.update(vfxDt, state);
 
     const end = state.flags.ending;
     if (end && end !== 'good' && end !== 'partial' && Math.random() < dt * 2.2) {
@@ -624,9 +629,10 @@ export class GrowPlanetRenderer {
     // 4. Hand-Illustrated 5-Theme Spherical Planet Globe
     this._drawPlanetSphere(ctx, cx, cy, R, s, state);
 
-    // 5. Front-mounted structures & Orbiting Guardians/Vehicles
+    // 5. Front-mounted structures & Orbiting Guardians/Vehicles + EYEZMAZE Inter-Block Skits!
     this._drawFrontStructures(ctx, cx, cy, R, s, state);
     this._drawOrbitingGuardians(ctx, cx, cy, R, s, state);
+    if (this.skitDirector) this.skitDirector.render(ctx, s);
 
     // 6. HDR Additive Kenney CC0 VFX, Fly-In Icons, Beams, Ballistic Comet, Shockwaves & Popups
     this._drawFxOverlay(ctx, s);
