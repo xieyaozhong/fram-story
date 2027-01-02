@@ -1,11 +1,11 @@
 // TEMPLE RUN (神廟逃亡) — run rules and physics. No DOM, no WebGL: everything visible or audible happens through `emit`,
 // which also lets the rules be played by test bots.
 
-import { ZONES, MISSIONS, getMultiplier } from './data.js?v=tr7';
+import { ZONES, MISSIONS, getMultiplier } from './data.js?v=tr8';
 import {
   TempleTrack, LANE_X, TURN_SIZE, BASE_SPEED,
   speedAt, jumpProfile, segToWorld, worldToSeg,
-} from './track.js?v=tr7';
+} from './track.js?v=tr8';
 
 const MAX_TICK = 1 / 90;      // physics never advances further than this at once, so nothing can be tunnelled through
 const BOOST_SPEED = 48;
@@ -14,6 +14,10 @@ const JUMP_BUFFER = 0.24;
 const DANGER_TIME = 6.2;
 const TRAIL_STEP = 0.4;
 const TRAIL_MAX = 48;
+const SIDE = LANE_X[2];      // how far off the middle the runner can get
+const PILLAR_ROOM = 0.22;    // shoulder width to spare beside a pillar
+const HOLE_EDGE = 0.66;      // where the floor ends on the broken side of a narrow stretch
+const TAKE_BACK = 0.5;       // how far the phone must move, after a lane swipe, before tilting steers again
 
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
 
@@ -24,6 +28,11 @@ export function freshState() {
     along: 2.0,
     lat: 0,
     targetLane: 0, // -1, 0, +1
+    targetLat: 0,  // where the runner is heading sideways: the middle of that lane, or wherever the phone is leaning
+    byTilt: true,  // leaning the phone steers sideways; false after a swipe to another lane
+    heldTilt: 0,   // how the phone was leaning at that swipe
+    tiltFor: 0,    // seconds it has been held clearly over
+    leans: 0,      // 0-3: leaning on purpose adds to it, swiping to another lane takes off; above 0 this player steers by leaning
     lean: 0,
     dir: 0,
     wx: 0,
@@ -70,6 +79,7 @@ export class RunnerGame {
     this.trail = [];
     this.zoneId = 'temple';
     this.missionClock = 0;
+    this.tilt = null; // -1 (left) … 1 (right), set from outside every frame; null without a sensor
   }
 
   get novice() {
@@ -77,8 +87,9 @@ export class RunnerGame {
     return Math.min(l.jump, l.slide, l.dodge, l.turn) < 1;
   }
 
-  prepare() {
-    this.track.reset(this.save.upgrades.coinval || 0, this.novice);
+  // `tiltLesson` opens with a clear stretch and coins on either side, to try out leaning the phone.
+  prepare(tiltLesson = false) {
+    this.track.reset(this.save.upgrades.coinval || 0, this.novice, tiltLesson);
     this.state = freshState();
     this.trail.length = 0;
     for (let i = 10; i >= 0; i--) this.trail.push({ x: 0, z: this.state.wz + i * TRAIL_STEP, y: 0 });
@@ -87,8 +98,9 @@ export class RunnerGame {
     this.missionClock = 0;
   }
 
-  start() {
-    this.prepare();
+  start(tiltLesson = false) {
+    this.prepare(tiltLesson);
+    this.state.leans = this.save.learn.tilt ? 1 : 0;
     this.state.phase = 'playing';
   }
 
@@ -125,20 +137,91 @@ export class RunnerGame {
   }
 
   // Left / right. Close to a corner that opens that way it calls the turn, otherwise it changes lane.
+  // Somebody who leans to move sideways only swipes sideways to turn, so for them the call counts from further away.
   steer(side) {
     const s = this.state;
     if (s.phase !== 'playing') return null;
     const up = this.nextTurn();
-    if (up && up.dist <= Math.max(11.2, s.speed * 0.62) && up.seg.allowedTurns.includes(side)) {
+    const early = s.byTilt && this.tilt !== null && this.nextEvent()?.mode === 'turn';
+    if (up && up.dist <= Math.max(11.2, s.speed * (early ? 1 : 0.62)) && up.seg.allowedTurns.includes(side)) {
       s.turnBuffer = side; // kept until the corner, however early it was called
       return 'turn';
     }
-    const lane = Math.max(-1, Math.min(1, s.targetLane + side));
-    if (lane === s.targetLane) return null;
+    const at = s.targetLat / SIDE; // leaning may have put the runner between two lanes: go to the next one that way
+    const lane = Math.max(-1, Math.min(1, side > 0 ? Math.floor(at + 0.2) + 1 : Math.ceil(at - 0.2) - 1));
+    if (Math.abs(LANE_X[lane + 1] - s.targetLat) < 0.05) return null;
     s.targetLane = lane;
+    s.targetLat = LANE_X[lane + 1];
+    s.byTilt = false;
+    s.leans = Math.max(0, s.leans - 1);
+    s.heldTilt = this.tilt || 0;
+    s.tiltFor = 0;
     s.lean = side * 1.1;
     this.emit('lane', side);
     return 'lane';
+  }
+
+  // Who steers sideways. A swipe to another lane takes over at once, and leaning the phone takes it back. But a hand that
+  // merely slips is not a lean, so somebody who has only swiped so far has to lean over and back again first: a slipped
+  // hand stays where it is. Jolts from swiping are too short to count at all.
+  _heedTilt(x, dt) {
+    const s = this.state;
+    const by = Math.abs(x - (s.byTilt ? 0 : s.heldTilt));
+    if (by > TAKE_BACK) {
+      s.tiltFor += dt;
+      if (s.leans && s.tiltFor > 0.18) s.byTilt = true;
+      if (s.tiltFor > 8) s.heldTilt = x;
+    } else if (by < 0.2) { // really back, not just trembling around the limit
+      if (s.tiltFor > 0.18 && s.tiltFor < 7) {
+        if (!s.leans) this._learn('tilt');
+        s.leans = Math.min(3, s.leans + 1);
+        s.byTilt = true;
+      }
+      s.tiltFor = 0;
+    }
+  }
+
+  // Where to head sideways: the lane last swiped to, or the side the phone is leaning to.
+  _aim(dt) {
+    const s = this.state;
+    const x = this.tilt;
+    if (x !== null) this._heedTilt(x, dt);
+    if (x === null || !s.byTilt) { s.targetLat = LANE_X[s.targetLane + 1]; return; }
+    s.targetLat = this._stepClear(x * SIDE);
+    s.targetLane = Math.abs(x) < 0.5 ? 0 : Math.sign(x);
+  }
+
+  // Leaning is less exact than a lane, so a lean that is clearly meant to clear the next pillar or hole is taken the rest
+  // of the way.
+  _stepClear(lat) {
+    const s = this.state;
+    const segs = this.track.segments;
+    const reach = s.speed * 0.5;
+    let dist = -s.along;
+    for (let i = s.segIndex; i < segs.length && dist < reach; i++) {
+      const o = segs[i].obstacle;
+      if (o && !o.hit && !o.passed) {
+        if (dist + o.along - o.halfLen > reach) return lat;
+        if (o.mode === 'narrow') {
+          const into = -lat * o.safeSide; // how far over the broken side
+          return into > HOLE_EDGE - 0.14 && into < 1.15 ? -o.safeSide * (HOLE_EDGE - 0.14) : lat;
+        }
+        if (o.mode === 'pillar') {
+          const off = lat - o.lat, room = o.halfW + PILLAR_ROOM + 0.08;
+          return Math.abs(off) > 0.35 && Math.abs(off) < room ? o.lat + Math.sign(off) * room : lat;
+        }
+        return lat;
+      }
+      dist += segs[i].len;
+    }
+    return lat;
+  }
+
+  // Whether the runner, heading where he is heading, gets past this pillar or hole.
+  clears(o) {
+    const lat = this.state.targetLat;
+    if (o.mode === 'pillar') return Math.abs(lat - o.lat) >= o.halfW + PILLAR_ROOM;
+    return o.mode !== 'narrow' || lat * o.safeSide > -HOLE_EDGE;
   }
 
   jump() {
@@ -216,9 +299,11 @@ export class RunnerGame {
     s.distance += move;
     s.score += move * 10 * getMultiplier(this.save);
 
-    const off = LANE_X[s.targetLane + 1] - s.lat;
-    s.lat += off * damp(14, dt);
-    s.lean += (Math.max(-1, Math.min(1, off * 1.2)) - s.lean) * damp(10, dt);
+    this._aim(dt);
+    const leaning = s.byTilt ? this.tilt || 0 : 0;
+    const off = s.targetLat - s.lat;
+    s.lat += off * damp(s.byTilt ? 18 : 14, dt);
+    s.lean += (Math.max(-1, Math.min(1, off * 1.2 + leaning * 0.55)) - s.lean) * damp(10, dt);
 
     if (!s.grounded) {
       s.vy -= s.g * dt;
@@ -296,8 +381,8 @@ export class RunnerGame {
     if (!side && s.boostTimer > 0) {
       side = s.turnBuffer = seg.allowedTurns[Math.floor(this.rng() * seg.allowedTurns.length)];
     }
-    // Turning at this point of the corner keeps the runner in the lane he is already in.
-    if (side && s.along >= TURN_SIZE * 0.5 + (side < 0 ? 1 : -1) * LANE_X[s.targetLane + 1]) {
+    // Turning at this point of the corner keeps the runner on the side of the road he is already on.
+    if (side && s.along >= TURN_SIZE * 0.5 + (side < 0 ? 1 : -1) * s.targetLat) {
       return this._turn(seg, side);
     }
     if (s.along >= TURN_SIZE - 0.3) {
@@ -466,11 +551,11 @@ export class RunnerGame {
       else this._die('未及時起跳，墜入深不見底的神廟峽谷！', 'fall');
     } else if (o.mode === 'narrow') {
       if (Math.abs(rel) > o.halfLen - 0.6 || s.y > 0.1 || s.boostTimer > 0) return;
-      if (s.lat * o.safeSide > -0.66) return;
+      if (s.lat * o.safeSide > -HOLE_EDGE) return;
       if (s.shieldTimer > 0) { s.targetLane = 0; this._shieldHop(); } else this._die('踩空崩塌的斷崖缺口，跌落萬丈深淵！', 'fall');
     } else if (o.mode === 'pillar') {
       const d = Math.abs(s.lat - o.lat);
-      if (d >= o.halfW + 0.22 || s.y >= 3) return;
+      if (d >= o.halfW + PILLAR_ROOM || s.y >= 3) return;
       o.hit = true;
       if (ghost) this.emit('smash', o);
       else if (d > 0.6) this._stumble('擦撞神廟石柱踉蹌，被惡魔猴群撲倒！');

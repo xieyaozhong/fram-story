@@ -4,7 +4,7 @@
 // metres: every pair of neighbours gets at least the time a person needs to finish one move and start the next one at
 // the speed the runner will have there. That is what keeps the late game fast without dealing impossible hands.
 
-import { ZONES } from './data.js?v=tr7';
+import { ZONES } from './data.js?v=tr8';
 
 export const TRACK_W = 5.6;
 export const SEG_LEN = 12.0;
@@ -101,7 +101,7 @@ export class TempleTrack {
     this.reset();
   }
 
-  reset(coinValLv = 0, novice = false) {
+  reset(coinValLv = 0, novice = false, tiltLesson = false) {
     nextSegId = 1;
     nextEntityId = 1;
     this.version = (this.version || 0) + 1; // bumped whenever the set of live segments changes
@@ -110,7 +110,7 @@ export class TempleTrack {
     this.pendingT = null; // T-junction awaiting a left/right choice
     this.lastPowerDist = 20;
     this.lastZone = 'temple';
-    this._openingRun(novice);
+    this._openingRun(novice, tiltLesson);
     this.ensureAhead(0, 12);
     this.ensureAhead(0, 12);
   }
@@ -121,14 +121,23 @@ export class TempleTrack {
 
   // ---------------------------------------------------------------- planning
 
-  // The first stretch. New players meet jump, slide, dodge and turn one at a time.
-  _openingRun(novice) {
+  // The first stretch. New players meet jump, slide, dodge and turn one at a time. Players who have not tilted the
+  // phone yet get a longer clear stretch first, with coins down the right side and then down the left.
+  _openingRun(novice, tiltLesson) {
     const script = novice
       ? ['', '', '', '', 'root', '', 'arch', '', 'pillar_center', '']
       : ['', '', '', null, null, null, ''];
+    if (tiltLesson) script.unshift(...(novice ? ['', ''] : ['', '', '']));
     const run = this._planRun({ dir: 0, x: 0, z: 0 }, 0, script.length, script);
     run[0].kind = 'start';
     run[0].coins = [];
+    if (tiltLesson) {
+      run[1].coins = [];
+      for (let i = 2; i < 6; i++) {
+        run[i].coins = [];
+        for (let k = i === 4 ? 2 : 0; k < 6; k++) run[i].coins.push(this._coin(run[i], 1 + k * 2, LANE_X[i < 4 ? 2 : 0], 1.05, 1));
+      }
+    }
     this.segments.push(...run);
   }
 

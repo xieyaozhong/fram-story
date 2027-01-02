@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>TEMPLE RUN · 神廟逃亡（3D 古神廟無盡跑酷復刻版）</title>
-  <meta name="description" content="3D 古神廟無盡跑酷：跳躍、滑行、急轉彎，甩開緊追在後的惡魔猴群。手機滑動或鍵盤都能玩。" />
+  <meta name="description" content="3D 古神廟無盡跑酷：跳躍、滑行、急轉彎，甩開緊追在後的惡魔猴群。手機傾斜加滑動，或用鍵盤都能玩。" />
   <meta name="theme-color" content="#1a130d" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -14,18 +14,19 @@
   <link rel="icon" type="image/png" href="./assets/icon-192.png?v=tr7" />
   <link rel="apple-touch-icon" href="./assets/icon-180.png?v=tr7" />
   <link rel="preload" as="image" href="./assets/title_bg.webp?v=tr7" />
-  <link rel="stylesheet" href="./style.css?v=tr7" />
+  <link rel="stylesheet" href="./style.css?v=tr8" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <!-- fonts arrive when they arrive: the page never waits for them -->
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <link rel="modulepreload" href="./lib/three.module.min.js" />
-  <link rel="modulepreload" href="./src/main.js?v=tr7" />
-  <link rel="modulepreload" href="./src/world3d.js?v=tr7" />
-  <link rel="modulepreload" href="./src/scenery.js?v=tr7" />
-  <link rel="modulepreload" href="./src/kit.js?v=tr7" />
-  <link rel="modulepreload" href="./src/game.js?v=tr7" />
-  <link rel="modulepreload" href="./src/characters3d.js?v=tr7" />
+  <link rel="modulepreload" href="./src/main.js?v=tr8" />
+  <link rel="modulepreload" href="./src/world3d.js?v=tr8" />
+  <link rel="modulepreload" href="./src/scenery.js?v=tr8" />
+  <link rel="modulepreload" href="./src/kit.js?v=tr8" />
+  <link rel="modulepreload" href="./src/game.js?v=tr8" />
+  <link rel="modulepreload" href="./src/tilt.js?v=tr8" />
+  <link rel="modulepreload" href="./src/characters3d.js?v=tr8" />
   <link rel="modulepreload" href="./lib/GLTFLoader.js" />
 </head>
 <body>
@@ -121,7 +122,8 @@
               <button type="button" id="btn-missions-title" class="btn-stone">📜 成就任務</button>
             </div>
             <div class="controls-guide only-touch">
-              <span><b>左右滑</b>換跑道、轉彎</span>
+              <span class="when-tilt"><b>傾斜手機</b>左右移動<em class="when-ask">（跳出詢問請選「允許」）</em></span>
+              <span><b>左右滑</b><i class="no-tilt">換跑道、</i>轉彎</span>
               <span><b>上滑</b>跳躍</span>
               <span><b>下滑</b>滑行</span>
               <span><b>點兩下</b>開護盾</span>
@@ -198,6 +200,8 @@
           <div class="set-row"><span>音樂</span><div class="seg" data-set="music"><button type="button" data-v="true">開</button><button type="button" data-v="false">關</button></div></div>
           <div class="set-row"><span>音效</span><div class="seg" data-set="sfx"><button type="button" data-v="true">開</button><button type="button" data-v="false">關</button></div></div>
           <div class="set-row"><span>畫質<small>自動會依手機速度調整</small></span><div class="seg" data-set="quality"><button type="button" data-v="auto">自動</button><button type="button" data-v="high">高</button><button type="button" data-v="low">省電</button></div></div>
+          <div class="set-row only-touch"><span>傾斜操控<small id="tilt-note"></small></span><div class="seg" data-set="tilt"><button type="button" data-v="true">開</button><button type="button" data-v="false">關</button></div></div>
+          <div class="set-row only-touch" id="set-tilt-sense"><span>傾斜靈敏度<i class="tilt-meter" aria-hidden="true"><b id="tilt-dot"></b></i></span><div class="seg" data-set="tiltSense"><button type="button" data-v="low">低</button><button type="button" data-v="mid">中</button><button type="button" data-v="high">高</button></div></div>
           <div class="set-row only-touch"><span>畫面按鍵<small>自動：習慣滑動後會淡出</small></span><div class="seg" data-set="pads"><button type="button" data-v="auto">自動</button><button type="button" data-v="show">顯示</button><button type="button" data-v="hide">隱藏</button></div></div>
           <div class="set-row only-touch" id="set-haptics"><span>震動</span><div class="seg" data-set="haptics"><button type="button" data-v="true">開</button><button type="button" data-v="false">關</button></div></div>
         </div>
@@ -205,6 +209,6 @@
     </main>
   </div>
 
-  <script type="module" src="./src/main.js?v=tr7"></script>
+  <script type="module" src="./src/main.js?v=tr8"></script>
 </body>
 </html>

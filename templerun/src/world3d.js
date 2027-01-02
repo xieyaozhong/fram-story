@@ -2,13 +2,13 @@
 // The track lives in scenery.js, the horizon in backdrop.js, particles in fx.js, characters in characters3d.js.
 
 import * as THREE from '../lib/three.module.min.js';
-import { ZONES } from './data.js?v=tr7';
-import { DIRS } from './track.js?v=tr7';
-import { SUN_DIR, noiseTexture } from './kit.js?v=tr7';
-import { Scenery } from './scenery.js?v=tr7';
-import { Backdrop } from './backdrop.js?v=tr7';
-import { Effects } from './fx.js?v=tr7';
-import { TempleCharacterSystem } from './characters3d.js?v=tr7';
+import { ZONES } from './data.js?v=tr8';
+import { DIRS } from './track.js?v=tr8';
+import { SUN_DIR, noiseTexture } from './kit.js?v=tr8';
+import { Scenery } from './scenery.js?v=tr8';
+import { Backdrop } from './backdrop.js?v=tr8';
+import { Effects } from './fx.js?v=tr8';
+import { TempleCharacterSystem } from './characters3d.js?v=tr8';
 
 // Picture quality steps. "auto" walks down this list only when the device cannot keep up.
 const LEVELS = [

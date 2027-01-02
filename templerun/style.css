@@ -287,6 +287,13 @@ button:focus-visible, a:focus-visible { outline: 3px solid #fff3b8; outline-offs
 .coach-arrow { width: 46px; height: 46px; margin: 8px; border: solid #ffe06a; border-width: 10px 10px 0 0; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.8)); }
 .coach .coach-arrow { transform: rotate(var(--a, -45deg)); animation: nudge 0.55s infinite alternate ease-in-out; }
 @keyframes nudge { to { transform: rotate(var(--a, -45deg)) translate(9px, -9px); } }
+/* hints about leaning the phone show a phone doing just that */
+.coach[data-lean] .coach-arrow { width: 36px; height: 60px; margin: 0 0 7px; border: 5px solid #ffe06a; border-radius: 10px; background: linear-gradient(#ffe06a, #ffe06a) 50% calc(100% - 4px) / 14px 3px no-repeat, rgba(38, 25, 10, 0.5); transform: rotate(0deg); animation: rock 1.7s infinite ease-in-out; }
+.coach[data-lean='left'] .coach-arrow { transform: rotate(-18deg); animation: rock-left 0.6s infinite alternate ease-in-out; }
+.coach[data-lean='right'] .coach-arrow { transform: rotate(18deg); animation: rock-right 0.6s infinite alternate ease-in-out; }
+@keyframes rock { 0%, 50%, 100% { transform: rotate(0deg); } 22% { transform: rotate(-20deg); } 78% { transform: rotate(20deg); } }
+@keyframes rock-left { from { transform: rotate(-4deg); } to { transform: rotate(-22deg); } }
+@keyframes rock-right { from { transform: rotate(4deg); } to { transform: rotate(22deg); } }
 
 .countdown {
   position: absolute;
@@ -463,6 +470,9 @@ button:focus-visible, a:focus-visible { outline: 3px solid #fff3b8; outline-offs
   color: #dcc69b;
 }
 .controls-guide b { color: #ffe078; margin-right: 5px; }
+.controls-guide i, .controls-guide em { font-style: normal; }
+.controls-guide em { display: inline-block; white-space: nowrap; color: #ffe9b0; }
+#app:not(.tilt-on) .when-tilt, #app:not(.tilt-ask) .when-ask, .tilt-on .no-tilt { display: none; }
 .portal-row { display: none; }
 
 .modal-title { font-size: 21px; line-height: 1.4; font-weight: 900; color: #ffe89e; text-wrap: balance; }
@@ -512,11 +522,16 @@ button:focus-visible, a:focus-visible { outline: 3px solid #fff3b8; outline-offs
 /* settings */
 .settings-card { width: min(440px, 100%); }
 .set-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; font-size: 15px; font-weight: 800; }
+.set-row > span { flex: 1 1 0; min-width: 0; }
 .set-row small { display: block; font-size: 12px; font-weight: 500; color: #c8b288; }
 .seg { display: flex; border: 1.5px solid #8c6a38; border-radius: 10px; overflow: hidden; flex-shrink: 0; }
 .seg button { border: 0; background: #2f2014; color: #d8c096; min-height: 42px; min-width: 52px; padding: 0 12px; font-size: 14px; font-weight: 800; }
 .seg button + button { border-left: 1.5px solid #8c6a38; }
 .seg button.on { background: linear-gradient(180deg, #ffe788, #d89014); color: #261002; }
+/* a strip of road with the runner on it: shows at once what leaning the phone does */
+#app:not(.tilt-on) #set-tilt-sense { display: none; }
+.tilt-meter { position: relative; display: block; width: min(108px, 100%); height: 14px; margin-top: 7px; border-radius: 7px; background: linear-gradient(90deg, transparent 33%, #6d5430 33% 34.5%, transparent 34.5% 65.5%, #6d5430 65.5% 67%, transparent 67%), #21170d; border: 1.5px solid #8c6a38; }
+.tilt-meter b { position: absolute; left: calc(50% + var(--x, 0) * 41%); top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3b8, #e39a17); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); }
 
 /* ==================== small screens ==================== */
 @media (max-width: 760px), (max-height: 520px) {
@@ -538,6 +553,15 @@ button:focus-visible, a:focus-visible { outline: 3px solid #fff3b8; outline-offs
   .zone-toast { top: 14px; }
 }
 
+/* small phone held upright */
+@media (max-height: 640px) {
+  .title-card { gap: 8px; padding: 10px 18px 12px; }
+  .title-head, .title-body { gap: 7px; }
+  .idol-crest { width: 56px; height: 56px; }
+  .settings-card { gap: 9px; }
+  .coach { top: calc(28% + var(--st)); }
+}
+
 /* phone on its side */
 @media (max-height: 520px) {
   .title-card { width: min(820px, 100%); flex-direction: row; gap: 22px; padding: 12px 18px; }
@@ -555,14 +579,19 @@ button:focus-visible, a:focus-visible { outline: 3px solid #fff3b8; outline-offs
   .coach { top: 27%; }
   .coach-arrow { width: 32px; height: 32px; border-width: 8px 8px 0 0; }
   .coach strong { font-size: 22px; }
+  .coach[data-lean] .coach-arrow { width: 28px; height: 47px; margin: 0 0 3px; border-width: 4px; border-radius: 8px; }
   .cm-track { height: 84px; }
   .mobile-controls { grid-template-columns: repeat(4, 76px); justify-content: space-between; }
   .mc-btn { min-height: 54px; }
   .modal-btn-col { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+  .settings-card { width: min(700px, 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 7px 28px; }
+  .settings-card .seg button { min-height: 38px; }
+  .settings-card .store-head { grid-column: 1 / -1; }
   .modal-btn-col .btn-gold-main { width: 100%; }
 }
 
 @media (max-width: 420px) { .bar-word { display: none; } }
+@media (max-width: 359px) { .brand-zh { display: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   .idol-crest, .coach .coach-arrow, .turn-prompt i, .coin-meter-btn.is-ready { animation: none !important; }

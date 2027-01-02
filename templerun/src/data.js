@@ -217,9 +217,10 @@ export function defaultSave() {
     upgrades: { magnet: 0, shield: 0, boost: 0, megacoin: 0, coinval: 0 },
     completedMissions: [],
     // what the player has already managed to do once or twice; drives the first-run hints
-    learn: { jump: 0, slide: 0, dodge: 0, turn: 0 },
-    settings: { music: true, sfx: true, quality: 'auto', pads: 'auto', haptics: true },
+    learn: { jump: 0, slide: 0, dodge: 0, turn: 0, tilt: 0 },
+    settings: { music: true, sfx: true, quality: 'auto', pads: 'auto', haptics: true, tilt: true, tiltSense: 'mid' },
     swiper: 0,    // swipes seen so far; the on-screen pads step aside for people who swipe
+    tiltLessons: 0, // runs that opened with the stretch for trying to lean the phone
     autoLevel: 0, // quality step this device settled on last time
   };
 }

@@ -3,7 +3,7 @@
 // only the pixels that really show sky are ever shaded.
 
 import * as THREE from '../lib/three.module.min.js';
-import { SUN_DIR, SKY_SUN, block, join } from './kit.js?v=tr7';
+import { SUN_DIR, SKY_SUN, block, join } from './kit.js?v=tr8';
 
 // Plain sRGB numbers: these colours are shown as they are, without lighting.
 const raw = (hex) => new THREE.Vector3(((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255);

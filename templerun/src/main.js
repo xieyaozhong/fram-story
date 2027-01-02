@@ -3,24 +3,31 @@
 import {
   RUNNERS, UPGRADES, MISSIONS, ZONES,
   loadSave, persistSave, getMultiplier, getRunnerById,
-} from './data.js?v=tr7';
-import { RunnerGame } from './game.js?v=tr7';
-import { TempleWorld3D } from './world3d.js?v=tr7';
-import { TempleAudio } from './audio.js?v=tr7';
+} from './data.js?v=tr8';
+import { RunnerGame } from './game.js?v=tr8';
+import { TempleWorld3D } from './world3d.js?v=tr8';
+import { TempleAudio } from './audio.js?v=tr8';
+import { Tilt } from './tilt.js?v=tr8';
 
 const $ = (id) => document.getElementById(id);
 const el = Object.fromEntries([
   'app', 'stage', 'tr-canvas', 'hud-layer', 'vignette', 'hud-score', 'hud-mult', 'hud-dist', 'hud-coins',
-  'coin-meter-btn', 'coin-meter-fill', 'turn-prompt', 'zone-toast', 'coach', 'countdown', 'pads', 'power-bar',
+  'coin-meter-btn', 'coin-meter-fill', 'turn-prompt', 'zone-toast', 'coach', 'countdown', 'pads', 'power-bar', 'tilt-dot', 'tilt-note',
   'title-overlay', 'pause-overlay', 'gameover-overlay', 'store-overlay', 'settings-overlay', 'store-body', 'btn-play', 'play-label', 'play-fill',
 ].map((id) => [id.replace(/-(\w)/g, (_, c) => c.toUpperCase()), $(id)]));
 
 const save = loadSave();
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const touchFirst = () => !matchMedia('(hover: hover) and (pointer: fine)').matches;
+const mouse = matchMedia('(hover: hover) and (pointer: fine)');
+const touchFirst = () => !mouse.matches;
 
 const audio = new TempleAudio(save.settings);
 const game = new RunnerGame({ save, emit: (type, data) => on[type]?.(data) });
+const tilt = new Tilt();
+tilt.listen();
+// Leaning the phone steers on phones and tablets whose sensors we may read, unless it is switched off in the settings.
+const tiltWanted = () => save.settings.tilt && touchFirst();
+const tilting = () => tiltWanted() && tilt.live;
 
 let world = null;
 let ready = false;
@@ -130,6 +137,27 @@ const on = {
 
 // ---------------------------------------------------------------- run control
 
+// An iPhone lets its owner decide whether a page may feel the phone move, and only asks right after a tap: so the first
+// PLAY brings up that question, and the run starts once it has been answered. Some browsers inside other apps never
+// answer: a second tap then starts without tilting, and the question is not put again.
+let asking = false;
+let unanswered = false;
+let teaching = false; // this run opened with the stretch for trying to lean the phone
+function play(event) {
+  if (!ready) return;
+  if (asking) unanswered = true;
+  if (unanswered || !tiltWanted() || tilt.status !== 'ask') { asking = false; startRun(event); return; }
+  asking = true;
+  audio.unlock();
+  const token = runToken;
+  tilt.ask().then(() => {
+    asking = false;
+    if (token !== runToken) return;
+    startRun();
+    if (tilt.status === 'blocked') toast('沒有開啟傾斜操控，用滑動也能玩', '', 3);
+  });
+}
+
 function startRun(event) {
   if (!ready) return;
   const again = game.state.phase !== 'title';
@@ -143,7 +171,11 @@ function startRun(event) {
   el.app.classList.add('in-run');
   applyQuality();
   world.resize();
-  game.start();
+  // the first few runs open with a quiet stretch for trying it out, until the phone has been leaned once
+  teaching = tiltWanted() && (tilt.live || tilt.answer === 'granted') && !save.learn.tilt && save.tiltLessons < 3;
+  if (teaching) save.tiltLessons++;
+  game.start(teaching);
+  tilt.centre();
   world.begin(game, again);
   counting = 0;
   el.countdown.classList.remove('on');
@@ -152,7 +184,7 @@ function startRun(event) {
   audio.sfx('idol');
   audio.setSpeed(game.state.speed);
   audio.startBgm();
-  toast('奪取詛咒金像！快逃出古神廟！', 'is-gold');
+  if (teaching) el.zoneToast.classList.remove('show'); else toast('奪取詛咒金像！快逃出古神廟！', 'is-gold'); // one thing at a time
   swipes = 0;
   refreshPads();
   paintHud(true);
@@ -195,6 +227,7 @@ function resume() {
   close(el.pauseOverlay);
   close(el.settingsOverlay);
   counting = 2.1;
+  tilt.centre(2); // the phone may have been put down in between: however it is held now is straight ahead
   game.state.phase = 'playing';
   paintHud(true);
 }
@@ -261,9 +294,11 @@ function paintCues(s) {
     const skill = SKILL_OF[e.mode];
     if (save.learn[skill] < 2) cue = coachFor(e, s);
   }
+  if (!cue && teaching && s.phase === 'playing' && !counting && game.tilt !== null && !save.learn.tilt && s.runTime > 0.9 && s.distance < 72) cue = 'lean';
   const touch = touchFirst();
   if (cue) {
     const c = COACH[cue];
+    if (c.lean) el.coach.dataset.lean = c.lean; else delete el.coach.dataset.lean;
     el.coach.style.setProperty('--a', `${c.angle}deg`);
     text(el.coach.children[1], touch ? c.touch : c.keys);
     text(el.coach.children[2], c.why);
@@ -291,14 +326,21 @@ const COACH = {
   right: { angle: 45, touch: '往右滑', keys: '按 →', why: '換到右邊的跑道' },
   turnL: { angle: -135, touch: '往左滑', keys: '按 ←', why: '在轉角左轉' },
   turnR: { angle: 45, touch: '往右滑', keys: '按 →', why: '在轉角右轉' },
+  lean:  { lean: 'both', touch: '左右傾斜手機', why: '角色就往那邊靠' },
+  leanL: { lean: 'left', touch: '手機往左傾', why: '靠到左邊躲開' },
+  leanR: { lean: 'right', touch: '手機往右傾', why: '靠到右邊躲開' },
 };
 
 function coachFor(e, s) {
   const o = e.obstacle;
   if (e.mode === 'turn') return s.turnBuffer || e.time > 0.75 ? '' : (e.seg.allowedTurns[0] < 0 ? 'turnL' : 'turnR');
   if (e.mode === 'slide') return s.slideTimer > 0 ? '' : 'slide';
-  if (e.mode === 'pillar') return s.targetLane + 1 !== o.laneIdx ? '' : (o.laneIdx === 2 ? 'left' : 'right');
-  if (e.mode === 'narrow') return s.targetLane * o.safeSide >= 0 ? '' : (o.safeSide > 0 ? 'right' : 'left');
+  if (e.mode === 'pillar' || e.mode === 'narrow') {
+    if (game.clears(o)) return '';
+    const right = e.mode === 'narrow' ? o.safeSide > 0 : o.laneIdx === 0 || (o.laneIdx === 1 && s.targetLat > -0.2);
+    if (game.tilt !== null && s.byTilt) return right ? 'leanR' : 'leanL';
+    return right ? 'right' : 'left';
+  }
   return s.grounded ? 'jump' : '';
 }
 
@@ -439,10 +481,29 @@ function paintSettings() {
   $('btn-mute').innerHTML = save.settings.music || save.settings.sfx ? '🔊<span class="bar-word"> 聲音</span>' : '🔇<span class="bar-word"> 靜音</span>';
 }
 
+// Says in the title card and in the settings what leaning the phone does, or why it does nothing.
+let tiltShown = '';
+function paintTilt() {
+  const now = `${tilt.status} ${tiltWanted()}`;
+  if (now === tiltShown) return;
+  tiltShown = now;
+  const usable = tilt.status === 'on' || tilt.status === 'ask' || tilt.answer === 'granted';
+  el.app.classList.toggle('tilt-on', tiltWanted() && usable);
+  el.app.classList.toggle('tilt-ask', tiltWanted() && tilt.status === 'ask');
+  el.tiltNote.textContent = {
+    on: '左右傾斜手機，角色就往那邊靠',
+    ask: '手機跳出詢問時，請選「允許」',
+    blocked: '手機沒有允許動作感測。把瀏覽器整個關掉再打開這一頁，就會再問一次',
+    none: '這台裝置沒有傳來傾斜的角度，請用滑動操控',
+  }[usable && tilt.status === 'none' ? 'on' : tilt.status];
+}
+
 function applySettings() {
   audio.setMusic(save.settings.music);
   audio.setSound(save.settings.sfx);
+  tilt.sensitivity = save.settings.tiltSense;
   refreshPads();
+  paintTilt();
   persistSave(save);
   paintSettings();
 }
@@ -459,13 +520,14 @@ el.settingsOverlay.addEventListener('click', (e) => {
   const key = b.parentElement.dataset.set;
   save.settings[key] = b.dataset.v === 'true' ? true : (b.dataset.v === 'false' ? false : b.dataset.v);
   if (key === 'quality') { if (b.dataset.v === 'auto') save.autoLevel = 0; applyQuality(); world.render(); }
+  if (key === 'tilt' && save.settings.tilt && tilt.status === 'ask') tilt.ask();
   audio.unlock();
   applySettings();
   audio.sfx('call');
 });
 if (!navigator.vibrate) $('set-haptics').remove();
 
-const openSettings = () => { paintSettings(); open(el.settingsOverlay); };
+const openSettings = () => { paintSettings(); tilt.centre(0.3); open(el.settingsOverlay); };
 
 function toggleMute() {
   const on_ = !(save.settings.music || save.settings.sfx);
@@ -595,7 +657,7 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-el.btnPlay.onclick = startRun;
+el.btnPlay.onclick = play;
 $('btn-store-title').onclick = () => openStore('upgrades');
 $('btn-runners-title').onclick = () => openStore('runners');
 $('btn-missions-title').onclick = () => openStore('missions');
@@ -603,10 +665,10 @@ $('btn-store-close').onclick = () => close(el.storeOverlay);
 for (const b of document.querySelectorAll('.store-tab')) b.onclick = () => { storeTab = b.dataset.tab; paintStore(); el.storeBody.scrollTop = 0; };
 $('btn-pause').onclick = () => pause();
 $('btn-resume').onclick = resume;
-$('btn-pause-restart').onclick = startRun;
+$('btn-pause-restart').onclick = play;
 $('btn-pause-settings').onclick = openSettings;
 $('btn-pause-home').onclick = goHome;
-$('btn-go-retry').onclick = startRun;
+$('btn-go-retry').onclick = play;
 $('btn-go-store').onclick = () => openStore('upgrades');
 $('btn-go-home').onclick = goHome;
 $('btn-mute').onclick = toggleMute;
@@ -666,6 +728,12 @@ function frame(now) {
   const s = game.state;
   const dt = Math.min(0.1, raw);
 
+  const trying = isOpen(el.settingsOverlay);
+  if (s.phase === 'playing' || trying) tilt.update(dt, trying || s.leans > 0); else tilt.rest(dt);
+  game.tilt = tilting() ? tilt.x : null;
+  if (trying) el.tiltDot.style.setProperty('--x', tilt.x.toFixed(3));
+  paintTilt();
+
   if (s.phase === 'playing' && counting > 0) {
     const before = Math.ceil(counting / 0.7);
     counting -= dt;
@@ -706,9 +774,9 @@ window.__TR_DEBUG = {
     const up = game.nextTurn();
     return {
       phase: s.phase, distance: Math.round(s.distance), score: Math.round(s.score), runCoins: s.runCoins, totalCoins: save.coins,
-      dir: s.dir, lane: s.targetLane, grounded: s.grounded, slideTimer: +s.slideTimer.toFixed(2), turns: s.turns,
+      dir: s.dir, lane: s.targetLane, lat: +s.lat.toFixed(2), grounded: s.grounded, slideTimer: +s.slideTimer.toFixed(2), turns: s.turns,
       nextTurn: up?.seg.kind || null, distToTurn: up ? +up.dist.toFixed(1) : null, zone: game.zoneId, zones: ZONES.length,
-      quality: world?.level, draws: world?.renderer.info.render.calls, geometries: world?.renderer.info.memory.geometries,
+      tilt: game.tilt, byTilt: s.byTilt, sensor: tilt.status, quality: world?.level, draws: world?.renderer.info.render.calls, geometries: world?.renderer.info.memory.geometries,
     };
   },
 };
