@@ -22,8 +22,9 @@ const sheets = {
   "arcana": "magician empress emperor hierophant lovers chariot justice hermit wheel strength hanged death temperance devil priestess star moon sun world fool tower judgement",
   "spectral": "talisman deja_vu trance medium aura cryptid familiar grim sigil immolate wraith ectoplasm hex black_hole soul",
   "planets": "pluto mercury uranus venus saturn jupiter earth mars neptune planetx ceres eris",
-  // The zodiac: its twelve cards, six Jokers, two packs and one encounter
-  "zodiac": "z_aries z_taurus z_gemini z_cancer z_leo z_virgo z_libra z_scorpio z_sagittarius z_capricorn z_aquarius z_pisces zodiac_wheel one_star pocket_scope orion_belt southern_cross ophiuchus zodiac jumbo_zod ev_whats_your_sign",
+  // Skip the six original Joker slots so the signs, packs and encounter keep their positions.
+  "zodiac": "z_aries z_taurus z_gemini z_cancer z_leo z_virgo z_libra z_scorpio z_sagittarius z_capricorn z_aquarius z_pisces - - - - - - zodiac jumbo_zod ev_whats_your_sign",
+  "jokers-zodiac": "zodiac_wheel one_star pocket_scope orion_belt southern_cross ophiuchus",
   "vouchers": "overstock clearance seed_money grabber wasteful paint_brush crystal_ball reroll_surplus",
   "vouchers-2": "vip_card neon_sign big_pack free_pack gift_threshold window_shopping staff_door overtime welcome opening_night informant recast observatory workshop refill blank",
   "packs": "arcana celestial buffoon standard jumbo_arc mega_cel spectral jumbo_buf jumbo_std",
@@ -40,7 +41,9 @@ const sheets = {
 };
 const tiles = new Map();
 for (const [name, keys] of Object.entries(sheets)) {
-  keys.split(' ').forEach((key, index) => tiles.set(key, { name, index }));
+  keys.split(' ').forEach((key, index) => {
+    if (key !== '-') tiles.set(key, { name, index });
+  });
 }
 
 // While a sheet is still downloading the card is drawn in its final layout
