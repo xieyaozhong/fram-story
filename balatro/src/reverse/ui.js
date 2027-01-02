@@ -4,9 +4,10 @@ import { AudioEngine } from '../audio.js';
 import { CHARACTERS, BOSS_LORE, chapterFor } from '../story.js';
 import { paintPlayingCard, paintJokerCard, paintCardBack } from '../art.js';
 import { paintCharacter } from '../characters.js';
+import { preloadPortraits } from '../portraits.js';
 import '../partners.js';
 import { paintBoss } from '../bosses.js';
-import { paintEventIcon, paintTile } from '../cardArt.js';
+import { paintEventIcon, paintTile, preloadCards, preloadCardSheets } from '../cardArt.js';
 import { em } from './emblems.js';
 import {
   JOKER_MAP, HANDS, SUITS, SUIT_INFO, RANK_LABEL, RANK_CHIPS, DECKS, RARITY_INFO, EDITIONS, SEALS, PLANET_MAP, TAROT_MAP, VOUCHER_MAP, BOSS_MAP, BOSS_FORMS,
@@ -129,7 +130,16 @@ function paintArt(root) {
 }
 // iOS has a tight budget for canvas memory and is slow to hand it back, so old pictures are emptied first.
 function drop(root) { for (const cv of root.querySelectorAll('canvas')) cv.width = 0; }
-function put(root, html) { drop(root); root.innerHTML = voice(html); paintArt(root); }
+function put(root, html) { drop(root); root.innerHTML = voice(html); paintArt(root); if (root === main) lookAhead(); }
+// For the next screens. What is asked for last comes first: your leaders and whoever is on the stairs, in the poses they
+// take at the table; your cards and his Jokers; the dealer's cards and the icons; the music; every other card
+function lookAhead() {
+  const g = game, form = (l) => (l.form && l.form !== 'a' ? l.form : '');
+  preloadCardSheets();
+  audio.ahead([audio.getActiveTrackId(), 'midnight', 'bazaar', (g?.wave || 0) >= 6 ? 'highroll' : (g?.wave || 0) >= 3 ? 'velvet' : 'lounge']);
+  preloadCards([...(g?.kit || []).map((c) => KIT_MAP[c.id].art), ...(g?.run?.jokers || []).map((j) => j.id), 'dk_sleeve', 'dk_bag', 'dk_burner', 'ev_pawn_window', 'ev_glassblower', 'ev_locker', 'ev_ghost_gambler', 'S13']);
+  preloadPortraits([...(g?.leaders || ui.team).flatMap((l) => [[l.id, true, form(l)], [l.id, false, form(l)]]), ...[g?.challenger, ...(g?.queue || [])].flatMap((id) => [[id, true], [id]])]);
+}
 
 // ===== Your school and your cards, in small pieces =====
 const starsOf = (n, max = 3) => (max > 1 ? '★'.repeat(n) + '☆'.repeat(max - n) : '');
@@ -278,7 +288,7 @@ function renderTitle() {
   put(main, `
     <div class="rv-scroll rv-title">
       <header class="rv-head">
-        <h1 class="rv-logo" aria-label="莊家牌"><span class="s">莊</span><span class="d">家</span><span class="c">牌</span><img src="./icons/icon-192.png" width="64" height="64" alt="" /></h1>
+        <h1 class="rv-logo" aria-label="莊家牌"><span class="s">莊</span><span class="d">家</span><span class="c">牌</span><img src="./icons/door.webp" width="64" height="64" alt="" /></h1>
         <div class="rv-tag">這一次，你坐在牌桌的另一邊。</div>
       </header>
       <div class="rv-h">今晚的流派 <small>${SCHOOLS.filter((x) => schoolOpen(x.id, m)).length} / ${SCHOOLS.length} 種</small></div>

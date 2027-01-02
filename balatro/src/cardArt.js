@@ -1,5 +1,6 @@
 import { HANDS, RARITY_INFO, TRINE_MAP } from './data.js';
 import { paintWhenReady, preloadImages } from './illustrations.js';
+import { tidy } from './kept.js';
 
 // 240 px tiles in row order, keyed by permanent IDs so changing the shop
 // order cannot change a card's artwork. The title only needs the small table sheet.
@@ -43,6 +44,15 @@ for (const [name, keys] of Object.entries(sheets)) {
   keys.split(' ').forEach((key, index) => tiles.set(key, { name, index }));
 }
 
+// Where a sheet is. When its tiles are put in another order (some added, some taken out) it gets a new address by
+// itself: a picture kept on the device from before would show the wrong ones.
+const paths = Object.fromEntries(Object.entries(sheets).map(([name, keys]) => {
+  let mark = 0;
+  for (const c of keys) mark = (mark * 31 + c.charCodeAt(0)) >>> 0;
+  return [name, `../cards/${name}.webp?${mark.toString(36)}`];
+}));
+const sheetPath = (name) => paths[name];
+
 // While a sheet is still downloading the card is drawn in its final layout
 // with this dim panel where the picture goes, instead of the old vector art.
 function loadingBlit(ctx, dx, dy, w, h) {
@@ -59,12 +69,6 @@ let vectorOnly = false;
 export function asVector(paint) {
   vectorOnly = true;
   try { paint(); } finally { vectorOnly = false; }
-}
-
-// The original zodiac sheet had six extra slots before the packs and encounter.
-// Both preload and paint must request the compact layout, even with a warm cache.
-function sheetPath(name) {
-  return '../cards/' + name + '.webp' + (name === 'zodiac' ? '?v=2' : '');
 }
 
 export function withTile(canvas, key, render, fallback) {
@@ -109,10 +113,11 @@ export function paintTile(canvas, key, size = 160) {
   if (!withTile(canvas, key, render, plain)) plain();
 }
 
-// Fetch every card sheet in the background so cards show their art at once.
-export function preloadCardSheets() {
-  preloadImages(Object.keys(sheets).map(sheetPath));
-}
+// Fetch card sheets in the background so cards show their art at once: the ones with these cards, or all of them
+// (the dealer's own only for those who play that page). Whatever is asked for last is fetched first.
+export const preloadCards = (keys) => preloadImages(keys.map((key) => tiles.get(key)?.name).filter(Boolean).map(sheetPath));
+export const preloadCardSheets = (dealer = true) => preloadImages(Object.keys(sheets).filter((name) => dealer || !name.startsWith('dealer')).map(sheetPath));
+export const tidyCardSheets = () => tidy('../cards/', Object.keys(sheets).map(sheetPath));
 
 // The twelve signs of the zodiac as pen strokes in a 24 × 24 box: the character ♈ would come out as an emoji on a phone.
 export const SIGN_GLYPHS = {

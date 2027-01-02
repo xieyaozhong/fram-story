@@ -9,17 +9,18 @@ import {
   SIGNS, SIGN_MAP, TRINES, TRINE_MAP, BOSS_DUOS, DUO_MAP, DUO_FLOORS, RELIC_DUO, GIFT_MAP, LAST_FLOOR, JUNK, fmtBig,
 } from './data.js';
 import { SwirlBG } from './bg.js';
-import { AudioEngine, MUSIC_TRACKS } from './audio.js';
+import { AudioEngine, MUSIC_TRACKS, TAPES } from './audio.js';
 import { PROLOGUE, CHAPTERS, ACT_NAMES, BOSS_LORE, ENDINGS, GIFT_LINES, CHARACTERS, chapterFor, chapterLabel } from './story.js';
 import {
   paintPlayingCard, paintJokerCard, paintPlanetCard, paintTarotCard,
   paintVoucherCard, paintPackCard, paintCardBack, paintBossIcon, paintSpectralCard, paintSignCard,
 } from './art.js';
 import { paintCharacter } from './characters.js';
+import { preloadPortraits } from './portraits.js';
 import { paintBoss } from './bosses.js';
 import './partners.js'; // vector silhouettes for the four stage-unlocked partners
 import { BalatroRun, loadMeta, disableMetaWrites, isDeckUnlocked, deckUnlockedByBoss, decksUnlockedByStage } from './engine.js';
-import { preloadCardSheets, paintEventIcon, hasEventIcon, SIGN_GLYPHS } from './cardArt.js';
+import { preloadCards, preloadCardSheets, tidyCardSheets, paintEventIcon, hasEventIcon, SIGN_GLYPHS } from './cardArt.js';
 import { Book, buildsHeld } from './achievements.js';
 import { announce, renderAchievements } from './achievementsView.js';
 
@@ -73,20 +74,16 @@ try { const o = JSON.parse(localStorage.getItem(OPTS_KEY) || 'null'); if (o && t
 function saveOpts() { try { localStorage.setItem(OPTS_KEY, JSON.stringify({ storyOn })); } catch {} }
 
 // Which soundtrack piece fits the current scene.
+// Act I floors 1–2 / 3–4 / 5–8, the vault theme for Act II and the endless corridor, and a theme each for the sky and the stars
+const floorTrack = (a) => (a > LAST_FLOOR ? 'vault' : a >= 17 ? 'starsea' : a >= 13 ? 'skyline' : a >= 9 ? 'vault' : a >= 5 ? 'highroll' : a >= 3 ? 'velvet' : 'lounge');
+const shopTrack = (a) => (a >= 5 ? 'bazaar' : 'midnight');
+const bossTrack = (b, a) => (b.boss.finisher || b.boss.special ? 'finisher' : b.boss2 ? 'duel' : a % 2 === 0 ? 'undertow' : 'gaze');
 function sceneTrack() {
   if (!run) return 'title';
-  if (run.phase === 'victory') return 'victory';
-  if (run.phase === 'gameover') return 'gameover';
-  const a = run.ante;
-  if (run.phase === 'shop' || run.phase === 'pack' || run.phase === 'cashout') return a >= 5 ? 'bazaar' : 'midnight';
-  if (run.phase === 'play' && run.currentBlind?.kind === 'boss') {
-    const b = run.currentBlind.boss;
-    if (b.finisher || b.special) return 'finisher';
-    if (run.currentBlind.boss2) return 'duel';
-    return a % 2 === 0 ? 'undertow' : 'gaze';
-  }
-  // Act I floors 1–2 / 3–4 / 5–8, the vault theme for Act II and the endless corridor, and a theme each for the sky and the stars
-  return a > LAST_FLOOR ? 'vault' : a >= 17 ? 'starsea' : a >= 13 ? 'skyline' : a >= 9 ? 'vault' : a >= 5 ? 'highroll' : a >= 3 ? 'velvet' : 'lounge';
+  if (run.phase === 'victory' || run.phase === 'gameover') return run.phase;
+  if (['shop', 'pack', 'cashout'].includes(run.phase)) return shopTrack(run.ante);
+  if (run.phase === 'play' && run.currentBlind?.kind === 'boss') return bossTrack(run.currentBlind, run.ante);
+  return floorTrack(run.ante);
 }
 
 // ===== Story cut-ins (prologue, chapter intros, Boss entrances) =====
@@ -727,6 +724,20 @@ function consumableSfx(res) {
   return 'buy';
 }
 
+// ===== PICTURES AHEAD OF TIME =====
+// What this run is about to show comes first, so it is there before its screen opens; then the music of this
+// scene and the next ones, then every other card. What fails on a weak signal is asked for again with the next screen.
+function lookAhead(r) {
+  preloadCardSheets(!!localStorage.getItem('jester_reverse_meta_v1'));
+  const last = r?.anteBlinds.find((b) => b.boss);
+  audio.ahead([audio.getActiveTrackId(), ...(r ? [floorTrack(r.ante), shopTrack(r.ante), last && bossTrack(last, r.ante), floorTrack(r.ante + 1)] : [])]);
+  const on = r ? [...r.shopMain.map((s) => s.item), r.shopVoucher, ...r.shopPacks, ...(r.activePack?.items || []), ...r.jokers, ...r.consumables] : [];
+  preloadCards([...on.map((x) => x?.id), r?.pendingEvent && `ev_${r.pendingEvent.id}`, 'S13', 'back']);
+  if (!r) return;
+  const bosses = r.anteBlinds.flatMap((b) => [b.boss, b.boss2]).filter(Boolean);
+  preloadPortraits([[r.deckId, true], ...bosses.flatMap((x) => [[x.id, false, x.form], [x.id, true, x.form]]), ...bosses.map((x) => [deckUnlockedByBoss(x.id)?.id])]);
+}
+
 // ===== TITLE SCREEN =====
 function renderTitle() {
   bg.setMode('menu');
@@ -816,6 +827,7 @@ function renderTitle() {
   const meta = loadMeta();
   $('title-best').textContent = `通關：${meta.wins || 0} ｜ 第二幕：${meta.trueWins || 0}${meta.skyWins ? ` ｜ 第三幕：${meta.skyWins}` : ''}${meta.starWins ? ` ｜ 第四幕：${meta.starWins}` : ''} ｜ 最遠：${chapterLabel(meta.bestAnte || 1)}「${chapterFor(meta.bestAnte || 1).name}」｜ 最高單手：${fmtNum(meta.bestHand || 0)}`;
   syncMusicBar();
+  lookAhead(saved);
 }
 
 function syncMusicBar() {
@@ -873,6 +885,7 @@ function renderAll() {
   maybeShowUnlocks();
   maybeShowTrine();
   featState();
+  lookAhead(run);
 }
 
 // A grand trine has just closed: the star chart draws it in and says what it paid.
@@ -2204,7 +2217,7 @@ function openChaptersModal() {
 function openMusicModal() {
   audio.unlock();
   const mainCount = MUSIC_TRACKS.filter((t) => !t.classic).length;
-  openModal(`🎵 小丑牌音樂盒（配樂 ${mainCount} 首＋經典 ${MUSIC_TRACKS.length - mainCount} 首）`, (body) => {
+  openModal(`🎵 音樂盒（配樂 ${mainCount}＋經典 ${MUSIC_TRACKS.length - mainCount}）`, (body) => {
     const list = document.createElement('div'); list.className = 'opt-list';
     const addRow = (label, getVal, onClick) => {
       const row = document.createElement('div'); row.className = 'opt-row';
@@ -2235,8 +2248,11 @@ function openMusicModal() {
       for (const t of items) {
         if (t.classic && !classicHeader) {
           classicHeader = true;
+          const thanks = document.createElement('div'); thanks.className = 'track-btn-sub'; thanks.style.gridColumn = '1 / -1';
+          thanks.textContent = `錄音由 ${[...new Set(Object.values(TAPES).flatMap((tape) => tape.by.split(' & ')))].join('、')} 釋出到公眾領域（CC0），感謝他們。`;
+          grid.appendChild(thanks);
           const h = document.createElement('div'); h.className = 'track-sep';
-          h.textContent = '經典曲目 — 不會自動播放，可在這裡手動選取';
+          h.textContent = '經典曲目 — 合成器即時演奏的舊版配樂，不會自動播放，可在這裡點選';
           grid.appendChild(h);
         }
         const isSel = audio.trackOverride === t.id;
@@ -2244,7 +2260,7 @@ function openMusicModal() {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'track-btn' + (isSel ? ' active' : '');
-        btn.innerHTML = `<div class="track-btn-name"><span>${t.name}</span><span style="color:var(--gold);font-size:11px">${isSel ? '✓ 已選' : isNow ? '♪ 播放中' : ''}</span></div><div class="track-btn-sub">${t.sub}</div>`;
+        btn.innerHTML = `<div class="track-btn-name"><span>${t.name}</span><span style="color:var(--gold);font-size:11px">${isSel ? '✓ 已選' : isNow ? '♪ 播放中' : ''}</span></div><div class="track-btn-sub">${t.sub}${TAPES[t.id] ? `・${TAPES[t.id].song} — ${TAPES[t.id].by}` : ''}</div>`;
         btn.onclick = () => {
           audio.unlock();
           if (!audio.isBgmPlaying()) { audio.muted = false; if (audio.bgmLevelIdx === 3) audio.bgmLevelIdx = 1; audio._syncGains(); }
@@ -2393,11 +2409,7 @@ document.addEventListener('click', () => {
 // app), and it may only be resumed from inside a tap. unlock() is a no-op while it is running.
 for (const type of ['pointerdown', 'touchend', 'click']) window.addEventListener(type, () => audio.unlock(), { passive: true });
 
-// Download every card illustration sheet in the background once the title is up, so cards in the
-// shop, packs and the codex already have their art instead of showing a loading frame.
-const warmCards = () => { try { preloadCardSheets(); } catch {} };
-if ('requestIdleCallback' in window) requestIdleCallback(warmCards, { timeout: 2500 });
-else setTimeout(warmCards, 1200);
+setTimeout(tidyCardSheets, 20000); // kept sheets the game no longer has
 // Phone: any new tap dismisses the previous tooltip immediately
 // (the tapped card's own tooltip re-shows on mouseenter after tap).
 window.addEventListener('pointerdown', () => { if (phonePortrait()) hideTip(); });

@@ -1,7 +1,7 @@
-// Original multi-track Web Audio retro 7/4 synth-jazz lounge soundtrack & juicy poker SFX.
-// Features lookahead scheduling, warm Rhodes electric piano, walking synth bass,
-// brushed jazz percussion, celesta bells and a tape-echo delay bus. The game's soundtrack is the
-// 15 story themes (4-, 5-, 6- and 7-beat bars); the 6 earlier 7/4 lounge themes remain as classics.
+// The music and the sound effects. By scene the game plays recordings by other musicians (music/, all CC0);
+// the 21 pieces it used to play are still here as classics: a synthesizer written in Web Audio, with lookahead
+// scheduling, a warm Rhodes electric piano, a walking bass, brushed percussion, celesta bells and a tape echo.
+import { bytes, next, queueAhead, dropAhead } from './kept.js';
 
 const AUDIO_PREF_KEY = 'jester_deck_audio_v1';
 
@@ -11,32 +11,68 @@ for (let o = 1; o <= 7; o++) {
   NAMES.forEach((n, i) => { FREQ[n + o] = 440 * Math.pow(2, ((o + 1) * 12 + i - 69) / 12); });
 }
 
-// The soundtrack the game plays by scene (15 story themes), followed by the 6 earlier lounge
-// themes, which stay selectable in the music box as classics but are no longer auto-played.
+// What the music box lists: the soundtrack, one piece for each scene, then the classics (by hand only).
+// The story themes of the classics also stand in for a recording that cannot be had.
 export const MUSIC_TRACKS = [
-  { id: 'title',    name: '序幕・千燈城', sub: '標題畫面・緩慢鐘琴序曲' },
-  { id: 'lounge',   name: '霓虹酒廊', sub: '第 1–2 關・七拍電鋼琴主題' },
-  { id: 'velvet',   name: '絲絨賭桌', sub: '第 3–4 關・六拍搖擺小調' },
-  { id: 'highroll', name: '豪賭之夜', sub: '第 5–8 關・快板放克' },
-  { id: 'vault',    name: '地底金庫', sub: '第二幕與無盡・七拍利底亞微光' },
-  { id: 'skyline',  name: '雲上賭城', sub: '第三幕・晴空慢搖' },
-  { id: 'starsea',  name: '星海盡頭', sub: '第四幕・七拍失重夜曲' },
-  { id: 'duel',     name: '狹路相逢', sub: '雙 Boss・六拍對峙' },
-  { id: 'gaze',     name: '盲注官的凝視', sub: 'Boss 盲注・七拍 C 小調' },
-  { id: 'undertow', name: '暗流', sub: 'Boss 盲注・F 小調低鳴' },
-  { id: 'finisher', name: '聖物・緋色終局', sub: '終局與最終 Boss・五拍急板' },
-  { id: 'midnight', name: '午夜商店', sub: '商店與結算・七拍輕爵士' },
-  { id: 'bazaar',   name: '深夜特賣', sub: '後期商店・巴薩諾瓦' },
-  { id: 'victory',  name: '凱旋', sub: '通關結局・明亮大調' },
-  { id: 'gameover', name: '散場', sub: '對局結束・慢板小調' },
+  { id: 'title',    name: '序幕・千燈城', sub: '標題畫面' },
+  { id: 'lounge',   name: '霓虹酒廊', sub: '第 1–2 關' },
+  { id: 'velvet',   name: '絲絨賭桌', sub: '第 3–4 關' },
+  { id: 'highroll', name: '豪賭之夜', sub: '第 5–8 關' },
+  { id: 'vault',    name: '地底金庫', sub: '第二幕與無盡' },
+  { id: 'skyline',  name: '雲上賭城', sub: '第三幕' },
+  { id: 'starsea',  name: '星海盡頭', sub: '第四幕' },
+  { id: 'duel',     name: '狹路相逢', sub: '雙 Boss' },
+  { id: 'gaze',     name: '盲注官的凝視', sub: 'Boss 盲注' },
+  { id: 'undertow', name: '暗流', sub: 'Boss 盲注' },
+  { id: 'finisher', name: '聖物・緋色終局', sub: '終局與最終 Boss' },
+  { id: 'midnight', name: '午夜商店', sub: '商店與結算' },
+  { id: 'bazaar',   name: '深夜特賣', sub: '後期商店' },
+  { id: 'victory',  name: '凱旋', sub: '通關結局' },
+  { id: 'gameover', name: '散場', sub: '對局結束' },
   // --- Classics (manual selection only) ---
-  { id: 'main',    name: '霓虹賭局', sub: '經典曲目・七拍夢幻電鋼琴主旋律', classic: true },
-  { id: 'shop',    name: '霓虹商店', sub: '經典曲目・輕快爵士酒館休息室', classic: true },
-  { id: 'pack',    name: '星光夢境', sub: '經典曲目・秘術與天體豎琴琶音', classic: true },
-  { id: 'boss',    name: '高壓決戰', sub: '經典曲目・Boss 盲注深沉脈衝合成', classic: true },
-  { id: 'cashout', name: '黃金結算', sub: '經典曲目・凱旋微醺電鋼琴節奏', classic: true },
-  { id: 'endless', name: '無盡深淵', sub: '經典曲目・霓虹超頻宇宙爵士融合', classic: true },
+  { id: 'syn-title',    name: '序幕・千燈城', sub: '緩慢鐘琴序曲', classic: true },
+  { id: 'syn-lounge',   name: '霓虹酒廊', sub: '七拍電鋼琴主題', classic: true },
+  { id: 'syn-velvet',   name: '絲絨賭桌', sub: '六拍搖擺小調', classic: true },
+  { id: 'syn-highroll', name: '豪賭之夜', sub: '快板放克', classic: true },
+  { id: 'syn-vault',    name: '地底金庫', sub: '七拍利底亞微光', classic: true },
+  { id: 'syn-skyline',  name: '雲上賭城', sub: '晴空慢搖', classic: true },
+  { id: 'syn-starsea',  name: '星海盡頭', sub: '七拍失重夜曲', classic: true },
+  { id: 'syn-duel',     name: '狹路相逢', sub: '六拍對峙', classic: true },
+  { id: 'syn-gaze',     name: '盲注官的凝視', sub: '七拍 C 小調', classic: true },
+  { id: 'syn-undertow', name: '暗流', sub: 'F 小調低鳴', classic: true },
+  { id: 'syn-finisher', name: '聖物・緋色終局', sub: '五拍急板', classic: true },
+  { id: 'syn-midnight', name: '午夜商店', sub: '七拍輕爵士', classic: true },
+  { id: 'syn-bazaar',   name: '深夜特賣', sub: '巴薩諾瓦', classic: true },
+  { id: 'syn-victory',  name: '凱旋', sub: '明亮大調', classic: true },
+  { id: 'syn-gameover', name: '散場', sub: '慢板小調', classic: true },
+  { id: 'main',    name: '霓虹賭局', sub: '七拍夢幻電鋼琴主旋律', classic: true },
+  { id: 'shop',    name: '霓虹商店', sub: '輕快爵士酒館休息室', classic: true },
+  { id: 'pack',    name: '星光夢境', sub: '秘術與天體豎琴琶音', classic: true },
+  { id: 'boss',    name: '高壓決戰', sub: '深沉脈衝合成', classic: true },
+  { id: 'cashout', name: '黃金結算', sub: '凱旋微醺電鋼琴節奏', classic: true },
+  { id: 'endless', name: '無盡深淵', sub: '霓虹超頻宇宙爵士融合', classic: true },
 ];
+
+// The recordings the game plays by scene: music/<id>.m4a. All of them are CC0 (the musicians gave them to the
+// public domain), cut to a loop. `loop` is where that begins and ends, in seconds; `vol` evens out the loudness;
+// `fresh` ones, for entrances and endings, always start from their beginning.
+export const TAPES = {
+  title: { song: '3 am West End', by: 'statusq', loop: [21.1709, 126.6654], vol: 1.47 },
+  lounge: { song: 'Martini Sunset', by: 'Kevin MacLeod', loop: [1.7873, 111.5016], vol: 2.14 },
+  velvet: { song: 'A Good Bass for Gambling', by: 'Komiku', loop: [17.06, 81.0269], vol: 1.26 },
+  highroll: { song: 'Funkeriffic', by: 'Kevin MacLeod', loop: [17.2149, 85.7863], vol: 1.38 },
+  vault: { song: 'Patron Saint of Heists', by: 'Bryan Teoh', loop: [11.3621, 96.0681], vol: 1.37 },
+  skyline: { song: 'Finally See The Light', by: 'Bryan Teoh', loop: [10.4026, 92.9832], vol: 1.39 },
+  starsea: { song: 'Planeteer Reaction', by: 'Bryan Teoh', loop: [11.1045, 110.4149], vol: 1.41 },
+  duel: { song: 'Drop Point', by: 'Bryan Teoh', loop: [2.1853, 77.9747], vol: 1.32, fresh: true },
+  gaze: { song: 'Gotta Keep On Movin’', by: 'Bryan Teoh', loop: [8.8053, 61.1689], vol: 1.48, fresh: true },
+  undertow: { song: 'Final Level', by: 'HoliznaCC0', loop: [7.4546, 96.07], vol: 1.46, fresh: true },
+  finisher: { song: 'Goodnightmare', by: 'Kevin MacLeod', loop: [1.9261, 61.0032], vol: 1.46, fresh: true },
+  midnight: { song: 'Take the Sting Out (Jazz Fi)', by: 'Kevin MacLeod', loop: [3.4133, 83.4133], vol: 1.16 },
+  bazaar: { song: 'Pickled Pink', by: 'Kevin MacLeod', loop: [0.12, 76.92], vol: 1.19 },
+  victory: { song: 'Lucky Break', by: 'Bryan Teoh & Nicklas Waroff', loop: [6.8154, 65.8923], vol: 1.37, fresh: true },
+  gameover: { song: '3 (jazz)', by: 'HoliznaCC0', loop: [6.075, 78.075], vol: 1.16, fresh: true },
+};
 
 // Each track runs on a 14-step eighth-note cycle (7/4 time signature: 4+3 feel),
 // spanning 4 bars (56 steps total) with bass, Rhodes chords, expressive lead, and drums.
@@ -505,7 +541,33 @@ function expandStoryTrack(c) {
     kick: pat(c.drums.kick), brush: pat(c.drums.brush), hat: pat(c.drums.hat),
   };
 }
-for (const [id, c] of Object.entries(STORY_TRACKS)) TRACK_DATA[id] = expandStoryTrack(c);
+// The story themes as the synthesizer plays them: kept as classics, and the stand-ins for a recording that
+// cannot be had
+const SYN = 'syn-';
+for (const [id, c] of Object.entries(STORY_TRACKS)) TRACK_DATA[SYN + id] = expandStoryTrack(c);
+const known = (id) => MUSIC_TRACKS.some((t) => t.id === id);
+
+// Files with recordings that are on their way: id -> { path, wanted, begin, loading (its bytes, or null) }
+const files = new Map();
+const had = new Set(); // the ones that are on the device by now
+function tapeFile(id) {
+  let file = files.get(id);
+  if (!file) {
+    file = { path: `../music/${id}.m4a`, wanted: 0, begun: false };
+    file.loading = new Promise((done) => {
+      file.begin = () => {
+        file.begun = true;
+        bytes(file).then((data) => { had.add(id); done(data); }, () => done(null)).then(() => files.delete(id));
+      };
+    });
+    files.set(id, file);
+  }
+  return file;
+}
+function decoded(ctx, data) {
+  const any = ctx || new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 1, 48000); // there is no context before the first tap
+  return new Promise((done, fail) => { any.decodeAudioData(data.slice(0), done, fail); }); // a copy: decoding empties it, and the store may still be writing
+}
 
 export const BGM_LEVELS = [
   { label: '高', val: 1.0 },
@@ -520,7 +582,10 @@ const LOOKAHEAD = 0.4;   // seconds queued ahead
 const TICK_MS = 40;      // how often the queue is topped up
 const LATE_DROP = 0.03;  // a note this late is skipped instead of being played out of time
 const FADE_OUT = 0.6;    // scene change: the old piece fades out over this long…
-const FADE_IN = 0.7;     // …and the new one starts from its first bar and swells in
+const FADE_IN = 0.7;     // …and the new one swells in
+const PATIENCE = 4000;   // ms a recording may take before the synthesizer plays the piece instead…
+const GOING_ON = 15e3;   // …longer while the piece from before can simply go on
+const RESUME = 600e3;    // ms within which a piece goes on where it was left
 
 export class AudioEngine {
   constructor() {
@@ -536,7 +601,10 @@ export class AudioEngine {
     this.pitchStep = 0;
     this._noiseBuf = null;
     this.bus = null;          // gain node the current piece plays through (one per piece, for crossfades)
-    this._playing = null;     // id of the piece being scheduled
+    this._playing = null;     // id of the piece that is on
+    this.tapes = new Map();   // id -> a recording: decoded, on its way, or failed
+    this.tape = null;         // the recording that is on: { id, src, when, from }
+    this.spots = new Map();   // id -> where that recording was left
     this._autoPaused = false; // suspended by us because the page went to the background
     this._loadPrefs();
   }
@@ -549,7 +617,7 @@ export class AudioEngine {
         if (typeof d.muted === 'boolean') this.muted = d.muted;
         if (typeof d.sfxEnabled === 'boolean') this.sfxEnabled = d.sfxEnabled;
         if (typeof d.bgmLevelIdx === 'number' && BGM_LEVELS[d.bgmLevelIdx]) this.bgmLevelIdx = d.bgmLevelIdx;
-        if (typeof d.trackOverride === 'string' && (d.trackOverride === 'auto' || TRACK_DATA[d.trackOverride])) {
+        if (typeof d.trackOverride === 'string' && (d.trackOverride === 'auto' || known(d.trackOverride))) {
           this.trackOverride = d.trackOverride;
         }
       }
@@ -568,8 +636,7 @@ export class AudioEngine {
   }
 
   getActiveTrackId() {
-    if (this.trackOverride !== 'auto' && TRACK_DATA[this.trackOverride]) return this.trackOverride;
-    return TRACK_DATA[this.sceneMode] ? this.sceneMode : 'lounge';
+    return this.trackOverride !== 'auto' && known(this.trackOverride) ? this.trackOverride : this.sceneMode;
   }
 
   getActiveTrackInfo() {
@@ -721,14 +788,15 @@ export class AudioEngine {
   }
 
   setTrackOverride(trackId) {
-    if (trackId === 'auto' || TRACK_DATA[trackId]) {
+    if (trackId === 'auto' || known(trackId)) {
       this.trackOverride = trackId; // the scheduler crossfades to it
+      this.spots.delete(trackId); // picked by hand: from the beginning
       this._savePrefs();
     }
   }
 
   setMode(mode) {
-    this.sceneMode = TRACK_DATA[mode] ? mode : 'lounge';
+    this.sceneMode = known(mode) ? mode : 'lounge';
   }
 
   resetPitch() {
@@ -743,9 +811,10 @@ export class AudioEngine {
       const now = this.ctx.currentTime;
       if (this.ctx.state !== 'running') { this.nextTime = now + 0.06; return; }
       if (this.nextTime < now - 0.25) this.nextTime = now + 0.05; // woke up from a long stall: rejoin the beat
-      const want = this.getActiveTrackId();
+      const want = this._piece(this.getActiveTrackId());
       if (want !== this._playing) this._switchTo(want, now);
-      const tr = TRACK_DATA[this._playing] || TRACK_DATA.lounge;
+      const tr = TRACK_DATA[this._playing];
+      if (!tr) return; // a recording plays by itself
       while (this.nextTime < now + LOOKAHEAD) {
         if (this.step >= (tr.loopLen || 56)) this.step = 0;
         if (this.isBgmPlaying() && this.nextTime >= now - LATE_DROP) this._scheduleStep(tr, this.step, this.nextTime);
@@ -758,23 +827,88 @@ export class AudioEngine {
     this.timer = setInterval(schedule, TICK_MS);
   }
 
-  // Scene change: the piece that is playing fades out, and the new one starts from its first bar on a
-  // fresh bus that swells in, instead of cutting over mid-phrase.
+  // Who plays a piece: the recording once it is there. Until then the music that is on goes on, and when that
+  // takes too long the synthesizer steps in.
+  _piece(id) {
+    if (!TAPES[id]) return id;
+    if (!this.isBgmPlaying()) return this._playing;
+    const tape = this._load(id, true);
+    if (tape.buf) return id;
+    return tape.failed || performance.now() - tape.since > (this._playing ? GOING_ON : PATIENCE) ? SYN + id : this._playing;
+  }
+
+  // The recording of a piece: { buf, failed, since (when it was first to be played) }. Decoded it takes 35 MB or
+  // so, so only the last two are held. now: it is to be played, and its file goes before all others but the
+  // pictures the screen is waiting for.
+  _load(id, now) {
+    let tape = this.tapes.get(id);
+    if (tape?.failed && performance.now() - tape.failed > 60e3) tape = null; // the signal may be back
+    if (!tape) {
+      tape = { buf: null, failed: 0, since: 0 };
+      tapeFile(id).loading.then((data) => decoded(this.ctx, data)).then((buf) => { tape.buf = buf; }).catch(() => { tape.failed = performance.now(); });
+    }
+    if (now) {
+      tape.since ||= performance.now();
+      const file = files.get(id);
+      if (file && !file.wanted) {
+        file.wanted = 0.5;
+        if (file.begun) next(); else { dropAhead(file); file.begin(); }
+      }
+    }
+    this.tapes.delete(id);
+    this.tapes.set(id, tape); // the latest at the end
+    for (const old of this.tapes.keys()) if (this.tapes.size > 2 && old !== this.tape?.id) this.tapes.delete(old);
+    return tape;
+  }
+
+  // Fetch the music of these scenes in the background. The first one is the piece for right now: it is decoded as
+  // well, so that it can start with the first tap. With the music turned off nothing is fetched.
+  ahead(ids) {
+    const list = this.isBgmPlaying() ? [...new Set(ids)].filter((id) => TAPES[id]) : [], [first] = list;
+    const need = (id) => !had.has(id) || (id === first && !this.tapes.has(id));
+    queueAhead(list.filter(need).map(tapeFile).filter((file) => !file.begun));
+    if (first) this._load(first);
+  }
+
+  // Scene change: the piece that is playing fades out, and the new one comes in on a fresh bus that swells in,
+  // instead of cutting over mid-phrase. The synthesizer starts from the first bar; a recording goes on where it
+  // was left a while ago.
   _switchTo(id, now) {
-    const first = this._playing == null;
+    const audible = this._playing != null && this.isBgmPlaying();
+    const old = this.bus, start = audible ? Math.max(this.nextTime, now + FADE_OUT * 0.75) : now + 0.06;
+    if (audible) {
+      old.gain.cancelScheduledValues(now);
+      old.gain.setValueAtTime(old.gain.value, now);
+      old.gain.linearRampToValueAtTime(0.0001, now + FADE_OUT);
+    }
+    setTimeout(() => { try { old.disconnect(); } catch {} }, (FADE_OUT + 4) * 1000); // after the last tails
+    if (this.tape) {
+      const { id: last, src, when, from } = this.tape, [a, b] = TAPES[last].loop, at = from + Math.max(0, now - when);
+      this.spots.set(last, { at: at < b ? at : a + (at - a) % (b - a), left: performance.now() });
+      src.stop(now + FADE_OUT + 0.1);
+      this.tape = null;
+    }
     this._playing = id;
     this.step = 0;
-    if (first || !this.isBgmPlaying()) return; // nothing audible to fade
-    const old = this.bus;
-    old.gain.cancelScheduledValues(now);
-    old.gain.setValueAtTime(old.gain.value, now);
-    old.gain.linearRampToValueAtTime(0.0001, now + FADE_OUT);
-    setTimeout(() => { try { old.disconnect(); } catch {} }, (FADE_OUT + 4) * 1000); // after the last tails
-    const start = Math.max(this.nextTime, now + FADE_OUT * 0.75);
-    this.bus = this._makeBus(0.0001);
-    this.bus.gain.setValueAtTime(0.25, start);
-    this.bus.gain.linearRampToValueAtTime(1, start + FADE_IN);
     this.nextTime = start;
+    this.bus = this._makeBus(0.0001);
+    this.bus.gain.setValueAtTime(audible ? 0.25 : 0.0001, start);
+    this.bus.gain.linearRampToValueAtTime(1, start + FADE_IN);
+    if (TAPES[id]) this._roll(id, start);
+  }
+
+  // Put a recording on. Whatever comes before its loop is heard once.
+  _roll(id, when) {
+    const { loop, vol, fresh } = TAPES[id], spot = !fresh && this.spots.get(id), src = this.ctx.createBufferSource(), level = this.ctx.createGain();
+    const from = spot && performance.now() - spot.left < RESUME ? spot.at : 0;
+    src.buffer = this.tapes.get(id).buf;
+    src.loop = true;
+    [src.loopStart, src.loopEnd] = loop;
+    level.gain.value = vol;
+    src.connect(level);
+    level.connect(this.bus);
+    src.start(when, from);
+    this.tape = { id, src, when, from };
   }
 
   _scheduleStep(tr, step, time) {

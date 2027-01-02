@@ -1,4 +1,4 @@
-import { paintWhenReady } from './illustrations.js';
+import { paintWhenReady, preloadImages } from './illustrations.js';
 
 // Avatar squares in the 448 × 560 artwork, specified as [centre X, centre Y, side].
 // A tight crop keeps expressions readable at 34–60 px. Relics need their full silhouette.
@@ -92,6 +92,20 @@ const FORM_FOCUS = {
   'gatekeeper-c': [224, 215, 430],
 };
 
+// The file with this portrait in this pose, and how its face is framed. Null: only the vector drawing exists.
+function painting(id, duel, form) {
+  if (!id || !Object.hasOwn(FOCUS, id)) return null;
+  const key = form && `${id}-${form}`, variant = !!key && Object.hasOwn(FORM_FOCUS, key);
+  return {
+    variant, path: `../portraits/${variant ? `forms/${key}` : duel ? `duel/${id}` : id}.webp`,
+    crop: variant ? FORM_FOCUS[key] : duel ? DUEL_FOCUS[id] || [224, 230, 448] : FOCUS[id],
+  };
+}
+// Fetch portraits before their screen opens: [[id, duel, form], …]
+export function preloadPortraits(list) {
+  preloadImages(list.map(([id, duel = false, form = '']) => painting(id, duel, form)?.path));
+}
+
 export function paintPortrait(canvas, id, mode, scale, fallback, fallbackCrop, duel = false, form = '') {
   const full = mode === 'full';
   canvas.width = full ? Math.round(400 * scale) : 256;
@@ -108,12 +122,7 @@ export function paintPortrait(canvas, id, mode, scale, fallback, fallbackCrop, d
   }
 
   // Locked entries and custom characters use only the local vector renderer.
-  const known = id && Object.hasOwn(FOCUS, id);
-  const key = known && form && `${id}-${form}`;
-  const variant = key && Object.hasOwn(FORM_FOCUS, key);
-  const file = variant ? `forms/${key}` : duel ? `duel/${id}` : id;
-  const path = known && `../portraits/${file}.webp`;
-  const crop = variant ? FORM_FOCUS[key] : duel ? DUEL_FOCUS[id] || [224, 230, 448] : FOCUS[id];
+  const art = painting(id, duel, form);
   // While the painting downloads, show a dim stage light instead of the old vector portrait;
   // the vector one is only used if the painting can't be loaded at all.
   const placeholder = () => {
@@ -123,8 +132,8 @@ export function paintPortrait(canvas, id, mode, scale, fallback, fallbackCrop, d
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
   };
   // A missing variant can still use the original painting for that pose.
-  const recover = variant
+  const recover = art?.variant
     ? () => paintPortrait(canvas, id, mode, scale, fallback, fallbackCrop, duel)
     : () => draw(fallback(), fallbackCrop);
-  if (!paintWhenReady(canvas, path, img => draw(img, crop), { placeholder, fallback: recover })) recover();
+  if (!paintWhenReady(canvas, art?.path, img => draw(img, art.crop), { placeholder, fallback: recover })) recover();
 }

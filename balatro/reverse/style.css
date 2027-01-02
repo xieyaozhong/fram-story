@@ -39,7 +39,7 @@
 .rv-logo .s { transform: rotate(-7deg) translateY(3px); } .rv-logo .s::before, .rv-logo .s::after { content: '♠\FE0E'; }
 .rv-logo .d { color: #c8242e; z-index: 1; transform: translateY(-3px); } .rv-logo .d::before, .rv-logo .d::after { content: '♦\FE0E'; }
 .rv-logo .c { transform: rotate(6deg) translateY(3px); z-index: 2; } .rv-logo .c::before, .rv-logo .c::after { content: '♣\FE0E'; }
-.rv-logo img { width: calc(var(--u) * 1.12); height: auto; aspect-ratio: 1; margin-left: calc(var(--u) * 0.26); filter: drop-shadow(0 4px 0 rgba(0,0,0,0.5)); }
+.rv-logo img { width: calc(var(--u) * 1.12); height: auto; aspect-ratio: 1; margin-left: calc(var(--u) * 0.26); border-radius: 20%; filter: drop-shadow(0 4px 0 rgba(0,0,0,0.5)); }
 .rv-tag { margin-top: 8px; font-size: 15px; font-weight: 700; color: #ecd9ea; }
 .rv-h { display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 900; color: var(--brass); margin: 2px 2px 0; }
 .rv-h small { font-size: 12px; color: var(--mute); font-weight: 700; }
