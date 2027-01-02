@@ -4,7 +4,7 @@
 // metres: every pair of neighbours gets at least the time a person needs to finish one move and start the next one at
 // the speed the runner will have there. That is what keeps the late game fast without dealing impossible hands.
 
-import { ZONES } from './data.js?v=tr8';
+import { ZONES } from './data.js?v=tr9';
 
 export const TRACK_W = 5.6;
 export const SEG_LEN = 12.0;

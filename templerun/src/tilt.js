@@ -11,13 +11,14 @@ const UPRIGHT = 0.7;                         // less sideways pull than this (45
 
 const wrap = (a) => ((a % 360) + 540) % 360 - 180;
 
-// iPhones hand out nothing before the player has said yes to this, and it may only be asked from a tap.
+// Where this exists, the player may have to say yes first, and can only be asked right after a tap. iPhones always ask;
+// Chrome says yes by itself for now, but means to ask as well one day.
 const gate = () => (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function' ? DeviceOrientationEvent : null);
 
 export class Tilt {
   constructor() {
     this.live = false;             // the phone has told us its position at least once
-    this.answer = '';              // what the player said when asked: 'granted' | 'denied'
+    this.answer = '';              // the last reply: 'granted' | 'denied' | 'prompt' (not asked yet)
     this.x = 0;                    // the result: -1 far left … 1 far right
     this.g = { x: 0, y: -0.77, z: -0.64 };
     this.down = { y: -0.77, z: -0.64 }; // where "down" points, leaving the lean to either side out of it
@@ -121,7 +122,7 @@ export class Tilt {
     const m = { x: 0, y: 0, z: 0 };
     window.addEventListener('devicemotion', (e) => {
       const a = e.accelerationIncludingGravity;
-      if (fused || gate() || !a || a.x === null) return;
+      if (fused || !a || a.x === null) return;
       for (const k of ['x', 'y', 'z']) m[k] += (-a[k] - m[k]) * 0.2;
       feed(m.x, m.y, m.z);
     });

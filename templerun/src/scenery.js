@@ -4,11 +4,11 @@
 // whole visible track. Adding or dropping a segment only rewrites a few matrices, so nothing is allocated while running.
 
 import * as THREE from '../lib/three.module.min.js';
-import { TRACK_W, SEG_LEN, TURN_SIZE, DIRS } from './track.js?v=tr8';
+import { TRACK_W, SEG_LEN, TURN_SIZE, DIRS } from './track.js?v=tr9';
 import {
   loadTexture, canvasTexture, matcap, mulberry,
   block, prism, limb, floor, slab, card, spun, join, tint,
-} from './kit.js?v=tr8';
+} from './kit.js?v=tr9';
 
 const HALF = TRACK_W / 2;
 const DRAW_DIST = 164; // the haze closes at 148 m; a little more covers the ground run between two updates

@@ -3,11 +3,11 @@
 import {
   RUNNERS, UPGRADES, MISSIONS, ZONES,
   loadSave, persistSave, getMultiplier, getRunnerById,
-} from './data.js?v=tr8';
-import { RunnerGame } from './game.js?v=tr8';
-import { TempleWorld3D } from './world3d.js?v=tr8';
-import { TempleAudio } from './audio.js?v=tr8';
-import { Tilt } from './tilt.js?v=tr8';
+} from './data.js?v=tr9';
+import { RunnerGame } from './game.js?v=tr9';
+import { TempleWorld3D } from './world3d.js?v=tr9';
+import { TempleAudio } from './audio.js?v=tr9';
+import { Tilt } from './tilt.js?v=tr9';
 
 const $ = (id) => document.getElementById(id);
 const el = Object.fromEntries([
@@ -137,9 +137,9 @@ const on = {
 
 // ---------------------------------------------------------------- run control
 
-// An iPhone lets its owner decide whether a page may feel the phone move, and only asks right after a tap: so the first
-// PLAY brings up that question, and the run starts once it has been answered. Some browsers inside other apps never
-// answer: a second tap then starts without tilting, and the question is not put again.
+// On an iPhone the player decides whether a page may feel the phone move, and is only asked right after a tap: so the
+// first PLAY brings up that question, and the run starts once it has been answered. Some browsers inside other apps
+// never answer: a second tap then starts without tilting, and the question is not put again.
 let asking = false;
 let unanswered = false;
 let teaching = false; // this run opened with the stretch for trying to lean the phone
@@ -153,12 +153,12 @@ function play(event) {
   tilt.ask().then(() => {
     asking = false;
     if (token !== runToken) return;
-    startRun();
+    startRun(null, tilt.answer === 'granted');
     if (tilt.status === 'blocked') toast('沒有開啟傾斜操控，用滑動也能玩', '', 3);
   });
 }
 
-function startRun(event) {
+function startRun(event, allowed = false) { // `allowed`: the phone may be felt as of this moment, its first report is on the way
   if (!ready) return;
   const again = game.state.phase !== 'title';
   breakOff();
@@ -172,7 +172,7 @@ function startRun(event) {
   applyQuality();
   world.resize();
   // the first few runs open with a quiet stretch for trying it out, until the phone has been leaned once
-  teaching = tiltWanted() && (tilt.live || tilt.answer === 'granted') && !save.learn.tilt && save.tiltLessons < 3;
+  teaching = tiltWanted() && (tilt.live || allowed) && !save.learn.tilt && save.tiltLessons < 3;
   if (teaching) save.tiltLessons++;
   game.start(teaching);
   tilt.centre();
@@ -482,20 +482,20 @@ function paintSettings() {
 }
 
 // Says in the title card and in the settings what leaning the phone does, or why it does nothing.
+const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let tiltShown = '';
 function paintTilt() {
   const now = `${tilt.status} ${tiltWanted()}`;
   if (now === tiltShown) return;
   tiltShown = now;
-  const usable = tilt.status === 'on' || tilt.status === 'ask' || tilt.answer === 'granted';
-  el.app.classList.toggle('tilt-on', tiltWanted() && usable);
+  el.app.classList.toggle('tilt-on', tiltWanted() && (tilt.status === 'on' || tilt.status === 'ask'));
   el.app.classList.toggle('tilt-ask', tiltWanted() && tilt.status === 'ask');
   el.tiltNote.textContent = {
     on: '左右傾斜手機，角色就往那邊靠',
     ask: '手機跳出詢問時，請選「允許」',
-    blocked: '手機沒有允許動作感測。把瀏覽器整個關掉再打開這一頁，就會再問一次',
+    blocked: ios ? '手機沒有允許動作感測。把瀏覽器整個關掉再打開這一頁，就會再問一次' : '瀏覽器封鎖了動作感測。點網址列左邊的圖示，到「權限」改成允許，再重新整理',
     none: '這台裝置沒有傳來傾斜的角度，請用滑動操控',
-  }[usable && tilt.status === 'none' ? 'on' : tilt.status];
+  }[tilt.status];
 }
 
 function applySettings() {

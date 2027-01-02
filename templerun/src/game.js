@@ -1,11 +1,11 @@
 // TEMPLE RUN (神廟逃亡) — run rules and physics. No DOM, no WebGL: everything visible or audible happens through `emit`,
 // which also lets the rules be played by test bots.
 
-import { ZONES, MISSIONS, getMultiplier } from './data.js?v=tr8';
+import { ZONES, MISSIONS, getMultiplier } from './data.js?v=tr9';
 import {
   TempleTrack, LANE_X, TURN_SIZE, BASE_SPEED,
   speedAt, jumpProfile, segToWorld, worldToSeg,
-} from './track.js?v=tr8';
+} from './track.js?v=tr9';
 
 const MAX_TICK = 1 / 90;      // physics never advances further than this at once, so nothing can be tunnelled through
 const BOOST_SPEED = 48;
